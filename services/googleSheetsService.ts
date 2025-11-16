@@ -1,4 +1,5 @@
 import { SheetRow } from '../types';
+import type { MultiSensorChartDataPoint } from '../types';
 
 const GOOGLE_SHEETS_BASE_URL = 'https://docs.google.com/spreadsheets/d';
 
@@ -102,30 +103,34 @@ export const getAvailableColumns = (data: SheetRow[]): string[] => {
   return availableColumns;
 };
 
-// Функція для фільтрації та очищення даних для конкретного датчика
-export const cleanSensorData = (data: SheetRow[], dateColumn: string, sensorColumn: string) => {
-  if (!data || !Array.isArray(data) || !dateColumn || !sensorColumn) return [];
-  
-  const cleanedData: { date: string, value: number }[] = [];
-
-  for (const row of data) {
-    const hasDate = row[dateColumn] !== undefined && row[dateColumn] !== '' && row[dateColumn] !== null;
-    const hasSensorData = row[sensorColumn] !== undefined && row[sensorColumn] !== '' && row[sensorColumn] !== null;
-    
-    if (hasDate && hasSensorData) {
-      // Замінюємо кому на крапку для коректного парсингу десяткових чисел
-      const sensorValueString = String(row[sensorColumn]).replace(',', '.');
-      const sensorValueNumber = parseFloat(sensorValueString);
-
-      // Перевіряємо, чи є результат числом
-      if (!isNaN(sensorValueNumber)) {
-        cleanedData.push({
-          date: String(row[dateColumn]),
-          value: sensorValueNumber,
-        });
-      }
-    }
+// Функція для підготовки даних для графіка з кількома датчиками
+export const prepareMultiSensorChartData = (data: SheetRow[], dateColumn: string, sensorColumns: string[]): MultiSensorChartDataPoint[] => {
+  if (!data || !Array.isArray(data) || !dateColumn || !sensorColumns || sensorColumns.length === 0) {
+    return [];
   }
-  
-  return cleanedData;
+
+  return data
+    .map(row => {
+      const chartPoint: MultiSensorChartDataPoint = {
+        date: String(row[dateColumn]),
+      };
+
+      let hasValidSensorData = false;
+      sensorColumns.forEach(sensorCol => {
+        const hasSensorData = row[sensorCol] !== undefined && row[sensorCol] !== '' && row[sensorCol] !== null;
+        if (hasSensorData) {
+          const sensorValueString = String(row[sensorCol]).replace(',', '.');
+          const sensorValueNumber = parseFloat(sensorValueString);
+          if (!isNaN(sensorValueNumber)) {
+            chartPoint[sensorCol] = sensorValueNumber;
+            hasValidSensorData = true;
+          }
+        }
+      });
+
+      // Включаємо точку, тільки якщо є дата та хоча б один валідний показник датчика
+      const hasDate = row[dateColumn] !== undefined && row[dateColumn] !== '' && row[dateColumn] !== null;
+      return hasDate && hasValidSensorData ? chartPoint : null;
+    })
+    .filter((point): point is MultiSensorChartDataPoint => point !== null);
 };

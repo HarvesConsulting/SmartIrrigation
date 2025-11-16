@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { getSheetData, getAvailableColumns, cleanSensorData } from './services/googleSheetsService';
-import type { SheetRow, ChartDataPoint } from './types';
+import { getSheetData, getAvailableColumns, prepareMultiSensorChartData } from './services/googleSheetsService';
+import type { SheetRow, MultiSensorChartDataPoint } from './types';
 import SoilMoistureChart from './components/SoilMoistureChart';
 import Loader from './components/Loader';
 import { LeafIcon } from './components/icons/LeafIcon';
@@ -28,10 +28,10 @@ const App: React.FC = () => {
   const [data, setData] = useState<SheetRow[]>([]);
   const [sensorColumns, setSensorColumns] = useState<string[]>([]);
   const [dateColumn, setDateColumn] = useState<string>('');
-  const [sensorColumn, setSensorColumn] = useState<string>(''); // Поточний датчик
+  const [selectedSensors, setSelectedSensors] = useState<string[]>([]);
   
-  const [fullSensorData, setFullSensorData] = useState<ChartDataPoint[]>([]); // Всі дані для обраного датчика
-  const [displayData, setDisplayData] = useState<ChartDataPoint[]>([]); // Дані для відображення після фільтрації
+  const [chartData, setChartData] = useState<MultiSensorChartDataPoint[]>([]); // Всі дані для обраних датчиків
+  const [displayData, setDisplayData] = useState<MultiSensorChartDataPoint[]>([]); // Дані для відображення після фільтрації
   const [timeRange, setTimeRange] = useState<TimeRange>('all');
   
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -55,7 +55,7 @@ const App: React.FC = () => {
         }
         setData([]);
         setSensorColumns([]);
-        setFullSensorData([]);
+        setChartData([]);
         return;
       }
       
@@ -75,20 +75,22 @@ const App: React.FC = () => {
         return;
       }
 
-      const sensorToSelect = sensorColumn && sensorCols.includes(sensorColumn) 
-        ? sensorColumn 
-        : sensorCols[0];
+      // Зберігаємо вибір датчиків при оновленні, або обираємо перший, якщо вибір відсутній
+      let sensorsToSelect = selectedSensors.filter(s => sensorCols.includes(s));
+      if (sensorsToSelect.length === 0) {
+          sensorsToSelect = [sensorCols[0]];
+      }
 
-      const cleanedData = cleanSensorData(fetchedData, dateCol, sensorToSelect);
+      const preparedData = prepareMultiSensorChartData(fetchedData, dateCol, sensorsToSelect);
 
       setData(fetchedData);
       setDateColumn(dateCol);
       setSensorColumns(sensorCols);
-      setSensorColumn(sensorToSelect);
-      setFullSensorData(cleanedData);
+      setSelectedSensors(sensorsToSelect);
+      setChartData(preparedData);
       
-      if (cleanedData.length === 0 && !isBackground) {
-          setError(`Для датчика "${sensorToSelect}" немає даних. Спробуйте обрати інший.`);
+      if (preparedData.length === 0 && !isBackground) {
+          setError(`Для обраних датчиків немає даних. Спробуйте обрати інші.`);
       } else {
           setError(null); // Очистити помилку при успішному завантаженні
       }
@@ -106,7 +108,7 @@ const App: React.FC = () => {
     } finally {
       isBackground ? setIsBackgroundLoading(false) : setIsLoading(false);
     }
-  }, [sensorColumn]);
+  }, [selectedSensors]);
 
   useEffect(() => {
     fetchData(false);
@@ -122,17 +124,30 @@ const App: React.FC = () => {
     return () => clearInterval(intervalId); // Очищення при розмонтуванні компонента
   }, [fetchData]);
 
-  const handleSensorChange = useCallback((newSensorColumn: string) => {
-    setError(null);
-    setSensorColumn(newSensorColumn);
-    const cleanedData = cleanSensorData(data, dateColumn, newSensorColumn);
-    
-    if (cleanedData.length === 0) {
-      setError(`Не знайдено валідних даних для датчика "${newSensorColumn}".`);
+  const handleSensorSelectionChange = useCallback((sensorName: string) => {
+    setSelectedSensors(prevSelected => {
+      const isSelected = prevSelected.includes(sensorName);
+      if (isSelected) {
+        // Забороняємо знімати виділення з останнього датчика
+        if (prevSelected.length === 1) return prevSelected;
+        return prevSelected.filter(s => s !== sensorName);
+      } else {
+        return [...prevSelected, sensorName];
+      }
+    });
+  }, []);
+
+  // Перерахунок даних при зміні вибору датчиків
+  useEffect(() => {
+    if (data.length > 0 && dateColumn) {
+      setError(null);
+      const preparedData = prepareMultiSensorChartData(data, dateColumn, selectedSensors);
+      if (preparedData.length === 0) {
+        setError(`Не знайдено валідних даних для обраних датчиків.`);
+      }
+      setChartData(preparedData);
     }
-    
-    setFullSensorData(cleanedData);
-  }, [data, dateColumn]);
+  }, [selectedSensors, data, dateColumn]);
   
   const handleTimeRangeChange = (range: TimeRange) => {
     if (error && (error.includes('за останню добу') || error.includes('за останній тиждень'))) {
@@ -143,7 +158,7 @@ const App: React.FC = () => {
   
   useEffect(() => {
     const now = new Date();
-    const filteredData = fullSensorData.filter(point => {
+    const filteredData = chartData.filter(point => {
         const pointDate = parseCustomDate(point.date);
         if (!pointDate) return false;
 
@@ -158,13 +173,13 @@ const App: React.FC = () => {
     
     setDisplayData(filteredData);
     
-    if (fullSensorData.length > 0 && filteredData.length === 0 && timeRange !== 'all') {
+    if (chartData.length > 0 && filteredData.length === 0 && timeRange !== 'all') {
         const periodText = timeRange === '24h' ? 'останню добу' : 'останній тиждень';
-        setError(`Для датчика "${sensorColumn}" за ${periodText} немає даних. Спробуйте обрати інший період.`);
+        setError(`За ${periodText} немає даних для обраних датчиків. Спробуйте обрати інший період.`);
     } else if (error && (error.includes('останню добу') || error.includes('останній тиждень')) && filteredData.length > 0) {
       setError(null);
     }
-  }, [fullSensorData, timeRange, sensorColumn, error]);
+  }, [chartData, timeRange, error]);
 
   const renderMainContent = () => {
     if (isLoading) {
@@ -186,7 +201,7 @@ const App: React.FC = () => {
       );
     }
     if (displayData.length > 0) {
-      return <SoilMoistureChart data={displayData} sensorName={sensorColumn} />;
+      return <SoilMoistureChart data={displayData} selectedSensors={selectedSensors} />;
     }
     return (
       <div className="text-center py-10 text-gray-500 dark:text-gray-400">
@@ -221,20 +236,25 @@ const App: React.FC = () => {
                             <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-3">Датчики</h3>
                             <div className="flex flex-col gap-2">
                                 {sensorColumns.map(col => (
-                                    <button
-                                        key={col}
-                                        onClick={() => handleSensorChange(col)}
-                                        aria-pressed={sensorColumn === col}
-                                        title={col}
-                                        className={`w-full flex items-center gap-3 justify-start text-left px-4 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-opacity-50 ${
-                                            sensorColumn === col
-                                            ? 'bg-blue-600 text-white shadow-md focus:ring-blue-300 dark:focus:ring-blue-800'
-                                            : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 focus:ring-gray-300 dark:focus:ring-gray-600'
-                                        }`}
-                                    >
-                                        <ChartIcon className="h-5 w-5 flex-shrink-0"/>
-                                        <span className="truncate">{col}</span>
-                                    </button>
+                                    <label
+                                      key={col}
+                                      htmlFor={`sensor-checkbox-${col}`}
+                                      className={`w-full flex items-center gap-3 justify-start text-left px-4 py-2.5 text-sm font-medium rounded-lg transition-all duration-200 cursor-pointer focus-within:ring-4 focus-within:ring-opacity-50 ${
+                                          selectedSensors.includes(col)
+                                          ? 'bg-blue-600 text-white shadow-md focus-within:ring-blue-300 dark:focus-within:ring-blue-800'
+                                          : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 focus-within:ring-gray-300 dark:focus-within:ring-gray-600'
+                                      }`}
+                                  >
+                                      <input
+                                          id={`sensor-checkbox-${col}`}
+                                          type="checkbox"
+                                          checked={selectedSensors.includes(col)}
+                                          onChange={() => handleSensorSelectionChange(col)}
+                                          className="h-4 w-4 rounded text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600 cursor-pointer"
+                                      />
+                                      <ChartIcon className="h-5 w-5 flex-shrink-0"/>
+                                      <span className="truncate" title={col}>{col}</span>
+                                  </label>
                                 ))}
                             </div>
                         </div>

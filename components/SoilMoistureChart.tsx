@@ -1,12 +1,13 @@
-
 import React from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceArea } from 'recharts';
-import { ChartDataPoint } from '../types';
+import { MultiSensorChartDataPoint } from '../types';
 
 interface SoilMoistureChartProps {
-  data: ChartDataPoint[];
-  sensorName: string;
+  data: MultiSensorChartDataPoint[];
+  selectedSensors: string[];
 }
+
+const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f97316', '#8b5cf6', '#ec4899', '#f59e0b', '#14b8a6'];
 
 const getZoneInfo = (value: number) => {
     if (value >= 0 && value < 6) return { name: 'Сухо', color: 'text-red-500 dark:text-red-400' };
@@ -18,13 +19,18 @@ const getZoneInfo = (value: number) => {
 
 const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
-        const value = payload[0].value;
-        const zone = getZoneInfo(value);
         return (
-            <div className="bg-white dark:bg-gray-800 p-4 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg">
-                <p className="label font-bold text-gray-800 dark:text-gray-200">{`Дата: ${label}`}</p>
-                <p className="intro text-blue-500 dark:text-blue-400">{`Вологість: ${value}%`}</p>
-                <p className={`intro font-semibold ${zone.color}`}>{`Зона: ${zone.name}`}</p>
+            <div className="bg-white dark:bg-gray-800 p-4 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg max-w-xs">
+                <p className="label font-bold text-gray-800 dark:text-gray-200 mb-3">{`Дата: ${label}`}</p>
+                {payload.map((pld: any, index: number) => {
+                    const zone = getZoneInfo(pld.value);
+                    return (
+                        <div key={`item-${index}`} className="mt-2 first:mt-0">
+                            <p className="font-semibold" style={{ color: pld.stroke }}>{`${pld.dataKey}: ${pld.value}%`}</p>
+                            <p className={`text-sm ${zone.color}`}>{`Зона: ${zone.name}`}</p>
+                        </div>
+                    );
+                })}
             </div>
         );
     }
@@ -32,7 +38,7 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
 };
 
 
-const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, sensorName }) => {
+const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors }) => {
   return (
     <div className="w-full h-96 bg-white dark:bg-gray-800 p-4 rounded-lg shadow-lg">
       <ResponsiveContainer width="100%" height="100%">
@@ -57,7 +63,18 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, sensorName 
           <ReferenceArea y1={9.5} y2={13} fill="#4ade80" fillOpacity={0.2} label={{ value: 'Оптимально', position: 'insideTopLeft', fill: '#166534', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
           <ReferenceArea y1={13} y2={36} fill="#22c55e" fillOpacity={0.25} label={{ value: 'Волого', position: 'insideTopLeft', fill: '#15803d', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
           
-          <Line type="monotone" dataKey="value" name={`Датчик: ${sensorName}`} stroke="#3b82f6" strokeWidth={2} activeDot={{ r: 8 }} dot={{r: 4}}/>
+          {selectedSensors.map((sensor, index) => (
+            <Line 
+              key={sensor}
+              type="monotone" 
+              dataKey={sensor} 
+              stroke={COLORS[index % COLORS.length]} 
+              strokeWidth={2} 
+              activeDot={{ r: 8 }} 
+              dot={{r: 3}}
+              connectNulls
+            />
+          ))}
         </LineChart>
       </ResponsiveContainer>
     </div>

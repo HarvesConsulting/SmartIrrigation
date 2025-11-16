@@ -1,7 +1,6 @@
-
 export type SheetRow = Record<string, string | number>;
 
-export interface ChartDataPoint {
+export type MultiSensorChartDataPoint = {
   date: string;
-  value: number;
-}
+  [sensorName: string]: number | string;
+};

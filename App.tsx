@@ -277,6 +277,19 @@ const App: React.FC = () => {
                                 ))}
                             </div>
                         </div>
+                        
+                        <div>
+                          <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-3">Про програму</h3>
+                          <div className="text-sm text-gray-600 dark:text-gray-400 space-y-2">
+                            <p>
+                              Цей додаток візуалізує дані вологості ґрунту з Google Таблиці, допомагаючи вам приймати обґрунтовані рішення щодо поливу.
+                            </p>
+                            <p>
+                              Версія: 1.2.0
+                            </p>
+                          </div>
+                        </div>
+
                     </>
                 ) : (
                     <div className="text-center text-gray-500 dark:text-gray-400 py-8">

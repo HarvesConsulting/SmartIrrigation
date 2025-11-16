@@ -37,7 +37,7 @@ const App: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isBackgroundLoading, setIsBackgroundLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const fetchData = useCallback(async (isBackground: boolean = false) => {
     isBackground ? setIsBackgroundLoading(true) : setIsLoading(true);
@@ -280,11 +280,10 @@ const App: React.FC = () => {
             <div className="min-h-screen flex flex-col items-center p-4 sm:p-6 lg:p-8">
                 <div className="w-full max-w-6xl mx-auto">
                     <header className="text-center mb-8">
-                        <div className="flex items-center justify-center gap-3 mb-2">
+                        <div className="flex items-center justify-center gap-3">
                             <LeafIcon className="h-10 w-10 text-green-500" />
                             <h1 className="text-4xl font-extrabold text-gray-800 dark:text-white tracking-tight">Розумний Полив</h1>
                         </div>
-                        <p className="text-lg text-gray-500 dark:text-gray-400">Інтерактивна візуалізація даних про вологість ґрунту.</p>
                     </header>
                     
                     <main className="w-full bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 md:p-8 min-h-[32rem] flex flex-col justify-center items-center">

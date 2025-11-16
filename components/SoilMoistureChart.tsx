@@ -10,7 +10,7 @@ interface SoilMoistureChartProps {
 
 const getZoneInfo = (value: number) => {
     if (value >= 0 && value < 6) return { name: 'Сухо', color: 'text-red-500 dark:text-red-400' };
-    if (value >= 6 && value < 9.5) return { name: 'Оптимальний старт', color: 'text-yellow-500 dark:text-yellow-400' };
+    if (value >= 6 && value < 9.5) return { name: 'Вологість розриву капілярів', color: 'text-yellow-500 dark:text-yellow-400' };
     if (value >= 9.5 && value < 13) return { name: 'Оптимально', color: 'text-green-500 dark:text-green-400' };
     if (value >= 13 && value <= 36) return { name: 'Волого', color: 'text-green-700 dark:text-green-300' };
     return { name: 'N/A', color: 'text-gray-500 dark:text-gray-400' };
@@ -53,7 +53,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, sensorName 
 
           {/* Зони вологості */}
           <ReferenceArea y1={0} y2={6} fill="#ef4444" fillOpacity={0.15} label={{ value: 'Сухо', position: 'insideTopLeft', fill: '#b91c1c', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
-          <ReferenceArea y1={6} y2={9.5} fill="#facc15" fillOpacity={0.15} label={{ value: 'Опт. старт', position: 'insideTopLeft', fill: '#a16207', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
+          <ReferenceArea y1={6} y2={9.5} fill="#facc15" fillOpacity={0.15} label={{ value: 'Розрив кап.', position: 'insideTopLeft', fill: '#a16207', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
           <ReferenceArea y1={9.5} y2={13} fill="#4ade80" fillOpacity={0.2} label={{ value: 'Оптимально', position: 'insideTopLeft', fill: '#166534', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
           <ReferenceArea y1={13} y2={36} fill="#22c55e" fillOpacity={0.25} label={{ value: 'Волого', position: 'insideTopLeft', fill: '#15803d', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
           

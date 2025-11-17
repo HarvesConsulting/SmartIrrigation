@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea, Area } from 'recharts';
 import { MultiSensorChartDataPoint } from '../types';
-import { getZoneInfo } from '../utils/zoneHelper';
 
 interface SoilMoistureChartProps {
   data: MultiSensorChartDataPoint[];
@@ -21,12 +20,21 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
             minute: '2-digit',
             second: '2-digit',
         });
+
+        // Оскільки ми маємо і Line, і Area для кожного датчика, payload містить дублікати.
+        // Фільтруємо, щоб залишити тільки унікальні записи по dataKey.
+        const uniquePayload = payload.reduce((acc: any[], current: any) => {
+            if (!acc.some(item => item.dataKey === current.dataKey)) {
+                acc.push(current);
+            }
+            return acc;
+        }, []);
+
         return (
             <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm p-2.5 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg">
                 <p className="label font-semibold text-gray-800 dark:text-gray-200 mb-2 text-sm">{`${formattedDate.replace(',', '')}`}</p>
                 <div className="space-y-1.5">
-                    {payload.map((pld: any, index: number) => {
-                        const zone = getZoneInfo(pld.value);
+                    {uniquePayload.map((pld: any, index: number) => {
                         return (
                            <div key={`item-${index}`} className="flex items-center gap-2 text-sm">
                                 <span className="h-2 w-2 rounded-full flex-shrink-0" style={{ backgroundColor: pld.stroke }}></span>
@@ -34,7 +42,6 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
                                     {pld.dataKey}:
                                     <span className="font-bold text-gray-900 dark:text-gray-100 ml-1.5">{`${pld.value}%`}</span>
                                 </span>
-                                <span className={`font-semibold ${zone.color}`}>{zone.name}</span>
                            </div>
                         );
                     })}
@@ -89,6 +96,17 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
               setRefAreaRight(null);
           }}
         >
+          <defs>
+            {selectedSensors.map((_, index) => {
+              const color = colors[index % colors.length];
+              return (
+                <linearGradient key={`gradient-${index}`} id={`colorGradient-${index}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor={color} stopOpacity={0.4}/>
+                  <stop offset="95%" stopColor={color} stopOpacity={0}/>
+                </linearGradient>
+              );
+            })}
+          </defs>
           <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
           <XAxis 
             allowDataOverflow 
@@ -108,18 +126,29 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
           <ReferenceArea y1={9.5} y2={13} fill="#4ade80" fillOpacity={0.2} label={{ value: 'Оптимально', position: 'insideTopLeft', fill: '#166534', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
           <ReferenceArea y1={13} y2={36} fill="#22c55e" fillOpacity={0.25} label={{ value: 'Волого', position: 'insideTopLeft', fill: '#15803d', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
           
-          {selectedSensors.map((sensor, index) => (
-            <Line 
-              key={sensor}
-              type="monotone" 
-              dataKey={sensor} 
-              stroke={colors[index % colors.length]} 
-              strokeWidth={2} 
-              activeDot={{ r: 8 }} 
-              dot={{r: 3}}
-              connectNulls
-            />
-          ))}
+          {selectedSensors.map((sensor, index) => {
+            const color = colors[index % colors.length];
+            return (
+              <React.Fragment key={sensor}>
+                <Line 
+                  type="monotone" 
+                  dataKey={sensor} 
+                  stroke={color}
+                  strokeWidth={2.5} 
+                  activeDot={{ r: 7, stroke: 'white', strokeWidth: 2, fill: color }} 
+                  dot={false}
+                  connectNulls
+                />
+                 <Area
+                  type="monotone"
+                  dataKey={sensor}
+                  stroke="none"
+                  fill={`url(#colorGradient-${index})`}
+                  connectNulls
+                />
+              </React.Fragment>
+            );
+          })}
 
           {refAreaLeft && refAreaRight ? (
             <ReferenceArea x1={refAreaLeft} x2={refAreaRight} strokeOpacity={0.3} fill="blue" fillOpacity={0.1} />

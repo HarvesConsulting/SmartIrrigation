@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceArea } from 'recharts';
 import { MultiSensorChartDataPoint } from '../types';
 
 interface SoilMoistureChartProps {
   data: MultiSensorChartDataPoint[];
   selectedSensors: string[];
+  zoomDomain: { x1: number, x2: number } | null;
+  setZoomDomain: (domain: { x1: number, x2: number } | null) => void;
 }
 
 const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f97316', '#8b5cf6', '#ec4899', '#f59e0b', '#14b8a6'];
@@ -19,9 +21,17 @@ const getZoneInfo = (value: number) => {
 
 const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
+        const formattedDate = new Date(label).toLocaleString('uk-UA', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+        });
         return (
             <div className="bg-white dark:bg-gray-800 p-4 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg max-w-xs">
-                <p className="label font-bold text-gray-800 dark:text-gray-200 mb-3">{`Дата: ${label}`}</p>
+                <p className="label font-bold text-gray-800 dark:text-gray-200 mb-3">{`Дата: ${formattedDate}`}</p>
                 {payload.map((pld: any, index: number) => {
                     const zone = getZoneInfo(pld.value);
                     return (
@@ -37,22 +47,60 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
     return null;
 };
 
+const formatXAxis = (tickItem: number) => {
+  return new Date(tickItem).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+};
 
-const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors }) => {
+const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain }) => {
+  const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
+  const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
+
+  const zoom = () => {
+    if (refAreaLeft === refAreaRight || refAreaRight === null || refAreaLeft === null) {
+        setRefAreaLeft(null);
+        setRefAreaRight(null);
+        return;
+    }
+
+    let left = refAreaLeft;
+    let right = refAreaRight;
+    if (left > right) [left, right] = [right, left];
+
+    setZoomDomain({ x1: left, x2: right });
+
+    setRefAreaLeft(null);
+    setRefAreaRight(null);
+  };
+
   return (
-    <div className="w-full h-96">
+    <div className="w-full h-96" style={{ userSelect: 'none' }}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={data}
           margin={{
             top: 5,
-            right: 0,
-            left: -25,
-            bottom: 5,
+            right: 5,
+            left: -30,
+            bottom: 0,
+          }}
+          onMouseDown={(e: any) => e && setRefAreaLeft(e.activeLabel)}
+          onMouseMove={(e: any) => e && refAreaLeft && setRefAreaRight(e.activeLabel)}
+          onMouseUp={zoom}
+          onMouseLeave={() => {
+              setRefAreaLeft(null);
+              setRefAreaRight(null);
           }}
         >
           <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
-          <XAxis dataKey="date" tick={{ fill: 'currentColor', fontSize: 12 }} />
+          <XAxis 
+            allowDataOverflow 
+            dataKey="timestamp" 
+            type="number" 
+            scale="time"
+            domain={zoomDomain ? [zoomDomain.x1, zoomDomain.x2] : ['auto', 'auto']}
+            tickFormatter={formatXAxis}
+            tick={{ fill: 'currentColor', fontSize: 12 }} 
+          />
           <YAxis unit="%" tick={{ fill: 'currentColor', fontSize: 12 }} domain={[0, 36]} />
           <Tooltip content={<CustomTooltip />} />
           <Legend />
@@ -75,6 +123,10 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
               connectNulls
             />
           ))}
+
+          {refAreaLeft && refAreaRight ? (
+            <ReferenceArea x1={refAreaLeft} x2={refAreaRight} strokeOpacity={0.3} fill="blue" fillOpacity={0.1} />
+          ) : null}
         </LineChart>
       </ResponsiveContainer>
     </div>

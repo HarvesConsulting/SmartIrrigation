@@ -3,6 +3,16 @@ import type { MultiSensorChartDataPoint } from '../types';
 
 const GOOGLE_SHEETS_BASE_URL = 'https://docs.google.com/spreadsheets/d';
 
+// Допоміжна функція для парсингу дати у форматі "DD.MM.YYYY HH:mm:ss"
+const parseCustomDate = (dateString: string): Date | null => {
+  const parts = dateString.match(/(\d{2})\.(\d{2})\.(\d{4})\s(\d{2}):(\d{2}):(\d{2})/);
+  if (!parts) return null;
+  const [, day, month, year, hours, minutes, seconds] = parts;
+  // В JavaScript місяці починаються з 0
+  return new Date(parseInt(year, 10), parseInt(month, 10) - 1, parseInt(day, 10), parseInt(hours, 10), parseInt(minutes, 10), parseInt(seconds, 10));
+};
+
+
 // Функція для парсингу даних з Google Sheets
 const parseGoogleSheetsData = (data: any): SheetRow[] => {
   if (!data.table || !data.table.rows || data.table.cols.length === 0) {
@@ -110,13 +120,19 @@ export const prepareMultiSensorChartData = (data: SheetRow[], dateColumn: string
   }
 
   return data.reduce<MultiSensorChartDataPoint[]>((acc, row) => {
-    const hasDate = row[dateColumn] !== undefined && row[dateColumn] !== '' && row[dateColumn] !== null;
-    if (!hasDate) {
+    const dateStr = row[dateColumn] !== undefined && row[dateColumn] !== '' && row[dateColumn] !== null ? String(row[dateColumn]) : null;
+    if (!dateStr) {
+      return acc;
+    }
+
+    const dateObj = parseCustomDate(dateStr);
+    if (!dateObj) {
       return acc;
     }
 
     const chartPoint: MultiSensorChartDataPoint = {
-      date: String(row[dateColumn]),
+      date: dateStr,
+      timestamp: dateObj.getTime(),
     };
 
     let hasValidSensorData = false;

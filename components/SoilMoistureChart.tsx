@@ -1,23 +1,15 @@
 import React, { useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceArea } from 'recharts';
 import { MultiSensorChartDataPoint } from '../types';
+import { getZoneInfo } from '../utils/zoneHelper';
 
 interface SoilMoistureChartProps {
   data: MultiSensorChartDataPoint[];
   selectedSensors: string[];
   zoomDomain: { x1: number, x2: number } | null;
   setZoomDomain: (domain: { x1: number, x2: number } | null) => void;
+  colors: string[];
 }
-
-const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f97316', '#8b5cf6', '#ec4899', '#f59e0b', '#14b8a6'];
-
-const getZoneInfo = (value: number) => {
-    if (value >= 0 && value < 6) return { name: 'Сухо', color: 'text-red-500 dark:text-red-400' };
-    if (value >= 6 && value < 9.5) return { name: 'Розрив кап.', color: 'text-yellow-500 dark:text-yellow-400' };
-    if (value >= 9.5 && value < 13) return { name: 'Оптимально', color: 'text-green-500 dark:text-green-400' };
-    if (value >= 13 && value <= 36) return { name: 'Волого', color: 'text-green-700 dark:text-green-300' };
-    return { name: 'N/A', color: 'text-gray-500 dark:text-gray-400' };
-};
 
 const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
@@ -57,7 +49,7 @@ const formatXAxis = (tickItem: number) => {
   return new Date(tickItem).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 };
 
-const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain }) => {
+const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors }) => {
   const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
 
@@ -122,7 +114,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
               key={sensor}
               type="monotone" 
               dataKey={sensor} 
-              stroke={COLORS[index % COLORS.length]} 
+              stroke={colors[index % colors.length]} 
               strokeWidth={2} 
               activeDot={{ r: 8 }} 
               dot={{r: 3}}

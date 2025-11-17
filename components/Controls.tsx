@@ -91,7 +91,7 @@ const Controls: React.FC<ControlsProps> = ({
                         className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
                         <SlidersHorizontalIcon className="h-5 w-5" />
-                        <span>Датчики ({selectedSensors.length})</span>
+                        <span>Датчики</span>
                     </button>
 
                     {isSensorPopoverOpen && (
@@ -131,7 +131,7 @@ const Controls: React.FC<ControlsProps> = ({
                         className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
                         <CalendarIcon className="h-5 w-5" />
-                        <span>Період: {timeRangeLabels[timeRange]}</span>
+                        <span>Період</span>
                     </button>
 
                      {isTimeRangePopoverOpen && (

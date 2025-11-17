@@ -193,32 +193,32 @@ const App: React.FC = () => {
 
   return (
     <div className="text-gray-900 dark:text-gray-100 font-sans">
-        <div className="min-h-screen flex flex-col items-center p-2 sm:p-4 lg:p-8">
+        <div className="min-h-screen flex flex-col items-center p-2 sm:p-4">
             <div className="w-full max-w-6xl mx-auto">
-                <header className="text-center mb-8">
+                <header className="text-center my-8">
                     <div className="flex items-center justify-center gap-3">
                         <LeafIcon className="h-10 w-10 text-green-500" />
                         <h1 className="text-4xl font-extrabold text-gray-800 dark:text-white tracking-tight">Розумний Полив</h1>
                     </div>
                 </header>
                 
-                <main className="w-full bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-2 sm:p-4 md:p-8 min-h-[32rem] flex flex-col justify-center items-center">
+                <main className="w-full bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-2 sm:p-4 md:p-8 min-h-[32rem] flex flex-col justify-center items-center pb-24">
                    {renderMainContent()}
                 </main>
-
-                 <Controls
-                    sensorColumns={sensorColumns}
-                    selectedSensors={selectedSensors}
-                    onSensorChange={handleSensorSelectionChange}
-                    timeRange={timeRange}
-                    onTimeRangeChange={handleTimeRangeChange}
-                    isRefreshing={isRefreshing}
-                    onRefresh={() => fetchData(false)}
-                    zoomDomain={zoomDomain}
-                    onZoomReset={() => setZoomDomain(null)}
-                    isLoading={isLoading}
-                 />
             </div>
+
+            <Controls
+                sensorColumns={sensorColumns}
+                selectedSensors={selectedSensors}
+                onSensorChange={handleSensorSelectionChange}
+                timeRange={timeRange}
+                onTimeRangeChange={handleTimeRangeChange}
+                isRefreshing={isRefreshing}
+                onRefresh={() => fetchData(false)}
+                zoomDomain={zoomDomain}
+                onZoomReset={() => setZoomDomain(null)}
+                isLoading={isLoading}
+            />
         </div>
     </div>
   );

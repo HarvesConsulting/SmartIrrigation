@@ -13,7 +13,7 @@ const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f97316', '#8b5cf6', '#ec4899'
 
 const getZoneInfo = (value: number) => {
     if (value >= 0 && value < 6) return { name: 'Сухо', color: 'text-red-500 dark:text-red-400' };
-    if (value >= 6 && value < 9.5) return { name: 'Вологість розриву капілярів', color: 'text-yellow-500 dark:text-yellow-400' };
+    if (value >= 6 && value < 9.5) return { name: 'Розрив кап.', color: 'text-yellow-500 dark:text-yellow-400' };
     if (value >= 9.5 && value < 13) return { name: 'Оптимально', color: 'text-green-500 dark:text-green-400' };
     if (value >= 13 && value <= 36) return { name: 'Волого', color: 'text-green-700 dark:text-green-300' };
     return { name: 'N/A', color: 'text-gray-500 dark:text-gray-400' };
@@ -23,24 +23,30 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
         const formattedDate = new Date(label).toLocaleString('uk-UA', {
             year: 'numeric',
-            month: 'long',
-            day: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
             hour: '2-digit',
             minute: '2-digit',
             second: '2-digit',
         });
         return (
-            <div className="bg-white dark:bg-gray-800 p-4 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg max-w-xs">
-                <p className="label font-bold text-gray-800 dark:text-gray-200 mb-3">{`Дата: ${formattedDate}`}</p>
-                {payload.map((pld: any, index: number) => {
-                    const zone = getZoneInfo(pld.value);
-                    return (
-                        <div key={`item-${index}`} className="mt-2 first:mt-0">
-                            <p className="font-semibold" style={{ color: pld.stroke }}>{`${pld.dataKey}: ${pld.value}%`}</p>
-                            <p className={`text-sm ${zone.color}`}>{`Зона: ${zone.name}`}</p>
-                        </div>
-                    );
-                })}
+            <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm p-2.5 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg">
+                <p className="label font-semibold text-gray-800 dark:text-gray-200 mb-2 text-sm">{`${formattedDate.replace(',', '')}`}</p>
+                <div className="space-y-1.5">
+                    {payload.map((pld: any, index: number) => {
+                        const zone = getZoneInfo(pld.value);
+                        return (
+                           <div key={`item-${index}`} className="flex items-center gap-2 text-sm">
+                                <span className="h-2 w-2 rounded-full flex-shrink-0" style={{ backgroundColor: pld.stroke }}></span>
+                                <span className="flex-1 truncate font-medium text-gray-700 dark:text-gray-300" title={pld.dataKey}>
+                                    {pld.dataKey}:
+                                    <span className="font-bold text-gray-900 dark:text-gray-100 ml-1.5">{`${pld.value}%`}</span>
+                                </span>
+                                <span className={`font-semibold ${zone.color}`}>{zone.name}</span>
+                           </div>
+                        );
+                    })}
+                </div>
             </div>
         );
     }

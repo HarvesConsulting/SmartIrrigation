@@ -4,6 +4,7 @@ import { RefreshIcon } from './icons/RefreshIcon';
 import { ZoomResetIcon } from './icons/ZoomResetIcon';
 import { SlidersHorizontalIcon } from './icons/SlidersHorizontalIcon';
 import { ChartIcon } from './icons/ChartIcon';
+import { CalendarIcon } from './icons/CalendarIcon';
 
 
 interface ControlsProps {
@@ -19,6 +20,12 @@ interface ControlsProps {
     isLoading: boolean;
 }
 
+const timeRangeLabels: Record<TimeRange, string> = {
+    '24h': 'Доба',
+    '7d': 'Тиждень',
+    'all': 'Весь час'
+};
+
 const Controls: React.FC<ControlsProps> = ({
     sensorColumns,
     selectedSensors,
@@ -32,19 +39,27 @@ const Controls: React.FC<ControlsProps> = ({
     isLoading
 }) => {
     const [isSensorPopoverOpen, setIsSensorPopoverOpen] = useState(false);
-    const popoverRef = useRef<HTMLDivElement>(null);
-    const buttonRef = useRef<HTMLButtonElement>(null);
+    const [isTimeRangePopoverOpen, setIsTimeRangePopoverOpen] = useState(false);
+
+    const sensorPopoverRef = useRef<HTMLDivElement>(null);
+    const sensorButtonRef = useRef<HTMLButtonElement>(null);
+    const timeRangePopoverRef = useRef<HTMLDivElement>(null);
+    const timeRangeButtonRef = useRef<HTMLButtonElement>(null);
 
     // Закриття popover при кліку поза ним
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (
-                popoverRef.current &&
-                !popoverRef.current.contains(event.target as Node) &&
-                buttonRef.current &&
-                !buttonRef.current.contains(event.target as Node)
+                sensorPopoverRef.current && !sensorPopoverRef.current.contains(event.target as Node) &&
+                sensorButtonRef.current && !sensorButtonRef.current.contains(event.target as Node)
             ) {
                 setIsSensorPopoverOpen(false);
+            }
+            if (
+                timeRangePopoverRef.current && !timeRangePopoverRef.current.contains(event.target as Node) &&
+                timeRangeButtonRef.current && !timeRangeButtonRef.current.contains(event.target as Node)
+            ) {
+                setIsTimeRangePopoverOpen(false);
             }
         };
 
@@ -54,29 +69,34 @@ const Controls: React.FC<ControlsProps> = ({
         };
     }, []);
 
+    const handleTimeRangeSelect = (range: TimeRange) => {
+        onTimeRangeChange(range);
+        setIsTimeRangePopoverOpen(false);
+    };
+
+
     if (isLoading || sensorColumns.length === 0) {
-        return null; // Не показувати панель керування під час початкового завантаження або якщо немає даних
+        return null;
     }
 
     return (
-        <div className="w-full bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-4 mt-8 flex flex-wrap items-center justify-between gap-4">
+        <div className="sticky bottom-4 z-20 w-full max-w-6xl mx-auto bg-white/80 dark:bg-gray-800/80 backdrop-blur-md rounded-2xl shadow-2xl p-4 flex flex-wrap items-center justify-between gap-4">
             {/* Ліва частина: вибір датчиків та періоду */}
             <div className="flex flex-wrap items-center gap-4">
                 {/* Кнопка вибору датчиків */}
                 <div className="relative">
                     <button
-                        ref={buttonRef}
-                        onClick={() => setIsSensorPopoverOpen(!isSensorPopoverOpen)}
+                        ref={sensorButtonRef}
+                        onClick={() => setIsSensorPopoverOpen(prev => !prev)}
                         className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     >
                         <SlidersHorizontalIcon className="h-5 w-5" />
                         <span>Датчики ({selectedSensors.length})</span>
                     </button>
 
-                    {/* Спливаюче вікно вибору датчиків */}
                     {isSensorPopoverOpen && (
                         <div
-                            ref={popoverRef}
+                            ref={sensorPopoverRef}
                             className="absolute bottom-full mb-2 w-64 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-10 p-4"
                         >
                             <h4 className="font-bold text-gray-800 dark:text-gray-200 mb-3">Оберіть датчики</h4>
@@ -103,20 +123,39 @@ const Controls: React.FC<ControlsProps> = ({
                     )}
                 </div>
 
-                {/* Вибір періоду */}
-                <div className="flex justify-center bg-gray-100 dark:bg-gray-900/50 p-1 rounded-lg">
-                    {(['24h', '7d', 'all'] as TimeRange[]).map(range => (
-                        <button
-                            key={range}
-                            onClick={() => onTimeRangeChange(range)}
-                            className={`flex-1 px-3 py-1.5 text-sm font-semibold rounded-md transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-100 dark:focus:ring-offset-gray-800 focus:ring-blue-500 ${timeRange === range
-                                ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-400 shadow'
-                                : 'text-gray-600 dark:text-gray-300 hover:bg-white/60 dark:hover:bg-gray-700/60'
-                                }`}
+                {/* Кнопка вибору періоду */}
+                 <div className="relative">
+                    <button
+                        ref={timeRangeButtonRef}
+                        onClick={() => setIsTimeRangePopoverOpen(prev => !prev)}
+                        className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                        <CalendarIcon className="h-5 w-5" />
+                        <span>Період: {timeRangeLabels[timeRange]}</span>
+                    </button>
+
+                     {isTimeRangePopoverOpen && (
+                        <div
+                            ref={timeRangePopoverRef}
+                            className="absolute bottom-full mb-2 w-48 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-10 p-2"
                         >
-                            {range === '24h' ? 'Доба' : range === '7d' ? 'Тиждень' : 'Весь час'}
-                        </button>
-                    ))}
+                             <div className="flex flex-col gap-1">
+                                {(['24h', '7d', 'all'] as TimeRange[]).map(range => (
+                                    <button
+                                        key={range}
+                                        onClick={() => handleTimeRangeSelect(range)}
+                                        className={`w-full text-left px-3 py-1.5 text-sm font-semibold rounded-md transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-gray-800 focus:ring-blue-500 ${
+                                            timeRange === range
+                                            ? 'bg-blue-50 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400'
+                                            : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60'
+                                        }`}
+                                    >
+                                        {timeRangeLabels[range]}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
 

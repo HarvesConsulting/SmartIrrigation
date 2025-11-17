@@ -293,7 +293,7 @@ const App: React.FC = () => {
 
         {/* Main Content Area */}
         <div className={`transition-all duration-300 ease-in-out ${isSidebarOpen ? 'md:pl-72' : 'pl-0'}`}>
-            <div className="min-h-screen flex flex-col items-center p-4 sm:p-6 lg:p-8">
+            <div className="min-h-screen flex flex-col items-center p-2 sm:p-4 lg:p-8">
                 <div className="w-full max-w-6xl mx-auto">
                     <header className="text-center mb-8">
                         <div className="flex items-center justify-center gap-3">

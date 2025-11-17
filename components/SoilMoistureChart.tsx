@@ -40,14 +40,14 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
 
 const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors }) => {
   return (
-    <div className="w-full h-96 bg-white dark:bg-gray-800 p-4 rounded-lg shadow-lg">
+    <div className="w-full h-96 bg-white dark:bg-gray-800 p-2 sm:p-4 rounded-lg shadow-lg">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={data}
           margin={{
             top: 5,
-            right: 30,
-            left: 0,
+            right: 10,
+            left: -15,
             bottom: 5,
           }}
         >

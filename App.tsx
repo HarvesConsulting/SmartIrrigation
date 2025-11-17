@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { getSheetData, getAvailableColumns, prepareMultiSensorChartData } from './services/googleSheetsService';
 import type { SheetRow, MultiSensorChartDataPoint } from './types';
 import SoilMoistureChart from './components/SoilMoistureChart';
@@ -29,9 +29,6 @@ const App: React.FC = () => {
   const [sensorColumns, setSensorColumns] = useState<string[]>([]);
   const [dateColumn, setDateColumn] = useState<string>('');
   const [selectedSensors, setSelectedSensors] = useState<string[]>([]);
-  
-  const [chartData, setChartData] = useState<MultiSensorChartDataPoint[]>([]); // Всі дані для обраних датчиків
-  const [displayData, setDisplayData] = useState<MultiSensorChartDataPoint[]>([]); // Дані для відображення після фільтрації
   const [timeRange, setTimeRange] = useState<TimeRange>('all');
   
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -55,7 +52,6 @@ const App: React.FC = () => {
         }
         setData([]);
         setSensorColumns([]);
-        setChartData([]);
         return;
       }
       
@@ -75,25 +71,17 @@ const App: React.FC = () => {
         return;
       }
 
-      // Зберігаємо вибір датчиків при оновленні, або обираємо перший, якщо вибір відсутній
-      let sensorsToSelect = selectedSensors.filter(s => sensorCols.includes(s));
-      if (sensorsToSelect.length === 0) {
-          sensorsToSelect = [sensorCols[0]];
-      }
-
-      const preparedData = prepareMultiSensorChartData(fetchedData, dateCol, sensorsToSelect);
-
       setData(fetchedData);
       setDateColumn(dateCol);
       setSensorColumns(sensorCols);
-      setSelectedSensors(sensorsToSelect);
-      setChartData(preparedData);
       
-      if (preparedData.length === 0 && !isBackground) {
-          setError(`Для обраних датчиків немає даних. Спробуйте обрати інші.`);
-      } else {
-          setError(null); // Очистити помилку при успішному завантаженні
-      }
+      // Ініціалізуємо або оновлюємо вибір датчиків
+      setSelectedSensors(prevSelected => {
+        const validSelection = prevSelected.filter(s => sensorCols.includes(s));
+        return validSelection.length > 0 ? validSelection : [sensorCols[0]];
+      });
+
+      if (!isBackground) setError(null); // Очистити помилку при успішному завантаженні
 
     } catch (e: unknown) {
       if (!isBackground) {
@@ -108,7 +96,7 @@ const App: React.FC = () => {
     } finally {
       isBackground ? setIsBackgroundLoading(false) : setIsLoading(false);
     }
-  }, [selectedSensors]);
+  }, []);
 
   useEffect(() => {
     fetchData(false);
@@ -136,29 +124,17 @@ const App: React.FC = () => {
       }
     });
   }, []);
-
-  // Перерахунок даних при зміні вибору датчиків
-  useEffect(() => {
+  
+  const chartData = useMemo<MultiSensorChartDataPoint[]>(() => {
     if (data.length > 0 && dateColumn) {
-      setError(null);
-      const preparedData = prepareMultiSensorChartData(data, dateColumn, selectedSensors);
-      if (preparedData.length === 0) {
-        setError(`Не знайдено валідних даних для обраних датчиків.`);
-      }
-      setChartData(preparedData);
+      return prepareMultiSensorChartData(data, dateColumn, selectedSensors);
     }
-  }, [selectedSensors, data, dateColumn]);
-  
-  const handleTimeRangeChange = (range: TimeRange) => {
-    if (error && (error.includes('за останню добу') || error.includes('за останній тиждень'))) {
-        setError(null);
-    }
-    setTimeRange(range);
-  };
-  
-  useEffect(() => {
+    return [];
+  }, [data, dateColumn, selectedSensors]);
+
+  const displayData = useMemo<MultiSensorChartDataPoint[]>(() => {
     const now = new Date();
-    const filteredData = chartData.filter(point => {
+    return chartData.filter(point => {
         const pointDate = parseCustomDate(point.date);
         if (!pointDate) return false;
 
@@ -170,29 +146,36 @@ const App: React.FC = () => {
         }
         return true; // для 'all'
     });
-    
-    setDisplayData(filteredData);
-    
-    if (chartData.length > 0 && filteredData.length === 0 && timeRange !== 'all') {
-        const periodText = timeRange === '24h' ? 'останню добу' : 'останній тиждень';
-        setError(`За ${periodText} немає даних для обраних датчиків. Спробуйте обрати інший період.`);
-    } else if (error && (error.includes('останню добу') || error.includes('останній тиждень')) && filteredData.length > 0) {
-      setError(null);
+  }, [chartData, timeRange]);
+
+  const chartError = useMemo<string | null>(() => {
+    if (isLoading || !data.length) return null; // Не показувати помилки даних під час завантаження
+
+    if (data.length > 0 && chartData.length === 0) {
+      return `Не знайдено валідних даних для обраних датчиків.`;
     }
-  }, [chartData, timeRange, error]);
+    if (chartData.length > 0 && displayData.length === 0 && timeRange !== 'all') {
+      const periodText = timeRange === '24h' ? 'останню добу' : 'останній тиждень';
+      return `За ${periodText} немає даних для обраних датчиків. Спробуйте обрати інший період.`;
+    }
+    return null;
+  }, [isLoading, data, chartData, displayData, timeRange]);
 
   const renderMainContent = () => {
     if (isLoading) {
       return <Loader />;
     }
-    if (error) {
+
+    const currentError = error || chartError;
+    if (currentError) {
       return (
         <div className="p-4 bg-yellow-100 dark:bg-yellow-900/50 border-l-4 border-yellow-500 text-yellow-800 dark:text-yellow-200 rounded-lg" role="alert">
           <p className="font-bold">Повідомлення</p>
-          <p>{error}</p>
+          <p>{currentError}</p>
         </div>
       );
     }
+
     if (data.length === 0 || sensorColumns.length === 0) {
       return (
         <div className="text-center text-gray-500 dark:text-gray-400">
@@ -265,7 +248,7 @@ const App: React.FC = () => {
                                 {(['24h', '7d', 'all'] as TimeRange[]).map(range => (
                                     <button
                                         key={range}
-                                        onClick={() => handleTimeRangeChange(range)}
+                                        onClick={() => setTimeRange(range)}
                                         className={`flex-1 px-3 py-1.5 text-sm font-semibold rounded-md transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-100 dark:focus:ring-offset-gray-800 focus:ring-blue-500 ${
                                             timeRange === range
                                             ? 'bg-white dark:bg-gray-700 text-blue-600 dark:text-blue-400 shadow'
@@ -319,7 +302,7 @@ const App: React.FC = () => {
                         </div>
                     </header>
                     
-                    <main className="w-full bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 md:p-8 min-h-[32rem] flex flex-col justify-center items-center">
+                    <main className="w-full bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-2 sm:p-4 md:p-8 min-h-[32rem] flex flex-col justify-center items-center">
                        {renderMainContent()}
                     </main>
                 </div>

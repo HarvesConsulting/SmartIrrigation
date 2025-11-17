@@ -109,28 +109,33 @@ export const prepareMultiSensorChartData = (data: SheetRow[], dateColumn: string
     return [];
   }
 
-  return data
-    .map(row => {
-      const chartPoint: MultiSensorChartDataPoint = {
-        date: String(row[dateColumn]),
-      };
+  return data.reduce<MultiSensorChartDataPoint[]>((acc, row) => {
+    const hasDate = row[dateColumn] !== undefined && row[dateColumn] !== '' && row[dateColumn] !== null;
+    if (!hasDate) {
+      return acc;
+    }
 
-      let hasValidSensorData = false;
-      sensorColumns.forEach(sensorCol => {
-        const hasSensorData = row[sensorCol] !== undefined && row[sensorCol] !== '' && row[sensorCol] !== null;
-        if (hasSensorData) {
-          const sensorValueString = String(row[sensorCol]).replace(',', '.');
-          const sensorValueNumber = parseFloat(sensorValueString);
-          if (!isNaN(sensorValueNumber)) {
-            chartPoint[sensorCol] = sensorValueNumber;
-            hasValidSensorData = true;
-          }
+    const chartPoint: MultiSensorChartDataPoint = {
+      date: String(row[dateColumn]),
+    };
+
+    let hasValidSensorData = false;
+    sensorColumns.forEach(sensorCol => {
+      const hasSensorData = row[sensorCol] !== undefined && row[sensorCol] !== '' && row[sensorCol] !== null;
+      if (hasSensorData) {
+        const sensorValueString = String(row[sensorCol]).replace(',', '.');
+        const sensorValueNumber = parseFloat(sensorValueString);
+        if (!isNaN(sensorValueNumber)) {
+          chartPoint[sensorCol] = sensorValueNumber;
+          hasValidSensorData = true;
         }
-      });
+      }
+    });
 
-      // Включаємо точку, тільки якщо є дата та хоча б один валідний показник датчика
-      const hasDate = row[dateColumn] !== undefined && row[dateColumn] !== '' && row[dateColumn] !== null;
-      return hasDate && hasValidSensorData ? chartPoint : null;
-    })
-    .filter((point): point is MultiSensorChartDataPoint => point !== null);
+    if (hasValidSensorData) {
+      acc.push(chartPoint);
+    }
+
+    return acc;
+  }, []);
 };

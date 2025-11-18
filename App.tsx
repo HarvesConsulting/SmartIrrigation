@@ -23,7 +23,7 @@ const App: React.FC = () => {
   const [sensorColumns, setSensorColumns] = useState<string[]>([]);
   const [dateColumn, setDateColumn] = useState<string>('');
   const [selectedSensors, setSelectedSensors] = useState<string[]>([]);
-  const [timeRange, setTimeRange] = useState<TimeRange>('all');
+  const [timeRange, setTimeRange] = useState<TimeRange>('7d');
   const [zoomDomain, setZoomDomain] = useState<ZoomDomain>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   

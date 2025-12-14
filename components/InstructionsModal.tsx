@@ -93,7 +93,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                   <li><span className="inline-block w-3 h-3 rounded-full bg-yellow-500 mr-2"></span>Розрив капілярів (3–9%)</li>
                   <li><span className="inline-block w-3 h-3 rounded-full bg-red-500 mr-2"></span>Сухо (&lt;3%)</li>
                 </ul>
-                <p className="mt-2 text-sm italic text-gray-500">Для кожного грунту прографується свої порогові значення вологості.</p>
+                <p className="mt-2 text-sm italic text-gray-500">Для кожного грунту програмується свої порогові значення вологості.</p>
               </li>
             </ol>
           </section>

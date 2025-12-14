@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import type { TimeRange, ZoomDomain } from '../App';
 import { RefreshIcon } from './icons/RefreshIcon';
@@ -5,6 +6,8 @@ import { ZoomResetIcon } from './icons/ZoomResetIcon';
 import { SlidersHorizontalIcon } from './icons/SlidersHorizontalIcon';
 import { ChartIcon } from './icons/ChartIcon';
 import { CalendarIcon } from './icons/CalendarIcon';
+import { BookOpenIcon } from './icons/BookOpenIcon';
+import InstructionsModal from './InstructionsModal';
 
 
 interface ControlsProps {
@@ -40,6 +43,7 @@ const Controls: React.FC<ControlsProps> = ({
 }) => {
     const [isSensorPopoverOpen, setIsSensorPopoverOpen] = useState(false);
     const [isTimeRangePopoverOpen, setIsTimeRangePopoverOpen] = useState(false);
+    const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
 
     const sensorPopoverRef = useRef<HTMLDivElement>(null);
     const sensorButtonRef = useRef<HTMLButtonElement>(null);
@@ -80,6 +84,7 @@ const Controls: React.FC<ControlsProps> = ({
     }
 
     return (
+        <>
         <div className="sticky bottom-4 z-20 w-full max-w-6xl mx-auto bg-white/80 dark:bg-gray-800/80 backdrop-blur-md rounded-2xl shadow-2xl p-4 flex flex-wrap items-center justify-between gap-4">
             {/* Ліва частина: вибір датчиків та періоду */}
             <div className="flex flex-wrap items-center gap-4">
@@ -161,6 +166,14 @@ const Controls: React.FC<ControlsProps> = ({
 
             {/* Права частина: дії */}
             <div className="flex items-center gap-2">
+                <button
+                    onClick={() => setIsInstructionsOpen(true)}
+                    className="p-2.5 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    aria-label="Інструкція"
+                    title="Інструкція"
+                >
+                    <BookOpenIcon className="h-5 w-5" />
+                </button>
                 {zoomDomain && (
                     <button
                         onClick={onZoomReset}
@@ -182,6 +195,9 @@ const Controls: React.FC<ControlsProps> = ({
                 </button>
             </div>
         </div>
+        
+        <InstructionsModal isOpen={isInstructionsOpen} onClose={() => setIsInstructionsOpen(false)} />
+        </>
     );
 };
 

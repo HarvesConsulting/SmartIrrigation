@@ -1,3 +1,4 @@
+
 import React from 'react';
 
 export const ZoomResetIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
@@ -20,6 +21,5 @@ export const ZoomResetIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) =>
     <line x1="12" y1="10" x2="12" y2="14" />
     <line x1="10" y1="12" x2="14" y2="12" />
     <circle cx="12" cy="12" r="4" />
-
   </svg>
 );

@@ -1,5 +1,6 @@
+
 import React from 'react';
-import type { MultiSensorChartDataPoint } from '../types';
+import type { MultiSensorChartDataPoint, SoilThresholds } from '../types';
 import { getZoneInfo } from '../utils/zoneHelper';
 
 interface CurrentStatusProps {
@@ -7,9 +8,10 @@ interface CurrentStatusProps {
     latestDataPoint: MultiSensorChartDataPoint | null;
     selectedSensors: string[];
     colors: string[];
+    soilThresholds: SoilThresholds;
 }
 
-const CurrentStatus: React.FC<CurrentStatusProps> = ({ lastUpdated, latestDataPoint, selectedSensors, colors }) => {
+const CurrentStatus: React.FC<CurrentStatusProps> = ({ lastUpdated, latestDataPoint, selectedSensors, colors, soilThresholds }) => {
     if (!latestDataPoint) {
         return null;
     }
@@ -22,7 +24,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({ lastUpdated, latestDataPo
                     if (typeof value !== 'number') {
                         return null;
                     }
-                    const zone = getZoneInfo(value);
+                    const zone = getZoneInfo(value, soilThresholds);
                     const color = colors[index % colors.length];
 
                     return (

@@ -1,6 +1,8 @@
+
 import React, { useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea, Area } from 'recharts';
-import { MultiSensorChartDataPoint } from '../types';
+import { MultiSensorChartDataPoint, SoilThresholds } from '../types';
+import { getZoneThresholds } from '../utils/zoneHelper';
 
 interface SoilMoistureChartProps {
   data: MultiSensorChartDataPoint[];
@@ -8,6 +10,7 @@ interface SoilMoistureChartProps {
   zoomDomain: { x1: number, x2: number } | null;
   setZoomDomain: (domain: { x1: number, x2: number } | null) => void;
   colors: string[];
+  soilThresholds: SoilThresholds;
 }
 
 const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
@@ -21,8 +24,6 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
             second: '2-digit',
         });
 
-        // Оскільки ми маємо і Line, і Area для кожного датчика, payload містить дублікати.
-        // Фільтруємо, щоб залишити тільки унікальні записи по dataKey.
         const uniquePayload = payload.reduce((acc: any[], current: any) => {
             if (!acc.some(item => item.dataKey === current.dataKey)) {
                 acc.push(current);
@@ -56,9 +57,15 @@ const formatXAxis = (tickItem: number) => {
   return new Date(tickItem).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 };
 
-const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors }) => {
+const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors, soilThresholds }) => {
   const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
+
+  const { dry, stress, optimal, max } = getZoneThresholds(soilThresholds);
+  
+  // Встановлюємо максимум осі рівно як SAT, або трохи більше якщо дані виходять за межі
+  const dataMax = Math.max(...data.flatMap(d => selectedSensors.map(s => Number(d[s]) || 0)), 0);
+  const maxAxisY = Math.max(max, Math.ceil(dataMax));
 
   const zoom = () => {
     if (refAreaLeft === refAreaRight || refAreaRight === null || refAreaLeft === null) {
@@ -83,7 +90,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
         <LineChart
           data={data}
           margin={{
-            top: 5,
+            top: 10,
             right: 5,
             left: -30,
             bottom: 0,
@@ -117,15 +124,20 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
             tickFormatter={formatXAxis}
             tick={{ fill: 'currentColor', fontSize: 12 }} 
           />
-          <YAxis unit="%" tick={{ fill: 'currentColor', fontSize: 12 }} domain={[0, 36]} />
+          <YAxis unit="%" tick={{ fill: 'currentColor', fontSize: 12 }} domain={[0, maxAxisY]} ticks={[0, dry, Math.round(stress), optimal, max]} />
           <Tooltip content={<CustomTooltip />} />
           
-          {/* Зони вологості */}
-          <ReferenceArea y1={0} y2={6} fill="#ef4444" fillOpacity={0.15} label={{ value: 'Сухо', position: 'insideTopLeft', fill: '#b91c1c', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
-          <ReferenceArea y1={6} y2={9.5} fill="#facc15" fillOpacity={0.15} label={{ value: 'Розрив кап.', position: 'insideTopLeft', fill: '#a16207', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
-          <ReferenceArea y1={9.5} y2={13} fill="#4ade80" fillOpacity={0.2} label={{ value: 'Оптимально', position: 'insideTopLeft', fill: '#166534', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
-          <ReferenceArea y1={13} y2={36} fill="#22c55e" fillOpacity={0.25} label={{ value: 'Волого', position: 'insideTopLeft', fill: '#15803d', fontSize: 12, fontWeight: 'bold', dy: 10, dx: 10 }} />
+          {/* Зони вологості на основі порогів ґрунту */}
+          <ReferenceArea y1={0} y2={dry} fill="#ef4444" fillOpacity={0.15} label={{ value: 'Сухо', position: 'insideTopLeft', fill: '#b91c1c', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
+          <ReferenceArea y1={dry} y2={stress} fill="#facc15" fillOpacity={0.15} label={{ value: 'Розрив', position: 'insideTopLeft', fill: '#a16207', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
+          <ReferenceArea y1={stress} y2={optimal} fill="#4ade80" fillOpacity={0.2} label={{ value: 'Опт.', position: 'insideTopLeft', fill: '#166534', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
+          <ReferenceArea y1={optimal} y2={max} fill="#22c55e" fillOpacity={0.25} label={{ value: 'Волого', position: 'insideTopLeft', fill: '#15803d', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
           
+          {/* Зона перезволоження (якщо дані виходять за SAT) */}
+          {maxAxisY > max && (
+            <ReferenceArea y1={max} y2={maxAxisY} fill="#3b82f6" fillOpacity={0.1} label={{ value: 'Перезвол.', position: 'insideTopLeft', fill: '#1d4ed8', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
+          )}
+
           {selectedSensors.map((sensor, index) => {
             const color = colors[index % colors.length];
             return (

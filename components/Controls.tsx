@@ -7,7 +7,9 @@ import { SlidersHorizontalIcon } from './icons/SlidersHorizontalIcon';
 import { ChartIcon } from './icons/ChartIcon';
 import { CalendarIcon } from './icons/CalendarIcon';
 import { BookOpenIcon } from './icons/BookOpenIcon';
+import { SproutIcon } from './icons/SproutIcon';
 import InstructionsModal from './InstructionsModal';
+import { SOIL_TYPES } from '../constants/soilTypes';
 
 
 interface ControlsProps {
@@ -21,6 +23,8 @@ interface ControlsProps {
     zoomDomain: ZoomDomain;
     onZoomReset: () => void;
     isLoading: boolean;
+    selectedSoilId: string;
+    onSoilChange: (soilId: string) => void;
 }
 
 const timeRangeLabels: Record<TimeRange, string> = {
@@ -39,18 +43,22 @@ const Controls: React.FC<ControlsProps> = ({
     onRefresh,
     zoomDomain,
     onZoomReset,
-    isLoading
+    isLoading,
+    selectedSoilId,
+    onSoilChange
 }) => {
     const [isSensorPopoverOpen, setIsSensorPopoverOpen] = useState(false);
     const [isTimeRangePopoverOpen, setIsTimeRangePopoverOpen] = useState(false);
+    const [isSoilPopoverOpen, setIsSoilPopoverOpen] = useState(false);
     const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
 
     const sensorPopoverRef = useRef<HTMLDivElement>(null);
     const sensorButtonRef = useRef<HTMLButtonElement>(null);
     const timeRangePopoverRef = useRef<HTMLDivElement>(null);
     const timeRangeButtonRef = useRef<HTMLButtonElement>(null);
+    const soilPopoverRef = useRef<HTMLDivElement>(null);
+    const soilButtonRef = useRef<HTMLButtonElement>(null);
 
-    // Закриття popover при кліку поза ним
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (
@@ -65,6 +73,12 @@ const Controls: React.FC<ControlsProps> = ({
             ) {
                 setIsTimeRangePopoverOpen(false);
             }
+            if (
+                soilPopoverRef.current && !soilPopoverRef.current.contains(event.target as Node) &&
+                soilButtonRef.current && !soilButtonRef.current.contains(event.target as Node)
+            ) {
+                setIsSoilPopoverOpen(false);
+            }
         };
 
         document.addEventListener('mousedown', handleClickOutside);
@@ -78,6 +92,11 @@ const Controls: React.FC<ControlsProps> = ({
         setIsTimeRangePopoverOpen(false);
     };
 
+    const handleSoilSelect = (id: string) => {
+        onSoilChange(id);
+        setIsSoilPopoverOpen(false);
+    };
+
 
     if (isLoading || sensorColumns.length === 0) {
         return null;
@@ -86,17 +105,16 @@ const Controls: React.FC<ControlsProps> = ({
     return (
         <>
         <div className="sticky bottom-4 z-20 w-full max-w-6xl mx-auto bg-white/80 dark:bg-gray-800/80 backdrop-blur-md rounded-2xl shadow-2xl p-4 flex flex-wrap items-center justify-between gap-4">
-            {/* Ліва частина: вибір датчиків та періоду */}
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-wrap items-center gap-2 md:gap-4">
                 {/* Кнопка вибору датчиків */}
                 <div className="relative">
                     <button
                         ref={sensorButtonRef}
                         onClick={() => setIsSensorPopoverOpen(prev => !prev)}
-                        className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none"
                     >
                         <SlidersHorizontalIcon className="h-5 w-5" />
-                        <span>Датчики</span>
+                        <span className="hidden sm:inline">Датчики</span>
                     </button>
 
                     {isSensorPopoverOpen && (
@@ -128,15 +146,51 @@ const Controls: React.FC<ControlsProps> = ({
                     )}
                 </div>
 
+                {/* Кнопка вибору ґрунту */}
+                <div className="relative">
+                    <button
+                        ref={soilButtonRef}
+                        onClick={() => setIsSoilPopoverOpen(prev => !prev)}
+                        className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none"
+                    >
+                        <SproutIcon className="h-5 w-5 text-green-600 dark:text-green-400" />
+                        <span className="hidden sm:inline">Ґрунт</span>
+                    </button>
+
+                    {isSoilPopoverOpen && (
+                        <div
+                            ref={soilPopoverRef}
+                            className="absolute bottom-full mb-2 w-72 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-10 p-2"
+                        >
+                            <h4 className="px-3 py-2 font-bold text-gray-800 dark:text-gray-200 border-b border-gray-100 dark:border-gray-700 mb-1 text-sm">Тип ґрунту</h4>
+                            <div className="flex flex-col gap-1 max-h-80 overflow-y-auto">
+                                {SOIL_TYPES.map(soil => (
+                                    <button
+                                        key={soil.id}
+                                        onClick={() => handleSoilSelect(soil.id)}
+                                        className={`w-full text-left px-3 py-2 text-xs font-semibold rounded-md transition-all duration-200 ${
+                                            selectedSoilId === soil.id
+                                            ? 'bg-green-50 dark:bg-green-900/40 text-green-700 dark:text-green-300'
+                                            : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60'
+                                        }`}
+                                    >
+                                        {soil.name}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+
                 {/* Кнопка вибору періоду */}
                  <div className="relative">
                     <button
                         ref={timeRangeButtonRef}
                         onClick={() => setIsTimeRangePopoverOpen(prev => !prev)}
-                        className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none"
                     >
                         <CalendarIcon className="h-5 w-5" />
-                        <span>Період</span>
+                        <span className="hidden sm:inline">Період</span>
                     </button>
 
                      {isTimeRangePopoverOpen && (
@@ -149,7 +203,7 @@ const Controls: React.FC<ControlsProps> = ({
                                     <button
                                         key={range}
                                         onClick={() => handleTimeRangeSelect(range)}
-                                        className={`w-full text-left px-3 py-1.5 text-sm font-semibold rounded-md transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-gray-800 focus:ring-blue-500 ${
+                                        className={`w-full text-left px-3 py-1.5 text-sm font-semibold rounded-md transition-all duration-200 focus:outline-none ${
                                             timeRange === range
                                             ? 'bg-blue-50 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400'
                                             : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60'
@@ -168,7 +222,7 @@ const Controls: React.FC<ControlsProps> = ({
             <div className="flex items-center gap-2">
                 <button
                     onClick={() => setIsInstructionsOpen(true)}
-                    className="p-2.5 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none"
                     aria-label="Інструкція"
                     title="Інструкція"
                 >
@@ -177,7 +231,7 @@ const Controls: React.FC<ControlsProps> = ({
                 {zoomDomain && (
                     <button
                         onClick={onZoomReset}
-                        className="p-2.5 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none"
                         aria-label="Скинути масштаб"
                         title="Скинути масштаб"
                     >
@@ -187,7 +241,7 @@ const Controls: React.FC<ControlsProps> = ({
                 <button
                     onClick={onRefresh}
                     disabled={isRefreshing}
-                    className="p-2.5 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none disabled:opacity-50"
                     aria-label="Оновити дані"
                     title="Оновити дані"
                 >

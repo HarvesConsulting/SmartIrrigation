@@ -63,9 +63,22 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
 
   const { dry, stress, optimal, max } = getZoneThresholds(soilThresholds);
   
-  // Встановлюємо максимум осі рівно як SAT, або трохи більше якщо дані виходять за межі
-  const dataMax = Math.max(...data.flatMap(d => selectedSensors.map(s => Number(d[s]) || 0)), 0);
+  // Обчислюємо максимальне значення серед усіх вибраних датчиків
+  const sensorValues = data.flatMap(d => selectedSensors.map(s => Number(d[s]) || 0));
+  const dataMax = sensorValues.length > 0 ? Math.max(...sensorValues) : 0;
+  
+  // Встановлюємо максимум осі Y: або точка насичення, або реальний максимум даних (якщо він більший)
+  // Також обмежуємо здоровим глуздом (наприклад, не більше 100%, якщо дані раптом некоректні, або просто показуємо як є)
   const maxAxisY = Math.max(max, Math.ceil(dataMax));
+
+  // Формуємо набір міток для осі Y
+  const yAxisTicks = [0, dry, Math.round(stress), optimal, max];
+  // Якщо дані виходять за межі 55% (або поточного max), додаємо мітку для максимуму
+  if (maxAxisY > max) {
+      yAxisTicks.push(maxAxisY);
+  }
+  // Сортуємо та видаляємо дублікати для коректного відображення
+  const sortedTicks = Array.from(new Set(yAxisTicks)).sort((a, b) => a - b);
 
   const zoom = () => {
     if (refAreaLeft === refAreaRight || refAreaRight === null || refAreaLeft === null) {
@@ -124,7 +137,12 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
             tickFormatter={formatXAxis}
             tick={{ fill: 'currentColor', fontSize: 12 }} 
           />
-          <YAxis unit="%" tick={{ fill: 'currentColor', fontSize: 12 }} domain={[0, maxAxisY]} ticks={[0, dry, Math.round(stress), optimal, max]} />
+          <YAxis 
+            unit="%" 
+            tick={{ fill: 'currentColor', fontSize: 12 }} 
+            domain={[0, maxAxisY]} 
+            ticks={sortedTicks}
+          />
           <Tooltip content={<CustomTooltip />} />
           
           {/* Зони вологості на основі порогів ґрунту */}
@@ -133,7 +151,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
           <ReferenceArea y1={stress} y2={optimal} fill="#4ade80" fillOpacity={0.2} label={{ value: 'Опт.', position: 'insideTopLeft', fill: '#166534', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
           <ReferenceArea y1={optimal} y2={max} fill="#22c55e" fillOpacity={0.25} label={{ value: 'Волого', position: 'insideTopLeft', fill: '#15803d', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
           
-          {/* Зона перезволоження (якщо дані виходять за SAT) */}
+          {/* Зона перезволоження (автоматично розширюється до максимуму даних) */}
           {maxAxisY > max && (
             <ReferenceArea y1={max} y2={maxAxisY} fill="#3b82f6" fillOpacity={0.1} label={{ value: 'Перезвол.', position: 'insideTopLeft', fill: '#1d4ed8', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
           )}

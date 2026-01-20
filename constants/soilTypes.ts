@@ -14,4 +14,5 @@ export const SOIL_TYPES: SoilType[] = [
   { id: 'sandy_clay', name: 'Піщана глина (Sandy clay)', thresholds: { pwp: 27, fc: 39, sat: 50 } },
   { id: 'silty_clay', name: 'Пилувата глина (Silty clay)', thresholds: { pwp: 32, fc: 50, sat: 54 } },
   { id: 'clay', name: 'Глина (Clay)', thresholds: { pwp: 39, fc: 54, sat: 55 } },
+  { id: 'peat_mix', name: 'Торфосуміш (Peat mix)', thresholds: { pwp: 35, fc: 65, sat: 85 } },
 ];

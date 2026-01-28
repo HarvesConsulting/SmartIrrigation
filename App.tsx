@@ -24,7 +24,8 @@ export interface LocationState {
   label: string;
 }
 
-const DEFAULT_LOCATION: LocationState = { lat: 50.4501, lon: 30.5234, label: 'Київ' };
+// Встановлюємо Ратне як локацію за замовчуванням
+const DEFAULT_LOCATION: LocationState = { lat: 51.6578, lon: 24.5264, label: 'Ратне' };
 
 const App: React.FC = () => {
   const [data, setData] = useState<SheetRow[]>([]);

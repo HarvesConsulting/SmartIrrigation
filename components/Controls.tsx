@@ -33,6 +33,7 @@ interface ControlsProps {
 
 const UKRAINE_CITIES = [
   { label: 'Київ', lat: 50.4501, lon: 30.5234 },
+  { label: 'Ратне', lat: 51.6578, lon: 24.5264 },
   { label: 'Одеса', lat: 46.4825, lon: 30.7233 },
   { label: 'Дніпро', lat: 48.4647, lon: 35.0462 },
   { label: 'Львів', lat: 49.8397, lon: 24.0297 },
@@ -161,7 +162,7 @@ const Controls: React.FC<ControlsProps> = ({
                             <button onClick={handleUseCurrentLocation} className="w-full text-left px-3 py-2 text-sm font-bold text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md mb-2">
                                 📍 Де я зараз?
                             </button>
-                            <div className="border-t dark:border-gray-700 pt-1 flex flex-col gap-1">
+                            <div className="border-t dark:border-gray-700 pt-1 flex flex-col gap-1 max-h-60 overflow-y-auto">
                                 {UKRAINE_CITIES.map(city => (
                                     <button key={city.label} onClick={() => { onLocationChange(city); setIsLocationPopoverOpen(false); }} className={`w-full text-left px-3 py-1.5 text-sm rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 ${location.label === city.label ? 'bg-gray-200 dark:bg-gray-600' : ''}`}>
                                         {city.label}

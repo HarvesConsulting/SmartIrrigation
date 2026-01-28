@@ -86,120 +86,93 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
               <li><strong>Контролер ESP32 LoRa</strong> зчитує аналоговий сигнал і перетворює його в цифрові значення VWC.</li>
               <li>Дані передаються через <strong>LoRa-модем SX1276 (868 МГц)</strong> на приймач (LoRa Gateway).</li>
               <li>Приймач надсилає інформацію у <strong>веб-застосунок через інтернет</strong>.</li>
-              <li>У застосунку ви бачите графіки в реальному часі, де вологість класифікується як (піщаний грунт):
+              <li>У застосунку ви бачите графіки в реальному часі, де вологість класифікується як:
                 <ul className="list-disc pl-5 mt-2 space-y-1">
-                  <li><span className="inline-block w-3 h-3 rounded-full bg-green-500 mr-2"></span>Вологo (&gt;27%)</li>
-                  <li><span className="inline-block w-3 h-3 rounded-full bg-emerald-500 mr-2"></span>Оптимально (9–27%)</li>
-                  <li><span className="inline-block w-3 h-3 rounded-full bg-yellow-500 mr-2"></span>Розрив капілярів (3–9%)</li>
-                  <li><span className="inline-block w-3 h-3 rounded-full bg-red-500 mr-2"></span>Сухо (&lt;3%)</li>
+                  <li><span className="inline-block w-3 h-3 rounded-full bg-blue-500 mr-2"></span>Перезволоження (&gt;SAT)</li>
+                  <li><span className="inline-block w-3 h-3 rounded-full bg-green-500 mr-2"></span>Волого / Опт. (FC–SAT)</li>
+                  <li><span className="inline-block w-3 h-3 rounded-full bg-yellow-500 mr-2"></span>Розрив капілярів (PWP–FC)</li>
+                  <li><span className="inline-block w-3 h-3 rounded-full bg-red-500 mr-2"></span>Сухо (&lt;PWP)</li>
                 </ul>
-                <p className="mt-2 text-sm italic text-gray-500">Для кожного грунту програмується свої порогові значення вологості.</p>
+                <p className="mt-2 text-sm italic text-gray-500">Для кожного типу ґрунту в системі встановлено індивідуальні порогові значення.</p>
               </li>
             </ol>
           </section>
 
           <section>
             <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">3. 🔌 Установка та запуск</h3>
-            
             <div className="space-y-4">
               <div>
                 <h4 className="font-bold text-gray-900 dark:text-gray-100 mb-2">Крок 1: Збірка</h4>
                 <ul className="list-disc pl-5 space-y-1 text-gray-700 dark:text-gray-300">
                   <li>Змонтуйте контролер, датчик, акумулятор і сонячну панель у корпус Sonoff IP66.</li>
-                  <li>Під’єднайте:
-                    <ul className="list-circle pl-5 mt-1 text-sm text-gray-600 dark:text-gray-400">
-                      <li>Датчик → A0 ESP32</li>
-                      <li>Живлення 3.3–4.2В від акумулятора → VIN ESP32</li>
-                      <li>Сонячну панель → зарядний модуль → акумулятор</li>
-                    </ul>
-                  </li>
+                  <li>Під’єднайте сенсор до контролера згідно схеми.</li>
                 </ul>
               </div>
-
               <div>
                 <h4 className="font-bold text-gray-900 dark:text-gray-100 mb-2">Крок 2: Розміщення в полі</h4>
                 <ul className="list-disc pl-5 space-y-1 text-gray-700 dark:text-gray-300">
-                  <li>Розташуйте станцію <strong>в зоні, що добре освітлюється сонцем</strong>, під кутом 45–90°.</li>
-                  <li>Встроміть датчик вологості <strong>повністю в ґрунт</strong> (до рисочки у верхній частині леза датчика).</li>
-                  <li>Переконайтеся, що LoRa-зв’язок стабільний (перевіряється через вебінтерфейс, або на oled-моніторі з'явиться напис ok).</li>
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-gray-900 dark:text-gray-100 mb-2">Крок 3: Підключення до системи</h4>
-                <ul className="list-disc pl-5 space-y-1 text-gray-700 dark:text-gray-300">
-                  <li>Упевніться, що приймач LoRa працює та під’єднаний до інтернету.</li>
-                  <li>Перевірте вивід даних у застосунку.</li>
-                  <li>Дані оновлюються регулярно (кожні 5 хвилин).</li>
+                  <li>Розташуйте станцію <strong>в зоні, що добре освітлюється сонцем</strong>.</li>
+                  <li>Встроміть датчик вологості <strong>повністю в ґрунт</strong> до контрольної позначки.</li>
                 </ul>
               </div>
             </div>
           </section>
 
-          <section>
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">4. 💻 Вебінтерфейс: інтерпретація графіка</h3>
-            <p className="mb-2">На графіку відображається:</p>
-            <ul className="list-disc pl-5 space-y-1 mb-4">
-              <li><strong>Вологість у % VWC</strong> (Volumetric Water Content)</li>
-              <li>Кольорові зони:
-                <ul className="list-none pl-0 mt-2 space-y-1">
-                  <li className="flex items-center gap-2"><span className="w-20 px-2 py-0.5 rounded text-xs font-bold text-white bg-green-600 text-center">Зелена</span> “Вологo” / “Оптимально”</li>
-                  <li className="flex items-center gap-2"><span className="w-20 px-2 py-0.5 rounded text-xs font-bold text-white bg-yellow-500 text-center">Жовта</span> “Розрив капілярів”</li>
-                  <li className="flex items-center gap-2"><span className="w-20 px-2 py-0.5 rounded text-xs font-bold text-white bg-red-600 text-center">Червона</span> “Сухо”</li>
-                </ul>
-              </li>
-              <li>Графік показує, як змінювалася вологість з часом.</li>
-            </ul>
+          {/* New Section for Soil Mapping */}
+          <section id="soil-guide">
+            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">10. 🌍 Довідник типів ґрунтів (Україна vs USDA)</h3>
+            <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
+              Використовуйте цю таблицю, щоб обрати найбільш відповідний клас ґрунту в налаштуваннях додатка (кнопка "Ґрунт" на панелі керування).
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left border-collapse">
+                <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+                  <tr>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Тип ґрунту (Україна)</th>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Відповідні класи USDA (для вибору в додатку)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ['Чорнозем типовий, потужний', 'Silt loam / Silty clay loam / Clay loam'],
+                    ['Чорнозем опідзолений', 'Loam / Sandy loam'],
+                    ['Чорнозем південний', 'Sandy loam / Loam'],
+                    ['Сірі лісові', 'Loam / Sandy loam'],
+                    ['Дерново-підзолисті', 'Sand / Loamy sand / Sandy loam'],
+                    ['Лучні', 'Silt loam / Loam'],
+                    ['Торфові', 'Peat / Peat mix'],
+                    ['Глейові', 'Clay / Silty clay'],
+                    ['Каштанові', 'Sandy loam / Loam'],
+                    ['Солонці, солончаки', 'Clay / Silty clay / змішані']
+                  ].map(([ua, usda], idx) => (
+                    <tr key={idx} className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold text-gray-900 dark:text-gray-100">{ua}</td>
+                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 italic text-blue-600 dark:text-blue-400">{usda}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 text-xs text-gray-500 italic">
+              * Примітка: якщо ваш ґрунт має змішаний склад, рекомендується обирати середнє значення або орієнтуватися на механічний склад (вміст піску/глини).
+            </p>
           </section>
 
           <div className="grid md:grid-cols-2 gap-6">
             <section>
-              <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">5. 🔋 Живлення та автономність</h3>
+              <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">5. 🔋 Живлення</h3>
               <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Сонячна панель</strong>: 6 В / 6 Вт — заряджає акумулятор протягом дня.</li>
-                <li><strong>Акумулятор 2500 мА·год</strong> — забезпечує автономну роботу на кілька днів у хмарну погоду.</li>
-                <li><strong>Захист від перезаряду</strong> вбудовано в акумулятор.</li>
+                <li>Сонячна панель 6W.</li>
+                <li>Акумулятор 2500 мА·год.</li>
               </ul>
             </section>
-
             <section>
-              <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">6. 📡 Поради щодо зв’язку</h3>
+              <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">6. 📡 Зв’язок</h3>
               <ul className="list-disc pl-5 space-y-1">
-                <li>Максимальна дальність LoRa: до 10 км (пряма видимість).</li>
-                <li>Використовуйте антени LoRa відповідно до частоти (868 МГц).</li>
-                <li>Рекомендується перевірити якість сигналу в полі.</li>
+                <li>LoRa 868 МГц (до 10 км).</li>
               </ul>
             </section>
           </div>
-
-           <div className="grid md:grid-cols-2 gap-6">
-            <section>
-              <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">7. 🧽 Обслуговування</h3>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong>Щомісячно</strong>: перевіряйте чистоту сонячної панелі.</li>
-                <li><strong>Щоквартально</strong>: діставайте датчик і очищайте його від бруду.</li>
-                <li><strong>Щороку</strong>: тестуйте заряд акумулятора — при зниженні замініть.</li>
-              </ul>
-            </section>
-
-             <section>
-              <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">8. 🔒 Безпека</h3>
-              <ul className="list-disc pl-5 space-y-1">
-                <li>Не підключайте акумулятор до контролера під час заряджання від USB.</li>
-                <li>Уникайте пошкодження ізоляції кабелів.</li>
-                <li>Не розміщуйте корпус IP66 у низині, де можливе підтоплення.</li>
-              </ul>
-            </section>
-          </div>
-
-           <section>
-              <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">9. 📈 Масштабування системи</h3>
-              <ul className="list-disc pl-5 space-y-1">
-                <li>До одного приймача LoRa можна підключити <strong>декілька станцій</strong>.</li>
-                <li>Кожна станція має унікальний ідентифікатор.</li>
-                <li>Вебінтерфейс підтримує перегляд кількох графіків.</li>
-              </ul>
-            </section>
 
         </div>
         

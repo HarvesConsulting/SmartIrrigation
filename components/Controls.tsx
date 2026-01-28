@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import type { TimeRange, ZoomDomain } from '../App';
+import type { TimeRange, ZoomDomain, LocationState } from '../App';
 import { RefreshIcon } from './icons/RefreshIcon';
 import { ZoomResetIcon } from './icons/ZoomResetIcon';
 import { SlidersHorizontalIcon } from './icons/SlidersHorizontalIcon';
@@ -8,6 +8,8 @@ import { ChartIcon } from './icons/ChartIcon';
 import { CalendarIcon } from './icons/CalendarIcon';
 import { BookOpenIcon } from './icons/BookOpenIcon';
 import { SproutIcon } from './icons/SproutIcon';
+import { MaximizeIcon } from './icons/MaximizeIcon';
+import { MapPinIcon } from './icons/MapPinIcon';
 import InstructionsModal from './InstructionsModal';
 import { SOIL_TYPES } from '../constants/soilTypes';
 
@@ -25,7 +27,19 @@ interface ControlsProps {
     isLoading: boolean;
     selectedSoilId: string;
     onSoilChange: (soilId: string) => void;
+    location: LocationState;
+    onLocationChange: (loc: LocationState) => void;
 }
+
+const UKRAINE_CITIES = [
+  { label: 'Київ', lat: 50.4501, lon: 30.5234 },
+  { label: 'Одеса', lat: 46.4825, lon: 30.7233 },
+  { label: 'Дніпро', lat: 48.4647, lon: 35.0462 },
+  { label: 'Львів', lat: 49.8397, lon: 24.0297 },
+  { label: 'Черкаси', lat: 49.4444, lon: 32.0597 },
+  { label: 'Херсон', lat: 46.6354, lon: 32.6169 },
+  { label: 'Харків', lat: 49.9935, lon: 36.2304 }
+];
 
 const timeRangeLabels: Record<TimeRange, string> = {
     '24h': 'Доба',
@@ -45,100 +59,73 @@ const Controls: React.FC<ControlsProps> = ({
     onZoomReset,
     isLoading,
     selectedSoilId,
-    onSoilChange
+    onSoilChange,
+    location,
+    onLocationChange
 }) => {
     const [isSensorPopoverOpen, setIsSensorPopoverOpen] = useState(false);
     const [isTimeRangePopoverOpen, setIsTimeRangePopoverOpen] = useState(false);
     const [isSoilPopoverOpen, setIsSoilPopoverOpen] = useState(false);
+    const [isLocationPopoverOpen, setIsLocationPopoverOpen] = useState(false);
     const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
 
     const sensorPopoverRef = useRef<HTMLDivElement>(null);
-    const sensorButtonRef = useRef<HTMLButtonElement>(null);
     const timeRangePopoverRef = useRef<HTMLDivElement>(null);
-    const timeRangeButtonRef = useRef<HTMLButtonElement>(null);
     const soilPopoverRef = useRef<HTMLDivElement>(null);
-    const soilButtonRef = useRef<HTMLButtonElement>(null);
+    const locationPopoverRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
-            if (
-                sensorPopoverRef.current && !sensorPopoverRef.current.contains(event.target as Node) &&
-                sensorButtonRef.current && !sensorButtonRef.current.contains(event.target as Node)
-            ) {
-                setIsSensorPopoverOpen(false);
-            }
-            if (
-                timeRangePopoverRef.current && !timeRangePopoverRef.current.contains(event.target as Node) &&
-                timeRangeButtonRef.current && !timeRangeButtonRef.current.contains(event.target as Node)
-            ) {
-                setIsTimeRangePopoverOpen(false);
-            }
-            if (
-                soilPopoverRef.current && !soilPopoverRef.current.contains(event.target as Node) &&
-                soilButtonRef.current && !soilButtonRef.current.contains(event.target as Node)
-            ) {
-                setIsSoilPopoverOpen(false);
-            }
+            const target = event.target as Node;
+            if (sensorPopoverRef.current && !sensorPopoverRef.current.contains(target)) setIsSensorPopoverOpen(false);
+            if (timeRangePopoverRef.current && !timeRangePopoverRef.current.contains(target)) setIsTimeRangePopoverOpen(false);
+            if (soilPopoverRef.current && !soilPopoverRef.current.contains(target)) setIsSoilPopoverOpen(false);
+            if (locationPopoverRef.current && !locationPopoverRef.current.contains(target)) setIsLocationPopoverOpen(false);
         };
-
         document.addEventListener('mousedown', handleClickOutside);
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
+        return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    const handleTimeRangeSelect = (range: TimeRange) => {
-        onTimeRangeChange(range);
-        setIsTimeRangePopoverOpen(false);
+    const toggleFullscreen = () => {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen();
+        } else {
+            document.exitFullscreen();
+        }
     };
 
-    const handleSoilSelect = (id: string) => {
-        onSoilChange(id);
-        setIsSoilPopoverOpen(false);
+    const handleUseCurrentLocation = () => {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((pos) => {
+          onLocationChange({
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            label: 'Ваша позиція'
+          });
+          setIsLocationPopoverOpen(false);
+        });
+      }
     };
 
-
-    if (isLoading || sensorColumns.length === 0) {
-        return null;
-    }
+    if (isLoading || sensorColumns.length === 0) return null;
 
     return (
         <>
         <div className="sticky bottom-4 z-20 w-full max-w-6xl mx-auto bg-white/80 dark:bg-gray-800/80 backdrop-blur-md rounded-2xl shadow-2xl p-4 flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2 md:gap-4">
-                {/* Кнопка вибору датчиків */}
-                <div className="relative">
-                    <button
-                        ref={sensorButtonRef}
-                        onClick={() => setIsSensorPopoverOpen(prev => !prev)}
-                        className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none"
-                    >
-                        <SlidersHorizontalIcon className="h-5 w-5" />
-                        <span className="hidden sm:inline">Датчики</span>
+                {/* Датчики */}
+                <div className="relative" ref={sensorPopoverRef}>
+                    <button onClick={() => setIsSensorPopoverOpen(!isSensorPopoverOpen)} className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 rounded-lg">
+                        <SlidersHorizontalIcon className="h-5 w-5" /><span className="hidden sm:inline">Датчики</span>
                     </button>
-
                     {isSensorPopoverOpen && (
-                        <div
-                            ref={sensorPopoverRef}
-                            className="absolute bottom-full mb-2 w-64 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-10 p-4"
-                        >
-                            <h4 className="font-bold text-gray-800 dark:text-gray-200 mb-3">Оберіть датчики</h4>
+                        <div className="absolute bottom-full mb-2 w-64 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-xl p-4">
+                            <h4 className="font-bold mb-3">Оберіть датчики</h4>
                             <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
                                 {sensorColumns.map(col => (
-                                    <label
-                                        key={col}
-                                        htmlFor={`sensor-popover-${col}`}
-                                        className="w-full flex items-center gap-3 justify-start text-left px-3 py-2 text-sm font-medium rounded-lg transition-all duration-200 cursor-pointer bg-gray-100 dark:bg-gray-700/50 hover:bg-gray-200 dark:hover:bg-gray-700"
-                                    >
-                                        <input
-                                            id={`sensor-popover-${col}`}
-                                            type="checkbox"
-                                            checked={selectedSensors.includes(col)}
-                                            onChange={() => onSensorChange(col)}
-                                            className="h-4 w-4 rounded text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600 cursor-pointer"
-                                        />
-                                        <ChartIcon className="h-5 w-5 flex-shrink-0 text-gray-600 dark:text-gray-400" />
-                                        <span className="truncate" title={col}>{col}</span>
+                                    <label key={col} className="flex items-center gap-3 px-3 py-2 text-sm bg-gray-100 dark:bg-gray-700/50 rounded-lg cursor-pointer">
+                                        <input type="checkbox" checked={selectedSensors.includes(col)} onChange={() => onSensorChange(col)} className="h-4 w-4 rounded" />
+                                        <span className="truncate">{col}</span>
                                     </label>
                                 ))}
                             </div>
@@ -146,34 +133,16 @@ const Controls: React.FC<ControlsProps> = ({
                     )}
                 </div>
 
-                {/* Кнопка вибору ґрунту */}
-                <div className="relative">
-                    <button
-                        ref={soilButtonRef}
-                        onClick={() => setIsSoilPopoverOpen(prev => !prev)}
-                        className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none"
-                    >
-                        <SproutIcon className="h-5 w-5 text-green-600 dark:text-green-400" />
-                        <span className="hidden sm:inline">Ґрунт</span>
+                {/* Ґрунт */}
+                <div className="relative" ref={soilPopoverRef}>
+                    <button onClick={() => setIsSoilPopoverOpen(!isSoilPopoverOpen)} className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 rounded-lg">
+                        <SproutIcon className="h-5 w-5 text-green-600" /><span className="hidden sm:inline">Ґрунт</span>
                     </button>
-
                     {isSoilPopoverOpen && (
-                        <div
-                            ref={soilPopoverRef}
-                            className="absolute bottom-full mb-2 w-72 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-10 p-2"
-                        >
-                            <h4 className="px-3 py-2 font-bold text-gray-800 dark:text-gray-200 border-b border-gray-100 dark:border-gray-700 mb-1 text-sm">Тип ґрунту</h4>
+                        <div className="absolute bottom-full mb-2 w-72 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-xl p-2">
                             <div className="flex flex-col gap-1 max-h-80 overflow-y-auto">
                                 {SOIL_TYPES.map(soil => (
-                                    <button
-                                        key={soil.id}
-                                        onClick={() => handleSoilSelect(soil.id)}
-                                        className={`w-full text-left px-3 py-2 text-xs font-semibold rounded-md transition-all duration-200 ${
-                                            selectedSoilId === soil.id
-                                            ? 'bg-green-50 dark:bg-green-900/40 text-green-700 dark:text-green-300'
-                                            : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60'
-                                        }`}
-                                    >
+                                    <button key={soil.id} onClick={() => { onSoilChange(soil.id); setIsSoilPopoverOpen(false); }} className={`w-full text-left px-3 py-2 text-xs font-semibold rounded-md ${selectedSoilId === soil.id ? 'bg-green-50 dark:bg-green-900/40' : 'hover:bg-gray-100 dark:hover:bg-gray-700/60'}`}>
                                         {soil.name}
                                     </button>
                                 ))}
@@ -182,33 +151,37 @@ const Controls: React.FC<ControlsProps> = ({
                     )}
                 </div>
 
-                {/* Кнопка вибору періоду */}
-                 <div className="relative">
-                    <button
-                        ref={timeRangeButtonRef}
-                        onClick={() => setIsTimeRangePopoverOpen(prev => !prev)}
-                        className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none"
-                    >
-                        <CalendarIcon className="h-5 w-5" />
-                        <span className="hidden sm:inline">Період</span>
+                {/* Локація */}
+                <div className="relative" ref={locationPopoverRef}>
+                    <button onClick={() => setIsLocationPopoverOpen(!isLocationPopoverOpen)} className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 rounded-lg">
+                        <MapPinIcon className="h-5 w-5 text-red-500" /><span className="hidden sm:inline">Локація</span>
                     </button>
+                    {isLocationPopoverOpen && (
+                        <div className="absolute bottom-full mb-2 w-48 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-xl p-2">
+                            <button onClick={handleUseCurrentLocation} className="w-full text-left px-3 py-2 text-sm font-bold text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md mb-2">
+                                📍 Де я зараз?
+                            </button>
+                            <div className="border-t dark:border-gray-700 pt-1 flex flex-col gap-1">
+                                {UKRAINE_CITIES.map(city => (
+                                    <button key={city.label} onClick={() => { onLocationChange(city); setIsLocationPopoverOpen(false); }} className={`w-full text-left px-3 py-1.5 text-sm rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 ${location.label === city.label ? 'bg-gray-200 dark:bg-gray-600' : ''}`}>
+                                        {city.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
 
-                     {isTimeRangePopoverOpen && (
-                        <div
-                            ref={timeRangePopoverRef}
-                            className="absolute bottom-full mb-2 w-48 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-10 p-2"
-                        >
+                {/* Період */}
+                <div className="relative" ref={timeRangePopoverRef}>
+                    <button onClick={() => setIsTimeRangePopoverOpen(!isTimeRangePopoverOpen)} className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 rounded-lg">
+                        <CalendarIcon className="h-5 w-5" /><span className="hidden sm:inline">Період</span>
+                    </button>
+                    {isTimeRangePopoverOpen && (
+                        <div className="absolute bottom-full mb-2 w-48 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-xl p-2">
                              <div className="flex flex-col gap-1">
                                 {(['24h', '7d', 'all'] as TimeRange[]).map(range => (
-                                    <button
-                                        key={range}
-                                        onClick={() => handleTimeRangeSelect(range)}
-                                        className={`w-full text-left px-3 py-1.5 text-sm font-semibold rounded-md transition-all duration-200 focus:outline-none ${
-                                            timeRange === range
-                                            ? 'bg-blue-50 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400'
-                                            : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60'
-                                        }`}
-                                    >
+                                    <button key={range} onClick={() => { onTimeRangeChange(range); setIsTimeRangePopoverOpen(false); }} className={`w-full text-left px-3 py-1.5 text-sm rounded-md ${timeRange === range ? 'bg-blue-50 dark:bg-blue-900/50' : 'hover:bg-gray-100 dark:hover:bg-gray-700/60'}`}>
                                         {timeRangeLabels[range]}
                                     </button>
                                 ))}
@@ -218,38 +191,23 @@ const Controls: React.FC<ControlsProps> = ({
                 </div>
             </div>
 
-            {/* Права частина: дії */}
             <div className="flex items-center gap-2">
-                <button
-                    onClick={() => setIsInstructionsOpen(true)}
-                    className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none"
-                    aria-label="Інструкція"
-                    title="Інструкція"
-                >
+                <button onClick={toggleFullscreen} className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600">
+                    <MaximizeIcon className="h-5 w-5" />
+                </button>
+                <button onClick={() => setIsInstructionsOpen(true)} className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700">
                     <BookOpenIcon className="h-5 w-5" />
                 </button>
                 {zoomDomain && (
-                    <button
-                        onClick={onZoomReset}
-                        className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none"
-                        aria-label="Скинути масштаб"
-                        title="Скинути масштаб"
-                    >
+                    <button onClick={onZoomReset} className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700">
                         <ZoomResetIcon className="h-5 w-5" />
                     </button>
                 )}
-                <button
-                    onClick={onRefresh}
-                    disabled={isRefreshing}
-                    className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600 transition-all duration-200 focus:outline-none disabled:opacity-50"
-                    aria-label="Оновити дані"
-                    title="Оновити дані"
-                >
+                <button onClick={onRefresh} disabled={isRefreshing} className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700">
                     <RefreshIcon className={`h-5 w-5 ${isRefreshing ? 'animate-spin' : ''}`} />
                 </button>
             </div>
         </div>
-        
         <InstructionsModal isOpen={isInstructionsOpen} onClose={() => setIsInstructionsOpen(false)} />
         </>
     );

@@ -109,20 +109,19 @@ const App: React.FC = () => {
       <main className="w-full max-w-6xl flex-grow pb-24 space-y-4">
         {isLoading && data.length === 0 ? <Loader /> : (
           <>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="lg:col-span-2">
-                <CurrentStatus 
-                  lastUpdated={lastUpdated} 
-                  latestDataPoint={filteredData[filteredData.length - 1]} 
-                  selectedSensors={selectedSensors} 
-                  colors={COLORS} 
-                  soilThresholds={soilThresholds}
-                />
-              </div>
-              <div className="relative">
+            <div className="flex flex-col gap-4">
+              <CurrentStatus 
+                lastUpdated={lastUpdated} 
+                latestDataPoint={filteredData[filteredData.length - 1]} 
+                selectedSensors={selectedSensors} 
+                colors={COLORS} 
+                soilThresholds={soilThresholds}
+              />
+              
+              <div className="relative w-full">
                 <WeatherStatus etData={etData} locationLabel={location.label} />
                 {isWeatherLoading && (
-                   <div className="absolute top-2 right-2">
+                   <div className="absolute top-3 right-3">
                       <div className="w-3 h-3 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
                    </div>
                 )}

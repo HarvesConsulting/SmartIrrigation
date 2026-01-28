@@ -21,7 +21,6 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
             day: '2-digit',
             hour: '2-digit',
             minute: '2-digit',
-            second: '2-digit',
         });
 
         const uniquePayload = payload.reduce((acc: any[], current: any) => {
@@ -32,16 +31,16 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
         }, []);
 
         return (
-            <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm p-2.5 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg">
-                <p className="label font-semibold text-gray-800 dark:text-gray-200 mb-2 text-sm">{`${formattedDate.replace(',', '')}`}</p>
-                <div className="space-y-1.5">
+            <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-sm p-3 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl">
+                <p className="label font-bold text-gray-900 dark:text-gray-100 mb-2.5 text-xs uppercase tracking-wider border-b pb-1.5 border-gray-100 dark:border-gray-700">{formattedDate}</p>
+                <div className="space-y-2">
                     {uniquePayload.map((pld: any, index: number) => {
                         return (
-                           <div key={`item-${index}`} className="flex items-center gap-2 text-sm">
-                                <span className="h-2 w-2 rounded-full flex-shrink-0" style={{ backgroundColor: pld.stroke }}></span>
-                                <span className="flex-1 truncate font-medium text-gray-700 dark:text-gray-300" title={pld.dataKey}>
+                           <div key={`item-${index}`} className="flex items-center gap-3 text-sm">
+                                <span className="h-2.5 w-2.5 rounded-full flex-shrink-0 shadow-sm" style={{ backgroundColor: pld.stroke }}></span>
+                                <span className="flex-1 truncate font-semibold text-gray-700 dark:text-gray-300">
                                     {pld.dataKey}:
-                                    <span className="font-bold text-gray-900 dark:text-gray-100 ml-1.5">{`${pld.value}%`}</span>
+                                    <span className="font-black text-gray-900 dark:text-gray-100 ml-2">{`${pld.value.toFixed(1)}%`}</span>
                                 </span>
                            </div>
                         );
@@ -54,7 +53,12 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
 };
 
 const formatXAxis = (tickItem: number) => {
-  return new Date(tickItem).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+  return new Date(tickItem).toLocaleString('uk-UA', { 
+    day: '2-digit', 
+    month: '2-digit', 
+    hour: '2-digit', 
+    minute: '2-digit' 
+  });
 };
 
 const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors, soilThresholds }) => {
@@ -63,21 +67,15 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
 
   const { dry, stress, optimal, max } = getZoneThresholds(soilThresholds);
   
-  // Обчислюємо максимальне значення серед усіх вибраних датчиків
   const sensorValues = data.flatMap(d => selectedSensors.map(s => Number(d[s]) || 0));
   const dataMax = sensorValues.length > 0 ? Math.max(...sensorValues) : 0;
   
-  // Встановлюємо максимум осі Y: або точка насичення, або реальний максимум даних (якщо він більший)
-  // Також обмежуємо здоровим глуздом (наприклад, не більше 100%, якщо дані раптом некоректні, або просто показуємо як є)
   const maxAxisY = Math.max(max, Math.ceil(dataMax));
 
-  // Формуємо набір міток для осі Y
   const yAxisTicks = [0, dry, Math.round(stress), optimal, max];
-  // Якщо дані виходять за межі 55% (або поточного max), додаємо мітку для максимуму
   if (maxAxisY > max) {
       yAxisTicks.push(maxAxisY);
   }
-  // Сортуємо та видаляємо дублікати для коректного відображення
   const sortedTicks = Array.from(new Set(yAxisTicks)).sort((a, b) => a - b);
 
   const zoom = () => {
@@ -98,15 +96,15 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
   };
 
   return (
-    <div className="w-full h-96" style={{ userSelect: 'none' }}>
+    <div className="w-full h-full" style={{ userSelect: 'none' }}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={data}
           margin={{
-            top: 10,
-            right: 5,
-            left: -30,
-            bottom: 0,
+            top: 20,
+            right: 20,
+            left: -20,
+            bottom: 60,
           }}
           onMouseDown={(e: any) => e && setRefAreaLeft(e.activeLabel)}
           onMouseMove={(e: any) => e && refAreaLeft && setRefAreaRight(e.activeLabel)}
@@ -121,13 +119,13 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
               const color = colors[index % colors.length];
               return (
                 <linearGradient key={`gradient-${index}`} id={`colorGradient-${index}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={color} stopOpacity={0.4}/>
+                  <stop offset="5%" stopColor={color} stopOpacity={0.3}/>
                   <stop offset="95%" stopColor={color} stopOpacity={0}/>
                 </linearGradient>
               );
             })}
           </defs>
-          <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
+          <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.1} />
           <XAxis 
             allowDataOverflow 
             dataKey="timestamp" 
@@ -135,53 +133,63 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
             scale="time"
             domain={zoomDomain ? [zoomDomain.x1, zoomDomain.x2] : ['auto', 'auto']}
             tickFormatter={formatXAxis}
-            tick={{ fill: 'currentColor', fontSize: 12 }} 
+            height={70}
+            minTickGap={30}
+            tick={{ 
+              fill: '#9ca3af', 
+              fontSize: 10,
+              fontWeight: 700,
+              angle: -45, 
+              textAnchor: 'end' 
+            }} 
           />
           <YAxis 
             unit="%" 
-            tick={{ fill: 'currentColor', fontSize: 12 }} 
+            tick={{ fill: '#6b7280', fontSize: 11, fontWeight: 600 }} 
             domain={[0, maxAxisY]} 
             ticks={sortedTicks}
+            axisLine={false}
+            tickLine={false}
           />
           <Tooltip content={<CustomTooltip />} />
           
-          {/* Зони вологості на основі порогів ґрунту */}
-          <ReferenceArea y1={0} y2={dry} fill="#ef4444" fillOpacity={0.15} label={{ value: 'Сухо', position: 'insideTopLeft', fill: '#b91c1c', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
-          <ReferenceArea y1={dry} y2={stress} fill="#facc15" fillOpacity={0.15} label={{ value: 'Розрив', position: 'insideTopLeft', fill: '#a16207', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
-          <ReferenceArea y1={stress} y2={optimal} fill="#4ade80" fillOpacity={0.2} label={{ value: 'Опт.', position: 'insideTopLeft', fill: '#166534', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
-          <ReferenceArea y1={optimal} y2={max} fill="#22c55e" fillOpacity={0.25} label={{ value: 'Волого', position: 'insideTopLeft', fill: '#15803d', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
+          <ReferenceArea y1={0} y2={dry} fill="#ef4444" fillOpacity={0.1} label={{ value: 'Сухо', position: 'insideTopLeft', fill: '#b91c1c', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
+          <ReferenceArea y1={dry} y2={stress} fill="#facc15" fillOpacity={0.1} label={{ value: 'Розрив', position: 'insideTopLeft', fill: '#a16207', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
+          <ReferenceArea y1={stress} y2={optimal} fill="#4ade80" fillOpacity={0.15} label={{ value: 'Опт.', position: 'insideTopLeft', fill: '#166534', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
+          <ReferenceArea y1={optimal} y2={max} fill="#22c55e" fillOpacity={0.2} label={{ value: 'Волого', position: 'insideTopLeft', fill: '#15803d', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
           
-          {/* Зона перезволоження (автоматично розширюється до максимуму даних) */}
           {maxAxisY > max && (
-            <ReferenceArea y1={max} y2={maxAxisY} fill="#3b82f6" fillOpacity={0.1} label={{ value: 'Перезвол.', position: 'insideTopLeft', fill: '#1d4ed8', fontSize: 10, fontWeight: 'bold', dy: 10, dx: 10 }} />
+            <ReferenceArea y1={max} y2={maxAxisY} fill="#3b82f6" fillOpacity={0.08} label={{ value: 'Перезвол.', position: 'insideTopLeft', fill: '#1d4ed8', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
           )}
 
           {selectedSensors.map((sensor, index) => {
             const color = colors[index % colors.length];
             return (
               <React.Fragment key={sensor}>
-                <Line 
-                  type="monotone" 
-                  dataKey={sensor} 
-                  stroke={color}
-                  strokeWidth={2.5} 
-                  activeDot={{ r: 7, stroke: 'white', strokeWidth: 2, fill: color }} 
-                  dot={false}
-                  connectNulls
-                />
-                 <Area
+                <Area
                   type="monotone"
                   dataKey={sensor}
                   stroke="none"
                   fill={`url(#colorGradient-${index})`}
                   connectNulls
+                  animationDuration={1500}
+                />
+                <Line 
+                  type="monotone" 
+                  dataKey={sensor} 
+                  stroke={color}
+                  strokeWidth={3} 
+                  activeDot={{ r: 6, stroke: 'white', strokeWidth: 2, fill: color }} 
+                  dot={false}
+                  connectNulls
+                  animationDuration={1500}
                 />
               </React.Fragment>
             );
           })}
 
           {refAreaLeft && refAreaRight ? (
-            <ReferenceArea x1={refAreaLeft} x2={refAreaRight} strokeOpacity={0.3} fill="blue" fillOpacity={0.1} />
+            <ReferenceArea x1={refAreaLeft} x2={refAreaRight} strokeOpacity={0.3} fill="#3b82f6" fillOpacity={0.1} />
           ) : null}
         </LineChart>
       </ResponsiveContainer>

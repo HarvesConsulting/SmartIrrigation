@@ -17,7 +17,6 @@ const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f97316', '#8b5cf6', '#ec4899'
 
 // Константи для розрахунку VWC
 const RAW_SAT = 275;
-const RAW_AIR = 3600;
 
 export type TimeRange = '24h' | '7d' | 'all';
 export type ZoomDomain = { x1: number, x2: number } | null;
@@ -94,30 +93,42 @@ const App: React.FC = () => {
     if (!data.length || !dateColumn) return [];
     
     // Отримуємо сирі дані з таблиці
-    const rawChartData = prepareMultiSensorChartData(data, dateColumn, selectedSensors);
+    const rawChartData = prepareMultiSensorChartData(data, dateColumn, sensorColumns);
     
     // Розраховуємо VWC за формулою для кожної точки
     const theta_SAT = soilThresholds.sat;
     
     const convertedData = rawChartData.map(point => {
         const convertedPoint = { ...point };
-        selectedSensors.forEach(sensor => {
+        sensorColumns.forEach(sensor => {
             const rawValue = Number(point[sensor]);
             if (!isNaN(rawValue)) {
-                // Універсальна формула: VWC = theta_SAT - theta_SAT * (RAW - RAW_SAT) / (RAW_AIR - RAW_SAT)
-                let vwc = theta_SAT - (theta_SAT * (rawValue - RAW_SAT) / (RAW_AIR - RAW_SAT));
-                // Обмежуємо результат розумними межами
+                // Визначаємо RAW_AIR для конкретного датчика
+                let rawAir = 3600; // за замовчуванням
+                if (sensor.includes('№1')) rawAir = 3600;
+                if (sensor.includes('№2')) rawAir = 3700;
+
+                // Універсальна формула: VWC = theta_SAT - (theta_SAT - 0) * (RAW - RAW_SAT) / (RAW_AIR - RAW_SAT)
+                let vwc = theta_SAT - (theta_SAT * (rawValue - RAW_SAT) / (rawAir - RAW_SAT));
+                
+                // Обмежуємо результат (не менше 0)
                 convertedPoint[sensor] = Math.max(0, parseFloat(vwc.toFixed(2)));
             }
         });
         return convertedPoint;
     });
 
-    if (timeRange === 'all') return convertedData;
+    const finalData = convertedData.map(point => {
+        const p: MultiSensorChartDataPoint = { date: point.date, timestamp: point.timestamp };
+        selectedSensors.forEach(s => { p[s] = point[s]; });
+        return p;
+    });
+
+    if (timeRange === 'all') return finalData;
     const now = new Date().getTime();
     const threshold = timeRange === '24h' ? now - 86400000 : now - 604800000;
-    return convertedData.filter(p => p.timestamp >= threshold);
-  }, [data, dateColumn, selectedSensors, timeRange, soilThresholds]);
+    return finalData.filter(p => p.timestamp >= threshold);
+  }, [data, dateColumn, selectedSensors, sensorColumns, timeRange, soilThresholds]);
 
   const handleManualRefresh = () => {
     fetchData();
@@ -165,7 +176,7 @@ const App: React.FC = () => {
         sensorColumns={sensorColumns}
         selectedSensors={selectedSensors}
         onSensorChange={(s) => setSelectedSensors(prev => prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s])}
-        onSelectAllSensors={() => setSelectedSensors(sensorColumns)}
+        onSelectAllSensors={() => setSelectedSensors([...sensorColumns])}
         onClearSensors={() => setSelectedSensors([])}
         timeRange={timeRange}
         onTimeRangeChange={setTimeRange}

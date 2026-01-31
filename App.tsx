@@ -15,6 +15,10 @@ const SHEET_NAME = 'appsheetview';
 const DATE_COLUMN_NAME = 'ДатаЧас';
 const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f97316', '#8b5cf6', '#ec4899'];
 
+// Константи для розрахунку VWC
+const RAW_SAT = 275;
+const RAW_AIR = 3600;
+
 export type TimeRange = '24h' | '7d' | 'all';
 export type ZoomDomain = { x1: number, x2: number } | null;
 
@@ -24,7 +28,6 @@ export interface LocationState {
   label: string;
 }
 
-// Встановлюємо Ратне як локацію за замовчуванням
 const DEFAULT_LOCATION: LocationState = { lat: 51.6578, lon: 24.5264, label: 'Ратне' };
 
 const App: React.FC = () => {
@@ -39,7 +42,6 @@ const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [selectedSoilId, setSelectedSoilId] = useState<string>(SOIL_TYPES[0].id);
   
-  // Weather state
   const [location, setLocation] = useState<LocationState>(DEFAULT_LOCATION);
   const [etData, setEtData] = useState<ETData | null>(null);
   const [isWeatherLoading, setIsWeatherLoading] = useState(false);
@@ -54,7 +56,7 @@ const App: React.FC = () => {
       const weather = await fetchET0Data(lat, lon);
       setEtData(weather);
     } catch (e) {
-      console.warn('Weather fetch failed, keeping old data if available');
+      console.warn('Weather fetch failed');
     } finally {
       setIsWeatherLoading(false);
     }
@@ -80,24 +82,42 @@ const App: React.FC = () => {
     }
   }, [selectedSensors.length]);
 
-  // Завантажуємо дані таблиці при старті
   useEffect(() => { 
     fetchData(); 
   }, [fetchData]);
 
-  // Окремо завантажуємо погоду при зміні локації
   useEffect(() => {
     fetchWeatherData(location.lat, location.lon);
   }, [location.lat, location.lon, fetchWeatherData]);
 
   const filteredData = useMemo(() => {
     if (!data.length || !dateColumn) return [];
-    const chartData = prepareMultiSensorChartData(data, dateColumn, selectedSensors);
-    if (timeRange === 'all') return chartData;
+    
+    // Отримуємо сирі дані з таблиці
+    const rawChartData = prepareMultiSensorChartData(data, dateColumn, selectedSensors);
+    
+    // Розраховуємо VWC за формулою для кожної точки
+    const theta_SAT = soilThresholds.sat;
+    
+    const convertedData = rawChartData.map(point => {
+        const convertedPoint = { ...point };
+        selectedSensors.forEach(sensor => {
+            const rawValue = Number(point[sensor]);
+            if (!isNaN(rawValue)) {
+                // Універсальна формула: VWC = theta_SAT - theta_SAT * (RAW - RAW_SAT) / (RAW_AIR - RAW_SAT)
+                let vwc = theta_SAT - (theta_SAT * (rawValue - RAW_SAT) / (RAW_AIR - RAW_SAT));
+                // Обмежуємо результат розумними межами
+                convertedPoint[sensor] = Math.max(0, parseFloat(vwc.toFixed(2)));
+            }
+        });
+        return convertedPoint;
+    });
+
+    if (timeRange === 'all') return convertedData;
     const now = new Date().getTime();
     const threshold = timeRange === '24h' ? now - 86400000 : now - 604800000;
-    return chartData.filter(p => p.timestamp >= threshold);
-  }, [data, dateColumn, selectedSensors, timeRange]);
+    return convertedData.filter(p => p.timestamp >= threshold);
+  }, [data, dateColumn, selectedSensors, timeRange, soilThresholds]);
 
   const handleManualRefresh = () => {
     fetchData();
@@ -145,6 +165,8 @@ const App: React.FC = () => {
         sensorColumns={sensorColumns}
         selectedSensors={selectedSensors}
         onSensorChange={(s) => setSelectedSensors(prev => prev.includes(s) ? prev.filter(x => x !== s) : [...prev, s])}
+        onSelectAllSensors={() => setSelectedSensors(sensorColumns)}
+        onClearSensors={() => setSelectedSensors([])}
         timeRange={timeRange}
         onTimeRangeChange={setTimeRange}
         isRefreshing={isLoading}

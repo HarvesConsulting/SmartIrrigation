@@ -18,6 +18,8 @@ interface ControlsProps {
     sensorColumns: string[];
     selectedSensors: string[];
     onSensorChange: (sensorName: string) => void;
+    onSelectAllSensors: () => void;
+    onClearSensors: () => void;
     timeRange: TimeRange;
     onTimeRangeChange: (range: TimeRange) => void;
     isRefreshing: boolean;
@@ -52,6 +54,8 @@ const Controls: React.FC<ControlsProps> = ({
     sensorColumns,
     selectedSensors,
     onSensorChange,
+    onSelectAllSensors,
+    onClearSensors,
     timeRange,
     onTimeRangeChange,
     isRefreshing,
@@ -121,7 +125,23 @@ const Controls: React.FC<ControlsProps> = ({
                     </button>
                     {isSensorPopoverOpen && (
                         <div className="absolute bottom-full mb-2 w-64 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-xl p-4">
-                            <h4 className="font-bold mb-3">Оберіть датчики</h4>
+                            <div className="flex items-center justify-between mb-3">
+                                <h4 className="font-bold text-sm">Оберіть датчики</h4>
+                                <div className="flex gap-2">
+                                    <button 
+                                        onClick={onSelectAllSensors}
+                                        className="text-[10px] font-black uppercase text-blue-600 dark:text-blue-400 hover:opacity-70 transition-opacity"
+                                    >
+                                        Всі
+                                    </button>
+                                    <button 
+                                        onClick={onClearSensors}
+                                        className="text-[10px] font-black uppercase text-red-600 dark:text-red-400 hover:opacity-70 transition-opacity"
+                                    >
+                                        Очистити
+                                    </button>
+                                </div>
+                            </div>
                             <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
                                 {sensorColumns.map(col => (
                                     <label key={col} className="flex items-center gap-3 px-3 py-2 text-sm bg-gray-100 dark:bg-gray-700/50 rounded-lg cursor-pointer">

@@ -17,7 +17,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({ lastUpdated, latestDataPo
     }
 
     return (
-        <div className="w-full bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-lg flex flex-wrap justify-between items-center gap-6 border-l-4 border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-xl">
+        <div className="w-full bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-lg flex flex-wrap justify-between items-center gap-6 border-l-4 border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-xl h-full">
             <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
                 {selectedSensors.map((sensor, index) => {
                     const value = latestDataPoint[sensor];

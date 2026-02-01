@@ -45,9 +45,11 @@ const App: React.FC = () => {
   const [etData, setEtData] = useState<ETData | null>(null);
   const [isWeatherLoading, setIsWeatherLoading] = useState(false);
 
-  const soilThresholds = useMemo(() => {
-    return SOIL_TYPES.find(s => s.id === selectedSoilId)?.thresholds || SOIL_TYPES[0].thresholds;
+  const selectedSoil = useMemo(() => {
+    return SOIL_TYPES.find(s => s.id === selectedSoilId) || SOIL_TYPES[0];
   }, [selectedSoilId]);
+
+  const soilThresholds = selectedSoil.thresholds;
 
   const fetchWeatherData = useCallback(async (lat: number, lon: number) => {
     setIsWeatherLoading(true);
@@ -140,16 +142,18 @@ const App: React.FC = () => {
       <main className="w-full max-w-6xl flex-grow pb-24 space-y-4">
         {isLoading && data.length === 0 ? <Loader /> : (
           <>
-            <div className="flex flex-col gap-4">
-              <CurrentStatus 
-                lastUpdated={lastUpdated} 
-                latestDataPoint={filteredData[filteredData.length - 1]} 
-                selectedSensors={selectedSensors} 
-                colors={COLORS} 
-                soilThresholds={soilThresholds}
-              />
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+              <div className="lg:col-span-7 xl:col-span-8 flex">
+                <CurrentStatus 
+                  lastUpdated={lastUpdated} 
+                  latestDataPoint={filteredData[filteredData.length - 1]} 
+                  selectedSensors={selectedSensors} 
+                  colors={COLORS} 
+                  soilThresholds={soilThresholds}
+                />
+              </div>
               
-              <div className="relative w-full">
+              <div className="lg:col-span-5 xl:col-span-4 relative flex">
                 <WeatherStatus etData={etData} locationLabel={location.label} />
                 {isWeatherLoading && (
                    <div className="absolute top-3 right-3">
@@ -167,6 +171,7 @@ const App: React.FC = () => {
                 setZoomDomain={setZoomDomain} 
                 colors={COLORS} 
                 soilThresholds={soilThresholds}
+                soilName={selectedSoil.name}
               />
             </div>
           </>

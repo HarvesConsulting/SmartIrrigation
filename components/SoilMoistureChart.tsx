@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea, Area } from 'recharts';
 import { MultiSensorChartDataPoint, SoilThresholds } from '../types';
 import { getZoneThresholds } from '../utils/zoneHelper';
+import { SproutIcon } from './icons/SproutIcon';
 
 interface SoilMoistureChartProps {
   data: MultiSensorChartDataPoint[];
@@ -11,6 +12,7 @@ interface SoilMoistureChartProps {
   setZoomDomain: (domain: { x1: number, x2: number } | null) => void;
   colors: string[];
   soilThresholds: SoilThresholds;
+  soilName: string;
 }
 
 const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
@@ -61,7 +63,7 @@ const formatXAxis = (tickItem: number) => {
   });
 };
 
-const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors, soilThresholds }) => {
+const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors, soilThresholds, soilName }) => {
   const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
 
@@ -96,7 +98,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
   };
 
   return (
-    <div className="w-full h-full" style={{ userSelect: 'none' }}>
+    <div className="w-full h-full relative" style={{ userSelect: 'none' }}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={data}
@@ -193,6 +195,16 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
           ) : null}
         </LineChart>
       </ResponsiveContainer>
+
+      {/* Підпис типу ґрунту знизу */}
+      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-none">
+        <div className="flex items-center gap-2 px-4 py-1.5 bg-gray-50/80 dark:bg-gray-800/80 backdrop-blur-sm border border-gray-200 dark:border-gray-700 rounded-full shadow-sm">
+            <SproutIcon className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />
+            <span className="text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                Тип ґрунту: <span className="text-gray-900 dark:text-gray-100 ml-1">{soilName}</span>
+            </span>
+        </div>
+      </div>
     </div>
   );
 };

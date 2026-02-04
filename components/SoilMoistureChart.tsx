@@ -156,8 +156,8 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
           <Tooltip content={<CustomTooltip />} />
           
           <ReferenceArea y1={0} y2={dry} fill="#ef4444" fillOpacity={0.1} label={{ value: 'Сухо', position: 'insideTopLeft', fill: '#b91c1c', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
-          <ReferenceArea y1={dry} y2={stress} fill="#facc15" fillOpacity={0.1} label={{ value: 'Розрив', position: 'insideTopLeft', fill: '#a16207', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
-          <ReferenceArea y1={stress} y2={optimal} fill="#4ade80" fillOpacity={0.15} label={{ value: 'Опт.', position: 'insideTopLeft', fill: '#166534', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
+          <ReferenceArea y1={dry} y2={stress} fill="#facc15" fillOpacity={0.1} label={{ value: 'Вол. зав\'ядання', position: 'insideTopLeft', fill: '#a16207', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
+          <ReferenceArea y1={stress} y2={optimal} fill="#4ade80" fillOpacity={0.15} label={{ value: 'Оптимум', position: 'insideTopLeft', fill: '#166534', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
           <ReferenceArea y1={optimal} y2={max} fill="#22c55e" fillOpacity={0.2} label={{ value: 'Волого', position: 'insideTopLeft', fill: '#15803d', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
           
           {maxAxisY > max && (

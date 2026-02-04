@@ -10,11 +10,11 @@ interface WeatherStatusProps {
 const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel }) => {
   if (!etData) {
     return (
-      <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-lg border-l-4 border-gray-200 dark:border-gray-700 animate-pulse flex items-center gap-4 h-full min-h-[140px] w-full">
-        <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-full"></div>
-        <div className="flex-1 space-y-2">
-          <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-1/4"></div>
-          <div className="h-5 bg-gray-200 dark:bg-gray-700 rounded w-1/2"></div>
+      <div className="bg-white dark:bg-gray-800 p-3 rounded-2xl shadow-lg border-l-4 border-gray-200 dark:border-gray-700 animate-pulse flex items-center gap-3 h-full min-h-[120px] w-full">
+        <div className="w-8 h-8 bg-gray-200 dark:bg-gray-700 rounded-full"></div>
+        <div className="flex-1 space-y-1.5">
+          <div className="h-2 bg-gray-200 dark:bg-gray-700 rounded w-1/4"></div>
+          <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/2"></div>
         </div>
       </div>
     );
@@ -33,60 +33,53 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel }) 
   };
 
   return (
-    <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-lg border-l-4 border-blue-500 flex flex-col justify-between gap-4 w-full transition-all duration-300 hover:shadow-xl">
+    <div className="bg-white dark:bg-gray-800 p-3 rounded-2xl shadow-lg border-l-4 border-blue-500 flex flex-col justify-between gap-3 w-full transition-all duration-300 hover:shadow-xl">
       
       <div className="flex items-start justify-between">
         {/* Поточне значення */}
-        <div className="flex items-center gap-3">
-            <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-lg flex-shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-blue-600 dark:text-blue-400">
+        <div className="flex items-center gap-2.5">
+            <div className="p-1.5 bg-blue-50 dark:bg-blue-900/30 rounded-lg flex-shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-blue-600 dark:text-blue-400">
                 <path d="M12 2v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="M20 12h2" /><path d="m19.07 4.93-1.41 1.41" /><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128" /><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z" />
             </svg>
             </div>
             <div className="flex flex-col">
-                <p className="text-[9px] text-gray-500 dark:text-gray-400 font-black uppercase tracking-widest leading-none mb-1">Поточна ET0</p>
-                <div className="flex items-baseline gap-1.5">
-                    <span className="text-2xl font-black text-gray-900 dark:text-gray-100 leading-none tracking-tight">{etData.current.toFixed(2)}</span>
-                    <span className="text-[10px] text-gray-400 font-bold uppercase">мм</span>
+                <p className="text-[8px] text-gray-500 dark:text-gray-400 font-black uppercase tracking-widest leading-none mb-0.5">Поточна ET0</p>
+                <div className="flex items-baseline gap-1">
+                    <span className="text-xl font-black text-gray-900 dark:text-gray-100 leading-none tracking-tight">{etData.current.toFixed(2)}</span>
+                    <span className="text-[9px] text-gray-400 font-bold uppercase">мм</span>
                 </div>
             </div>
         </div>
 
-        {/* Локація та Завтра */}
+        {/* Локація */}
         <div className="text-right">
             <div className="flex items-center justify-end gap-1 mb-0.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
-                <p className="text-[9px] text-gray-400 dark:text-gray-500 font-black uppercase tracking-widest">{locationLabel}</p>
+                <span className="w-1 h-1 rounded-full bg-red-500 animate-pulse"></span>
+                <p className="text-[8px] text-gray-400 dark:text-gray-500 font-black uppercase tracking-widest">{locationLabel}</p>
             </div>
-            <div className="flex flex-col items-end">
-                <p className="text-[10px] font-bold text-gray-500 dark:text-gray-400">
-                    Завтра: <span className="text-gray-900 dark:text-gray-100 font-black">{etData.tomorrow.toFixed(1)} мм</span>
-                </p>
-            </div>
+            <p className="text-[9px] font-bold text-gray-500 dark:text-gray-400">
+                Завтра: <span className="text-gray-900 dark:text-gray-100 font-black">{etData.tomorrow.toFixed(1)}</span>
+            </p>
         </div>
       </div>
 
-      {/* Прогноз на тиждень з цифрами */}
-      <div className="flex justify-between items-end gap-1 w-full px-1 border-t border-gray-50 dark:border-gray-700/50 pt-3">
+      {/* Прогноз на тиждень */}
+      <div className="flex justify-between items-end gap-0.5 w-full px-0.5 border-t border-gray-50 dark:border-gray-700/50 pt-2.5">
         {etData.weekly.map((day, idx) => {
             const level = getEtLevel(day.value);
-            // Максимальна висота бара 32px
-            const height = Math.min(day.value * 5, 32); 
+            // Максимальна висота бара 24px
+            const height = Math.min(day.value * 4, 24); 
             return (
                 <div key={day.date} className="flex flex-col items-center flex-1 group" title={`${day.value.toFixed(2)} мм`}>
-                    {/* Бар */}
                     <div 
-                        className={`w-full max-w-[20px] rounded-t-[2px] ${level.bg} opacity-30 group-hover:opacity-100 transition-all duration-200`}
-                        style={{ height: `${height}px`, minHeight: '2px' }}
+                        className={`w-full max-w-[16px] rounded-t-[1px] ${level.bg} opacity-25 group-hover:opacity-100 transition-all duration-200`}
+                        style={{ height: `${height}px`, minHeight: '1px' }}
                     ></div>
-                    
-                    {/* Цифрове значення */}
-                    <span className={`text-[10px] font-black mt-1.5 leading-none ${level.color}`}>
+                    <span className={`text-[9px] font-black mt-1 leading-none ${level.color}`}>
                         {day.value.toFixed(1)}
                     </span>
-                    
-                    {/* Назва дня */}
-                    <span className="text-[8px] font-bold text-gray-400 dark:text-gray-500 uppercase mt-1 tracking-tighter">
+                    <span className="text-[7px] font-bold text-gray-400 dark:text-gray-500 uppercase mt-0.5 tracking-tighter">
                         {idx === 0 ? 'Сьог' : formatDay(day.date)}
                     </span>
                 </div>

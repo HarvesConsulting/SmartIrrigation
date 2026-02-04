@@ -1,3 +1,4 @@
+
 import { SoilThresholds } from '../types';
 
 interface ZoneInfo {
@@ -28,10 +29,10 @@ export const getZoneInfo = (value: number, thresholds: SoilThresholds): ZoneInfo
     return { name: 'Сухо', color: 'text-red-700 dark:text-red-500' };
   }
   if (value <= stress) {
-    return { name: 'Розрив', color: 'text-amber-600 dark:text-amber-400' };
+    return { name: 'Вол. зав\'ядання', color: 'text-amber-600 dark:text-amber-400' };
   }
   if (value <= optimal) {
-    return { name: 'Опт.', color: 'text-green-600 dark:text-green-400' };
+    return { name: 'Оптимум', color: 'text-green-600 dark:text-green-400' };
   }
   return { name: 'Волого', color: 'text-emerald-600 dark:text-emerald-400' };
 };

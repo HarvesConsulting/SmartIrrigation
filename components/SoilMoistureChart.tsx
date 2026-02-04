@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea, Area } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea, ReferenceLine, Area } from 'recharts';
 import { MultiSensorChartDataPoint, SoilThresholds } from '../types';
 import { getZoneThresholds } from '../utils/zoneHelper';
 import { SproutIcon } from './icons/SproutIcon';
@@ -42,7 +42,7 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
                                 <span className="h-2.5 w-2.5 rounded-full flex-shrink-0 shadow-sm" style={{ backgroundColor: pld.stroke }}></span>
                                 <span className="flex-1 truncate font-semibold text-gray-700 dark:text-gray-300">
                                     {pld.dataKey}:
-                                    <span className="font-black text-gray-900 dark:text-gray-100 ml-2">{`${pld.value.toFixed(1)}%`}</span>
+                                    <span className="font-black text-gray-900 dark:text-gray-100 ml-2">{`${Number(pld.value).toFixed(1)}%`}</span>
                                 </span>
                            </div>
                         );
@@ -72,12 +72,9 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
   const sensorValues = data.flatMap(d => selectedSensors.map(s => Number(d[s]) || 0));
   const dataMax = sensorValues.length > 0 ? Math.max(...sensorValues) : 0;
   
-  const maxAxisY = Math.max(max, Math.ceil(dataMax));
+  const maxAxisY = Math.max(max + 5, Math.ceil(dataMax + 2));
 
   const yAxisTicks = [0, dry, Math.round(stress), optimal, max];
-  if (maxAxisY > max) {
-      yAxisTicks.push(maxAxisY);
-  }
   const sortedTicks = Array.from(new Set(yAxisTicks)).sort((a, b) => a - b);
 
   const zoom = () => {
@@ -155,14 +152,24 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
           />
           <Tooltip content={<CustomTooltip />} />
           
-          <ReferenceArea y1={0} y2={dry} fill="#ef4444" fillOpacity={0.1} label={{ value: 'Сухо', position: 'insideTopLeft', fill: '#b91c1c', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
-          <ReferenceArea y1={dry} y2={stress} fill="#facc15" fillOpacity={0.1} label={{ value: 'Вол. зав\'ядання', position: 'insideTopLeft', fill: '#a16207', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
-          <ReferenceArea y1={stress} y2={optimal} fill="#4ade80" fillOpacity={0.15} label={{ value: 'Оптимум', position: 'insideTopLeft', fill: '#166534', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
-          <ReferenceArea y1={optimal} y2={max} fill="#22c55e" fillOpacity={0.2} label={{ value: 'Волого', position: 'insideTopLeft', fill: '#15803d', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
-          
-          {maxAxisY > max && (
-            <ReferenceArea y1={max} y2={maxAxisY} fill="#3b82f6" fillOpacity={0.08} label={{ value: 'Перезвол.', position: 'insideTopLeft', fill: '#1d4ed8', fontSize: 11, fontWeight: 900, dy: 10, dx: 10 }} />
-          )}
+          {/* Кольорові зони */}
+          <ReferenceArea y1={0} y2={dry} fill="#ef4444" fillOpacity={0.08} />
+          <ReferenceArea y1={dry} y2={stress} fill="#facc15" fillOpacity={0.08} />
+          <ReferenceArea y1={stress} y2={optimal} fill="#4ade80" fillOpacity={0.12} />
+          <ReferenceArea y1={optimal} y2={max} fill="#22c55e" fillOpacity={0.15} />
+          <ReferenceArea y1={max} y2={maxAxisY} fill="#3b82f6" fillOpacity={0.05} />
+
+          {/* Чіткі роздільні лінії між зонами */}
+          <ReferenceLine y={dry} stroke="#dc2626" strokeWidth={1} strokeDasharray="4 4" label={{ value: 'PWP', position: 'right', fill: '#dc2626', fontSize: 10, fontWeight: 'bold' }} />
+          <ReferenceLine y={stress} stroke="#ca8a04" strokeWidth={1} strokeDasharray="4 4" label={{ value: 'BRK', position: 'right', fill: '#ca8a04', fontSize: 10, fontWeight: 'bold' }} />
+          <ReferenceLine y={optimal} stroke="#16a34a" strokeWidth={1} strokeDasharray="4 4" label={{ value: 'FC', position: 'right', fill: '#16a34a', fontSize: 10, fontWeight: 'bold' }} />
+          <ReferenceLine y={max} stroke="#2563eb" strokeWidth={1} strokeDasharray="4 4" label={{ value: 'SAT', position: 'right', fill: '#2563eb', fontSize: 10, fontWeight: 'bold' }} />
+
+          {/* Текстові мітки зон */}
+          <ReferenceArea y1={0} y2={dry} fill="none" label={{ value: 'СУХО', position: 'insideBottomLeft', fill: '#b91c1c', fontSize: 9, fontWeight: 900, dy: -10, dx: 10 }} />
+          <ReferenceArea y1={dry} y2={stress} fill="none" label={{ value: 'КРИТИЧНО', position: 'insideBottomLeft', fill: '#a16207', fontSize: 9, fontWeight: 900, dy: -10, dx: 10 }} />
+          <ReferenceArea y1={stress} y2={optimal} fill="none" label={{ value: 'ОПТИМУМ', position: 'insideBottomLeft', fill: '#166534', fontSize: 9, fontWeight: 900, dy: -10, dx: 10 }} />
+          <ReferenceArea y1={optimal} y2={max} fill="none" label={{ value: 'ВОЛОГО', position: 'insideBottomLeft', fill: '#15803d', fontSize: 9, fontWeight: 900, dy: -10, dx: 10 }} />
 
           {selectedSensors.map((sensor, index) => {
             const color = colors[index % colors.length];
@@ -196,7 +203,6 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
         </LineChart>
       </ResponsiveContainer>
 
-      {/* Підпис типу ґрунту знизу */}
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-none">
         <div className="flex items-center gap-2 px-4 py-1.5 bg-gray-50/80 dark:bg-gray-800/80 backdrop-blur-sm border border-gray-200 dark:border-gray-700 rounded-full shadow-sm">
             <SproutIcon className="w-3.5 h-3.5 text-green-600 dark:text-green-400" />

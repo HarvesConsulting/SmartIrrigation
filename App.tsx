@@ -94,7 +94,7 @@ const App: React.FC = () => {
     const rawChartData = prepareMultiSensorChartData(data, dateColumn, sensorColumns);
     const theta_SAT = soilThresholds.sat;
     
-    // Перерахунок VWC з урахуванням типу датчика
+    // Перерахунок VWC з урахуванням типу датчика та коефіцієнтів
     let convertedData = rawChartData.map(point => {
         const convertedPoint = { ...point };
         sensorColumns.forEach(sensor => {
@@ -102,22 +102,24 @@ const App: React.FC = () => {
             if (!isNaN(rawValue)) {
                 let rawAir = 3600; 
                 let rawSat = 275;
-                let k = 1.0; // Коефіцієнт за замовчуванням (DFRobot)
+                let k = 1.0; 
 
-                // Визначаємо параметри та коефіцієнт за назвою/номером датчика
+                // Датчики №1 та №2 - DFRobot
                 if (sensor.includes('№1')) {
                     rawAir = 3600; rawSat = 275; k = 1.0;
                 } else if (sensor.includes('№2')) {
                     rawAir = 3700; rawSat = 275; k = 1.0;
-                } else if (sensor.includes('№3')) {
+                } 
+                // Датчик №3 - v1.2 з коефіцієнтом 0.78
+                else if (sensor.includes('№3')) {
                     rawAir = 2530; rawSat = 860; 
-                    k = 0.78; // Спеціальний коефіцієнт для v1.2
+                    k = 0.78; 
                 }
 
-                // Формула: VWC = Theta_SAT * ((Air - RAW) / (Air - Water)) * K
+                // Основна формула з коефіцієнтом K
                 let vwc = theta_SAT * ((rawAir - rawValue) / (rawAir - rawSat)) * k;
                 
-                // Захист від аномальних значень та обмеження для візуалізації
+                // Обмеження: не більше SAT + 5%
                 const maxAllowed = theta_SAT + 5;
                 vwc = Math.min(maxAllowed, Math.max(0, vwc));
                 
@@ -127,7 +129,7 @@ const App: React.FC = () => {
         return convertedPoint;
     });
 
-    // Легке згладжування для Датчика №3 для кращої візуалізації
+    // Згладжування для Датчика №3 (SMA-3)
     const smoothSensor = (sensorName: string, windowSize: number = 3) => {
         convertedData = convertedData.map((point, idx, arr) => {
             if (idx < windowSize - 1) return point;

@@ -120,7 +120,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
           <ReferenceArea y1={optimal} y2={max} fill="#ecfdf5" fillOpacity={0.7} /> 
           <ReferenceArea y1={max} y2={maxAxisY} fill="#f0f9ff" fillOpacity={0.5} /> 
 
-          {/* Лінії та Підписи ЗЛІВА як на скріншоті */}
+          {/* Лінії ПУНКТИРОМ та Підписи ЗЛІВА як на скріншоті */}
           <ReferenceLine 
             y={maxAxisY} 
             stroke="none" 
@@ -130,24 +130,28 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
             y={max} 
             stroke="#10b981" 
             strokeWidth={1.5} 
+            strokeDasharray="5 5"
             label={{ position: 'insideTopLeft', value: 'Волого', fill: '#059669', fontWeight: 800, fontSize: 11, offset: 10 }} 
           />
           <ReferenceLine 
             y={optimal} 
             stroke="#059669" 
             strokeWidth={1.5} 
+            strokeDasharray="5 5"
             label={{ position: 'insideTopLeft', value: 'Оптимум', fill: '#064e3b', fontWeight: 800, fontSize: 11, offset: 10 }} 
           />
           <ReferenceLine 
             y={stress} 
             stroke="#f59e0b" 
             strokeWidth={1} 
+            strokeDasharray="5 5"
             label={{ position: 'insideTopLeft', value: 'Вол. зав’ядання', fill: '#92400e', fontWeight: 800, fontSize: 11, offset: 10 }} 
           />
           <ReferenceLine 
             y={dry} 
             stroke="#ef4444" 
             strokeWidth={1} 
+            strokeDasharray="5 5"
             label={{ position: 'insideTopLeft', value: 'Сухо', fill: '#991b1b', fontWeight: 800, fontSize: 11, offset: 10 }} 
           />
 

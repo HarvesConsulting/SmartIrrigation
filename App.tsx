@@ -71,7 +71,12 @@ const App: React.FC = () => {
       setData(fetchedData);
       setDateColumn(potentialDateColumn);
       setSensorColumns(potentialSensorColumns);
-      if (selectedSensors.length === 0) setSelectedSensors([potentialSensorColumns[0]]);
+      
+      // За замовчуванням вибираємо всі доступні датчики, якщо список порожній (перший запуск)
+      if (selectedSensors.length === 0) {
+        setSelectedSensors(potentialSensorColumns);
+      }
+      
       setLastUpdated(new Date());
     } catch (e) {
       setError('Помилка завантаження даних');

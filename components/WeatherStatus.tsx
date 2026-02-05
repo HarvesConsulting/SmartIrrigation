@@ -44,7 +44,7 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel }) 
   return (
     <div 
       ref={containerRef}
-      className="fixed top-4 right-4 z-[100] flex flex-col items-end"
+      className="fixed bottom-6 right-6 z-[100] flex flex-col items-end"
     >
       {/* Кнопка-хмаринка (Collapsed) */}
       <button 
@@ -52,7 +52,7 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel }) 
           e.stopPropagation();
           setIsExpanded(true);
         }}
-        className={`flex items-center gap-2 px-3 py-2 rounded-2xl border border-white/50 dark:border-gray-700/50 bg-white/70 dark:bg-gray-800/70 backdrop-blur-md shadow-lg transition-all duration-500 hover:shadow-xl active:scale-95 pointer-events-auto ${isExpanded ? 'opacity-0 scale-50 translate-y-[-20px] pointer-events-none' : 'opacity-100 scale-100'}`}
+        className={`flex items-center gap-2 px-3 py-2 rounded-2xl border border-white/50 dark:border-gray-700/50 bg-white/70 dark:bg-gray-800/70 backdrop-blur-md shadow-lg transition-all duration-500 hover:shadow-xl active:scale-95 pointer-events-auto ${isExpanded ? 'opacity-0 scale-50 translate-y-[20px] pointer-events-none' : 'opacity-100 scale-100'}`}
       >
         <div className="relative">
           <div className="absolute inset-0 bg-blue-400/20 rounded-full animate-ping"></div>
@@ -70,7 +70,7 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel }) 
 
       {/* Розгорнутий прогноз (Expanded) */}
       <div 
-        className={`absolute top-0 right-0 w-[300px] sm:w-[340px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-2xl p-5 rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.2)] border border-white/20 dark:border-gray-800 transition-all duration-500 origin-top-right pointer-events-auto ${isExpanded ? 'scale-100 opacity-100 translate-y-0' : 'scale-0 opacity-0 translate-y-[-40px] pointer-events-none'}`}
+        className={`absolute bottom-0 right-0 w-[300px] sm:w-[340px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-2xl p-5 rounded-[2rem] shadow-[0_-20px_50px_rgba(0,0,0,0.2)] border border-white/20 dark:border-gray-800 transition-all duration-500 origin-bottom-right pointer-events-auto ${isExpanded ? 'scale-100 opacity-100 translate-y-0' : 'scale-0 opacity-0 translate-y-[40px] pointer-events-none'}`}
       >
         <div className="flex items-start justify-between mb-5">
           <div className="flex items-center gap-3">
@@ -105,7 +105,6 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel }) 
         <div className="flex justify-between items-end gap-1.5 h-28 px-1 border-t border-gray-100 dark:border-gray-800 pt-6">
           {etData.weekly.length > 0 ? etData.weekly.map((day, idx) => {
             const level = getEtLevel(day.value);
-            // Масштабуємо висоту стовпця (макс 64px)
             const height = Math.max(4, Math.min(day.value * 12, 64)); 
             return (
               <div key={day.date} className="flex flex-col items-center flex-1 group relative">

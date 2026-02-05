@@ -23,7 +23,7 @@ export const getZoneInfo = (value: number, thresholds: SoilThresholds): ZoneInfo
   const { dry, stress, optimal, max } = getZoneThresholds(thresholds);
 
   if (value > max) {
-    return { name: 'Перезвол.', color: 'text-blue-600 dark:text-blue-400' };
+    return { name: 'Перезвол.', color: 'text-blue-700 dark:text-blue-500' };
   }
   if (value <= dry) {
     return { name: 'Сухо', color: 'text-red-700 dark:text-red-500' };
@@ -34,5 +34,5 @@ export const getZoneInfo = (value: number, thresholds: SoilThresholds): ZoneInfo
   if (value <= optimal) {
     return { name: 'Оптимум', color: 'text-green-600 dark:text-green-400' };
   }
-  return { name: 'Волого', color: 'text-emerald-600 dark:text-emerald-400' };
+  return { name: 'Волого', color: 'text-blue-500 dark:text-blue-400' };
 };

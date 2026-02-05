@@ -164,17 +164,8 @@ const App: React.FC = () => {
         {isLoading && data.length === 0 ? <Loader /> : (
           <>
             <div className="flex flex-col gap-4">
-              <CurrentStatus 
-                lastUpdated={lastUpdated} 
-                latestDataPoint={filteredData[filteredData.length - 1]} 
-                displaySensors={sensorColumns}
-                activeSensors={selectedSensors}
-                colors={COLORS} 
-                soilThresholds={soilThresholds}
-                onSensorFocus={handleFocusSensor}
-              />
-              
-              <div className="bg-white dark:bg-gray-900 p-4 rounded-3xl shadow-sm border border-gray-200 dark:border-gray-800 h-[500px] sm:h-[650px] relative overflow-hidden">
+              {/* Графік тепер зверху */}
+              <div className="bg-white dark:bg-gray-900 p-4 rounded-3xl shadow-sm border border-gray-200 dark:border-gray-800 h-[500px] sm:h-[650px] relative overflow-hidden order-1">
                 <SoilMoistureChart 
                   data={filteredData} 
                   selectedSensors={selectedSensors} 
@@ -183,6 +174,19 @@ const App: React.FC = () => {
                   colors={COLORS} 
                   soilThresholds={soilThresholds}
                   soilName={selectedSoil.name}
+                />
+              </div>
+
+              {/* Показники датчиків тепер знизу графіка */}
+              <div className="order-2">
+                <CurrentStatus 
+                  lastUpdated={lastUpdated} 
+                  latestDataPoint={filteredData[filteredData.length - 1]} 
+                  displaySensors={sensorColumns}
+                  activeSensors={selectedSensors}
+                  colors={COLORS} 
+                  soilThresholds={soilThresholds}
+                  onSensorFocus={handleFocusSensor}
                 />
               </div>
             </div>

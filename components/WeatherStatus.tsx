@@ -44,7 +44,7 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel }) 
   return (
     <div 
       ref={containerRef}
-      className="fixed bottom-6 right-6 z-[100] flex flex-col items-end"
+      className="fixed bottom-28 right-6 z-[100] flex flex-col items-end"
     >
       {/* Кнопка-хмаринка (Collapsed) */}
       <button 

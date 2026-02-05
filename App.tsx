@@ -157,42 +157,42 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 p-4 flex flex-col items-center">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center">
       <WeatherStatus etData={etData} locationLabel={location.label} />
       
-      <main className="w-full max-w-6xl flex-grow pb-24 space-y-4">
-        {isLoading && data.length === 0 ? <Loader /> : (
-          <>
-            <div className="flex flex-col gap-4">
-              {/* Графік тепер зверху */}
-              <div className="bg-white dark:bg-gray-900 p-4 rounded-3xl shadow-sm border border-gray-200 dark:border-gray-800 h-[500px] sm:h-[650px] relative overflow-hidden order-1">
-                <SoilMoistureChart 
-                  data={filteredData} 
-                  selectedSensors={selectedSensors} 
-                  zoomDomain={zoomDomain} 
-                  setZoomDomain={setZoomDomain} 
-                  colors={COLORS} 
-                  soilThresholds={soilThresholds}
-                  soilName={selectedSoil.name}
-                />
-              </div>
+      {/* Закріплений віджет зверху */}
+      <header className="sticky top-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex justify-center">
+        <div className="w-full max-w-6xl">
+           <CurrentStatus 
+              lastUpdated={lastUpdated} 
+              latestDataPoint={filteredData[filteredData.length - 1]} 
+              displaySensors={sensorColumns}
+              activeSensors={selectedSensors}
+              colors={COLORS} 
+              soilThresholds={soilThresholds}
+              onSensorFocus={handleFocusSensor}
+            />
+        </div>
+      </header>
 
-              {/* Показники датчиків тепер знизу графіка */}
-              <div className="order-2">
-                <CurrentStatus 
-                  lastUpdated={lastUpdated} 
-                  latestDataPoint={filteredData[filteredData.length - 1]} 
-                  displaySensors={sensorColumns}
-                  activeSensors={selectedSensors}
-                  colors={COLORS} 
-                  soilThresholds={soilThresholds}
-                  onSensorFocus={handleFocusSensor}
-                />
-              </div>
+      <main className="w-full max-w-6xl flex-grow p-4 pb-24 space-y-4">
+        {isLoading && data.length === 0 ? <Loader /> : (
+          <div className="flex flex-col gap-4">
+            <div className="bg-white dark:bg-gray-900 p-4 rounded-3xl shadow-sm border border-gray-200 dark:border-gray-800 h-[500px] sm:h-[650px] relative overflow-hidden">
+              <SoilMoistureChart 
+                data={filteredData} 
+                selectedSensors={selectedSensors} 
+                zoomDomain={zoomDomain} 
+                setZoomDomain={setZoomDomain} 
+                colors={COLORS} 
+                soilThresholds={soilThresholds}
+                soilName={selectedSoil.name}
+              />
             </div>
-          </>
+          </div>
         )}
       </main>
+
       <Controls
         sensorColumns={sensorColumns}
         selectedSensors={selectedSensors}

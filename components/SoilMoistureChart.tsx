@@ -60,54 +60,69 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
   };
 
   return (
-    <div className="w-full h-full relative" style={{ userSelect: 'none' }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart
-          data={data}
-          margin={{ top: 20, right: 20, left: -20, bottom: 60 }}
-          onMouseDown={(e: any) => e && setRefAreaLeft(e.activeLabel)}
-          onMouseMove={(e: any) => e && refAreaLeft && setRefAreaRight(e.activeLabel)}
-          onMouseUp={zoom}
-        >
-          <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.1} />
-          <XAxis 
-            allowDataOverflow dataKey="timestamp" type="number" scale="time"
-            domain={zoomDomain ? [zoomDomain.x1, zoomDomain.x2] : ['auto', 'auto']}
-            tickFormatter={(t) => new Date(t).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-            height={70} minTickGap={40}
-            tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700, angle: -45, textAnchor: 'end' }} 
-          />
-          <YAxis unit="%" tick={{ fill: '#64748b', fontSize: 11, fontWeight: 700 }} domain={[0, maxAxisY]} ticks={sortedTicks} axisLine={false} tickLine={false} />
-          <Tooltip content={<CustomTooltip />} />
-          
-          <ReferenceArea y1={0} y2={dry} fill="#fee2e2" fillOpacity={0.4} /> 
-          <ReferenceArea y1={dry} y2={stress} fill="#fff7ed" fillOpacity={0.5} /> 
-          <ReferenceArea y1={stress} y2={optimal} fill="#f0fdf4" fillOpacity={0.6} /> 
-          {/* Волого -> Блакитний */}
-          <ReferenceArea y1={optimal} y2={max} fill="#eff6ff" fillOpacity={0.7} /> 
-          {/* Перезвол -> Насичений блакитний */}
-          <ReferenceArea y1={max} y2={maxAxisY} fill="#dbeafe" fillOpacity={0.8} /> 
-
-          <ReferenceLine y={maxAxisY} stroke="none" label={{ position: 'insideTopLeft', value: 'Перезвол.', fill: '#1d4ed8', fontWeight: 800, fontSize: 11, offset: 10 }} />
-          <ReferenceLine y={max} stroke="#3b82f6" strokeWidth={1.5} strokeDasharray="5 5" label={{ position: 'insideTopLeft', value: 'Волого', fill: '#2563eb', fontWeight: 800, fontSize: 11, offset: 10 }} />
-          <ReferenceLine y={optimal} stroke="#059669" strokeWidth={1.5} strokeDasharray="5 5" label={{ position: 'insideTopLeft', value: 'Оптимум', fill: '#064e3b', fontWeight: 800, fontSize: 11, offset: 10 }} />
-          <ReferenceLine y={stress} stroke="#f59e0b" strokeWidth={1} strokeDasharray="5 5" label={{ position: 'insideTopLeft', value: 'Вол. зав’ядання', fill: '#92400e', fontWeight: 800, fontSize: 11, offset: 10 }} />
-          <ReferenceLine y={dry} stroke="#ef4444" strokeWidth={1} strokeDasharray="5 5" label={{ position: 'insideTopLeft', value: 'Сухо', fill: '#991b1b', fontWeight: 800, fontSize: 11, offset: 10 }} />
-
-          {selectedSensors.map((sensor, index) => (
-              <Line key={sensor} type="monotone" dataKey={sensor} stroke={colors[index % colors.length]} strokeWidth={2.5} dot={false} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} connectNulls animationDuration={800} />
-          ))}
-
-          {refAreaLeft && refAreaRight && <ReferenceArea x1={refAreaLeft} x2={refAreaRight} fill="#3b82f6" fillOpacity={0.05} />}
-        </LineChart>
-      </ResponsiveContainer>
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-none">
-        <div className="flex items-center gap-2 px-4 py-1.5 bg-white/60 dark:bg-gray-800/60 backdrop-blur-md border border-gray-200 dark:border-gray-700 rounded-full shadow-sm">
-            <SproutIcon className="w-3.5 h-3.5 text-green-600" />
-            <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                Конфігурація: <span className="text-blue-600 ml-1">{soilName}</span>
-            </span>
+    <div className="w-full h-full flex flex-col" style={{ userSelect: 'none' }}>
+      {/* Soil Configuration Header */}
+      <div className="flex items-center justify-between px-4 py-2 mb-2 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 rounded-t-2xl">
+        <div className="flex items-center gap-2">
+            <div className="p-1.5 bg-green-500/10 rounded-lg">
+                <SproutIcon className="w-4 h-4 text-green-600 dark:text-green-400" />
+            </div>
+            <div>
+                <p className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400 dark:text-gray-500 leading-none mb-0.5">Тип ґрунту</p>
+                <h3 className="text-xs font-black text-gray-800 dark:text-gray-200">{soilName}</h3>
+            </div>
         </div>
+        <div className="hidden sm:flex items-center gap-4">
+            <div className="flex items-center gap-1.5">
+                <div className="w-2 h-2 rounded-full bg-blue-500"></div>
+                <span className="text-[10px] font-bold text-gray-500">FC: {soilThresholds.fc}%</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+                <div className="w-2 h-2 rounded-full bg-red-500"></div>
+                <span className="text-[10px] font-bold text-gray-500">PWP: {soilThresholds.pwp}%</span>
+            </div>
+        </div>
+      </div>
+
+      <div className="flex-grow relative">
+        <ResponsiveContainer width="100%" height="100%">
+            <LineChart
+            data={data}
+            margin={{ top: 10, right: 20, left: -20, bottom: 40 }}
+            onMouseDown={(e: any) => e && setRefAreaLeft(e.activeLabel)}
+            onMouseMove={(e: any) => e && refAreaLeft && setRefAreaRight(e.activeLabel)}
+            onMouseUp={zoom}
+            >
+            <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.1} />
+            <XAxis 
+                allowDataOverflow dataKey="timestamp" type="number" scale="time"
+                domain={zoomDomain ? [zoomDomain.x1, zoomDomain.x2] : ['auto', 'auto']}
+                tickFormatter={(t) => new Date(t).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                height={50} minTickGap={40}
+                tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700, angle: -45, textAnchor: 'end' }} 
+            />
+            <YAxis unit="%" tick={{ fill: '#64748b', fontSize: 11, fontWeight: 700 }} domain={[0, maxAxisY]} ticks={sortedTicks} axisLine={false} tickLine={false} />
+            <Tooltip content={<CustomTooltip />} />
+            
+            <ReferenceArea y1={0} y2={dry} fill="#fee2e2" fillOpacity={0.4} /> 
+            <ReferenceArea y1={dry} y2={stress} fill="#fff7ed" fillOpacity={0.5} /> 
+            <ReferenceArea y1={stress} y2={optimal} fill="#f0fdf4" fillOpacity={0.6} /> 
+            <ReferenceArea y1={optimal} y2={max} fill="#eff6ff" fillOpacity={0.7} /> 
+            <ReferenceArea y1={max} y2={maxAxisY} fill="#dbeafe" fillOpacity={0.8} /> 
+
+            <ReferenceLine y={maxAxisY} stroke="none" label={{ position: 'insideTopLeft', value: 'Перезвол.', fill: '#1d4ed8', fontWeight: 800, fontSize: 11, offset: 10 }} />
+            <ReferenceLine y={max} stroke="#3b82f6" strokeWidth={1.5} strokeDasharray="5 5" label={{ position: 'insideTopLeft', value: 'Волого', fill: '#2563eb', fontWeight: 800, fontSize: 11, offset: 10 }} />
+            <ReferenceLine y={optimal} stroke="#059669" strokeWidth={1.5} strokeDasharray="5 5" label={{ position: 'insideTopLeft', value: 'Оптимум', fill: '#064e3b', fontWeight: 800, fontSize: 11, offset: 10 }} />
+            <ReferenceLine y={stress} stroke="#f59e0b" strokeWidth={1} strokeDasharray="5 5" label={{ position: 'insideTopLeft', value: 'Вол. зав’ядання', fill: '#92400e', fontWeight: 800, fontSize: 11, offset: 10 }} />
+            <ReferenceLine y={dry} stroke="#ef4444" strokeWidth={1} strokeDasharray="5 5" label={{ position: 'insideTopLeft', value: 'Сухо', fill: '#991b1b', fontWeight: 800, fontSize: 11, offset: 10 }} />
+
+            {selectedSensors.map((sensor, index) => (
+                <Line key={sensor} type="monotone" dataKey={sensor} stroke={colors[index % colors.length]} strokeWidth={2.5} dot={false} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} connectNulls animationDuration={800} />
+            ))}
+
+            {refAreaLeft && refAreaRight && <ReferenceArea x1={refAreaLeft} x2={refAreaRight} fill="#3b82f6" fillOpacity={0.05} />}
+            </LineChart>
+        </ResponsiveContainer>
       </div>
     </div>
   );

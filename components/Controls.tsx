@@ -13,7 +13,6 @@ import { MapPinIcon } from './icons/MapPinIcon';
 import InstructionsModal from './InstructionsModal';
 import { SOIL_TYPES } from '../constants/soilTypes';
 
-
 interface ControlsProps {
     sensorColumns: string[];
     selectedSensors: string[];
@@ -45,8 +44,8 @@ const UKRAINE_CITIES = [
 ];
 
 const timeRangeLabels: Record<TimeRange, string> = {
-    '24h': 'Доба',
-    '7d': 'Тиждень',
+    '24h': '24 год',
+    '7d': '7 днів',
     'all': 'Весь час'
 };
 
@@ -54,117 +53,109 @@ const Controls: React.FC<ControlsProps> = ({
     sensorColumns,
     selectedSensors,
     onSensorChange,
-    onSelectAllSensors,
-    onClearSensors,
     timeRange,
     onTimeRangeChange,
     isRefreshing,
     onRefresh,
     zoomDomain,
     onZoomReset,
-    isLoading,
     selectedSoilId,
     onSoilChange,
     location,
     onLocationChange
 }) => {
-    const [isSensorPopoverOpen, setIsSensorPopoverOpen] = useState(false);
-    const [isTimeRangePopoverOpen, setIsTimeRangePopoverOpen] = useState(false);
-    const [isSoilPopoverOpen, setIsSoilPopoverOpen] = useState(false);
-    const [isLocationPopoverOpen, setIsLocationPopoverOpen] = useState(false);
-    const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
-
-    const sensorPopoverRef = useRef<HTMLDivElement>(null);
-    const timeRangePopoverRef = useRef<HTMLDivElement>(null);
-    const soilPopoverRef = useRef<HTMLDivElement>(null);
-    const locationPopoverRef = useRef<HTMLDivElement>(null);
+    const [isSensorMenuOpen, setIsSensorMenuOpen] = useState(false);
+    const [isTimeMenuOpen, setIsTimeMenuOpen] = useState(false);
+    const [isSoilMenuOpen, setIsSoilMenuOpen] = useState(false);
+    const [isLocationMenuOpen, setIsLocationMenuOpen] = useState(false);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    
+    const sensorMenuRef = useRef<HTMLDivElement>(null);
+    const timeMenuRef = useRef<HTMLDivElement>(null);
+    const soilMenuRef = useRef<HTMLDivElement>(null);
+    const locationMenuRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
-            const target = event.target as Node;
-            if (sensorPopoverRef.current && !sensorPopoverRef.current.contains(target)) setIsSensorPopoverOpen(false);
-            if (timeRangePopoverRef.current && !timeRangePopoverRef.current.contains(target)) setIsTimeRangePopoverOpen(false);
-            if (soilPopoverRef.current && !soilPopoverRef.current.contains(target)) setIsSoilPopoverOpen(false);
-            if (locationPopoverRef.current && !locationPopoverRef.current.contains(target)) setIsLocationPopoverOpen(false);
+            if (sensorMenuRef.current && !sensorMenuRef.current.contains(event.target as Node)) setIsSensorMenuOpen(false);
+            if (timeMenuRef.current && !timeMenuRef.current.contains(event.target as Node)) setIsTimeMenuOpen(false);
+            if (soilMenuRef.current && !soilMenuRef.current.contains(event.target as Node)) setIsSoilMenuOpen(false);
+            if (locationMenuRef.current && !locationMenuRef.current.contains(event.target as Node)) setIsLocationMenuOpen(false);
         };
         document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    const toggleFullscreen = () => {
-        if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen();
-        } else {
-            document.exitFullscreen();
-        }
-    };
-
-    const handleUseCurrentLocation = () => {
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition((pos) => {
-          onLocationChange({
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-            label: 'Ваша позиція'
-          });
-          setIsLocationPopoverOpen(false);
-        });
-      }
-    };
-
-    if (isLoading || sensorColumns.length === 0) return null;
+    const selectedSoilName = SOIL_TYPES.find(s => s.id === selectedSoilId)?.name || 'Ґрунт';
 
     return (
-        <>
-        <div className="sticky bottom-4 z-20 w-full max-w-6xl mx-auto bg-white/80 dark:bg-gray-800/80 backdrop-blur-md rounded-2xl shadow-2xl p-4 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-2 md:gap-4">
-                {/* Датчики */}
-                <div className="relative" ref={sensorPopoverRef}>
-                    <button onClick={() => setIsSensorPopoverOpen(!isSensorPopoverOpen)} className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 rounded-lg">
-                        <SlidersHorizontalIcon className="h-5 w-5" /><span className="hidden sm:inline">Датчики</span>
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-full max-w-fit px-4">
+            <div className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl p-2 rounded-3xl shadow-2xl border border-white/20 dark:border-gray-800 flex items-center gap-1.5 ring-1 ring-black/5">
+                
+                {/* Sensors Selector */}
+                <div className="relative" ref={sensorMenuRef}>
+                    <button 
+                        onClick={() => setIsSensorMenuOpen(!isSensorMenuOpen)}
+                        className={`p-2.5 rounded-2xl flex items-center gap-2 transition-all duration-200 ${isSensorMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
+                        title="Вибір датчиків"
+                    >
+                        <ChartIcon className="w-5 h-5" />
+                        <span className="text-xs font-black hidden sm:block">Датчики</span>
+                        {selectedSensors.length > 0 && (
+                             <span className={`text-[10px] font-bold px-1.5 rounded-full ${isSensorMenuOpen ? 'bg-white text-blue-600' : 'bg-blue-600 text-white'}`}>
+                                {selectedSensors.length}
+                             </span>
+                        )}
                     </button>
-                    {isSensorPopoverOpen && (
-                        <div className="absolute bottom-full mb-2 w-64 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-xl p-4">
-                            <div className="flex items-center justify-between mb-3">
-                                <h4 className="font-bold text-sm">Оберіть датчики</h4>
-                                <div className="flex gap-2">
-                                    <button 
-                                        onClick={onSelectAllSensors}
-                                        className="text-[10px] font-black uppercase text-blue-600 dark:text-blue-400 hover:opacity-70 transition-opacity"
+                    {isSensorMenuOpen && (
+                        <div className="absolute bottom-full left-0 mb-3 w-56 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 overflow-hidden">
+                            <div className="max-h-60 overflow-y-auto custom-scrollbar">
+                                {sensorColumns.map(sensor => (
+                                    <button
+                                        key={sensor}
+                                        onClick={() => onSensorChange(sensor)}
+                                        className="w-full px-4 py-2.5 text-left text-sm flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                                     >
-                                        Всі
+                                        <div className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${selectedSensors.includes(sensor) ? 'bg-blue-600 border-blue-600' : 'border-gray-300 dark:border-gray-600'}`}>
+                                            {selectedSensors.includes(sensor) && <div className="w-1.5 h-1.5 bg-white rounded-full"></div>}
+                                        </div>
+                                        <span className={`font-bold truncate ${selectedSensors.includes(sensor) ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}>
+                                            {sensor}
+                                        </span>
                                     </button>
-                                    <button 
-                                        onClick={onClearSensors}
-                                        className="text-[10px] font-black uppercase text-red-600 dark:text-red-400 hover:opacity-70 transition-opacity"
-                                    >
-                                        Очистити
-                                    </button>
-                                </div>
-                            </div>
-                            <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
-                                {sensorColumns.map(col => (
-                                    <label key={col} className="flex items-center gap-3 px-3 py-2 text-sm bg-gray-100 dark:bg-gray-700/50 rounded-lg cursor-pointer">
-                                        <input type="checkbox" checked={selectedSensors.includes(col)} onChange={() => onSensorChange(col)} className="h-4 w-4 rounded" />
-                                        <span className="truncate">{col}</span>
-                                    </label>
                                 ))}
                             </div>
                         </div>
                     )}
                 </div>
 
-                {/* Ґрунт */}
-                <div className="relative" ref={soilPopoverRef}>
-                    <button onClick={() => setIsSoilPopoverOpen(!isSoilPopoverOpen)} className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 rounded-lg">
-                        <SproutIcon className="h-5 w-5 text-green-600" /><span className="hidden sm:inline">Ґрунт</span>
+                <div className="w-px h-6 bg-gray-200 dark:bg-gray-700 mx-1"></div>
+
+                {/* Soil Selector */}
+                <div className="relative" ref={soilMenuRef}>
+                    <button 
+                        onClick={() => setIsSoilMenuOpen(!isSoilMenuOpen)}
+                        className={`p-2.5 rounded-2xl flex items-center gap-2 transition-all duration-200 ${isSoilMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
+                        title="Тип ґрунту"
+                    >
+                        <SproutIcon className="w-5 h-5" />
+                        <span className="text-xs font-black hidden sm:block truncate max-w-[100px]">{selectedSoilName.split('(')[0]}</span>
                     </button>
-                    {isSoilPopoverOpen && (
-                        <div className="absolute bottom-full mb-2 w-72 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-xl p-2">
-                            <div className="flex flex-col gap-1 max-h-80 overflow-y-auto">
+                    {isSoilMenuOpen && (
+                        <div className="absolute bottom-full left-0 mb-3 w-72 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200">
+                            <div className="max-h-64 overflow-y-auto custom-scrollbar">
                                 {SOIL_TYPES.map(soil => (
-                                    <button key={soil.id} onClick={() => { onSoilChange(soil.id); setIsSoilPopoverOpen(false); }} className={`w-full text-left px-3 py-2 text-xs font-semibold rounded-md ${selectedSoilId === soil.id ? 'bg-green-50 dark:bg-green-900/40' : 'hover:bg-gray-100 dark:hover:bg-gray-700/60'}`}>
-                                        {soil.name}
+                                    <button
+                                        key={soil.id}
+                                        onClick={() => { onSoilChange(soil.id); setIsSoilMenuOpen(false); }}
+                                        className={`w-full px-4 py-2.5 text-left text-xs flex flex-col gap-0.5 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${selectedSoilId === soil.id ? 'bg-blue-50 dark:bg-blue-900/20' : ''}`}
+                                    >
+                                        <span className={`font-black uppercase tracking-wider ${selectedSoilId === soil.id ? 'text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-200'}`}>
+                                            {soil.name}
+                                        </span>
+                                        <span className="text-[10px] text-gray-400 font-bold">
+                                            FC: {soil.thresholds.fc}% | SAT: {soil.thresholds.sat}%
+                                        </span>
                                     </button>
                                 ))}
                             </div>
@@ -172,65 +163,96 @@ const Controls: React.FC<ControlsProps> = ({
                     )}
                 </div>
 
-                {/* Локація */}
-                <div className="relative" ref={locationPopoverRef}>
-                    <button onClick={() => setIsLocationPopoverOpen(!isLocationPopoverOpen)} className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 rounded-lg">
-                        <MapPinIcon className="h-5 w-5 text-red-500" /><span className="hidden sm:inline">Локація</span>
+                {/* Location Selector */}
+                <div className="relative" ref={locationMenuRef}>
+                    <button 
+                        onClick={() => setIsLocationMenuOpen(!isLocationMenuOpen)}
+                        className={`p-2.5 rounded-2xl flex items-center gap-2 transition-all duration-200 ${isLocationMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
+                        title="Місце знаходження"
+                    >
+                        <MapPinIcon className="w-5 h-5" />
+                        <span className="text-xs font-black hidden sm:block">{location.label}</span>
                     </button>
-                    {isLocationPopoverOpen && (
-                        <div className="absolute bottom-full mb-2 w-48 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-xl p-2">
-                            <button onClick={handleUseCurrentLocation} className="w-full text-left px-3 py-2 text-sm font-bold text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md mb-2">
-                                📍 Де я зараз?
-                            </button>
-                            <div className="border-t dark:border-gray-700 pt-1 flex flex-col gap-1 max-h-60 overflow-y-auto">
-                                {UKRAINE_CITIES.map(city => (
-                                    <button key={city.label} onClick={() => { onLocationChange(city); setIsLocationPopoverOpen(false); }} className={`w-full text-left px-3 py-1.5 text-sm rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 ${location.label === city.label ? 'bg-gray-200 dark:bg-gray-600' : ''}`}>
-                                        {city.label}
-                                    </button>
-                                ))}
+                    {isLocationMenuOpen && (
+                        <div className="absolute bottom-full left-0 mb-3 w-48 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200">
+                            <div className="px-3 py-2 border-b border-gray-100 dark:border-gray-700">
+                                <p className="text-[10px] font-black uppercase text-gray-400">Прогноз ET0 для:</p>
                             </div>
+                            {UKRAINE_CITIES.map(city => (
+                                <button
+                                    key={city.label}
+                                    onClick={() => { onLocationChange(city); setIsLocationMenuOpen(false); }}
+                                    className={`w-full px-4 py-2.5 text-left text-sm font-bold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${location.label === city.label ? 'text-blue-600' : 'text-gray-700 dark:text-gray-200'}`}
+                                >
+                                    {city.label}
+                                </button>
+                            ))}
                         </div>
                     )}
                 </div>
 
-                {/* Період */}
-                <div className="relative" ref={timeRangePopoverRef}>
-                    <button onClick={() => setIsTimeRangePopoverOpen(!isTimeRangePopoverOpen)} className="flex items-center gap-2 px-3 py-2 text-sm font-semibold bg-gray-100 dark:bg-gray-700 rounded-lg">
-                        <CalendarIcon className="h-5 w-5" /><span className="hidden sm:inline">Період</span>
+                <div className="w-px h-6 bg-gray-200 dark:bg-gray-700 mx-1"></div>
+
+                {/* Time Range */}
+                <div className="relative" ref={timeMenuRef}>
+                    <button 
+                        onClick={() => setIsTimeMenuOpen(!isTimeMenuOpen)}
+                        className={`p-2.5 rounded-2xl flex items-center gap-2 transition-all duration-200 ${isTimeMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
+                        title="Період"
+                    >
+                        <CalendarIcon className="w-5 h-5" />
+                        <span className="text-xs font-black hidden sm:block">{timeRangeLabels[timeRange]}</span>
                     </button>
-                    {isTimeRangePopoverOpen && (
-                        <div className="absolute bottom-full mb-2 w-48 bg-white dark:bg-gray-800 border dark:border-gray-700 rounded-lg shadow-xl p-2">
-                             <div className="flex flex-col gap-1">
-                                {(['24h', '7d', 'all'] as TimeRange[]).map(range => (
-                                    <button key={range} onClick={() => { onTimeRangeChange(range); setIsTimeRangePopoverOpen(false); }} className={`w-full text-left px-3 py-1.5 text-sm rounded-md ${timeRange === range ? 'bg-blue-50 dark:bg-blue-900/50' : 'hover:bg-gray-100 dark:hover:bg-gray-700/60'}`}>
-                                        {timeRangeLabels[range]}
-                                    </button>
-                                ))}
-                            </div>
+                    {isTimeMenuOpen && (
+                        <div className="absolute bottom-full left-0 mb-3 w-40 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200">
+                            {(Object.keys(timeRangeLabels) as TimeRange[]).map(range => (
+                                <button
+                                    key={range}
+                                    onClick={() => { onTimeRangeChange(range); setIsTimeMenuOpen(false); }}
+                                    className={`w-full px-4 py-2.5 text-left text-sm font-bold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${timeRange === range ? 'text-blue-600' : 'text-gray-700 dark:text-gray-200'}`}
+                                >
+                                    {timeRangeLabels[range]}
+                                </button>
+                            ))}
                         </div>
                     )}
+                </div>
+
+                <div className="w-px h-6 bg-gray-200 dark:bg-gray-700 mx-1"></div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center gap-1.5">
+                    {zoomDomain && (
+                        <button 
+                            onClick={onZoomReset}
+                            className="p-2.5 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-2xl hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all flex items-center gap-2"
+                            title="Скинути масштаб"
+                        >
+                            <ZoomResetIcon className="w-5 h-5" />
+                            <span className="text-xs font-black hidden lg:block">Скидання</span>
+                        </button>
+                    )}
+                    
+                    <button 
+                        onClick={onRefresh}
+                        disabled={isRefreshing}
+                        className={`p-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-all ${isRefreshing ? 'animate-spin opacity-50' : ''}`}
+                        title="Оновити дані"
+                    >
+                        <RefreshIcon className="w-5 h-5" />
+                    </button>
+
+                    <button 
+                        onClick={() => setIsModalOpen(true)}
+                        className="p-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-all"
+                        title="Інструкція"
+                    >
+                        <BookOpenIcon className="w-5 h-5" />
+                    </button>
                 </div>
             </div>
-
-            <div className="flex items-center gap-2">
-                <button onClick={toggleFullscreen} className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600">
-                    <MaximizeIcon className="h-5 w-5" />
-                </button>
-                <button onClick={() => setIsInstructionsOpen(true)} className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700">
-                    <BookOpenIcon className="h-5 w-5" />
-                </button>
-                {zoomDomain && (
-                    <button onClick={onZoomReset} className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700">
-                        <ZoomResetIcon className="h-5 w-5" />
-                    </button>
-                )}
-                <button onClick={onRefresh} disabled={isRefreshing} className="p-2 rounded-lg bg-gray-200 dark:bg-gray-700">
-                    <RefreshIcon className={`h-5 w-5 ${isRefreshing ? 'animate-spin' : ''}`} />
-                </button>
-            </div>
+            <InstructionsModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
         </div>
-        <InstructionsModal isOpen={isInstructionsOpen} onClose={() => setIsInstructionsOpen(false)} />
-        </>
     );
 };
 

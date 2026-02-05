@@ -72,7 +72,7 @@ const App: React.FC = () => {
       setDateColumn(potentialDateColumn);
       setSensorColumns(potentialSensorColumns);
       
-      // За замовчуванням вибираємо всі доступні датчики, якщо список порожній (перший запуск)
+      // Ініціалізація: показуємо всі датчики при першому завантаженні
       if (selectedSensors.length === 0) {
         setSelectedSensors(potentialSensorColumns);
       }
@@ -99,7 +99,6 @@ const App: React.FC = () => {
     const rawChartData = prepareMultiSensorChartData(data, dateColumn, sensorColumns);
     const theta_SAT = soilThresholds.sat;
     
-    // Перерахунок VWC з урахуванням типу датчика та коефіцієнтів
     let convertedData = rawChartData.map(point => {
         const convertedPoint = { ...point };
         sensorColumns.forEach(sensor => {
@@ -109,56 +108,35 @@ const App: React.FC = () => {
                 let rawSat = 275;
                 let k = 1.0; 
 
-                // Датчики №1 та №2 - DFRobot
                 if (sensor.includes('№1')) {
                     rawAir = 3600; rawSat = 275; k = 1.0;
                 } else if (sensor.includes('№2')) {
                     rawAir = 3700; rawSat = 275; k = 1.0;
-                } 
-                // Датчик №3 - v1.2 з коефіцієнтом 0.78
-                else if (sensor.includes('№3')) {
-                    rawAir = 2530; rawSat = 860; 
-                    k = 0.78; 
+                } else if (sensor.includes('№3')) {
+                    rawAir = 2530; rawSat = 860; k = 0.78; 
                 }
 
-                // Основна формула з коефіцієнтом K
                 let vwc = theta_SAT * ((rawAir - rawValue) / (rawAir - rawSat)) * k;
-                
-                // Обмеження: не більше SAT + 5%
                 const maxAllowed = theta_SAT + 5;
                 vwc = Math.min(maxAllowed, Math.max(0, vwc));
-                
                 convertedPoint[sensor] = parseFloat(vwc.toFixed(2));
             }
         });
         return convertedPoint;
     });
 
-    // Згладжування для Датчика №3 (SMA-3)
-    const smoothSensor = (sensorName: string, windowSize: number = 3) => {
-        convertedData = convertedData.map((point, idx, arr) => {
-            if (idx < windowSize - 1) return point;
-            
-            let sum = 0;
-            let count = 0;
-            for (let i = 0; i < windowSize; i++) {
-                const val = arr[idx - i][sensorName];
-                if (typeof val === 'number') {
-                    sum += val;
-                    count++;
-                }
-            }
-            
-            if (count > 0) {
-                return { ...point, [sensorName]: parseFloat((sum / count).toFixed(2)) };
-            }
-            return point;
-        });
-    };
-
     const sensor3Name = sensorColumns.find(s => s.includes('№3'));
     if (sensor3Name) {
-        smoothSensor(sensor3Name, 3);
+        convertedData = convertedData.map((point, idx, arr) => {
+            if (idx < 2) return point;
+            let sum = 0, count = 0;
+            for (let i = 0; i < 3; i++) {
+                const val = arr[idx - i][sensor3Name];
+                if (typeof val === 'number') { sum += val; count++; }
+            }
+            if (count > 0) return { ...point, [sensor3Name]: parseFloat((sum / count).toFixed(2)) };
+            return point;
+        });
     }
 
     const finalData = convertedData.map(point => {
@@ -178,6 +156,15 @@ const App: React.FC = () => {
     fetchWeatherData(location.lat, location.lon);
   };
 
+  const handleFocusSensor = (sensorName: string) => {
+    // Якщо датчик вже єдиний вибраний - повертаємо всі, інакше вибираємо тільки його
+    if (selectedSensors.length === 1 && selectedSensors[0] === sensorName) {
+        setSelectedSensors(sensorColumns);
+    } else {
+        setSelectedSensors([sensorName]);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 p-4 flex flex-col items-center">
       <main className="w-full max-w-6xl flex-grow pb-24 space-y-4">
@@ -188,9 +175,12 @@ const App: React.FC = () => {
                 <CurrentStatus 
                   lastUpdated={lastUpdated} 
                   latestDataPoint={filteredData[filteredData.length - 1]} 
-                  selectedSensors={selectedSensors} 
+                  // Передаємо сенсори для віджету (навіть якщо на графіку один - у віджеті показуємо всі для можливості кліку)
+                  displaySensors={sensorColumns}
+                  activeSensors={selectedSensors}
                   colors={COLORS} 
                   soilThresholds={soilThresholds}
+                  onSensorFocus={handleFocusSensor}
                 />
               </div>
               

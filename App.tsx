@@ -72,7 +72,6 @@ const App: React.FC = () => {
       setDateColumn(potentialDateColumn);
       setSensorColumns(potentialSensorColumns);
       
-      // Ініціалізація: показуємо всі датчики при першому завантаженні
       if (selectedSensors.length === 0) {
         setSelectedSensors(potentialSensorColumns);
       }
@@ -104,21 +103,14 @@ const App: React.FC = () => {
         sensorColumns.forEach(sensor => {
             const rawValue = Number(point[sensor]);
             if (!isNaN(rawValue)) {
-                let rawAir = 3600; 
-                let rawSat = 275;
-                let k = 1.0; 
+                let rawAir = 3600; let rawSat = 275; let k = 1.0; 
 
-                if (sensor.includes('№1')) {
-                    rawAir = 3600; rawSat = 275; k = 1.0;
-                } else if (sensor.includes('№2')) {
-                    rawAir = 3700; rawSat = 275; k = 1.0;
-                } else if (sensor.includes('№3')) {
-                    rawAir = 2530; rawSat = 860; k = 0.78; 
-                }
+                if (sensor.includes('№1')) { rawAir = 3600; rawSat = 275; k = 1.0; } 
+                else if (sensor.includes('№2')) { rawAir = 3700; rawSat = 275; k = 1.0; } 
+                else if (sensor.includes('№3')) { rawAir = 2530; rawSat = 860; k = 0.78; }
 
                 let vwc = theta_SAT * ((rawAir - rawValue) / (rawAir - rawSat)) * k;
-                const maxAllowed = theta_SAT + 5;
-                vwc = Math.min(maxAllowed, Math.max(0, vwc));
+                vwc = Math.min(theta_SAT + 5, Math.max(0, vwc));
                 convertedPoint[sensor] = parseFloat(vwc.toFixed(2));
             }
         });
@@ -157,7 +149,6 @@ const App: React.FC = () => {
   };
 
   const handleFocusSensor = (sensorName: string) => {
-    // Якщо датчик вже єдиний вибраний - повертаємо всі, інакше вибираємо тільки його
     if (selectedSensors.length === 1 && selectedSensors[0] === sensorName) {
         setSelectedSensors(sensorColumns);
     } else {
@@ -167,43 +158,33 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 p-4 flex flex-col items-center">
+      <WeatherStatus etData={etData} locationLabel={location.label} />
+      
       <main className="w-full max-w-6xl flex-grow pb-24 space-y-4">
         {isLoading && data.length === 0 ? <Loader /> : (
           <>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-              <div className="lg:col-span-7 xl:col-span-8 flex">
-                <CurrentStatus 
-                  lastUpdated={lastUpdated} 
-                  latestDataPoint={filteredData[filteredData.length - 1]} 
-                  // Передаємо сенсори для віджету (навіть якщо на графіку один - у віджеті показуємо всі для можливості кліку)
-                  displaySensors={sensorColumns}
-                  activeSensors={selectedSensors}
-                  colors={COLORS} 
-                  soilThresholds={soilThresholds}
-                  onSensorFocus={handleFocusSensor}
-                />
-              </div>
-              
-              <div className="lg:col-span-5 xl:col-span-4 relative flex">
-                <WeatherStatus etData={etData} locationLabel={location.label} />
-                {isWeatherLoading && (
-                   <div className="absolute top-3 right-3">
-                      <div className="w-3 h-3 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-                   </div>
-                )}
-              </div>
-            </div>
-            
-            <div className="bg-white dark:bg-gray-900 p-4 rounded-3xl shadow-sm border border-gray-200 dark:border-gray-800 h-[650px]">
-              <SoilMoistureChart 
-                data={filteredData} 
-                selectedSensors={selectedSensors} 
-                zoomDomain={zoomDomain} 
-                setZoomDomain={setZoomDomain} 
+            <div className="flex flex-col gap-4">
+              <CurrentStatus 
+                lastUpdated={lastUpdated} 
+                latestDataPoint={filteredData[filteredData.length - 1]} 
+                displaySensors={sensorColumns}
+                activeSensors={selectedSensors}
                 colors={COLORS} 
                 soilThresholds={soilThresholds}
-                soilName={selectedSoil.name}
+                onSensorFocus={handleFocusSensor}
               />
+              
+              <div className="bg-white dark:bg-gray-900 p-4 rounded-3xl shadow-sm border border-gray-200 dark:border-gray-800 h-[500px] sm:h-[650px] relative overflow-hidden">
+                <SoilMoistureChart 
+                  data={filteredData} 
+                  selectedSensors={selectedSensors} 
+                  zoomDomain={zoomDomain} 
+                  setZoomDomain={setZoomDomain} 
+                  colors={COLORS} 
+                  soilThresholds={soilThresholds}
+                  soilName={selectedSoil.name}
+                />
+              </div>
             </div>
           </>
         )}

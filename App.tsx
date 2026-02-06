@@ -98,18 +98,34 @@ const App: React.FC = () => {
     const rawChartData = prepareMultiSensorChartData(data, dateColumn, sensorColumns);
     const theta_SAT = soilThresholds.sat;
     
+    // 1. Первинна конвертація сирих даних у VWC
     let convertedData = rawChartData.map(point => {
         const convertedPoint = { ...point };
         sensorColumns.forEach(sensor => {
             const rawValue = Number(point[sensor]);
             if (!isNaN(rawValue)) {
-                let rawAir = 3600; let rawSat = 275; let k = 1.0; 
+                let rawAir, rawSat, k = 1.0;
 
-                if (sensor.includes('№1')) { rawAir = 3600; rawSat = 275; k = 1.0; } 
-                else if (sensor.includes('№2')) { rawAir = 3700; rawSat = 275; k = 1.0; } 
-                else if (sensor.includes('№3')) { rawAir = 2530; rawSat = 860; k = 0.78; }
+                // Розподіл за типом датчиків
+                if (sensor.includes('№1') || sensor.includes('№2')) {
+                    // ГРУПА: DFRobot SEN0308
+                    rawAir = 3600; 
+                    rawSat = 275;
+                    k = 1.0;
+                } else if (sensor.includes('№3') || sensor.includes('№4')) {
+                    // ГРУПА: Capacitive v1.2 (Нові параметри)
+                    rawAir = 2500; 
+                    rawSat = 860;
+                    k = 0.78; // Коефіцієнт для типу v1.2
+                } else {
+                    rawAir = 3600; 
+                    rawSat = 300;
+                }
 
+                // Формула перерахунку з урахуванням K
                 let vwc = theta_SAT * ((rawAir - rawValue) / (rawAir - rawSat)) * k;
+                
+                // Захист від від'ємних значень та аномалій
                 vwc = Math.min(theta_SAT + 5, Math.max(0, vwc));
                 convertedPoint[sensor] = parseFloat(vwc.toFixed(2));
             }
@@ -117,20 +133,28 @@ const App: React.FC = () => {
         return convertedPoint;
     });
 
-    const sensor3Name = sensorColumns.find(s => s.includes('№3'));
-    if (sensor3Name) {
+    // 2. Програмне згладжування (Moving Average) для датчиків v1.2
+    const noisySensors = sensorColumns.filter(s => s.includes('№3') || s.includes('№4'));
+    noisySensors.forEach(sensorName => {
         convertedData = convertedData.map((point, idx, arr) => {
-            if (idx < 2) return point;
+            if (idx < 2) return point; 
+            
             let sum = 0, count = 0;
             for (let i = 0; i < 3; i++) {
-                const val = arr[idx - i][sensor3Name];
-                if (typeof val === 'number') { sum += val; count++; }
+                const val = arr[idx - i][sensorName];
+                if (typeof val === 'number') { 
+                    sum += val; 
+                    count++; 
+                }
             }
-            if (count > 0) return { ...point, [sensor3Name]: parseFloat((sum / count).toFixed(2)) };
+            if (count > 0) {
+                return { ...point, [sensorName]: parseFloat((sum / count).toFixed(2)) };
+            }
             return point;
         });
-    }
+    });
 
+    // 3. Фільтрація датчиків та часового діапазону
     const finalData = convertedData.map(point => {
         const p: MultiSensorChartDataPoint = { date: point.date, timestamp: point.timestamp };
         selectedSensors.forEach(s => { p[s] = point[s]; });
@@ -160,7 +184,6 @@ const App: React.FC = () => {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center">
       <WeatherStatus etData={etData} locationLabel={location.label} />
       
-      {/* Закріплений віджет зверху */}
       <header className="sticky top-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex justify-center">
         <div className="w-full max-w-6xl">
            <CurrentStatus 

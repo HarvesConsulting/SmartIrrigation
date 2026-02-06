@@ -16,6 +16,24 @@ interface CurrentStatusProps {
 
 type TrendType = 'up' | 'down' | 'double-up' | 'double-down' | 'stable';
 
+const DryAlertIcon = () => (
+    <div className="animate-bounce drop-shadow-md flex items-center justify-center w-6 h-6 bg-red-600 text-white rounded-full text-xs font-black ring-2 ring-white dark:ring-gray-800" title="Дуже сухо!">
+        !
+    </div>
+);
+
+const WiltingAlertIcon = () => (
+    <div className="animate-bounce drop-shadow-md flex items-center justify-center w-6 h-6 bg-amber-400 text-white rounded-full text-xs font-black ring-2 ring-white dark:ring-gray-800" title="Хочу пити!">
+        !
+    </div>
+);
+
+const DiverIcon = () => (
+    <div className="animate-[float_2s_ease-in-out_infinite] drop-shadow-md text-lg sm:text-xl" title="Забагато води!">
+        🤿
+    </div>
+);
+
 const TrendIcon: React.FC<{ trend: TrendType; color: string; isActive: boolean }> = ({ trend, color, isActive }) => {
     const opacityClass = isActive ? 'opacity-100' : 'opacity-40 group-hover:opacity-80';
     const shadowClass = isActive ? 'drop-shadow-[0_0_3px_rgba(59,130,246,0.5)]' : '';
@@ -99,12 +117,19 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
 
     return (
         <div className="w-full bg-white dark:bg-gray-800 p-2 sm:p-3 rounded-2xl shadow-lg flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 sm:gap-4 border-l-4 border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-xl h-full">
+            <style>
+                {`
+                    @keyframes float {
+                        0%, 100% { transform: translateY(0) rotate(0); }
+                        50% { transform: translateY(-5px) rotate(5deg); }
+                    }
+                `}
+            </style>
             <div className="flex flex-row sm:flex-wrap items-center justify-start gap-2 sm:gap-x-8 sm:gap-y-3 overflow-x-auto sm:overflow-visible pb-1 sm:pb-0 no-scrollbar">
                 {displaySensors.map((sensor, index) => {
                     const value = latestDataPoint[sensor];
                     if (typeof value !== 'number') return null;
                     
-                    // Розрахунок тренду на основі середнього останніх 12 значень
                     const sensorValues = lastPoints
                         .map(p => p[sensor])
                         .filter(v => typeof v === 'number') as number[];
@@ -113,10 +138,6 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     if (sensorValues.length > 0) {
                         const avg = sensorValues.reduce((a, b) => a + b, 0) / sensorValues.length;
                         const diff = value - avg;
-                        
-                        // Порогові значення для тренду:
-                        // значний (>= 0.5) - дві стрілки
-                        // помірний (>= 0.05) - одна стрілка
                         if (diff >= 0.5) trend = 'double-up';
                         else if (diff > 0.05) trend = 'up';
                         else if (diff <= -0.5) trend = 'double-down';
@@ -128,12 +149,25 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     const color = colors[index % colors.length];
                     const isActive = activeSensors.includes(sensor);
 
+                    // Вибір іконки статусу
+                    let AlertIcon = null;
+                    if (zone.name === 'Сухо') AlertIcon = <DryAlertIcon />;
+                    else if (zone.name === "Вол. зав'ядання") AlertIcon = <WiltingAlertIcon />;
+                    else if (zone.name === 'Перезвол.') AlertIcon = <DiverIcon />;
+
                     return (
                         <button 
                             key={sensor} 
                             onClick={() => onSensorFocus?.(sensor)}
-                            className={`flex items-center gap-2 sm:gap-3 text-left group transition-all duration-200 p-1.5 sm:p-2 rounded-xl flex-shrink-0 sm:flex-shrink ${isActive ? 'bg-blue-50 dark:bg-blue-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-700/30'}`}
+                            className={`relative flex items-center gap-2 sm:gap-3 text-left group transition-all duration-200 p-1.5 sm:p-2 rounded-xl flex-shrink-0 sm:flex-shrink ${isActive ? 'bg-blue-50 dark:bg-blue-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-700/30'}`}
                         >
+                            {/* Alert Icon in the top right */}
+                            {AlertIcon && (
+                                <div className="absolute -top-1.5 -right-1.5 z-10">
+                                    {AlertIcon}
+                                </div>
+                            )}
+
                             <div className="flex-shrink-0 flex items-center justify-center w-5 sm:w-6">
                                 <TrendIcon trend={trend} color={color} isActive={isActive} />
                             </div>

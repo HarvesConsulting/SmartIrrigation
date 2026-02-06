@@ -14,11 +14,15 @@ interface CurrentStatusProps {
     onSensorFocus?: (sensorName: string) => void;
 }
 
-const TrendIcon: React.FC<{ trend: 'up' | 'down' | 'stable'; color: string; isActive: boolean }> = ({ trend, color, isActive }) => {
+type TrendType = 'up' | 'down' | 'double-up' | 'double-down' | 'stable';
+
+const TrendIcon: React.FC<{ trend: TrendType; color: string; isActive: boolean }> = ({ trend, color, isActive }) => {
     const opacityClass = isActive ? 'opacity-100' : 'opacity-40 group-hover:opacity-80';
     const shadowClass = isActive ? 'drop-shadow-[0_0_3px_rgba(59,130,246,0.5)]' : '';
+    const baseClass = `w-4 h-4 sm:w-5 sm:h-5 transition-all duration-300 ${opacityClass} ${shadowClass}`;
 
-    if (trend === 'up') {
+    if (trend === 'up' || trend === 'double-up') {
+        const isDouble = trend === 'double-up';
         return (
             <svg 
                 xmlns="http://www.w3.org/2000/svg" 
@@ -29,14 +33,24 @@ const TrendIcon: React.FC<{ trend: 'up' | 'down' | 'stable'; color: string; isAc
                 strokeWidth="4" 
                 strokeLinecap="round" 
                 strokeLinejoin="round" 
-                className={`w-4 h-4 sm:w-5 sm:h-5 transition-all duration-300 ${opacityClass} ${shadowClass} ${isActive ? 'translate-y-[-2px]' : ''}`}
+                className={`${baseClass} ${isActive ? 'translate-y-[-2px]' : ''}`}
             >
-                <path d="m5 12 7-7 7 7" />
-                <path d="M12 19V5" />
+                {isDouble ? (
+                    <>
+                        <path d="m5 10 7-7 7 7" />
+                        <path d="m5 18 7-7 7 7" />
+                    </>
+                ) : (
+                    <>
+                        <path d="m5 12 7-7 7 7" />
+                        <path d="M12 19V5" />
+                    </>
+                )}
             </svg>
         );
     }
-    if (trend === 'down') {
+    if (trend === 'down' || trend === 'double-down') {
+        const isDouble = trend === 'double-down';
         return (
             <svg 
                 xmlns="http://www.w3.org/2000/svg" 
@@ -47,10 +61,19 @@ const TrendIcon: React.FC<{ trend: 'up' | 'down' | 'stable'; color: string; isAc
                 strokeWidth="4" 
                 strokeLinecap="round" 
                 strokeLinejoin="round" 
-                className={`w-4 h-4 sm:w-5 sm:h-5 transition-all duration-300 ${opacityClass} ${shadowClass} ${isActive ? 'translate-y-[2px]' : ''}`}
+                className={`${baseClass} ${isActive ? 'translate-y-[2px]' : ''}`}
             >
-                <path d="m19 12-7 7-7-7" />
-                <path d="M12 19V5" />
+                {isDouble ? (
+                    <>
+                        <path d="m19 14-7 7-7-7" />
+                        <path d="m19 6-7 7-7-7" />
+                    </>
+                ) : (
+                    <>
+                        <path d="m19 12-7 7-7-7" />
+                        <path d="M12 19V5" />
+                    </>
+                )}
             </svg>
         );
     }
@@ -86,12 +109,18 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         .map(p => p[sensor])
                         .filter(v => typeof v === 'number') as number[];
                     
-                    let trend: 'up' | 'down' | 'stable' = 'stable';
+                    let trend: TrendType = 'stable';
                     if (sensorValues.length > 0) {
                         const avg = sensorValues.reduce((a, b) => a + b, 0) / sensorValues.length;
-                        // Порівнюємо останній показник з середнім
-                        if (value > avg + 0.05) trend = 'up';
-                        else if (value < avg - 0.05) trend = 'down';
+                        const diff = value - avg;
+                        
+                        // Порогові значення для тренду:
+                        // значний (>= 0.5) - дві стрілки
+                        // помірний (>= 0.05) - одна стрілка
+                        if (diff >= 0.5) trend = 'double-up';
+                        else if (diff > 0.05) trend = 'up';
+                        else if (diff <= -0.5) trend = 'double-down';
+                        else if (diff < -0.05) trend = 'down';
                         else trend = 'stable';
                     }
 

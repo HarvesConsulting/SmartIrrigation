@@ -157,7 +157,7 @@ const App: React.FC = () => {
     // 3. Фільтрація датчиків та часового діапазону
     const finalData = convertedData.map(point => {
         const p: MultiSensorChartDataPoint = { date: point.date, timestamp: point.timestamp };
-        selectedSensors.forEach(s => { p[s] = point[s]; });
+        sensorColumns.forEach(s => { p[s] = point[s]; }); // Беремо всі колонки для розрахунку статусу
         return p;
     });
 
@@ -165,7 +165,7 @@ const App: React.FC = () => {
     const now = new Date().getTime();
     const threshold = timeRange === '24h' ? now - 86400000 : now - 604800000;
     return finalData.filter(p => p.timestamp >= threshold);
-  }, [data, dateColumn, selectedSensors, sensorColumns, timeRange, soilThresholds]);
+  }, [data, dateColumn, sensorColumns, soilThresholds, timeRange]);
 
   const handleManualRefresh = () => {
     fetchData();
@@ -188,7 +188,8 @@ const App: React.FC = () => {
         <div className="w-full max-w-6xl">
            <CurrentStatus 
               lastUpdated={lastUpdated} 
-              latestDataPoint={filteredData[filteredData.length - 1]} 
+              latestDataPoint={filteredData[filteredData.length - 1] || null} 
+              lastPoints={filteredData.slice(-12)}
               displaySensors={sensorColumns}
               activeSensors={selectedSensors}
               colors={COLORS} 
@@ -203,7 +204,11 @@ const App: React.FC = () => {
           <div className="flex flex-col gap-4">
             <div className="bg-white dark:bg-gray-900 p-4 rounded-3xl shadow-sm border border-gray-200 dark:border-gray-800 h-[500px] sm:h-[650px] relative overflow-hidden">
               <SoilMoistureChart 
-                data={filteredData} 
+                data={filteredData.map(p => {
+                    const filtered: MultiSensorChartDataPoint = { date: p.date, timestamp: p.timestamp };
+                    selectedSensors.forEach(s => filtered[s] = p[s]);
+                    return filtered;
+                })} 
                 selectedSensors={selectedSensors} 
                 zoomDomain={zoomDomain} 
                 setZoomDomain={setZoomDomain} 

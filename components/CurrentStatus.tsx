@@ -6,6 +6,7 @@ import { getZoneInfo } from '../utils/zoneHelper';
 interface CurrentStatusProps {
     lastUpdated: Date | null;
     latestDataPoint: MultiSensorChartDataPoint | null;
+    lastPoints: MultiSensorChartDataPoint[]; // Останні 12 точок для розрахунку тренду
     activeSensors: string[];    // Ті що на графіку
     displaySensors: string[];   // Всі доступні для кліку
     colors: string[];
@@ -13,9 +14,58 @@ interface CurrentStatusProps {
     onSensorFocus?: (sensorName: string) => void;
 }
 
+const TrendIcon: React.FC<{ trend: 'up' | 'down' | 'stable'; color: string; isActive: boolean }> = ({ trend, color, isActive }) => {
+    const opacityClass = isActive ? 'opacity-100' : 'opacity-40 group-hover:opacity-80';
+    const shadowClass = isActive ? 'drop-shadow-[0_0_3px_rgba(59,130,246,0.5)]' : '';
+
+    if (trend === 'up') {
+        return (
+            <svg 
+                xmlns="http://www.w3.org/2000/svg" 
+                width="24" height="24" 
+                viewBox="0 0 24 24" 
+                fill="none" 
+                stroke={color} 
+                strokeWidth="4" 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                className={`w-4 h-4 sm:w-5 sm:h-5 transition-all duration-300 ${opacityClass} ${shadowClass} ${isActive ? 'translate-y-[-2px]' : ''}`}
+            >
+                <path d="m5 12 7-7 7 7" />
+                <path d="M12 19V5" />
+            </svg>
+        );
+    }
+    if (trend === 'down') {
+        return (
+            <svg 
+                xmlns="http://www.w3.org/2000/svg" 
+                width="24" height="24" 
+                viewBox="0 0 24 24" 
+                fill="none" 
+                stroke={color} 
+                strokeWidth="4" 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                className={`w-4 h-4 sm:w-5 sm:h-5 transition-all duration-300 ${opacityClass} ${shadowClass} ${isActive ? 'translate-y-[2px]' : ''}`}
+            >
+                <path d="m19 12-7 7-7-7" />
+                <path d="M12 19V5" />
+            </svg>
+        );
+    }
+    return (
+        <div 
+            className={`w-1 sm:w-1.5 h-6 sm:h-8 rounded-full flex-shrink-0 transition-transform ${isActive ? 'scale-y-110 shadow-[0_0_8px] shadow-blue-500/50' : 'opacity-40 group-hover:opacity-100'}`} 
+            style={{ backgroundColor: color }}
+        ></div>
+    );
+};
+
 const CurrentStatus: React.FC<CurrentStatusProps> = ({ 
     lastUpdated, 
     latestDataPoint, 
+    lastPoints,
     activeSensors, 
     displaySensors,
     colors, 
@@ -31,6 +81,20 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     const value = latestDataPoint[sensor];
                     if (typeof value !== 'number') return null;
                     
+                    // Розрахунок тренду на основі середнього останніх 12 значень
+                    const sensorValues = lastPoints
+                        .map(p => p[sensor])
+                        .filter(v => typeof v === 'number') as number[];
+                    
+                    let trend: 'up' | 'down' | 'stable' = 'stable';
+                    if (sensorValues.length > 0) {
+                        const avg = sensorValues.reduce((a, b) => a + b, 0) / sensorValues.length;
+                        // Порівнюємо останній показник з середнім
+                        if (value > avg + 0.05) trend = 'up';
+                        else if (value < avg - 0.05) trend = 'down';
+                        else trend = 'stable';
+                    }
+
                     const zone = getZoneInfo(value, soilThresholds);
                     const color = colors[index % colors.length];
                     const isActive = activeSensors.includes(sensor);
@@ -41,7 +105,9 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                             onClick={() => onSensorFocus?.(sensor)}
                             className={`flex items-center gap-2 sm:gap-3 text-left group transition-all duration-200 p-1.5 sm:p-2 rounded-xl flex-shrink-0 sm:flex-shrink ${isActive ? 'bg-blue-50 dark:bg-blue-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-700/30'}`}
                         >
-                            <div className={`w-1 sm:w-1.5 h-6 sm:h-8 rounded-full flex-shrink-0 transition-transform ${isActive ? 'scale-y-110 shadow-[0_0_8px] shadow-blue-500/50' : 'opacity-40 group-hover:opacity-100'}`} style={{ backgroundColor: color }}></div>
+                            <div className="flex-shrink-0 flex items-center justify-center w-5 sm:w-6">
+                                <TrendIcon trend={trend} color={color} isActive={isActive} />
+                            </div>
                             <div className="flex flex-col">
                                 <p className={`text-[8px] sm:text-[9px] font-black uppercase tracking-widest leading-none mb-0.5 sm:mb-1 truncate max-w-[80px] sm:max-w-[120px] ${isActive ? 'text-blue-600' : 'text-gray-500'}`} title={sensor}>
                                     {sensor.replace('Датчик вологості ', 'Дв ')}

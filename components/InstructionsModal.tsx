@@ -82,94 +82,97 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
           <section>
             <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">2. ⚙️ Принцип роботи</h3>
             <ol className="list-decimal pl-5 space-y-2 marker:font-bold marker:text-gray-500">
-              <li><strong>Датчик SEN0308</strong> вимірює вологість ґрунту за ємнісним принципом.</li>
-              <li><strong>Контролер ESP32 LoRa</strong> зчитує аналоговий сигнал і перетворює його в цифрові значення VWC.</li>
-              <li>Дані передаються через <strong>LoRa-модем SX1276 (868 МГц)</strong> на приймач (LoRa Gateway).</li>
-              <li>Приймач надсилає інформацію у <strong>веб-застосунок через інтернет</strong>.</li>
-              <li>У застосунку ви бачите графіки в реальному часі, де вологість класифікується як:
-                <ul className="list-disc pl-5 mt-2 space-y-1">
-                  <li><span className="inline-block w-3 h-3 rounded-full bg-blue-500 mr-2"></span>Перезволоження (&gt;SAT)</li>
-                  <li><span className="inline-block w-3 h-3 rounded-full bg-green-500 mr-2"></span>Волого / Опт. (FC–SAT)</li>
-                  <li><span className="inline-block w-3 h-3 rounded-full bg-yellow-500 mr-2"></span>Розрив капілярів (PWP–FC)</li>
-                  <li><span className="inline-block w-3 h-3 rounded-full bg-red-500 mr-2"></span>Сухо (&lt;PWP)</li>
+              <li><strong>Датчик вологості</strong> вимірює діелектричну проникність ґрунту.</li>
+              <li><strong>Контролер ESP32</strong> перетворює сирий сигнал (Raw) у значення VWC за формулами:
+                <ul className="list-disc pl-5 mt-2 space-y-1 text-xs">
+                  <li><strong>Тип DFRobot:</strong> Калібрування 3600 (сухо) / 275 (вода).</li>
+                  <li><strong>Тип v1.2:</strong> Калібрування 2500 (сухо) / 860 (вода) з коефіцієнтом K=0.78.</li>
                 </ul>
-                <p className="mt-2 text-sm italic text-gray-500">Для кожного типу ґрунту в системі встановлено індивідуальні порогові значення.</p>
               </li>
+              <li>Дані передаються через LoRa та відображаються у цьому застосунку.</li>
             </ol>
           </section>
 
-          <section>
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">3. 🔌 Установка та запуск</h3>
-            <div className="space-y-4">
-              <div>
-                <h4 className="font-bold text-gray-900 dark:text-gray-100 mb-2">Крок 1: Збірка</h4>
-                <ul className="list-disc pl-5 space-y-1 text-gray-700 dark:text-gray-300">
-                  <li>Змонтуйте контролер, датчик, акумулятор і сонячну панель у корпус Sonoff IP66.</li>
-                  <li>Під’єднайте сенсор до контролера згідно схеми.</li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-bold text-gray-900 dark:text-gray-100 mb-2">Крок 2: Розміщення в полі</h4>
-                <ul className="list-disc pl-5 space-y-1 text-gray-700 dark:text-gray-300">
-                  <li>Розташуйте станцію <strong>в зоні, що добре освітлюється сонцем</strong>.</li>
-                  <li>Встроміть датчик вологості <strong>повністю в ґрунт</strong> до контрольної позначки.</li>
-                </ul>
-              </div>
-            </div>
-          </section>
-
-          {/* New Section for Soil Mapping */}
           <section id="soil-guide">
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">10. 🌍 Довідник типів ґрунтів (Україна vs USDA)</h3>
-            <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
-              Використовуйте цю таблицю, щоб обрати найбільш відповідний клас ґрунту в налаштуваннях додатка (кнопка "Ґрунт" на панелі керування).
-            </p>
+            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">3. 🌍 Довідник типів ґрунтів (Україна vs USDA)</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left border-collapse">
                 <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
                   <tr>
                     <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Тип ґрунту (Україна)</th>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Відповідні класи USDA (для вибору в додатку)</th>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Відповідні класи USDA (для вибору)</th>
                   </tr>
                 </thead>
                 <tbody>
                   {[
-                    ['Чорнозем типовий, потужний', 'Silt loam / Silty clay loam / Clay loam'],
+                    ['Чорнозем типовий', 'Silt loam / Silty clay loam'],
                     ['Чорнозем опідзолений', 'Loam / Sandy loam'],
-                    ['Чорнозем південний', 'Sandy loam / Loam'],
-                    ['Сірі лісові', 'Loam / Sandy loam'],
-                    ['Дерново-підзолисті', 'Sand / Loamy sand / Sandy loam'],
-                    ['Лучні', 'Silt loam / Loam'],
-                    ['Торфові', 'Peat / Peat mix'],
-                    ['Глейові', 'Clay / Silty clay'],
-                    ['Каштанові', 'Sandy loam / Loam'],
-                    ['Солонці, солончаки', 'Clay / Silty clay / змішані']
+                    ['Дерново-підзолисті', 'Sand / Loamy sand'],
+                    ['Лучні ґрунти', 'Silt loam / Loam'],
+                    ['Торфові', 'Peat mix']
                   ].map(([ua, usda], idx) => (
-                    <tr key={idx} className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold text-gray-900 dark:text-gray-100">{ua}</td>
+                    <tr key={idx} className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold">{ua}</td>
                       <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 italic text-blue-600 dark:text-blue-400">{usda}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-xs text-gray-500 italic">
-              * Примітка: якщо ваш ґрунт має змішаний склад, рекомендується обирати середнє значення або орієнтуватися на механічний склад (вміст піску/глини).
-            </p>
+          </section>
+
+          <section>
+            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">4. 🔬 Склад ґрунту за класами USDA</h3>
+            <p className="mb-4 text-xs text-gray-500 italic">Використовуйте ці дані, якщо ви знаєте результати лабораторного аналізу механічного складу вашого ґрунту.</p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-[11px] sm:text-xs text-left border-collapse">
+                <thead className="text-[10px] text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+                  <tr>
+                    <th className="px-3 py-2 border border-gray-200 dark:border-gray-600">Текстурний клас</th>
+                    <th className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center">% Піску</th>
+                    <th className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center">% Мулу</th>
+                    <th className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center">% Глини</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ['Пісок (Sand)', '>85', '<15', '<10'],
+                    ['Супіщаний пісок (Loamy sand)', '70–90', '<30', '<15'],
+                    ['Супіщаний суглинок (Sandy loam)', '52–85', '<48', '<20'],
+                    ['Суглинок (Loam)', '23–52', '28–50', '7–27'],
+                    ['Ілистий суглинок (Silt loam)', '≤50', '50–80', '<27'],
+                    ['Іл (Silt)', '≤20', '≥80', '<12'],
+                    ['Глинистий суглинок (Clay loam)', '20–45', '15–53', '27–40'],
+                    ['Піщаний глинистий суглинок', '45–80', '<28', '20–35'],
+                    ['Ілистий глинистий суглинок', '≤20', '40–73', '27–40'],
+                    ['Піщана глина (Sandy clay)', '45–65', '<20', '≥35'],
+                    ['Ілиста глина (Silty clay)', '≤20', '40–60', '≥40'],
+                    ['Глина (Clay)', '≤45', '<40', '≥40']
+                  ].map(([name, sand, silt, clay], idx) => (
+                    <tr key={idx} className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                      <td className="px-3 py-2 border border-gray-200 dark:border-gray-600 font-bold text-gray-900 dark:text-gray-100">{name}</td>
+                      <td className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center text-blue-600 dark:text-blue-400 font-medium">{sand}</td>
+                      <td className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center text-amber-600 dark:text-amber-400 font-medium">{silt}</td>
+                      <td className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center text-red-600 dark:text-red-400 font-medium">{clay}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
 
           <div className="grid md:grid-cols-2 gap-6">
             <section>
               <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">5. 🔋 Живлення</h3>
-              <ul className="list-disc pl-5 space-y-1">
+              <ul className="list-disc pl-5 space-y-1 text-sm">
                 <li>Сонячна панель 6W.</li>
-                <li>Акумулятор 2500 мА·год.</li>
+                <li>Акумулятор Li-Pol 2500 мА·год.</li>
               </ul>
             </section>
             <section>
               <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">6. 📡 Зв’язок</h3>
-              <ul className="list-disc pl-5 space-y-1">
-                <li>LoRa 868 МГц (до 10 км).</li>
+              <ul className="list-disc pl-5 space-y-1 text-sm">
+                <li>LoRa 868 МГц (до 10 км прямої видимості).</li>
               </ul>
             </section>
           </div>

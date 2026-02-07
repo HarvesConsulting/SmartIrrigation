@@ -131,10 +131,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 `}
             </style>
             
-            {/* Центрована група датчиків */}
             <div className="flex flex-row items-center justify-center gap-3 sm:gap-10 overflow-x-auto no-scrollbar py-0.5 max-w-full">
                 
-                {/* Кнопка "Всі" - компактніша */}
                 {!allSelected && (
                     <button 
                         onClick={onResetView}
@@ -191,17 +189,12 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                 <TrendIcon trend={trend} color={color} isActive={isActive} />
                             </div>
                             <div className="flex flex-col justify-center">
-                                <div className="flex items-center gap-1 leading-none mb-1">
-                                    <p className={`text-[8px] sm:text-[10px] font-black uppercase tracking-tight ${isActive ? 'text-blue-600' : 'text-gray-400'}`}>
+                                <div className="leading-none mb-1">
+                                    <p className={`text-[9px] sm:text-[11px] font-black uppercase tracking-wider ${isActive ? 'text-blue-600' : 'text-gray-400'}`}>
                                         {sensor.replace('Датчик вологості ', '№')}
                                     </p>
-                                    <span className="text-[7px] text-gray-300 font-bold">/</span>
-                                    <span className={`text-[7px] sm:text-[8px] font-bold uppercase truncate max-w-[40px] ${isActive ? 'text-blue-400' : 'text-gray-400'}`}>
-                                        {soil.id === 'peat_mix' ? 'Торф' : soil.name.split(' ')[0]}
-                                    </span>
                                 </div>
                                 <div className="flex items-baseline gap-1.5">
-                                    {/* ЗНАЧНО ЗБІЛЬШЕНО ШРИФТ ДЛЯ ЦИФР */}
                                     <p className={`text-xl sm:text-3xl font-black leading-none tracking-tighter ${isActive ? 'text-gray-900 dark:text-white' : 'text-gray-400 dark:text-gray-600'} landscape:text-2xl`}>
                                         {value.toFixed(1)}<span className="text-[10px] sm:text-sm ml-0.5">%</span>
                                     </p>
@@ -213,7 +206,6 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 })}
             </div>
 
-            {/* Компактний час оновлення (приховано в landscape на дуже малих екранах) */}
             {lastUpdated && (
                 <div className="hidden md:flex text-right flex-shrink-0 pl-4 border-l border-gray-100 dark:border-gray-700 flex-col items-end justify-center">
                     <p className="text-[9px] text-gray-400 font-black uppercase tracking-widest leading-none mb-1">Оновлено</p>

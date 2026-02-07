@@ -227,7 +227,8 @@ const App: React.FC = () => {
       <main className={`w-full flex-grow p-4 pt-24 landscape:pt-20 pb-32 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
         {isLoading && data.length === 0 ? <Loader /> : (
           <div className={`grid gap-6 w-full ${isSingleView ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
-            {Object.entries(groupedSensors).map(([soilId, sensorsInGroup]) => {
+            {/* Fix: Explicitly cast Object.entries result to string[][] entries to avoid "unknown" type error on map */}
+            {(Object.entries(groupedSensors) as [string, string[]][]).map(([soilId, sensorsInGroup]) => {
                const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
                const groupColors = sensorsInGroup.map(s => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
                

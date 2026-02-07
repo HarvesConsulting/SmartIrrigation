@@ -121,7 +121,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     const allSelected = activeSensors.length === displaySensors.length;
 
     return (
-        <div className="w-full bg-white dark:bg-gray-800 p-1.5 sm:p-3 rounded-2xl shadow-lg flex flex-row justify-between items-center gap-2 sm:gap-4 border-l-4 border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-xl landscape:p-1 landscape:py-0.5">
+        <div className="w-full bg-white/50 dark:bg-gray-800/50 p-1 sm:p-2 rounded-2xl shadow-sm flex flex-row items-center justify-center gap-2 sm:gap-6 border-l-4 border-blue-500 transition-all duration-300 hover:shadow-md landscape:py-0.5">
             <style>
                 {`
                     @keyframes float {
@@ -130,16 +130,17 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     }
                 `}
             </style>
-            <div className="flex flex-row items-center justify-start gap-2 sm:gap-x-8 sm:gap-y-3 overflow-x-auto no-scrollbar py-0.5">
+            
+            {/* Центрована група датчиків */}
+            <div className="flex flex-row items-center justify-center gap-3 sm:gap-10 overflow-x-auto no-scrollbar py-0.5 max-w-full">
                 
-                {/* Reset button if not all selected */}
+                {/* Кнопка "Всі" - компактніша */}
                 {!allSelected && (
                     <button 
                         onClick={onResetView}
-                        className="flex-shrink-0 flex flex-col items-center justify-center p-1.5 sm:p-2 rounded-xl bg-blue-100/50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white transition-all group landscape:scale-90"
+                        className="flex-shrink-0 flex items-center justify-center p-2 rounded-xl bg-blue-100/80 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white transition-all group landscape:p-1.5"
                     >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="group-hover:rotate-[-45deg] transition-transform sm:w-[20px] sm:h-[20px]"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                        <span className="text-[6px] sm:text-[7px] font-black uppercase mt-0.5">Всі</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="group-hover:rotate-[-45deg] transition-transform"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                     </button>
                 )}
 
@@ -178,44 +179,46 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         <button 
                             key={sensor} 
                             onClick={() => onSensorFocus?.(sensor)}
-                            className={`relative flex items-center gap-1.5 sm:gap-3 text-left group transition-all duration-200 p-1 sm:p-2 rounded-xl flex-shrink-0 ${isActive ? 'bg-blue-50 dark:bg-blue-900/20 shadow-inner' : 'hover:bg-gray-50 dark:hover:bg-gray-700/30'} landscape:p-0.5 landscape:gap-1`}
+                            className={`relative flex items-center gap-2 sm:gap-4 text-left group transition-all duration-200 p-1.5 sm:p-3 rounded-2xl flex-shrink-0 ${isActive ? 'bg-white dark:bg-gray-700 shadow-md ring-1 ring-blue-500/20' : 'hover:bg-gray-100/50 dark:hover:bg-gray-700/30'} landscape:p-1 landscape:gap-2`}
                         >
                             {AlertIcon && (
-                                <div className="absolute -top-1.5 -right-1.5 z-10 scale-75 sm:scale-100">
+                                <div className="absolute -top-1 -right-1 z-10 scale-90 sm:scale-100">
                                     {AlertIcon}
                                 </div>
                             )}
 
-                            <div className="flex-shrink-0 flex items-center justify-center w-4 sm:w-6">
+                            <div className="flex-shrink-0 flex items-center justify-center w-5 sm:w-8">
                                 <TrendIcon trend={trend} color={color} isActive={isActive} />
                             </div>
-                            <div className="flex flex-col">
-                                <div className="flex items-center gap-1 leading-none mb-0.5 sm:mb-1">
-                                    <p className={`text-[7px] sm:text-[9px] font-black uppercase tracking-tight sm:tracking-widest truncate max-w-[50px] sm:max-w-[120px] ${isActive ? 'text-blue-600' : 'text-gray-500'}`} title={sensor}>
-                                        {sensor.replace('Датчик вологості ', 'Дв ')}
+                            <div className="flex flex-col justify-center">
+                                <div className="flex items-center gap-1 leading-none mb-1">
+                                    <p className={`text-[8px] sm:text-[10px] font-black uppercase tracking-tight ${isActive ? 'text-blue-600' : 'text-gray-400'}`}>
+                                        {sensor.replace('Датчик вологості ', '№')}
                                     </p>
-                                    <span className="text-[6px] text-gray-300 dark:text-gray-600 font-bold">/</span>
-                                    <span className={`text-[6px] font-bold uppercase ${isActive ? 'text-blue-400' : 'text-gray-400'}`}>
+                                    <span className="text-[7px] text-gray-300 font-bold">/</span>
+                                    <span className={`text-[7px] sm:text-[8px] font-bold uppercase truncate max-w-[40px] ${isActive ? 'text-blue-400' : 'text-gray-400'}`}>
                                         {soil.id === 'peat_mix' ? 'Торф' : soil.name.split(' ')[0]}
                                     </span>
                                 </div>
-                                <div className="flex items-baseline gap-1 sm:gap-1.5">
-                                    <p className={`text-sm sm:text-2xl font-black leading-none tracking-tight ${isActive ? 'text-gray-900 dark:text-white' : 'text-gray-400 dark:text-gray-600'} landscape:text-base`}>{value.toFixed(1)}%</p>
-                                    <p className={`text-[6px] sm:text-[10px] font-bold px-1 sm:px-1.5 py-0.5 rounded leading-none ${isActive ? 'bg-white dark:bg-gray-700 shadow-sm' : 'bg-gray-50 dark:bg-gray-700/50 opacity-50'} ${zone.color} landscape:hidden sm:block`}>{zone.name}</p>
+                                <div className="flex items-baseline gap-1.5">
+                                    {/* ЗНАЧНО ЗБІЛЬШЕНО ШРИФТ ДЛЯ ЦИФР */}
+                                    <p className={`text-xl sm:text-3xl font-black leading-none tracking-tighter ${isActive ? 'text-gray-900 dark:text-white' : 'text-gray-400 dark:text-gray-600'} landscape:text-2xl`}>
+                                        {value.toFixed(1)}<span className="text-[10px] sm:text-sm ml-0.5">%</span>
+                                    </p>
+                                    <p className={`text-[8px] sm:text-[10px] font-black px-1.5 py-0.5 rounded leading-none hidden sm:block ${isActive ? 'bg-blue-50 dark:bg-gray-800' : 'opacity-40'} ${zone.color}`}>{zone.name}</p>
                                 </div>
                             </div>
                         </button>
                     );
                 })}
             </div>
-            
+
+            {/* Компактний час оновлення (приховано в landscape на дуже малих екранах) */}
             {lastUpdated && (
-                <div className="text-right flex-shrink-0 pl-2 sm:pl-6 border-l border-gray-100 dark:border-gray-700 flex flex-col items-end justify-center landscape:hidden sm:flex">
-                    <p className="text-[7px] sm:text-[9px] text-gray-400 dark:text-gray-500 font-black uppercase tracking-widest leading-none sm:mb-1">Оновлено</p>
-                    <p className="text-[9px] sm:text-xs font-bold text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                        {lastUpdated.toLocaleString('uk-UA', {
-                            day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
-                        })}
+                <div className="hidden md:flex text-right flex-shrink-0 pl-4 border-l border-gray-100 dark:border-gray-700 flex-col items-end justify-center">
+                    <p className="text-[9px] text-gray-400 font-black uppercase tracking-widest leading-none mb-1">Оновлено</p>
+                    <p className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                        {lastUpdated.getHours()}:{lastUpdated.getMinutes().toString().padStart(2, '0')}
                     </p>
                 </div>
             )}

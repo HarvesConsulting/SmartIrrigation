@@ -15,7 +15,6 @@ const SHEET_NAME = 'appsheetview';
 const DATE_COLUMN_NAME = 'ДатаЧас';
 const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f97316', '#8b5cf6', '#ec4899'];
 
-// Ключі для збереження стану
 const KEYS = {
   SOILS: 'sensor_soil_mapping_v1',
   SENSORS: 'selected_sensors_v1',
@@ -39,7 +38,6 @@ const App: React.FC = () => {
   const [sensorColumns, setSensorColumns] = useState<string[]>([]);
   const [dateColumn, setDateColumn] = useState<string>('');
   
-  // Стан з підтримкою localStorage
   const [selectedSensors, setSelectedSensors] = useState<string[]>(() => {
     const saved = localStorage.getItem(KEYS.SENSORS);
     return saved ? JSON.parse(saved) : [];
@@ -65,7 +63,6 @@ const App: React.FC = () => {
   const [etData, setEtData] = useState<ETData | null>(null);
   const [isWeatherLoading, setIsWeatherLoading] = useState(false);
 
-  // Ефекти для збереження стану
   useEffect(() => localStorage.setItem(KEYS.SOILS, JSON.stringify(sensorSoils)), [sensorSoils]);
   useEffect(() => localStorage.setItem(KEYS.SENSORS, JSON.stringify(selectedSensors)), [selectedSensors]);
   useEffect(() => localStorage.setItem(KEYS.TIME, timeRange), [timeRange]);
@@ -95,10 +92,8 @@ const App: React.FC = () => {
       setDateColumn(potentialDateColumn);
       setSensorColumns(potentialSensorColumns);
       
-      // Відновлюємо вибір або ставимо всі, якщо список пустий або застарів
       setSelectedSensors(prev => {
         if (prev.length === 0) return potentialSensorColumns;
-        // Фільтруємо ті, яких вже немає в таблиці
         const valid = prev.filter(s => potentialSensorColumns.includes(s));
         return valid.length > 0 ? valid : potentialSensorColumns;
       });
@@ -211,7 +206,8 @@ const App: React.FC = () => {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center transition-colors duration-500">
       <WeatherStatus etData={etData} locationLabel={location.label} />
       
-      <header className="sticky top-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-4 py-2 sm:py-3 flex justify-center landscape:sticky-none landscape:relative">
+      {/* ПРИКРІПЛЕНИЙ ТА ЦЕНТРОВАНИЙ ЗАГОЛОВОК */}
+      <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-2 py-1.5 sm:py-3 flex justify-center">
         <div className="w-full max-w-6xl">
            <CurrentStatus 
               lastUpdated={lastUpdated} 
@@ -227,7 +223,8 @@ const App: React.FC = () => {
         </div>
       </header>
 
-      <main className={`w-full flex-grow p-4 pb-32 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
+      {/* ВІДСТУП ЗВЕРХУ ДЛЯ КОНТЕНТУ (pt-24 або pt-20 в ландшафті) */}
+      <main className={`w-full flex-grow p-4 pt-24 landscape:pt-20 pb-32 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
         {isLoading && data.length === 0 ? <Loader /> : (
           <div className={`grid gap-6 w-full ${isSingleView ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
             {Object.entries(groupedSensors).map(([soilId, sensorsInGroup]) => {
@@ -239,7 +236,7 @@ const App: React.FC = () => {
                     key={soilId} 
                     className={`bg-white dark:bg-gray-900 p-4 rounded-[2.5rem] shadow-sm border border-gray-200 dark:border-gray-800 relative overflow-hidden transition-all hover:shadow-xl hover:border-blue-500/30 flex flex-col ${
                         isSingleView 
-                        ? 'h-[calc(100vh-280px)] min-h-[500px] landscape:h-[calc(100vh-140px)]' 
+                        ? 'h-[calc(100vh-280px)] min-h-[500px] landscape:h-[calc(100vh-160px)] landscape:min-h-[350px]' 
                         : 'h-[450px] sm:h-[550px] landscape:h-[400px]'
                     }`}
                  >

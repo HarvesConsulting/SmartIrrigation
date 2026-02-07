@@ -2,16 +2,18 @@
 import React from 'react';
 import type { MultiSensorChartDataPoint, SoilThresholds } from '../types';
 import { getZoneInfo } from '../utils/zoneHelper';
+import { SOIL_TYPES } from '../constants/soilTypes';
 
 interface CurrentStatusProps {
     lastUpdated: Date | null;
     latestDataPoint: MultiSensorChartDataPoint | null;
-    lastPoints: MultiSensorChartDataPoint[]; // Останні 12 точок для розрахунку тренду
-    activeSensors: string[];    // Ті що на графіку
-    displaySensors: string[];   // Всі доступні для кліку
+    lastPoints: MultiSensorChartDataPoint[]; 
+    activeSensors: string[];    
+    displaySensors: string[];   
     colors: string[];
-    soilThresholds: SoilThresholds;
+    sensorSoils: Record<string, string>;
     onSensorFocus?: (sensorName: string) => void;
+    onResetView?: () => void;
 }
 
 type TrendType = 'up' | 'down' | 'double-up' | 'double-down' | 'stable';
@@ -110,10 +112,13 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     activeSensors, 
     displaySensors,
     colors, 
-    soilThresholds,
-    onSensorFocus 
+    sensorSoils,
+    onSensorFocus,
+    onResetView
 }) => {
     if (!latestDataPoint) return null;
+
+    const allSelected = activeSensors.length === displaySensors.length;
 
     return (
         <div className="w-full bg-white dark:bg-gray-800 p-2 sm:p-3 rounded-2xl shadow-lg flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 sm:gap-4 border-l-4 border-gray-200 dark:border-gray-700 transition-all duration-300 hover:shadow-xl h-full">
@@ -126,6 +131,18 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 `}
             </style>
             <div className="flex flex-row sm:flex-wrap items-center justify-start gap-2 sm:gap-x-8 sm:gap-y-3 overflow-x-auto sm:overflow-visible pb-1 sm:pb-0 no-scrollbar">
+                
+                {/* Reset button if not all selected */}
+                {!allSelected && (
+                    <button 
+                        onClick={onResetView}
+                        className="flex-shrink-0 flex flex-col items-center justify-center p-2 rounded-xl bg-blue-100/50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white transition-all group"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="group-hover:rotate-[-45deg] transition-transform"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                        <span className="text-[7px] font-black uppercase mt-1">Всі</span>
+                    </button>
+                )}
+
                 {displaySensors.map((sensor, index) => {
                     const value = latestDataPoint[sensor];
                     if (typeof value !== 'number') return null;
@@ -145,11 +162,13 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         else trend = 'stable';
                     }
 
-                    const zone = getZoneInfo(value, soilThresholds);
+                    const soilId = sensorSoils[sensor] || SOIL_TYPES[0].id;
+                    const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
+                    const zone = getZoneInfo(value, soil.thresholds);
+                    
                     const color = colors[index % colors.length];
                     const isActive = activeSensors.includes(sensor);
 
-                    // Вибір іконки статусу
                     let AlertIcon = null;
                     if (zone.name === 'Сухо') AlertIcon = <DryAlertIcon />;
                     else if (zone.name === "Вол. зав'ядання") AlertIcon = <WiltingAlertIcon />;
@@ -159,9 +178,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         <button 
                             key={sensor} 
                             onClick={() => onSensorFocus?.(sensor)}
-                            className={`relative flex items-center gap-2 sm:gap-3 text-left group transition-all duration-200 p-1.5 sm:p-2 rounded-xl flex-shrink-0 sm:flex-shrink ${isActive ? 'bg-blue-50 dark:bg-blue-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-700/30'}`}
+                            className={`relative flex items-center gap-2 sm:gap-3 text-left group transition-all duration-200 p-1.5 sm:p-2 rounded-xl flex-shrink-0 sm:flex-shrink ${isActive ? 'bg-blue-50 dark:bg-blue-900/20 shadow-inner' : 'hover:bg-gray-50 dark:hover:bg-gray-700/30'}`}
                         >
-                            {/* Alert Icon in the top right */}
                             {AlertIcon && (
                                 <div className="absolute -top-1.5 -right-1.5 z-10">
                                     {AlertIcon}
@@ -172,11 +190,17 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                 <TrendIcon trend={trend} color={color} isActive={isActive} />
                             </div>
                             <div className="flex flex-col">
-                                <p className={`text-[8px] sm:text-[9px] font-black uppercase tracking-widest leading-none mb-0.5 sm:mb-1 truncate max-w-[80px] sm:max-w-[120px] ${isActive ? 'text-blue-600' : 'text-gray-500'}`} title={sensor}>
-                                    {sensor.replace('Датчик вологості ', 'Дв ')}
-                                </p>
+                                <div className="flex items-center gap-1 leading-none mb-0.5 sm:mb-1">
+                                    <p className={`text-[8px] sm:text-[9px] font-black uppercase tracking-widest truncate max-w-[80px] sm:max-w-[120px] ${isActive ? 'text-blue-600' : 'text-gray-500'}`} title={sensor}>
+                                        {sensor.replace('Датчик вологості ', 'Дв ')}
+                                    </p>
+                                    <span className="text-[7px] text-gray-300 dark:text-gray-600 font-bold">/</span>
+                                    <span className={`text-[7px] font-bold uppercase ${isActive ? 'text-blue-400' : 'text-gray-400'}`}>
+                                        {soil.id === 'peat_mix' ? 'Торф' : soil.name.split(' ')[0]}
+                                    </span>
+                                </div>
                                 <div className="flex items-baseline gap-1 sm:gap-1.5">
-                                    <p className={`text-lg sm:text-2xl font-black leading-none tracking-tight ${isActive ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400 dark:text-gray-600'}`}>{value.toFixed(1)}%</p>
+                                    <p className={`text-lg sm:text-2xl font-black leading-none tracking-tight ${isActive ? 'text-gray-900 dark:text-white' : 'text-gray-400 dark:text-gray-600'}`}>{value.toFixed(1)}%</p>
                                     <p className={`text-[8px] sm:text-[10px] font-bold px-1 sm:px-1.5 py-0.5 rounded leading-none ${isActive ? 'bg-white dark:bg-gray-700 shadow-sm' : 'bg-gray-50 dark:bg-gray-700/50 opacity-50'} ${zone.color}`}>{zone.name}</p>
                                 </div>
                             </div>

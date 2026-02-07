@@ -27,7 +27,7 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
                     {payload.map((pld: any, index: number) => (
                        <div key={`tooltip-${index}`} className="flex items-center gap-2 text-sm">
                             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: pld.stroke }}></span>
-                            <span className="text-gray-500 dark:text-gray-400 text-xs font-bold">{pld.dataKey}:</span>
+                            <span className="text-gray-500 dark:text-gray-400 text-xs font-bold">{pld.dataKey.replace('Датчик вологості ', 'Дв ')}:</span>
                             <span className="font-black text-gray-900 dark:text-gray-100">{`${Number(pld.value).toFixed(1)}%`}</span>
                        </div>
                     ))}
@@ -62,29 +62,31 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
   return (
     <div className="w-full h-full flex flex-col" style={{ userSelect: 'none' }}>
       {/* Soil Configuration Header */}
-      <div className="flex items-center justify-between px-4 py-2 mb-2 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 rounded-t-2xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-2 mb-2 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 rounded-t-2xl gap-3">
         <div className="flex items-center gap-2">
             <div className="p-1.5 bg-green-500/10 rounded-lg">
                 <SproutIcon className="w-4 h-4 text-green-600 dark:text-green-400" />
             </div>
             <div>
-                <p className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400 dark:text-gray-500 leading-none mb-0.5">Тип ґрунту</p>
-                <h3 className="text-xs font-black text-gray-800 dark:text-gray-200">{soilName}</h3>
+                <p className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400 dark:text-gray-500 leading-none mb-0.5">Тип ґрунту (Група)</p>
+                <h3 className="text-sm font-black text-gray-900 dark:text-white">{soilName}</h3>
             </div>
         </div>
-        <div className="hidden sm:flex items-center gap-4">
-            <div className="flex items-center gap-1.5">
-                <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                <span className="text-[10px] font-bold text-gray-500">FC: {soilThresholds.fc}%</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-                <div className="w-2 h-2 rounded-full bg-red-500"></div>
-                <span className="text-[10px] font-bold text-gray-500">PWP: {soilThresholds.pwp}%</span>
-            </div>
+        
+        {/* Список датчиків перенесено сюди (правий верхній кут) */}
+        <div className="flex flex-wrap justify-end gap-x-4 gap-y-1">
+            {selectedSensors.map((sensor, index) => (
+                <div key={sensor} className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: colors[index % colors.length] }}></span>
+                    <span className="text-[10px] font-black text-gray-600 dark:text-gray-300 uppercase tracking-wide">
+                        {sensor.replace('Датчик вологості ', 'Дв ')}
+                    </span>
+                </div>
+            ))}
         </div>
       </div>
 
-      <div className="flex-grow relative">
+      <div className="flex-grow relative mt-4">
         <ResponsiveContainer width="100%" height="100%">
             <LineChart
             data={data}

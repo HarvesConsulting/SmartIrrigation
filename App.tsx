@@ -1,5 +1,5 @@
 
-import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { getSheetData, getAvailableColumns, prepareMultiSensorChartData } from './services/googleSheetsService';
 import { fetchET0Data, ETData } from './services/weatherService';
 import type { SheetRow, MultiSensorChartDataPoint } from './types';
@@ -14,6 +14,14 @@ const DEFAULT_SHEET_ID = '1DcLfPMBDavVdnaqRgT5XQFmWDcOCtnWrVmpSRD7EEa4';
 const SHEET_NAME = 'appsheetview';
 const DATE_COLUMN_NAME = 'ДатаЧас';
 const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f97316', '#8b5cf6', '#ec4899'];
+
+// Ключі для збереження стану
+const KEYS = {
+  SOILS: 'sensor_soil_mapping_v1',
+  SENSORS: 'selected_sensors_v1',
+  TIME: 'time_range_v1',
+  LOCATION: 'location_v1'
+};
 
 export type TimeRange = '24h' | '7d' | 'all';
 export type ZoomDomain = { x1: number, x2: number } | null;
@@ -30,23 +38,38 @@ const App: React.FC = () => {
   const [data, setData] = useState<SheetRow[]>([]);
   const [sensorColumns, setSensorColumns] = useState<string[]>([]);
   const [dateColumn, setDateColumn] = useState<string>('');
-  const [selectedSensors, setSelectedSensors] = useState<string[]>([]);
-  const [timeRange, setTimeRange] = useState<TimeRange>('7d');
+  
+  // Стан з підтримкою localStorage
+  const [selectedSensors, setSelectedSensors] = useState<string[]>(() => {
+    const saved = localStorage.getItem(KEYS.SENSORS);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [timeRange, setTimeRange] = useState<TimeRange>(() => {
+    return (localStorage.getItem(KEYS.TIME) as TimeRange) || '7d';
+  });
+
+  const [sensorSoils, setSensorSoils] = useState<Record<string, string>>(() => {
+    const saved = localStorage.getItem(KEYS.SOILS);
+    return saved ? JSON.parse(saved) : {};
+  });
+
+  const [location, setLocation] = useState<LocationState>(() => {
+    const saved = localStorage.getItem(KEYS.LOCATION);
+    return saved ? JSON.parse(saved) : DEFAULT_LOCATION;
+  });
+
   const [zoomDomain, setZoomDomain] = useState<ZoomDomain>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedSoilId, setSelectedSoilId] = useState<string>(SOIL_TYPES[0].id);
-  
-  const [location, setLocation] = useState<LocationState>(DEFAULT_LOCATION);
   const [etData, setEtData] = useState<ETData | null>(null);
   const [isWeatherLoading, setIsWeatherLoading] = useState(false);
 
-  const selectedSoil = useMemo(() => {
-    return SOIL_TYPES.find(s => s.id === selectedSoilId) || SOIL_TYPES[0];
-  }, [selectedSoilId]);
-
-  const soilThresholds = selectedSoil.thresholds;
+  // Ефекти для збереження стану
+  useEffect(() => localStorage.setItem(KEYS.SOILS, JSON.stringify(sensorSoils)), [sensorSoils]);
+  useEffect(() => localStorage.setItem(KEYS.SENSORS, JSON.stringify(selectedSensors)), [selectedSensors]);
+  useEffect(() => localStorage.setItem(KEYS.TIME, timeRange), [timeRange]);
+  useEffect(() => localStorage.setItem(KEYS.LOCATION, JSON.stringify(location)), [location]);
 
   const fetchWeatherData = useCallback(async (lat: number, lon: number) => {
     setIsWeatherLoading(true);
@@ -72,61 +95,61 @@ const App: React.FC = () => {
       setDateColumn(potentialDateColumn);
       setSensorColumns(potentialSensorColumns);
       
-      if (selectedSensors.length === 0) {
-        setSelectedSensors(potentialSensorColumns);
-      }
+      // Відновлюємо вибір або ставимо всі, якщо список пустий або застарів
+      setSelectedSensors(prev => {
+        if (prev.length === 0) return potentialSensorColumns;
+        // Фільтруємо ті, яких вже немає в таблиці
+        const valid = prev.filter(s => potentialSensorColumns.includes(s));
+        return valid.length > 0 ? valid : potentialSensorColumns;
+      });
+      
+      setSensorSoils(prev => {
+        const next = { ...prev };
+        let changed = false;
+        potentialSensorColumns.forEach(s => {
+          if (!next[s]) {
+            next[s] = SOIL_TYPES[0].id;
+            changed = true;
+          }
+        });
+        return changed ? next : prev;
+      });
       
       setLastUpdated(new Date());
     } catch (e) {
-      setError('Помилка завантаження даних');
+      console.error('Fetch error:', e);
     } finally {
       setIsLoading(false);
     }
-  }, [selectedSensors.length]);
+  }, []);
 
-  useEffect(() => { 
-    fetchData(); 
-  }, [fetchData]);
+  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => { fetchWeatherData(location.lat, location.lon); }, [location.lat, location.lon, fetchWeatherData]);
 
-  useEffect(() => {
-    fetchWeatherData(location.lat, location.lon);
-  }, [location.lat, location.lon, fetchWeatherData]);
-
-  const filteredData = useMemo(() => {
+  const processedData = useMemo(() => {
     if (!data.length || !dateColumn) return [];
     
     const rawChartData = prepareMultiSensorChartData(data, dateColumn, sensorColumns);
-    const theta_SAT = soilThresholds.sat;
     
-    // 1. Первинна конвертація сирих даних у VWC
     let convertedData = rawChartData.map(point => {
         const convertedPoint = { ...point };
         sensorColumns.forEach(sensor => {
             const rawValue = Number(point[sensor]);
             if (!isNaN(rawValue)) {
-                let rawAir, rawSat, k = 1.0;
+                const soilId = sensorSoils[sensor] || SOIL_TYPES[0].id;
+                const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
+                const theta_SAT = soil.thresholds.sat;
 
-                // Розподіл за типом датчиків
+                let rawAir, rawSat;
                 if (sensor.includes('№1') || sensor.includes('№2')) {
-                    // ГРУПА: DFRobot SEN0308
-                    rawAir = 3600; 
-                    rawSat = 275;
-                    k = 1.0; // Коефіцієнт 1
+                    rawAir = 3600; rawSat = 275;
                 } else if (sensor.includes('№3') || sensor.includes('№4')) {
-                    // ГРУПА: Capacitive v1.2
-                    rawAir = 2500; 
-                    rawSat = 860;
-                    k = 1.0; // Коефіцієнт 1 (змінено з 0.78)
+                    rawAir = 2500; rawSat = 860;
                 } else {
-                    rawAir = 3600; 
-                    rawSat = 300;
-                    k = 1.0;
+                    rawAir = 3600; rawSat = 300;
                 }
 
-                // Формула перерахунку з урахуванням K
-                let vwc = theta_SAT * ((rawAir - rawValue) / (rawAir - rawSat)) * k;
-                
-                // Захист від від'ємних значень та аномалій
+                let vwc = theta_SAT * ((rawAir - rawValue) / (rawAir - rawSat)) * 1.0;
                 vwc = Math.min(theta_SAT + 5, Math.max(0, vwc));
                 convertedPoint[sensor] = parseFloat(vwc.toFixed(2));
             }
@@ -134,39 +157,25 @@ const App: React.FC = () => {
         return convertedPoint;
     });
 
-    // 2. Програмне згладжування (Moving Average) для датчиків v1.2
     const noisySensors = sensorColumns.filter(s => s.includes('№3') || s.includes('№4'));
     noisySensors.forEach(sensorName => {
         convertedData = convertedData.map((point, idx, arr) => {
             if (idx < 2) return point; 
-            
             let sum = 0, count = 0;
             for (let i = 0; i < 3; i++) {
                 const val = arr[idx - i][sensorName];
-                if (typeof val === 'number') { 
-                    sum += val; 
-                    count++; 
-                }
+                if (typeof val === 'number') { sum += val; count++; }
             }
-            if (count > 0) {
-                return { ...point, [sensorName]: parseFloat((sum / count).toFixed(2)) };
-            }
+            if (count > 0) return { ...point, [sensorName]: parseFloat((sum / count).toFixed(2)) };
             return point;
         });
     });
 
-    // 3. Фільтрація датчиків та часового діапазону
-    const finalData = convertedData.map(point => {
-        const p: MultiSensorChartDataPoint = { date: point.date, timestamp: point.timestamp };
-        sensorColumns.forEach(s => { p[s] = point[s]; }); // Беремо всі колонки для розрахунку статусу
-        return p;
-    });
-
-    if (timeRange === 'all') return finalData;
+    if (timeRange === 'all') return convertedData;
     const now = new Date().getTime();
     const threshold = timeRange === '24h' ? now - 86400000 : now - 604800000;
-    return finalData.filter(p => p.timestamp >= threshold);
-  }, [data, dateColumn, sensorColumns, soilThresholds, timeRange]);
+    return convertedData.filter(p => p.timestamp >= threshold);
+  }, [data, dateColumn, sensorColumns, sensorSoils, timeRange]);
 
   const handleManualRefresh = () => {
     fetchData();
@@ -175,49 +184,77 @@ const App: React.FC = () => {
 
   const handleFocusSensor = (sensorName: string) => {
     if (selectedSensors.length === 1 && selectedSensors[0] === sensorName) {
-        setSelectedSensors(sensorColumns);
+        setSelectedSensors([...sensorColumns]);
     } else {
         setSelectedSensors([sensorName]);
     }
   };
 
+  const handleSensorSoilChange = (sensor: string, soilId: string) => {
+    setSensorSoils(prev => ({ ...prev, [sensor]: soilId }));
+  };
+
+  const groupedSensors = useMemo(() => {
+    const groups: Record<string, string[]> = {};
+    selectedSensors.forEach(sensor => {
+      const soilId = sensorSoils[sensor] || SOIL_TYPES[0].id;
+      if (!groups[soilId]) groups[soilId] = [];
+      groups[soilId].push(sensor);
+    });
+    return groups;
+  }, [selectedSensors, sensorSoils]);
+
+  const numGroups = Object.keys(groupedSensors).length;
+  const isSingleView = numGroups === 1;
+
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center transition-colors duration-500">
       <WeatherStatus etData={etData} locationLabel={location.label} />
       
       <header className="sticky top-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex justify-center">
         <div className="w-full max-w-6xl">
            <CurrentStatus 
               lastUpdated={lastUpdated} 
-              latestDataPoint={filteredData[filteredData.length - 1] || null} 
-              lastPoints={filteredData.slice(-12)}
+              latestDataPoint={processedData[processedData.length - 1] || null} 
+              lastPoints={processedData.slice(-12)}
               displaySensors={sensorColumns}
               activeSensors={selectedSensors}
               colors={COLORS} 
-              soilThresholds={soilThresholds}
+              sensorSoils={sensorSoils}
               onSensorFocus={handleFocusSensor}
+              onResetView={() => setSelectedSensors([...sensorColumns])}
             />
         </div>
       </header>
 
-      <main className="w-full max-w-6xl flex-grow p-4 pb-24 space-y-4">
+      <main className={`w-full flex-grow p-4 pb-32 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
         {isLoading && data.length === 0 ? <Loader /> : (
-          <div className="flex flex-col gap-4">
-            <div className="bg-white dark:bg-gray-900 p-4 rounded-3xl shadow-sm border border-gray-200 dark:border-gray-800 h-[500px] sm:h-[650px] relative overflow-hidden">
-              <SoilMoistureChart 
-                data={filteredData.map(p => {
-                    const filtered: MultiSensorChartDataPoint = { date: p.date, timestamp: p.timestamp };
-                    selectedSensors.forEach(s => filtered[s] = p[s]);
-                    return filtered;
-                })} 
-                selectedSensors={selectedSensors} 
-                zoomDomain={zoomDomain} 
-                setZoomDomain={setZoomDomain} 
-                colors={COLORS} 
-                soilThresholds={soilThresholds}
-                soilName={selectedSoil.name}
-              />
-            </div>
+          <div className={`grid gap-6 w-full ${isSingleView ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
+            {Object.entries(groupedSensors).map(([soilId, sensorsInGroup]) => {
+               const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
+               const groupColors = sensorsInGroup.map(s => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
+               
+               return (
+                 <div 
+                    key={soilId} 
+                    className={`bg-white dark:bg-gray-900 p-4 rounded-[2.5rem] shadow-sm border border-gray-200 dark:border-gray-800 relative overflow-hidden transition-all hover:shadow-xl hover:border-blue-500/30 flex flex-col ${
+                        isSingleView 
+                        ? 'h-[calc(100vh-280px)] min-h-[500px]' 
+                        : 'h-[450px] sm:h-[550px]'
+                    }`}
+                 >
+                    <SoilMoistureChart 
+                        data={processedData} 
+                        selectedSensors={sensorsInGroup} 
+                        zoomDomain={zoomDomain} 
+                        setZoomDomain={setZoomDomain} 
+                        colors={groupColors} 
+                        soilThresholds={soil.thresholds}
+                        soilName={soil.name}
+                    />
+                 </div>
+               );
+            })}
           </div>
         )}
       </main>
@@ -235,8 +272,8 @@ const App: React.FC = () => {
         zoomDomain={zoomDomain}
         onZoomReset={() => setZoomDomain(null)}
         isLoading={isLoading}
-        selectedSoilId={selectedSoilId}
-        onSoilChange={setSelectedSoilId}
+        sensorSoils={sensorSoils}
+        onSensorSoilChange={handleSensorSoilChange}
         location={location}
         onLocationChange={setLocation}
       />

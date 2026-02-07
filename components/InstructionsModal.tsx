@@ -30,7 +30,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
           <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            📘 Інструкція та Калібрування
+            📘 Довідка та Калібрування
           </h2>
           <button
             onClick={onClose}
@@ -46,8 +46,10 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
         {/* Scrollable Content */}
         <div className="overflow-y-auto p-6 text-gray-800 dark:text-gray-200 space-y-8 leading-relaxed">
           
+          {/* Section 1: Formula */}
           <section>
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">1. 📐 Формула розрахунку VWC</h3>
+            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">1. 📐 Формула розрахунку (VWC)</h3>
+            <p className="text-sm mb-4">Для перетворення сигналу датчика у відсотки використовується лінійна апроксимація з урахуванням типу ґрунту:</p>
             <div className="bg-gray-50 dark:bg-gray-900/50 p-6 rounded-2xl border border-gray-200 dark:border-gray-700 mb-4">
               <div className="flex flex-col md:flex-row items-center justify-center gap-4 text-center md:text-left">
                 <div className="text-2xl md:text-3xl font-serif italic text-blue-600 dark:text-blue-400">
@@ -67,31 +69,31 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
               </div>
             </div>
             
-            <div className="grid sm:grid-cols-2 gap-4 text-sm">
+            <div className="grid sm:grid-cols-2 gap-4 text-xs">
               <div className="space-y-2">
                 <p><strong>VWC</strong> — Об'ємний вміст вологи (%)</p>
-                <p><strong>θ<sub className="text-xs italic">SAT</sub></strong> — Повна вологоємність ґрунту</p>
-                <p><strong>Raw<sub className="text-xs italic">Value</sub></strong> — Поточне "сире" значення</p>
+                <p><strong>θ<sub className="text-xs italic">SAT</sub></strong> — Поріг насичення ґрунту (Saturation)</p>
+                <p><strong>Raw<sub className="text-xs italic">Value</sub></strong> — Поточне значення з датчика</p>
               </div>
               <div className="space-y-2">
-                <p><strong>Raw<sub className="text-xs italic">Air</sub></strong> — Значення датчика "на повітрі" (0%)</p>
+                <p><strong>Raw<sub className="text-xs italic">Air</sub></strong> — Значення "на повітрі" (0%)</p>
                 <p><strong>Raw<sub className="text-xs italic">Sat</sub></strong> — Значення "у воді" (100%)</p>
                 <p><strong>K</strong> — Коефіцієнт корекції (встановлено 1.0)</p>
               </div>
             </div>
           </section>
 
+          {/* Section 2: Calibration */}
           <section>
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">2. ⚙️ Калібрувальні параметри датчиків</h3>
+            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">2. ⚙️ Калібрувальні параметри</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left border-collapse">
                 <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700">
                   <tr>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Група</th>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Датчики</th>
                     <th className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center">Raw Air</th>
                     <th className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center">Raw Sat</th>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center">K</th>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Модель</th>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Тип</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -99,30 +101,50 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                     <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold">№1, №2</td>
                     <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">3600</td>
                     <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">275</td>
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">1.0</td>
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-xs text-gray-500">DFRobot SEN0308</td>
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-xs">RS485 Industrial</td>
                   </tr>
                   <tr className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
                     <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold">№3, №4</td>
                     <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">2500</td>
                     <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">860</td>
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">1.0</td>
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-xs text-gray-500">Capacitive v1.2</td>
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-xs">Capacitive Analog</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-[10px] text-gray-500 italic uppercase font-bold tracking-wider">* Для групи №3 та №4 застосовано програмне згладжування за 3-ма останніми точками.</p>
           </section>
 
-          <section id="soil-guide">
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">3. 🌍 Довідник типів ґрунтів</h3>
+          {/* Section 3: Configuration Guide */}
+          <section className="bg-blue-50 dark:bg-blue-900/10 p-5 rounded-2xl border border-blue-100 dark:border-blue-900/30">
+            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400 flex items-center gap-2">
+              🌿 3. Як змінити тип ґрунту
+            </h3>
+            <p className="text-sm mb-3">Ви можете обрати ґрунт окремо для кожного датчика:</p>
+            <div className="space-y-3 text-xs">
+              <div className="flex gap-3">
+                <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold flex-shrink-0">1</span>
+                <p>Натисніть кнопку <strong>"Конфігурація"</strong> (іконка графіка) знизу.</p>
+              </div>
+              <div className="flex gap-3">
+                <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold flex-shrink-0">2</span>
+                <p>Під назвою датчика натисніть на <strong>синій текст</strong> (назва поточного ґрунту).</p>
+              </div>
+              <div className="flex gap-3">
+                <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold flex-shrink-0">3</span>
+                <p>Оберіть потрібний ґрунт зі списку, що з'явився нижче. Меню закриється автоматично, а графік оновиться.</p>
+              </div>
+            </div>
+          </section>
+
+          {/* Section 4: Soil Directory */}
+          <section>
+            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">4. 🌍 Відповідність ґрунтів</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left border-collapse">
                 <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700">
                   <tr>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Тип ґрунту (Україна)</th>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Класи USDA (для вибору)</th>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Назва</th>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Клас USDA</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -130,35 +152,16 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                     ['Чорнозем типовий', 'Silt loam / Silty clay loam'],
                     ['Чорнозем опідзолений', 'Loam / Sandy loam'],
                     ['Дерново-підзолисті', 'Sand / Loamy sand'],
-                    ['Лучні ґрунти', 'Silt loam / Loam'],
-                    ['Торфові', 'Peat mix']
+                    ['Торф / Субстрати', 'Peat mix']
                   ].map(([ua, usda], idx) => (
                     <tr key={idx} className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold">{ua}</td>
-                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 italic text-blue-600 dark:text-blue-400">{usda}</td>
+                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold italic">{ua}</td>
+                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-blue-600 dark:text-blue-400">{usda}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </section>
-
-          <section>
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">4. 📦 Склад системи</h3>
-            <ul className="grid sm:grid-cols-2 gap-2 text-xs">
-              <li className="flex gap-2 border-b border-gray-100 dark:border-gray-700 pb-1">
-                <span className="font-bold text-blue-500">ESP32:</span> Контролер LilyGO LoRa32
-              </li>
-              <li className="flex gap-2 border-b border-gray-100 dark:border-gray-700 pb-1">
-                <span className="font-bold text-blue-500">Power:</span> Solar 6W + Li-Pol 2500mAh
-              </li>
-              <li className="flex gap-2 border-b border-gray-100 dark:border-gray-700 pb-1">
-                <span className="font-bold text-blue-500">Radio:</span> LoRa 868MHz
-              </li>
-              <li className="flex gap-2 border-b border-gray-100 dark:border-gray-700 pb-1">
-                <span className="font-bold text-blue-500">IP Rating:</span> IP66 (Sonoff Case)
-              </li>
-            </ul>
           </section>
 
         </div>
@@ -167,9 +170,9 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
         <div className="p-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 rounded-b-2xl flex justify-end">
              <button
                 onClick={onClose}
-                className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-colors shadow-sm"
+                className="px-8 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl transition-all shadow-lg active:scale-95"
               >
-                Зрозуміло
+                ЗРОЗУМІЛО
               </button>
         </div>
       </div>

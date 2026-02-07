@@ -111,15 +111,16 @@ const App: React.FC = () => {
                     // ГРУПА: DFRobot SEN0308
                     rawAir = 3600; 
                     rawSat = 275;
-                    k = 1.0;
+                    k = 1.0; // Коефіцієнт 1
                 } else if (sensor.includes('№3') || sensor.includes('№4')) {
-                    // ГРУПА: Capacitive v1.2 (Нові параметри)
+                    // ГРУПА: Capacitive v1.2
                     rawAir = 2500; 
                     rawSat = 860;
-                    k = 0.78; // Коефіцієнт для типу v1.2
+                    k = 1.0; // Коефіцієнт 1 (змінено з 0.78)
                 } else {
                     rawAir = 3600; 
                     rawSat = 300;
+                    k = 1.0;
                 }
 
                 // Формула перерахунку з урахуванням K

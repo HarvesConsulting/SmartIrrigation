@@ -30,7 +30,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
           <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            📘 Інструкція з експлуатації
+            📘 Інструкція та Калібрування
           </h2>
           <button
             onClick={onClose}
@@ -47,60 +47,82 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
         <div className="overflow-y-auto p-6 text-gray-800 dark:text-gray-200 space-y-8 leading-relaxed">
           
           <section>
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">1. 📦 Склад системи</h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left border-collapse">
-                <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
-                  <tr>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">№</th>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Компонент</th>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Призначення</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ['1', 'LilyGO LoRa32 V2.1 ESP32 з SX1276', 'Контролер станції, передає дані через LoRa та Wi-Fi'],
-                    ['2', 'Сонячна панель EP-0606A 6V 6W', 'Заряджання акумулятора енергією сонця'],
-                    ['3', 'Акумулятор Li-Pol 2500 мА·год', 'Живлення системи вночі або за хмарної погоди'],
-                    ['4', 'Корпус Sonoff IP66', 'Захист електроніки від води та пилу (IP66)'],
-                    ['5', 'Кабель сигнальний UL2464 3x22AWG', 'Підключення сенсора до контролера'],
-                    ['6', 'Датчик вологості ґрунту DFRobot SEN0308 (водонепроникний)', 'Аналогове вимірювання вологості ґрунту'],
-                    ['7', 'Приймач LoRa, під’єднаний до мережі Інтернет (серверна частина)', 'Отримання сигналу від станції та передача в інтернет'],
-                    ['8', 'Вебзастосунок', 'Візуалізація даних VWC (Volumetric Water Content)']
-                  ].map(([num, comp, desc], idx) => (
-                    <tr key={idx} className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-medium">{num}</td>
-                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600">{comp}</td>
-                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400">{desc}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">1. 📐 Формула розрахунку VWC</h3>
+            <div className="bg-gray-50 dark:bg-gray-900/50 p-6 rounded-2xl border border-gray-200 dark:border-gray-700 mb-4">
+              <div className="flex flex-col md:flex-row items-center justify-center gap-4 text-center md:text-left">
+                <div className="text-2xl md:text-3xl font-serif italic text-blue-600 dark:text-blue-400">
+                  VWC = θ<sub className="text-xs">SAT</sub> × 
+                </div>
+                <div className="flex flex-col items-center">
+                  <div className="border-b-2 border-gray-400 dark:border-gray-500 px-4 pb-1 text-lg md:text-xl font-serif">
+                    Raw<sub className="text-xs">Air</sub> - Raw<sub className="text-xs">Value</sub>
+                  </div>
+                  <div className="pt-1 text-lg md:text-xl font-serif">
+                    Raw<sub className="text-xs">Air</sub> - Raw<sub className="text-xs">Sat</sub>
+                  </div>
+                </div>
+                <div className="text-2xl md:text-3xl font-serif italic text-blue-600 dark:text-blue-400">
+                  × K
+                </div>
+              </div>
+            </div>
+            
+            <div className="grid sm:grid-cols-2 gap-4 text-sm">
+              <div className="space-y-2">
+                <p><strong>VWC</strong> — Об'ємний вміст вологи (%)</p>
+                <p><strong>θ<sub className="text-xs italic">SAT</sub></strong> — Повна вологоємність ґрунту</p>
+                <p><strong>Raw<sub className="text-xs italic">Value</sub></strong> — Поточне "сире" значення</p>
+              </div>
+              <div className="space-y-2">
+                <p><strong>Raw<sub className="text-xs italic">Air</sub></strong> — Значення датчика "на повітрі" (0%)</p>
+                <p><strong>Raw<sub className="text-xs italic">Sat</sub></strong> — Значення "у воді" (100%)</p>
+                <p><strong>K</strong> — Коефіцієнт корекції (встановлено 1.0)</p>
+              </div>
             </div>
           </section>
 
           <section>
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">2. ⚙️ Принцип роботи</h3>
-            <ol className="list-decimal pl-5 space-y-2 marker:font-bold marker:text-gray-500">
-              <li><strong>Датчик вологості</strong> вимірює діелектричну проникність ґрунту.</li>
-              <li><strong>Контролер ESP32</strong> перетворює сирий сигнал (Raw) у значення VWC за формулами:
-                <ul className="list-disc pl-5 mt-2 space-y-1 text-xs">
-                  <li><strong>Тип DFRobot:</strong> Калібрування 3600 (сухо) / 275 (вода).</li>
-                  <li><strong>Тип v1.2:</strong> Калібрування 2500 (сухо) / 860 (вода) з коефіцієнтом K=0.78.</li>
-                </ul>
-              </li>
-              <li>Дані передаються через LoRa та відображаються у цьому застосунку.</li>
-            </ol>
+            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">2. ⚙️ Калібрувальні параметри датчиків</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left border-collapse">
+                <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700">
+                  <tr>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Група</th>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center">Raw Air</th>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center">Raw Sat</th>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center">K</th>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Модель</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold">№1, №2</td>
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">3600</td>
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">275</td>
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">1.0</td>
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-xs text-gray-500">DFRobot SEN0308</td>
+                  </tr>
+                  <tr className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold">№3, №4</td>
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">2500</td>
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">860</td>
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">1.0</td>
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-xs text-gray-500">Capacitive v1.2</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 text-[10px] text-gray-500 italic uppercase font-bold tracking-wider">* Для групи №3 та №4 застосовано програмне згладжування за 3-ма останніми точками.</p>
           </section>
 
           <section id="soil-guide">
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">3. 🌍 Довідник типів ґрунтів (Україна vs USDA)</h3>
+            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">3. 🌍 Довідник типів ґрунтів</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left border-collapse">
-                <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
+                <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700">
                   <tr>
                     <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Тип ґрунту (Україна)</th>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Відповідні класи USDA (для вибору)</th>
+                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Класи USDA (для вибору)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -122,60 +144,22 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
           </section>
 
           <section>
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">4. 🔬 Склад ґрунту за класами USDA</h3>
-            <p className="mb-4 text-xs text-gray-500 italic">Використовуйте ці дані, якщо ви знаєте результати лабораторного аналізу механічного складу вашого ґрунту.</p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-[11px] sm:text-xs text-left border-collapse">
-                <thead className="text-[10px] text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
-                  <tr>
-                    <th className="px-3 py-2 border border-gray-200 dark:border-gray-600">Текстурний клас</th>
-                    <th className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center">% Піску</th>
-                    <th className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center">% Мулу</th>
-                    <th className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center">% Глини</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ['Пісок (Sand)', '>85', '<15', '<10'],
-                    ['Супіщаний пісок (Loamy sand)', '70–90', '<30', '<15'],
-                    ['Супіщаний суглинок (Sandy loam)', '52–85', '<48', '<20'],
-                    ['Суглинок (Loam)', '23–52', '28–50', '7–27'],
-                    ['Ілистий суглинок (Silt loam)', '≤50', '50–80', '<27'],
-                    ['Іл (Silt)', '≤20', '≥80', '<12'],
-                    ['Глинистий суглинок (Clay loam)', '20–45', '15–53', '27–40'],
-                    ['Піщаний глинистий суглинок', '45–80', '<28', '20–35'],
-                    ['Ілистий глинистий суглинок', '≤20', '40–73', '27–40'],
-                    ['Піщана глина (Sandy clay)', '45–65', '<20', '≥35'],
-                    ['Ілиста глина (Silty clay)', '≤20', '40–60', '≥40'],
-                    ['Глина (Clay)', '≤45', '<40', '≥40']
-                  ].map(([name, sand, silt, clay], idx) => (
-                    <tr key={idx} className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                      <td className="px-3 py-2 border border-gray-200 dark:border-gray-600 font-bold text-gray-900 dark:text-gray-100">{name}</td>
-                      <td className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center text-blue-600 dark:text-blue-400 font-medium">{sand}</td>
-                      <td className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center text-amber-600 dark:text-amber-400 font-medium">{silt}</td>
-                      <td className="px-3 py-2 border border-gray-200 dark:border-gray-600 text-center text-red-600 dark:text-red-400 font-medium">{clay}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">4. 📦 Склад системи</h3>
+            <ul className="grid sm:grid-cols-2 gap-2 text-xs">
+              <li className="flex gap-2 border-b border-gray-100 dark:border-gray-700 pb-1">
+                <span className="font-bold text-blue-500">ESP32:</span> Контролер LilyGO LoRa32
+              </li>
+              <li className="flex gap-2 border-b border-gray-100 dark:border-gray-700 pb-1">
+                <span className="font-bold text-blue-500">Power:</span> Solar 6W + Li-Pol 2500mAh
+              </li>
+              <li className="flex gap-2 border-b border-gray-100 dark:border-gray-700 pb-1">
+                <span className="font-bold text-blue-500">Radio:</span> LoRa 868MHz
+              </li>
+              <li className="flex gap-2 border-b border-gray-100 dark:border-gray-700 pb-1">
+                <span className="font-bold text-blue-500">IP Rating:</span> IP66 (Sonoff Case)
+              </li>
+            </ul>
           </section>
-
-          <div className="grid md:grid-cols-2 gap-6">
-            <section>
-              <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">5. 🔋 Живлення</h3>
-              <ul className="list-disc pl-5 space-y-1 text-sm">
-                <li>Сонячна панель 6W.</li>
-                <li>Акумулятор Li-Pol 2500 мА·год.</li>
-              </ul>
-            </section>
-            <section>
-              <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">6. 📡 Зв’язок</h3>
-              <ul className="list-disc pl-5 space-y-1 text-sm">
-                <li>LoRa 868 МГц (до 10 км прямої видимості).</li>
-              </ul>
-            </section>
-          </div>
 
         </div>
         

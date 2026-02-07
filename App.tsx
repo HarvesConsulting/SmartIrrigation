@@ -211,7 +211,7 @@ const App: React.FC = () => {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center transition-colors duration-500">
       <WeatherStatus etData={etData} locationLabel={location.label} />
       
-      <header className="sticky top-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex justify-center">
+      <header className="sticky top-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-4 py-2 sm:py-3 flex justify-center landscape:sticky-none landscape:relative">
         <div className="w-full max-w-6xl">
            <CurrentStatus 
               lastUpdated={lastUpdated} 
@@ -239,8 +239,8 @@ const App: React.FC = () => {
                     key={soilId} 
                     className={`bg-white dark:bg-gray-900 p-4 rounded-[2.5rem] shadow-sm border border-gray-200 dark:border-gray-800 relative overflow-hidden transition-all hover:shadow-xl hover:border-blue-500/30 flex flex-col ${
                         isSingleView 
-                        ? 'h-[calc(100vh-280px)] min-h-[500px]' 
-                        : 'h-[450px] sm:h-[550px]'
+                        ? 'h-[calc(100vh-280px)] min-h-[500px] landscape:h-[calc(100vh-140px)]' 
+                        : 'h-[450px] sm:h-[550px] landscape:h-[400px]'
                     }`}
                  >
                     <SoilMoistureChart 

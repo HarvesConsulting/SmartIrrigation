@@ -136,7 +136,8 @@ const App: React.FC = () => {
                 const theta_SAT = soil.thresholds.sat;
 
                 let rawAir, rawSat;
-                if (sensor.includes('№1') || sensor.includes('№2')) {
+                // Датчик №5 тепер калібрується так само, як №1 та №2
+                if (sensor.includes('№1') || sensor.includes('№2') || sensor.includes('№5')) {
                     rawAir = 3600; rawSat = 275;
                 } else if (sensor.includes('№3') || sensor.includes('№4')) {
                     rawAir = 2500; rawSat = 860;
@@ -152,7 +153,7 @@ const App: React.FC = () => {
         return convertedPoint;
     });
 
-    const noisySensors = sensorColumns.filter(s => s.includes('№3') || s.includes('№4'));
+    const noisySensors = sensorColumns.filter(s => s.includes('№3') || s.includes('№4') || s.includes('№5'));
     noisySensors.forEach(sensorName => {
         convertedData = convertedData.map((point, idx, arr) => {
             if (idx < 2) return point; 
@@ -206,7 +207,6 @@ const App: React.FC = () => {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center transition-colors duration-500">
       <WeatherStatus etData={etData} locationLabel={location.label} />
       
-      {/* ПРИКРІПЛЕНИЙ ТА ЦЕНТРОВАНИЙ ЗАГОЛОВОК */}
       <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-2 py-1.5 sm:py-3 flex justify-center">
         <div className="w-full max-w-6xl">
            <CurrentStatus 
@@ -223,11 +223,9 @@ const App: React.FC = () => {
         </div>
       </header>
 
-      {/* ВІДСТУП ЗВЕРХУ ДЛЯ КОНТЕНТУ (pt-24 або pt-20 в ландшафті) */}
       <main className={`w-full flex-grow p-4 pt-24 landscape:pt-20 pb-32 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
         {isLoading && data.length === 0 ? <Loader /> : (
           <div className={`grid gap-6 w-full ${isSingleView ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
-            {/* Fix: Explicitly cast Object.entries result to string[][] entries to avoid "unknown" type error on map */}
             {(Object.entries(groupedSensors) as [string, string[]][]).map(([soilId, sensorsInGroup]) => {
                const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
                const groupColors = sensorsInGroup.map(s => COLORS[sensorColumns.indexOf(s) % COLORS.length]);

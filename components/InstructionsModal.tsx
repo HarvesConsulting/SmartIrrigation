@@ -7,7 +7,6 @@ interface InstructionsModalProps {
 }
 
 const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }) => {
-  // Блокування прокрутки фону при відкритому модальному вікні
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -27,7 +26,6 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
         className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col relative animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
           <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
             📘 Довідка та Калібрування
@@ -43,10 +41,8 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
           </button>
         </div>
 
-        {/* Scrollable Content */}
         <div className="overflow-y-auto p-6 text-gray-800 dark:text-gray-200 space-y-8 leading-relaxed">
           
-          {/* Section 1: Formula */}
           <section>
             <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">1. 📐 Формула розрахунку (VWC)</h3>
             <p className="text-sm mb-4">Для перетворення сигналу датчика у відсотки використовується лінійна апроксимація з урахуванням типу ґрунту:</p>
@@ -83,7 +79,6 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
             </div>
           </section>
 
-          {/* Section 2: Calibration */}
           <section>
             <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">2. ⚙️ Калібрувальні параметри</h3>
             <div className="overflow-x-auto">
@@ -98,10 +93,10 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                 </thead>
                 <tbody>
                   <tr className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold">№1, №2</td>
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold">№1, №2, №5</td>
                     <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">3600</td>
                     <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">275</td>
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-xs">RS485 Industrial</td>
+                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-xs">RS485 Industrial / SEN0308</td>
                   </tr>
                   <tr className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
                     <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold">№3, №4</td>
@@ -114,7 +109,6 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
             </div>
           </section>
 
-          {/* Section 3: Configuration Guide */}
           <section className="bg-blue-50 dark:bg-blue-900/10 p-5 rounded-2xl border border-blue-100 dark:border-blue-900/30">
             <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400 flex items-center gap-2">
               🌿 3. Як змінити тип ґрунту
@@ -136,7 +130,6 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
             </div>
           </section>
 
-          {/* Section 4: Soil Directory */}
           <section>
             <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">4. 🌍 Відповідність ґрунтів</h3>
             <div className="overflow-x-auto">
@@ -166,7 +159,6 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
 
         </div>
         
-        {/* Footer */}
         <div className="p-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 rounded-b-2xl flex justify-end">
              <button
                 onClick={onClose}
@@ -177,7 +169,6 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
         </div>
       </div>
       
-      {/* Backdrop click to close */}
       <div className="absolute inset-0 -z-10" onClick={onClose}></div>
     </div>
   );

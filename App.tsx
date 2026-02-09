@@ -45,7 +45,8 @@ const App: React.FC = () => {
   });
 
   const [timeRange, setTimeRange] = useState<TimeRange>(() => {
-    return (localStorage.getItem(KEYS.TIME) as TimeRange) || '7d';
+    // Default to '24h' as requested by the user
+    return (localStorage.getItem(KEYS.TIME) as TimeRange) || '24h';
   });
 
   const [sensorSoils, setSensorSoils] = useState<Record<string, string>>(() => {
@@ -205,11 +206,11 @@ const App: React.FC = () => {
   const isSingleView = numGroups === 1;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center transition-colors duration-500">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
       <WeatherStatus etData={etData} locationLabel={location.label} />
       
-      <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-2 py-1.5 sm:py-3 flex justify-center">
-        <div className="w-full max-w-6xl">
+      <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-2 py-0 flex justify-center">
+        <div className="w-full max-w-7xl">
            <CurrentStatus 
               lastUpdated={lastUpdated} 
               latestDataPoint={processedData[processedData.length - 1] || null} 
@@ -224,9 +225,9 @@ const App: React.FC = () => {
         </div>
       </header>
 
-      <main className={`w-full flex-grow p-4 pt-24 landscape:pt-20 pb-32 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
+      <main className={`w-full flex-grow p-2 pt-24 sm:pt-28 landscape:pt-24 pb-28 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
         {isLoading && data.length === 0 ? <Loader /> : (
-          <div className={`grid gap-6 w-full ${isSingleView ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
+          <div className={`grid gap-3 w-full ${isSingleView ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
             {(Object.entries(groupedSensors) as [string, string[]][]).map(([soilId, sensorsInGroup]) => {
                const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
                const groupColors = sensorsInGroup.map(s => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
@@ -234,10 +235,10 @@ const App: React.FC = () => {
                return (
                  <div 
                     key={soilId} 
-                    className={`bg-white dark:bg-gray-900 p-4 rounded-[2.5rem] shadow-sm border border-gray-200 dark:border-gray-800 relative overflow-hidden transition-all hover:shadow-xl hover:border-blue-500/30 flex flex-col ${
+                    className={`bg-white dark:bg-gray-900 p-2 sm:p-3 rounded-[2rem] shadow-sm border border-gray-200 dark:border-gray-800 relative overflow-hidden transition-all hover:shadow-md flex flex-col ${
                         isSingleView 
-                        ? 'h-[calc(100vh-280px)] min-h-[500px] landscape:h-[calc(100vh-160px)] landscape:min-h-[350px]' 
-                        : 'h-[450px] sm:h-[550px] landscape:h-[400px]'
+                        ? 'h-[calc(100vh-200px)] min-h-[400px]' 
+                        : 'h-[400px] sm:h-[480px]'
                     }`}
                  >
                     <SoilMoistureChart 

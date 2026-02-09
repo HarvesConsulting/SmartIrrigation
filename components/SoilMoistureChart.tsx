@@ -3,7 +3,6 @@ import React, { useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea, ReferenceLine } from 'recharts';
 import { MultiSensorChartDataPoint, SoilThresholds } from '../types';
 import { getZoneThresholds } from '../utils/zoneHelper';
-import { SproutIcon } from './icons/SproutIcon';
 
 interface SoilMoistureChartProps {
   data: MultiSensorChartDataPoint[];
@@ -21,13 +20,13 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
             year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
         });
         return (
-            <div className="bg-white dark:bg-gray-800 p-3 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl">
-                <p className="font-bold text-gray-900 dark:text-gray-100 mb-2 border-b pb-1 border-gray-100 dark:border-gray-700 text-xs">{formattedDate}</p>
-                <div className="space-y-1">
+            <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-md p-2 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl">
+                <p className="font-black text-gray-900 dark:text-gray-100 mb-1.5 border-b pb-1 border-gray-100 dark:border-gray-700 text-[10px]">{formattedDate}</p>
+                <div className="space-y-0.5">
                     {payload.map((pld: any, index: number) => (
-                       <div key={`tooltip-${index}`} className="flex items-center gap-2 text-sm">
-                            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: pld.stroke }}></span>
-                            <span className="text-gray-500 dark:text-gray-400 text-xs font-bold">{pld.dataKey.replace('Датчик вологості ', 'Дв ')}:</span>
+                       <div key={`tooltip-${index}`} className="flex items-center gap-2 text-[11px]">
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: pld.stroke }}></span>
+                            <span className="text-gray-500 dark:text-gray-400 font-bold">{pld.dataKey.replace('Датчик вологості ', '№')}:</span>
                             <span className="font-black text-gray-900 dark:text-gray-100">{`${Number(pld.value).toFixed(1)}%`}</span>
                        </div>
                     ))}
@@ -59,7 +58,6 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
     setRefAreaLeft(null); setRefAreaRight(null);
   };
 
-  // Розрахунок середніх точок для підписів
   const midDry = dry / 2;
   const midStress = (dry + stress) / 2;
   const midOptimal = (stress + optimal) / 2;
@@ -70,41 +68,26 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
     position: 'insideRight' as const,
     fill: color,
     fontWeight: 900,
-    fontSize: 9,
-    offset: 10
+    fontSize: 8,
+    offset: 2
   });
 
   return (
-    <div className="w-full h-full flex flex-col" style={{ userSelect: 'none' }}>
-      {/* Soil Configuration Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-2 mb-2 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 rounded-t-2xl gap-3">
-        <div className="flex items-center gap-2">
-            <div className="p-1.5 bg-green-500/10 rounded-lg">
-                <SproutIcon className="w-4 h-4 text-green-600 dark:text-green-400" />
-            </div>
-            <div>
-                <p className="text-[9px] font-black uppercase tracking-[0.2em] text-gray-400 dark:text-gray-500 leading-none mb-0.5">Тип ґрунту (Група)</p>
-                <h3 className="text-sm font-black text-gray-900 dark:text-white">{soilName}</h3>
-            </div>
-        </div>
-        
-        <div className="flex flex-wrap justify-end gap-x-4 gap-y-1">
-            {selectedSensors.map((sensor, index) => (
-                <div key={sensor} className="flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: colors[index % colors.length] }}></span>
-                    <span className="text-[10px] font-black text-gray-600 dark:text-gray-300 uppercase tracking-wide">
-                        {sensor.replace('Датчик вологості ', 'Дв ')}
-                    </span>
-                </div>
-            ))}
-        </div>
+    <div className="w-full h-full relative flex flex-col" style={{ userSelect: 'none' }}>
+      {/* Overlay Info - Top Left */}
+      <div className="absolute top-2 left-2 z-10 pointer-events-none">
+          <div className="px-2.5 py-1 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl border border-blue-100 dark:border-blue-900/30 shadow-md">
+            <p className="text-[10px] font-black uppercase tracking-[0.1em] text-blue-600 dark:text-blue-400">
+              {soilName}
+            </p>
+          </div>
       </div>
 
-      <div className="flex-grow relative">
+      <div className="flex-grow w-full h-full">
         <ResponsiveContainer width="100%" height="100%">
             <LineChart
             data={data}
-            margin={{ top: 15, right: 70, left: -15, bottom: 5 }}
+            margin={{ top: 10, right: 35, left: -25, bottom: 0 }}
             onMouseDown={(e: any) => e && setRefAreaLeft(e.activeLabel)}
             onMouseMove={(e: any) => e && refAreaLeft && setRefAreaRight(e.activeLabel)}
             onMouseUp={zoom}
@@ -113,13 +96,15 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
             <XAxis 
                 allowDataOverflow dataKey="timestamp" type="number" scale="time"
                 domain={zoomDomain ? [zoomDomain.x1, zoomDomain.x2] : ['auto', 'auto']}
-                tickFormatter={(t) => new Date(t).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                height={35} minTickGap={30}
-                tick={{ fill: '#94a3b8', fontSize: 9, fontWeight: 800, angle: -25, textAnchor: 'end' }} 
+                tickFormatter={(t) => new Date(t).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit' })}
+                height={20} minTickGap={40}
+                tick={{ fill: '#94a3b8', fontSize: 8, fontWeight: 800 }} 
+                axisLine={false}
+                tickLine={false}
             />
             <YAxis 
                 unit="%" 
-                tick={{ fill: '#475569', fontSize: 12, fontWeight: 800 }} 
+                tick={{ fill: '#1e293b', fontSize: 10, fontWeight: 900 }} 
                 domain={[0, maxAxisY]} 
                 ticks={sortedTicks} 
                 axisLine={false} 
@@ -127,19 +112,18 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
             />
             <Tooltip content={<CustomTooltip />} />
             
-            <ReferenceArea y1={0} y2={dry} fill="#fee2e2" fillOpacity={0.4} /> 
-            <ReferenceArea y1={dry} y2={stress} fill="#fff7ed" fillOpacity={0.5} /> 
-            <ReferenceArea y1={stress} y2={optimal} fill="#f0fdf4" fillOpacity={0.6} /> 
+            {/* Zones with higher opacity (less transparent) */}
+            <ReferenceArea y1={0} y2={dry} fill="#fee2e2" fillOpacity={0.6} /> 
+            <ReferenceArea y1={dry} y2={stress} fill="#fff7ed" fillOpacity={0.7} /> 
+            <ReferenceArea y1={stress} y2={optimal} fill="#f0fdf4" fillOpacity={0.7} /> 
             <ReferenceArea y1={optimal} y2={max} fill="#eff6ff" fillOpacity={0.7} /> 
-            <ReferenceArea y1={max} y2={maxAxisY} fill="#dbeafe" fillOpacity={0.8} /> 
+            <ReferenceArea y1={max} y2={maxAxisY} fill="#dbeafe" fillOpacity={0.7} /> 
 
-            {/* Пунктирні лінії меж */}
-            <ReferenceLine y={max} stroke="#3b82f6" strokeWidth={1} strokeDasharray="5 5" />
-            <ReferenceLine y={optimal} stroke="#059669" strokeWidth={1} strokeDasharray="5 5" />
-            <ReferenceLine y={stress} stroke="#f59e0b" strokeWidth={1} strokeDasharray="5 5" />
-            <ReferenceLine y={dry} stroke="#ef4444" strokeWidth={1} strokeDasharray="5 5" />
+            <ReferenceLine y={max} stroke="#3b82f6" strokeWidth={0.7} strokeDasharray="3 3" />
+            <ReferenceLine y={optimal} stroke="#10b981" strokeWidth={0.7} strokeDasharray="3 3" />
+            <ReferenceLine y={stress} stroke="#f59e0b" strokeWidth={0.7} strokeDasharray="3 3" />
+            <ReferenceLine y={dry} stroke="#ef4444" strokeWidth={0.7} strokeDasharray="3 3" />
 
-            {/* Підписи по центру зон (праворуч) */}
             <ReferenceLine y={midOver} stroke="none" label={{ ...labelProps('#1e40af'), value: 'ПЕРЕЗВОЛ.' }} />
             <ReferenceLine y={midWet} stroke="none" label={{ ...labelProps('#1d4ed8'), value: 'ВОЛОГО' }} />
             <ReferenceLine y={midOptimal} stroke="none" label={{ ...labelProps('#065f46'), value: 'ОПТИМУМ' }} />
@@ -147,10 +131,20 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
             <ReferenceLine y={midDry} stroke="none" label={{ ...labelProps('#991b1b'), value: 'СУХО' }} />
 
             {selectedSensors.map((sensor, index) => (
-                <Line key={sensor} type="monotone" dataKey={sensor} stroke={colors[index % colors.length]} strokeWidth={2.5} dot={false} activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} connectNulls animationDuration={800} />
+                <Line 
+                    key={sensor} 
+                    type="monotone" 
+                    dataKey={sensor} 
+                    stroke={colors[index % colors.length]} 
+                    strokeWidth={2.5} 
+                    dot={false} 
+                    activeDot={{ r: 5, stroke: '#fff', strokeWidth: 2 }} 
+                    connectNulls 
+                    animationDuration={600} 
+                />
             ))}
 
-            {refAreaLeft && refAreaRight && <ReferenceArea x1={refAreaLeft} x2={refAreaRight} fill="#3b82f6" fillOpacity={0.1} />}
+            {refAreaLeft && refAreaRight && <ReferenceArea x1={refAreaLeft} x2={refAreaRight} fill="#3b82f6" fillOpacity={0.15} />}
             </LineChart>
         </ResponsiveContainer>
       </div>

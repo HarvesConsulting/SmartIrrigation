@@ -8,7 +8,6 @@ import { CalendarIcon } from './icons/CalendarIcon';
 import { BookOpenIcon } from './icons/BookOpenIcon';
 import { SproutIcon } from './icons/SproutIcon';
 import { MapPinIcon } from './icons/MapPinIcon';
-import InstructionsModal from './InstructionsModal';
 import { SOIL_TYPES } from '../constants/soilTypes';
 
 interface ControlsProps {
@@ -28,6 +27,7 @@ interface ControlsProps {
     onSensorSoilChange: (sensor: string, soilId: string) => void;
     location: LocationState;
     onLocationChange: (loc: LocationState) => void;
+    onOpenInstructions: () => void;
 }
 
 const UKRAINE_CITIES = [
@@ -61,13 +61,13 @@ const Controls: React.FC<ControlsProps> = ({
     sensorSoils,
     onSensorSoilChange,
     location,
-    onLocationChange
+    onLocationChange,
+    onOpenInstructions
 }) => {
     const [isSensorMenuOpen, setIsSensorMenuOpen] = useState(false);
     const [isTimeMenuOpen, setIsTimeMenuOpen] = useState(false);
     const [isLocationMenuOpen, setIsLocationMenuOpen] = useState(false);
     const [activeSoilPicker, setActiveSoilPicker] = useState<string | null>(null);
-    const [isModalOpen, setIsModalOpen] = useState(false);
     
     const sensorMenuRef = useRef<HTMLDivElement>(null);
     const timeMenuRef = useRef<HTMLDivElement>(null);
@@ -264,7 +264,7 @@ const Controls: React.FC<ControlsProps> = ({
                     </button>
 
                     <button 
-                        onClick={() => setIsModalOpen(true)}
+                        onClick={onOpenInstructions}
                         className="p-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-all"
                         title="Інструкція"
                     >
@@ -272,7 +272,6 @@ const Controls: React.FC<ControlsProps> = ({
                     </button>
                 </div>
             </div>
-            <InstructionsModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
         </div>
     );
 };

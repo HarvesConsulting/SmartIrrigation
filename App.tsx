@@ -8,6 +8,7 @@ import Loader from './components/Loader';
 import Controls from './components/Controls';
 import CurrentStatus from './components/CurrentStatus';
 import WeatherStatus from './components/WeatherStatus';
+import InstructionsModal from './components/InstructionsModal';
 import { SOIL_TYPES } from './constants/soilTypes';
 
 const DEFAULT_SHEET_ID = '1DcLfPMBDavVdnaqRgT5XQFmWDcOCtnWrVmpSRD7EEa4';
@@ -62,6 +63,7 @@ const App: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [etData, setEtData] = useState<ETData | null>(null);
   const [isWeatherLoading, setIsWeatherLoading] = useState(false);
+  const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
 
   useEffect(() => localStorage.setItem(KEYS.SOILS, JSON.stringify(sensorSoils)), [sensorSoils]);
   useEffect(() => localStorage.setItem(KEYS.SENSORS, JSON.stringify(selectedSensors)), [selectedSensors]);
@@ -136,7 +138,6 @@ const App: React.FC = () => {
                 const theta_SAT = soil.thresholds.sat;
 
                 let rawAir, rawSat;
-                // Нові калібрувальні значення
                 if (sensor.includes('№1') || sensor.includes('№2') || sensor.includes('№5')) {
                     rawAir = 3000; rawSat = 275;
                 } else if (sensor.includes('№3') || sensor.includes('№4')) {
@@ -272,7 +273,10 @@ const App: React.FC = () => {
         onSensorSoilChange={handleSensorSoilChange}
         location={location}
         onLocationChange={setLocation}
+        onOpenInstructions={() => setIsInstructionsOpen(true)}
       />
+
+      <InstructionsModal isOpen={isInstructionsOpen} onClose={() => setIsInstructionsOpen(false)} />
     </div>
   );
 };

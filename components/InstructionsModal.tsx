@@ -21,155 +21,153 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <div 
+      className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in duration-300"
+      onClick={onClose}
+    >
       <div 
-        className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col relative animate-in zoom-in-95 duration-200"
+        className="bg-white dark:bg-gray-900 rounded-[2.5rem] shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col relative animate-in zoom-in-95 duration-300 border border-white/10"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
-          <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            📘 Довідка та Калібрування
-          </h2>
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-gray-100 dark:border-gray-800">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-blue-600 rounded-xl shadow-lg shadow-blue-500/30">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M8 7h6"/><path d="M8 11h8"/>
+              </svg>
+            </div>
+            <h2 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight">Посібник користувача</h2>
+          </div>
           <button
             onClick={onClose}
-            className="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+            className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
           </button>
         </div>
 
-        <div className="overflow-y-auto p-6 text-gray-800 dark:text-gray-200 space-y-8 leading-relaxed">
+        {/* Content */}
+        <div className="overflow-y-auto p-8 space-y-10 custom-scrollbar">
           
+          {/* Section 1: Chart Zones */}
           <section>
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">1. 📐 Формула розрахунку (VWC)</h3>
-            <p className="text-sm mb-4">Для перетворення сигналу датчика у відсотки використовується лінійна апроксимація з урахуванням типу ґрунту:</p>
-            <div className="bg-gray-50 dark:bg-gray-900/50 p-6 rounded-2xl border border-gray-200 dark:border-gray-700 mb-4">
-              <div className="flex flex-col md:flex-row items-center justify-center gap-4 text-center md:text-left">
-                <div className="text-2xl md:text-3xl font-serif italic text-blue-600 dark:text-blue-400">
-                  VWC = θ<sub className="text-xs">SAT</sub> × 
-                </div>
-                <div className="flex flex-col items-center">
-                  <div className="border-b-2 border-gray-400 dark:border-gray-500 px-4 pb-1 text-lg md:text-xl font-serif">
-                    Raw<sub className="text-xs">Air</sub> - Raw<sub className="text-xs">Value</sub>
-                  </div>
-                  <div className="pt-1 text-lg md:text-xl font-serif">
-                    Raw<sub className="text-xs">Air</sub> - Raw<sub className="text-xs">Sat</sub>
-                  </div>
-                </div>
-                <div className="text-2xl md:text-3xl font-serif italic text-blue-600 dark:text-blue-400">
-                  × K
-                </div>
+            <h3 className="text-sm font-black uppercase tracking-[0.2em] text-blue-600 dark:text-blue-400 mb-4">1. Розуміння графіку</h3>
+            <p className="text-gray-600 dark:text-gray-400 text-sm mb-4 leading-relaxed">
+              Графік відображає об'ємний вміст вологи у ґрунті (VWC) у відсотках. Кольорові зони на фоні допомагають швидко оцінити стан:
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex items-center gap-3 p-3 bg-red-50 dark:bg-red-900/10 rounded-2xl border border-red-100 dark:border-red-900/20">
+                <div className="w-4 h-4 rounded-full bg-red-500"></div>
+                <span className="text-xs font-black text-red-700 dark:text-red-400">Сухо: критичний дефіцит</span>
               </div>
-            </div>
-            
-            <div className="grid sm:grid-cols-2 gap-4 text-xs">
-              <div className="space-y-2">
-                <p><strong>VWC</strong> — Об'ємний вміст вологи (%)</p>
-                <p><strong>θ<sub className="text-xs italic">SAT</sub></strong> — Поріг насичення ґрунту (Saturation)</p>
-                <p><strong>Raw<sub className="text-xs italic">Value</sub></strong> — Поточне значення з датчика</p>
+              <div className="flex items-center gap-3 p-3 bg-amber-50 dark:bg-amber-900/10 rounded-2xl border border-amber-100 dark:border-amber-900/20">
+                <div className="w-4 h-4 rounded-full bg-amber-500"></div>
+                <span className="text-xs font-black text-amber-700 dark:text-amber-400">Стрес: початок в'янення</span>
               </div>
-              <div className="space-y-2">
-                <p><strong>Raw<sub className="text-xs italic">Air</sub></strong> — Значення "на повітрі" (0%)</p>
-                <p><strong>Raw<sub className="text-xs italic">Sat</sub></strong> — Значення "у воді" (100%)</p>
-                <p><strong>K</strong> — Коефіцієнт корекції (встановлено 1.0)</p>
+              <div className="flex items-center gap-3 p-3 bg-green-50 dark:bg-green-900/10 rounded-2xl border border-green-100 dark:border-green-900/20">
+                <div className="w-4 h-4 rounded-full bg-green-500"></div>
+                <span className="text-xs font-black text-green-700 dark:text-green-400">Оптимум: ідеально для росту</span>
+              </div>
+              <div className="flex items-center gap-3 p-3 bg-blue-50 dark:bg-blue-900/10 rounded-2xl border border-blue-100 dark:border-blue-900/20">
+                <div className="w-4 h-4 rounded-full bg-blue-500"></div>
+                <span className="text-xs font-black text-blue-700 dark:text-blue-400">Волого: повна вологоємність</span>
               </div>
             </div>
           </section>
 
+          {/* Section Calibration Table */}
           <section>
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">2. ⚙️ Калібрувальні параметри</h3>
+            <h3 className="text-sm font-black uppercase tracking-[0.2em] text-blue-600 dark:text-blue-400 mb-4">2. Калібрувальні параметри</h3>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left border-collapse">
-                <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700">
+              <table className="w-full text-[11px] text-left border-collapse bg-gray-50 dark:bg-gray-800/50 rounded-2xl overflow-hidden">
+                <thead className="bg-gray-100 dark:bg-gray-700 text-gray-400 uppercase">
                   <tr>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Датчики</th>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center">Raw Air</th>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center">Raw Sat</th>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Тип</th>
+                    <th className="px-4 py-2">Датчики</th>
+                    <th className="px-4 py-2 text-center">Raw Dry (Сухо)</th>
+                    <th className="px-4 py-2 text-center">Raw Sat (Мокро)</th>
                   </tr>
                 </thead>
-                <tbody>
-                  <tr className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold">№1, №2, №5</td>
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">3600</td>
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">275</td>
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-xs">RS485 Industrial / SEN0308</td>
+                <tbody className="text-gray-600 dark:text-gray-300">
+                  <tr className="border-b border-gray-100 dark:border-gray-700">
+                    <td className="px-4 py-2 font-black">№1, №2, №5</td>
+                    <td className="px-4 py-2 text-center font-mono">3000</td>
+                    <td className="px-4 py-2 text-center font-mono">275</td>
                   </tr>
-                  <tr className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold">№3, №4</td>
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">2500</td>
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-center font-mono">860</td>
-                    <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-xs">Capacitive Analog</td>
+                  <tr>
+                    <td className="px-4 py-2 font-black">№3, №4</td>
+                    <td className="px-4 py-2 text-center font-mono">2300</td>
+                    <td className="px-4 py-2 text-center font-mono">860</td>
                   </tr>
                 </tbody>
               </table>
             </div>
           </section>
 
-          <section className="bg-blue-50 dark:bg-blue-900/10 p-5 rounded-2xl border border-blue-100 dark:border-blue-900/30">
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400 flex items-center gap-2">
-              🌿 3. Як змінити тип ґрунту
-            </h3>
-            <p className="text-sm mb-3">Ви можете обрати ґрунт окремо для кожного датчика:</p>
-            <div className="space-y-3 text-xs">
-              <div className="flex gap-3">
-                <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold flex-shrink-0">1</span>
-                <p>Натисніть кнопку <strong>"Конфігурація"</strong> (іконка графіка) знизу.</p>
+          {/* Section 2: Interactions */}
+          <section className="bg-gray-50 dark:bg-gray-800/50 p-6 rounded-[2rem]">
+            <h3 className="text-sm font-black uppercase tracking-[0.2em] text-gray-500 mb-4">3. Інтерактивні можливості</h3>
+            <ul className="space-y-4">
+              <li className="flex gap-4">
+                <div className="flex-shrink-0 w-8 h-8 bg-white dark:bg-gray-700 rounded-lg shadow-sm flex items-center justify-center text-blue-600 font-black">🔍</div>
+                <p className="text-sm text-gray-600 dark:text-gray-400"><strong>Масштабування:</strong> затисніть ліву кнопку миші на графіку та проведіть вбік, щоб збільшити конкретний часовий проміжок.</p>
+              </li>
+              <li className="flex gap-4">
+                <div className="flex-shrink-0 w-8 h-8 bg-white dark:bg-gray-700 rounded-lg shadow-sm flex items-center justify-center text-blue-600 font-black">🎯</div>
+                <p className="text-sm text-gray-600 dark:text-gray-400"><strong>Фокусування:</strong> натисніть на картку датчика у верхній панелі, щоб залишити на графіку тільки його лінію. Повторне натискання поверне всі датчики.</p>
+              </li>
+            </ul>
+          </section>
+
+          {/* Section 3: Configuration */}
+          <section>
+            <h3 className="text-sm font-black uppercase tracking-[0.2em] text-blue-600 dark:text-blue-400 mb-4">4. Налаштування ґрунту</h3>
+            <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">
+              Для точного розрахунку вологості у % необхідно вказати тип ґрунту, в якому встановлено датчик:
+            </p>
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 text-[10px] font-black flex items-center justify-center">1</span>
+                <p className="text-xs font-bold text-gray-700 dark:text-gray-300">Натисніть "Конфігурація" в нижньому меню.</p>
               </div>
-              <div className="flex gap-3">
-                <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold flex-shrink-0">2</span>
-                <p>Під назвою датчика натисніть на <strong>синій текст</strong> (назва поточного ґрунту).</p>
+              <div className="flex items-center gap-3">
+                <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 text-[10px] font-black flex items-center justify-center">2</span>
+                <p className="text-xs font-bold text-gray-700 dark:text-gray-300">Натисніть на назву ґрунту під потрібним датчиком.</p>
               </div>
-              <div className="flex gap-3">
-                <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold flex-shrink-0">3</span>
-                <p>Оберіть потрібний ґрунт зі списку, що з'явився нижче. Меню закриється автоматично, а графік оновиться.</p>
+              <div className="flex items-center gap-3">
+                <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 text-[10px] font-black flex items-center justify-center">3</span>
+                <p className="text-xs font-bold text-gray-700 dark:text-gray-300">Оберіть відповідний тип (наприклад, "Суглинок" або "Пісок").</p>
               </div>
             </div>
           </section>
 
-          <section>
-            <h3 className="text-lg font-bold mb-4 text-blue-600 dark:text-blue-400">4. 🌍 Відповідність ґрунтів</h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left border-collapse">
-                <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700">
-                  <tr>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Назва</th>
-                    <th className="px-4 py-3 border border-gray-200 dark:border-gray-600">Клас USDA</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    ['Чорнозем типовий', 'Silt loam / Silty clay loam'],
-                    ['Чорнозем опідзолений', 'Loam / Sandy loam'],
-                    ['Дерново-підзолисті', 'Sand / Loamy sand'],
-                    ['Торф / Субстрати', 'Peat mix']
-                  ].map(([ua, usda], idx) => (
-                    <tr key={idx} className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 font-bold italic">{ua}</td>
-                      <td className="px-4 py-3 border border-gray-200 dark:border-gray-600 text-blue-600 dark:text-blue-400">{usda}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          {/* Section 4: ET0 */}
+          <section className="border-t border-gray-100 dark:border-gray-800 pt-8">
+            <h3 className="text-sm font-black uppercase tracking-[0.2em] text-orange-600 mb-4">5. Що таке ET0?</h3>
+            <div className="p-5 bg-orange-50 dark:bg-orange-900/10 rounded-[2rem] border border-orange-100 dark:border-orange-900/20">
+              <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed italic">
+                <strong>Евапотранспірація (ET0)</strong> — це сумарна кількість води, яка випаровується з поверхні ґрунту та рослин за добу. 
+                <br/><br/>
+                Якщо показник високий (наприклад, > 5 мм), вологість на графіку буде падати швидше. Це сигнал до того, що полив знадобиться раніше. Прогноз ET0 можна побачити, натиснувши на іконку сонця/хмаринки праворуч.
+              </p>
             </div>
           </section>
 
         </div>
-        
-        <div className="p-4 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 rounded-b-2xl flex justify-end">
-             <button
-                onClick={onClose}
-                className="px-8 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-xl transition-all shadow-lg active:scale-95"
-              >
-                ЗРОЗУМІЛО
-              </button>
+
+        {/* Footer */}
+        <div className="p-6 border-t border-gray-100 dark:border-gray-800 flex justify-center bg-gray-50/50 dark:bg-gray-800/20 rounded-b-[2.5rem]">
+          <button
+            onClick={onClose}
+            className="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-black rounded-2xl transition-all shadow-xl shadow-blue-500/20 active:scale-95 uppercase tracking-widest"
+          >
+            Зрозуміло
+          </button>
         </div>
       </div>
-      
-      <div className="absolute inset-0 -z-10" onClick={onClose}></div>
     </div>
   );
 };

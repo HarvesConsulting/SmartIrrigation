@@ -136,13 +136,13 @@ const App: React.FC = () => {
                 const theta_SAT = soil.thresholds.sat;
 
                 let rawAir, rawSat;
-                // Датчик №5 тепер калібрується так само, як №1 та №2
+                // Нові калібрувальні значення
                 if (sensor.includes('№1') || sensor.includes('№2') || sensor.includes('№5')) {
-                    rawAir = 3600; rawSat = 275;
+                    rawAir = 3000; rawSat = 275;
                 } else if (sensor.includes('№3') || sensor.includes('№4')) {
-                    rawAir = 2500; rawSat = 860;
+                    rawAir = 2300; rawSat = 860;
                 } else {
-                    rawAir = 3600; rawSat = 300;
+                    rawAir = 3000; rawSat = 300;
                 }
 
                 let vwc = theta_SAT * ((rawAir - rawValue) / (rawAir - rawSat)) * 1.0;

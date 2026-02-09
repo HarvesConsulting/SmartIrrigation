@@ -86,13 +86,13 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
             <div className="mb-6 flex justify-center">
               <div className="bg-white dark:bg-gray-800 px-6 py-4 rounded-2xl shadow-sm border border-blue-200 dark:border-blue-700 font-mono text-center">
                 <p className="text-gray-400 text-[10px] uppercase font-black mb-2">Формула VWC</p>
-                <p className="text-lg sm:text-xl font-black text-gray-900 dark:text-white">
-                  θ<sub>SAT</sub> × <span className="border-l border-gray-300 dark:border-gray-600 mx-1"></span> 
+                <div className="text-lg sm:text-xl font-black text-gray-900 dark:text-white flex items-center justify-center gap-2">
+                  <span>θ<sub>SAT</sub> ×</span> 
                   <span className="inline-flex flex-col align-middle items-center">
-                    <span className="border-b border-gray-400 dark:border-gray-500 px-2 leading-none">Dry - Value</span>
-                    <span className="px-2 leading-none">Dry - Sat</span>
+                    <span className="border-b border-gray-400 dark:border-gray-500 px-2 leading-none pb-1">Dry - Value</span>
+                    <span className="px-2 leading-none pt-1">Dry - Sat</span>
                   </span>
-                </p>
+                </div>
               </div>
             </div>
 
@@ -176,7 +176,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
             <h3 className="text-sm font-black uppercase tracking-[0.2em] text-orange-600 mb-4">6. Що таке ET0?</h3>
             <div className="p-5 bg-orange-50 dark:bg-orange-900/10 rounded-[2rem] border border-orange-100 dark:border-orange-900/20">
               <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed italic">
-                <strong>Евапотранспірація (ET0)</strong> — це кількість води, яка випаровується з ґрунту та рослин за добу. Якщо ET0 високий (> 5 мм), вологість падає швидше. Дивіться прогноз праворуч (іконка сонця).
+                <strong>Евапотранспірація (ET0)</strong> — це кількість води, яка випаровується з ґрунту та рослин за добу. Якщо ET0 високий (&gt; 5 мм), вологість падає швидше. Дивіться прогноз праворуч (іконка сонця).
               </p>
             </div>
           </section>

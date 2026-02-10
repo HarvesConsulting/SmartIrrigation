@@ -12,6 +12,7 @@ interface CurrentStatusProps {
     displaySensors: string[];   
     colors: string[];
     sensorSoils: Record<string, string>;
+    staleSensors?: Set<string>;
     onSensorFocus?: (sensorName: string) => void;
     onResetView?: () => void;
 }
@@ -22,11 +23,18 @@ const AlertIcon = () => (
     </div>
 );
 
+const ErrorIcon = () => (
+    <div className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-gray-800">
+        <span className="text-white font-black text-[10px]">?</span>
+    </div>
+);
+
 const CurrentStatus: React.FC<CurrentStatusProps> = ({ 
     latestDataPoint, 
     activeSensors, 
     displaySensors,
     sensorSoils,
+    staleSensors,
     onSensorFocus,
     onResetView
 }) => {
@@ -55,6 +63,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     const value = latestDataPoint[sensor];
                     if (typeof value !== 'number') return null;
                     
+                    const isStale = staleSensors?.has(sensor);
                     const soilId = sensorSoils[sensor] || SOIL_TYPES[0].id;
                     const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
                     const zone = getZoneInfo(value, soil.thresholds);
@@ -75,7 +84,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         'Перезвол.': 'bg-blue-50 dark:bg-blue-900/20'
                     };
                     
-                    const barColor = colorMap[zone.name] || 'bg-gray-300';
+                    const barColor = isStale ? 'bg-gray-400 animate-pulse' : (colorMap[zone.name] || 'bg-gray-300');
                     const badgeBg = bgMap[zone.name] || 'bg-gray-100';
                     const isCritical = zone.name === 'Сухо' || zone.name === 'Вол. зав\'ядання';
 
@@ -89,32 +98,42 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                 : 'bg-white/40 dark:bg-gray-900/40 opacity-50 hover:opacity-100 border-transparent'
                             }`}
                         >
-                            {isActive && isCritical && <AlertIcon />}
+                            {isActive && (isStale ? <ErrorIcon /> : isCritical && <AlertIcon />)}
 
                             {/* Left Vertical Bar */}
                             <div className={`w-1.5 h-11 rounded-full ${barColor} shadow-inner shrink-0`}></div>
                             
                             <div className="flex flex-col items-start gap-0 overflow-hidden">
                                 {/* Sensor Label */}
-                                <span className="text-[11px] sm:text-[13px] font-black text-blue-600 uppercase tracking-tighter">
+                                <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${isStale ? 'text-gray-400' : 'text-blue-600'}`}>
                                     {sensor.replace('Датчик вологості ', '№ ')}
                                 </span>
                                 
                                 <div className="flex items-center gap-2">
-                                    {/* Value */}
+                                    {/* Value / Stale Status */}
                                     <div className="flex items-baseline gap-0.5">
-                                        <span className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white leading-none tracking-tighter">
-                                            {value.toFixed(1)}
-                                        </span>
-                                        <span className="text-sm sm:text-base font-black text-gray-900 dark:text-white">%</span>
+                                        {isStale ? (
+                                            <span className="text-lg sm:text-xl font-black text-red-500 dark:text-red-400 leading-none tracking-tighter uppercase">
+                                                не працює
+                                            </span>
+                                        ) : (
+                                            <>
+                                                <span className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white leading-none tracking-tighter">
+                                                    {value.toFixed(1)}
+                                                </span>
+                                                <span className="text-sm sm:text-base font-black text-gray-900 dark:text-white">%</span>
+                                            </>
+                                        )}
                                     </div>
 
-                                    {/* Status Badge */}
-                                    <div className={`px-2 py-0.5 rounded-lg ${badgeBg} whitespace-nowrap overflow-hidden`}>
-                                        <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-tight ${zone.color}`}>
-                                            {zone.name}
-                                        </span>
-                                    </div>
+                                    {/* Status Badge - Hidden if stale */}
+                                    {!isStale && (
+                                        <div className={`px-2 py-0.5 rounded-lg ${badgeBg} whitespace-nowrap overflow-hidden`}>
+                                            <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-tight ${zone.color}`}>
+                                                {zone.name}
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </button>

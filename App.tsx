@@ -124,6 +124,22 @@ const App: React.FC = () => {
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { fetchWeatherData(location.lat, location.lon); }, [location.lat, location.lon, fetchWeatherData]);
 
+  // Logic to identify stale sensors based on raw data
+  const staleSensors = useMemo(() => {
+    const stale: Set<string> = new Set();
+    if (data.length < 50) return stale;
+
+    sensorColumns.forEach(sensor => {
+      const last50 = data.slice(-50).map(row => String(row[sensor]));
+      const firstVal = last50[0];
+      // Check if all values in the last 50 samples are identical
+      const isStale = last50.every(val => val === firstVal);
+      if (isStale) stale.add(sensor);
+    });
+    
+    return stale;
+  }, [data, sensorColumns]);
+
   const processedData = useMemo(() => {
     if (!data.length || !dateColumn) return [];
     
@@ -219,6 +235,7 @@ const App: React.FC = () => {
               activeSensors={selectedSensors}
               colors={COLORS} 
               sensorSoils={sensorSoils}
+              staleSensors={staleSensors}
               onSensorFocus={handleFocusSensor}
               onResetView={() => setSelectedSensors([...sensorColumns])}
             />

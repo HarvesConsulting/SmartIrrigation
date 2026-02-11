@@ -53,12 +53,17 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
     );
   }, [data, selectedSensors, dry]);
 
+  // Динамічний мінімум осі Y: якщо "Сухо" не показуємо, починаємо від порогу dry
+  const minAxisY = isAnyDry ? 0 : dry;
+
   const sensorValues = data.flatMap(d => selectedSensors.map(s => Number(d[s]) || 0));
   const dataMax = sensorValues.length > 0 ? Math.max(...sensorValues) : 0;
   const maxAxisY = Math.max(max + 5, Math.ceil(dataMax + 2));
   
-  // Формуємо тіки для осі Y: якщо "Сухо" приховано, не показуємо 0 як основний тік, якщо не треба
-  const sortedTicks = Array.from(new Set([0, dry, Math.round(stress), optimal, max, maxAxisY])).sort((a, b) => a - b);
+  // Формуємо тіки для осі Y: тільки ті, що входять у видимий діапазон
+  const sortedTicks = Array.from(new Set([minAxisY, Math.round(stress), optimal, max, maxAxisY]))
+    .filter(t => t >= minAxisY)
+    .sort((a, b) => a - b);
 
   const zoom = () => {
     if (refAreaLeft === refAreaRight || refAreaRight === null || refAreaLeft === null) {
@@ -118,14 +123,14 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
             <YAxis 
                 unit="%" 
                 tick={{ fill: '#1e293b', fontSize: 10, fontWeight: 900 }} 
-                domain={[0, maxAxisY]} 
+                domain={[minAxisY, maxAxisY]} 
                 ticks={sortedTicks} 
                 axisLine={false} 
                 tickLine={false} 
             />
             <Tooltip content={<CustomTooltip />} />
             
-            {/* Zones - Зона DRY тепер умовна */}
+            {/* Zones */}
             {isAnyDry && <ReferenceArea y1={0} y2={dry} fill="#fee2e2" fillOpacity={0.6} />} 
             <ReferenceArea y1={dry} y2={stress} fill="#fff7ed" fillOpacity={0.7} /> 
             <ReferenceArea y1={stress} y2={optimal} fill="#f0fdf4" fillOpacity={0.7} /> 

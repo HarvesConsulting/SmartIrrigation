@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea, ReferenceLine } from 'recharts';
 import { MultiSensorChartDataPoint, SoilThresholds } from '../types';
 import { getZoneThresholds } from '../utils/zoneHelper';
@@ -42,9 +42,22 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
 
   const { dry, stress, optimal, max } = getZoneThresholds(soilThresholds);
+  
+  // Визначаємо, чи є дані в зоні "Сухо"
+  const isAnyDry = useMemo(() => {
+    return data.some(point => 
+        selectedSensors.some(sensor => {
+            const val = Number(point[sensor]);
+            return !isNaN(val) && val <= dry;
+        })
+    );
+  }, [data, selectedSensors, dry]);
+
   const sensorValues = data.flatMap(d => selectedSensors.map(s => Number(d[s]) || 0));
   const dataMax = sensorValues.length > 0 ? Math.max(...sensorValues) : 0;
   const maxAxisY = Math.max(max + 5, Math.ceil(dataMax + 2));
+  
+  // Формуємо тіки для осі Y: якщо "Сухо" приховано, не показуємо 0 як основний тік, якщо не треба
   const sortedTicks = Array.from(new Set([0, dry, Math.round(stress), optimal, max, maxAxisY])).sort((a, b) => a - b);
 
   const zoom = () => {
@@ -112,8 +125,8 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
             />
             <Tooltip content={<CustomTooltip />} />
             
-            {/* Zones with higher opacity (less transparent) */}
-            <ReferenceArea y1={0} y2={dry} fill="#fee2e2" fillOpacity={0.6} /> 
+            {/* Zones - Зона DRY тепер умовна */}
+            {isAnyDry && <ReferenceArea y1={0} y2={dry} fill="#fee2e2" fillOpacity={0.6} />} 
             <ReferenceArea y1={dry} y2={stress} fill="#fff7ed" fillOpacity={0.7} /> 
             <ReferenceArea y1={stress} y2={optimal} fill="#f0fdf4" fillOpacity={0.7} /> 
             <ReferenceArea y1={optimal} y2={max} fill="#eff6ff" fillOpacity={0.7} /> 
@@ -122,13 +135,13 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
             <ReferenceLine y={max} stroke="#3b82f6" strokeWidth={0.7} strokeDasharray="3 3" />
             <ReferenceLine y={optimal} stroke="#10b981" strokeWidth={0.7} strokeDasharray="3 3" />
             <ReferenceLine y={stress} stroke="#f59e0b" strokeWidth={0.7} strokeDasharray="3 3" />
-            <ReferenceLine y={dry} stroke="#ef4444" strokeWidth={0.7} strokeDasharray="3 3" />
+            {isAnyDry && <ReferenceLine y={dry} stroke="#ef4444" strokeWidth={0.7} strokeDasharray="3 3" />}
 
             <ReferenceLine y={midOver} stroke="none" label={{ ...labelProps('#1e40af'), value: 'ПЕРЕЗВОЛ.' }} />
             <ReferenceLine y={midWet} stroke="none" label={{ ...labelProps('#1d4ed8'), value: 'ВОЛОГО' }} />
             <ReferenceLine y={midOptimal} stroke="none" label={{ ...labelProps('#065f46'), value: 'ОПТИМУМ' }} />
             <ReferenceLine y={midStress} stroke="none" label={{ ...labelProps('#92400e'), value: 'СТРЕС' }} />
-            <ReferenceLine y={midDry} stroke="none" label={{ ...labelProps('#991b1b'), value: 'СУХО' }} />
+            {isAnyDry && <ReferenceLine y={midDry} stroke="none" label={{ ...labelProps('#991b1b'), value: 'СУХО' }} />}
 
             {selectedSensors.map((sensor, index) => (
                 <Line 

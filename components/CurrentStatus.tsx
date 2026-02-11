@@ -13,6 +13,7 @@ interface CurrentStatusProps {
     colors: string[];
     sensorSoils: Record<string, string>;
     staleSensors?: Set<string>;
+    offlineSensors?: Set<string>;
     onSensorFocus?: (sensorName: string) => void;
     onResetView?: () => void;
 }
@@ -35,6 +36,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     displaySensors,
     sensorSoils,
     staleSensors,
+    offlineSensors,
     onSensorFocus,
     onResetView
 }) => {
@@ -63,6 +65,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     const value = latestDataPoint[sensor];
                     if (typeof value !== 'number') return null;
                     
+                    const isOffline = offlineSensors?.has(sensor);
                     const isStale = staleSensors?.has(sensor);
                     const soilId = sensorSoils[sensor] || SOIL_TYPES[0].id;
                     const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
@@ -84,7 +87,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         'Перезвол.': 'bg-blue-50 dark:bg-blue-900/20'
                     };
                     
-                    const barColor = isStale ? 'bg-gray-400 animate-pulse' : (colorMap[zone.name] || 'bg-gray-300');
+                    const barColor = (isOffline || isStale) ? 'bg-gray-400 animate-pulse' : (colorMap[zone.name] || 'bg-gray-300');
                     const badgeBg = bgMap[zone.name] || 'bg-gray-100';
                     const isCritical = zone.name === 'Сухо' || zone.name === 'Вол. зав\'ядання';
 
@@ -98,21 +101,25 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                 : 'bg-white/40 dark:bg-gray-900/40 opacity-50 hover:opacity-100 border-transparent'
                             }`}
                         >
-                            {isActive && (isStale ? <ErrorIcon /> : isCritical && <AlertIcon />)}
+                            {isActive && ((isOffline || isStale) ? <ErrorIcon /> : isCritical && <AlertIcon />)}
 
                             {/* Left Vertical Bar */}
                             <div className={`w-1.5 h-11 rounded-full ${barColor} shadow-inner shrink-0`}></div>
                             
                             <div className="flex flex-col items-start gap-0 overflow-hidden">
                                 {/* Sensor Label */}
-                                <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${isStale ? 'text-gray-400' : 'text-blue-600'}`}>
+                                <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600'}`}>
                                     {sensor.replace('Датчик вологості ', '№ ')}
                                 </span>
                                 
                                 <div className="flex items-center gap-2">
                                     {/* Value / Stale Status */}
                                     <div className="flex items-baseline gap-0.5">
-                                        {isStale ? (
+                                        {isOffline ? (
+                                            <span className="text-lg sm:text-xl font-black text-gray-500 dark:text-gray-400 leading-none tracking-tighter uppercase">
+                                                не в мережі
+                                            </span>
+                                        ) : isStale ? (
                                             <span className="text-lg sm:text-xl font-black text-red-500 dark:text-red-400 leading-none tracking-tighter uppercase">
                                                 не працює
                                             </span>
@@ -126,8 +133,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                         )}
                                     </div>
 
-                                    {/* Status Badge - Hidden if stale */}
-                                    {!isStale && (
+                                    {/* Status Badge - Hidden if stale/offline */}
+                                    {(!isStale && !isOffline) && (
                                         <div className={`px-2 py-0.5 rounded-lg ${badgeBg} whitespace-nowrap overflow-hidden`}>
                                             <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-tight ${zone.color}`}>
                                                 {zone.name}

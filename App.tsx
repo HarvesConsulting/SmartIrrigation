@@ -45,7 +45,6 @@ const App: React.FC = () => {
   });
 
   const [timeRange, setTimeRange] = useState<TimeRange>(() => {
-    // Default to '24h' as requested by the user
     return (localStorage.getItem(KEYS.TIME) as TimeRange) || '24h';
   });
 
@@ -124,21 +123,35 @@ const App: React.FC = () => {
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { fetchWeatherData(location.lat, location.lon); }, [location.lat, location.lon, fetchWeatherData]);
 
-  // Logic to identify stale sensors based on raw data
-  const staleSensors = useMemo(() => {
+  // Combined sensors analytics
+  const sensorStatus = useMemo(() => {
     const stale: Set<string> = new Set();
-    if (data.length < 50) return stale;
-
-    sensorColumns.forEach(sensor => {
-      const last50 = data.slice(-50).map(row => String(row[sensor]));
-      const firstVal = last50[0];
-      // Check if all values in the last 50 samples are identical
-      const isStale = last50.every(val => val === firstVal);
-      if (isStale) stale.add(sensor);
-    });
+    const offline: Set<string> = new Set();
     
-    return stale;
-  }, [data, sensorColumns]);
+    if (!data.length || !dateColumn) return { stale, offline };
+
+    // Calculate "offline" status (no new rows in last 2 hours)
+    const rawChartData = prepareMultiSensorChartData(data.slice(-1), dateColumn, sensorColumns);
+    if (rawChartData.length > 0) {
+      const latestTimestamp = rawChartData[0].timestamp;
+      const now = new Date().getTime();
+      if (now - latestTimestamp > 2 * 60 * 60 * 1000) {
+        sensorColumns.forEach(s => offline.add(s));
+      }
+    }
+
+    // Calculate "stale" status (last 50 raw values identical)
+    if (data.length >= 50) {
+      sensorColumns.forEach(sensor => {
+        const last50 = data.slice(-50).map(row => String(row[sensor]));
+        const firstVal = last50[0];
+        const isStale = last50.every(val => val === firstVal);
+        if (isStale) stale.add(sensor);
+      });
+    }
+    
+    return { stale, offline };
+  }, [data, dateColumn, sensorColumns]);
 
   const processedData = useMemo(() => {
     if (!data.length || !dateColumn) return [];
@@ -235,7 +248,8 @@ const App: React.FC = () => {
               activeSensors={selectedSensors}
               colors={COLORS} 
               sensorSoils={sensorSoils}
-              staleSensors={staleSensors}
+              staleSensors={sensorStatus.stale}
+              offlineSensors={sensorStatus.offline}
               onSensorFocus={handleFocusSensor}
               onResetView={() => setSelectedSensors([...sensorColumns])}
             />

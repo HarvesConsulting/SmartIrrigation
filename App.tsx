@@ -1,4 +1,3 @@
-
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { getSheetData, getAvailableColumns, prepareMultiSensorChartData } from './services/googleSheetsService';
 import { fetchET0Data, ETData } from './services/weatherService';
@@ -140,12 +139,13 @@ const App: React.FC = () => {
       }
     }
 
-    // Calculate "stale" status (last 50 raw values identical)
-    if (data.length >= 50) {
+    // Calculate "stale" status (last 12 raw values identical)
+    const STALE_THRESHOLD = 12;
+    if (data.length >= STALE_THRESHOLD) {
       sensorColumns.forEach(sensor => {
-        const last50 = data.slice(-50).map(row => String(row[sensor]));
-        const firstVal = last50[0];
-        const isStale = last50.every(val => val === firstVal);
+        const lastValues = data.slice(-STALE_THRESHOLD).map(row => String(row[sensor]));
+        const firstVal = lastValues[0];
+        const isStale = lastValues.every(val => val === firstVal);
         if (isStale) stale.add(sensor);
       });
     }

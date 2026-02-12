@@ -35,7 +35,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
           </div>
           <div>
               <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">Посібник користувача</h2>
-              <p className="text-[10px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-[0.2em] mt-0.5">Система Розумного Полив v2.5</p>
+              <p className="text-[10px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-[0.2em] mt-0.5">Система Розумного Полив v2.6</p>
           </div>
         </div>
         <button
@@ -84,13 +84,13 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
               ))}
           </section>
 
-          {/* 3. Mathematical Formula Block */}
+          {/* 3. Mathematical Formula & Calibration Block */}
           <section className="bg-blue-600 dark:bg-blue-700 p-8 sm:p-12 rounded-[2.5rem] text-white shadow-xl relative overflow-hidden">
             <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-[80px] -mr-32 -mt-32"></div>
             <div className="relative z-10 space-y-10">
                 <header>
-                    <h5 className="text-[10px] font-black uppercase tracking-[0.4em] text-blue-100 mb-2">Технічні деталі</h5>
-                    <h3 className="text-2xl sm:text-3xl font-black">Розрахунок VWC</h3>
+                    <h5 className="text-[10px] font-black uppercase tracking-[0.4em] text-blue-100 mb-2">Технічні деталі та калібрування</h5>
+                    <h3 className="text-2xl sm:text-3xl font-black">Розрахунок VWC %</h3>
                 </header>
 
                 <div className="flex flex-col items-center">
@@ -98,29 +98,82 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                         <div className="text-xl sm:text-3xl font-black flex items-center gap-4">
                             <span className="opacity-70 text-blue-100">θ<sub>SAT</sub> ×</span>
                             <div className="flex flex-col items-center">
-                                <span className="border-b-2 border-white/30 pb-2 px-4 leading-none">Dry - Value</span>
-                                <span className="pt-2 px-4 leading-none opacity-80">Dry - Sat</span>
+                                <span className="border-b-2 border-white/30 pb-2 px-4 leading-none text-center">Raw<sub>Air</sub> - Raw<sub>Value</sub></span>
+                                <span className="pt-2 px-4 leading-none opacity-80 text-center">Raw<sub>Air</sub> - Raw<sub>Sat</sub></span>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-6">
-                    <div className="bg-black/10 p-6 rounded-2xl border border-white/5">
-                        <p className="text-sm font-black mb-4 flex items-center gap-2">
-                            <span className="w-2 h-2 bg-white rounded-full"></span>
-                            Константи калібрування
+                    <div className="bg-black/10 p-8 rounded-[2rem] border border-white/5 shadow-inner">
+                        <p className="text-xs font-black mb-5 flex items-center gap-2 uppercase tracking-widest text-blue-100">
+                            <span className="w-2.5 h-2.5 bg-blue-300 rounded-full shadow-[0_0_8px_rgba(147,197,253,0.8)]"></span>
+                            Константи датчиків
                         </p>
-                        <ul className="space-y-2 text-sm text-blue-100/90 font-medium">
-                            <li><strong className="text-white">№1, №2, №5:</strong> Dry = 3000, Sat = 275</li>
-                            <li><strong className="text-white">№3, №4:</strong> Dry = 2300, Sat = 860</li>
-                        </ul>
+                        <div className="space-y-4">
+                            <div className="flex justify-between items-center border-b border-white/10 pb-3">
+                                <span className="text-sm font-black">№1, №2, №5</span>
+                                <span className="text-xs font-medium text-blue-200">Air: 3000 | Sat: 275</span>
+                            </div>
+                            <div className="flex justify-between items-center border-b border-white/10 pb-3">
+                                <span className="text-sm font-black">№3, №4</span>
+                                <span className="text-xs font-medium text-blue-200">Air: 2300 | Sat: 860</span>
+                            </div>
+                            <div className="flex justify-between items-center">
+                                <span className="text-sm font-black italic">Інші моделі</span>
+                                <span className="text-xs font-medium text-blue-200">Air: 3000 | Sat: 300</span>
+                            </div>
+                        </div>
                     </div>
-                    <div className="space-y-4">
-                        <p className="text-base font-semibold text-blue-50">Рівняння автоматично враховує тип ґрунту та індивідуальні показники датчиків для точного визначення відсотку вологи.</p>
+                    <div className="flex flex-col justify-center gap-4">
+                        <div className="p-5 bg-white/5 rounded-2xl border border-white/10">
+                            <p className="text-[10px] font-black uppercase text-blue-200 mb-2 tracking-widest">Цифрова фільтрація</p>
+                            <p className="text-sm font-bold text-blue-50 leading-relaxed italic">
+                                "Застосовується адаптивний алгоритм Moving Average. Якщо зміна вологості {'>'} 5%, фільтрація вимикається для точної детекції поливу."
+                            </p>
+                        </div>
+                        <p className="text-xs text-blue-200 font-medium">
+                            * θ<sub>SAT</sub> — поріг насичення, що залежить від обраного вами типу ґрунту (див. таблицю нижче).
+                        </p>
                     </div>
                 </div>
             </div>
+          </section>
+
+          {/* Trends Explanation */}
+          <section className="space-y-6">
+              <div className="flex items-center gap-3 text-blue-600">
+                  <span className="w-8 h-1 bg-blue-600 rounded-full"></span>
+                  <span className="text-[10px] font-black uppercase tracking-[0.3em]">Робота з індикаторами</span>
+              </div>
+              <h3 className="text-2xl font-black text-gray-900 dark:text-white">Інтелектуальні іконки стану</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
+                      <div className="w-10 h-10 flex items-center justify-center text-blue-600 mb-3">
+                          <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                      </div>
+                      <h4 className="text-sm font-black uppercase mb-1">Полив</h4>
+                      <p className="text-xs text-gray-500 font-medium">Вологість зростає. Стрілка фарбується в колір поточної зони.</p>
+                  </div>
+                  <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
+                      <div className="w-10 h-10 flex items-center justify-center text-amber-600 mb-3 rotate-180">
+                          <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                      </div>
+                      <h4 className="text-sm font-black uppercase mb-1">Висихання</h4>
+                      <p className="text-xs text-gray-500 font-medium">Вода випаровується. Подвійна стрілка означає зміну {'>'}10%.</p>
+                  </div>
+                  <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
+                      <div className="w-1.5 h-10 bg-green-500 rounded-full mb-3 opacity-60"></div>
+                      <h4 className="text-sm font-black uppercase mb-1">Стабільність</h4>
+                      <p className="text-xs text-gray-500 font-medium">Показник не змінився (менше 0.01%) з моменту минулого заміру.</p>
+                  </div>
+                  <div className="p-6 bg-red-50 dark:bg-red-900/10 rounded-[2rem] border border-red-100 dark:border-red-900/30 flex flex-col items-center text-center">
+                      <div className="text-2xl mb-3 animate-pulse">💨</div>
+                      <h4 className="text-sm font-black uppercase mb-1 text-red-600">Повітря</h4>
+                      <p className="text-xs text-gray-500 font-medium">Датчик зафіксував різке падіння нижче 2%. Перевірте контакт із ґрунтом.</p>
+                  </div>
+              </div>
           </section>
 
           {/* 4. Soil Types Reference Table */}
@@ -167,7 +220,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
               </div>
           </section>
 
-          {/* 5. Terminology Explanations (NEW) */}
+          {/* 5. Terminology Explanations */}
           <section className="space-y-6">
               <div className="flex items-center gap-3 text-gray-400">
                   <span className="w-8 h-1 bg-gray-300 dark:bg-gray-700 rounded-full"></span>

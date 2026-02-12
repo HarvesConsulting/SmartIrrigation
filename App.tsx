@@ -159,7 +159,8 @@ const App: React.FC = () => {
     
     const rawChartData = prepareMultiSensorChartData(data, dateColumn, sensorColumns);
     
-    let convertedData = rawChartData.map(point => {
+    // 1. Первинна конвертація Raw -> VWC
+    const convertedData = rawChartData.map(point => {
         const convertedPoint = { ...point };
         sensorColumns.forEach(sensor => {
             const rawValue = Number(point[sensor]);
@@ -179,30 +180,57 @@ const App: React.FC = () => {
 
                 let vwc = theta_SAT * ((rawAir - rawValue) / (rawAir - rawSat)) * 1.0;
                 vwc = Math.min(theta_SAT + 5, Math.max(0, vwc));
-                convertedPoint[sensor] = parseFloat(vwc.toFixed(2));
+                convertedPoint[sensor] = vwc;
             }
         });
         return convertedPoint;
     });
 
-    const noisySensors = sensorColumns.filter(s => s.includes('№3') || s.includes('№4') || s.includes('№5'));
-    noisySensors.forEach(sensorName => {
-        convertedData = convertedData.map((point, idx, arr) => {
-            if (idx < 2) return point; 
-            let sum = 0, count = 0;
-            for (let i = 0; i < 3; i++) {
-                const val = arr[idx - i][sensorName];
-                if (typeof val === 'number') { sum += val; count++; }
+    // 2. Адаптивне згладжування (Moving Average)
+    const smoothedData = convertedData.map((point, idx, arr) => {
+        const smoothedPoint = { ...point };
+        sensorColumns.forEach(sensor => {
+            const val = Number(point[sensor]);
+            if (isNaN(val)) return;
+
+            if (idx === 0) {
+                smoothedPoint[sensor] = parseFloat(val.toFixed(2));
+                return;
             }
-            if (count > 0) return { ...point, [sensorName]: parseFloat((sum / count).toFixed(2)) };
-            return point;
+
+            const prevVal = Number(arr[idx - 1][sensor]);
+            const diff = Math.abs(val - prevVal);
+
+            // Якщо стрибок більше 5% - не згладжуємо (це полив або подія)
+            if (diff > 5) {
+                smoothedPoint[sensor] = parseFloat(val.toFixed(2));
+            } else {
+                // Плавна зміна - застосовуємо Moving Average (вікно до 3 точок)
+                if (idx >= 2) {
+                    const prevPrevVal = Number(arr[idx - 2][sensor]);
+                    const diffPrev = Math.abs(prevVal - prevPrevVal);
+                    
+                    // Перевіряємо, чи був стрибок на попередньому кроці
+                    if (diffPrev > 5) {
+                        // Якщо перед цим був стрибок, беремо тільки 2 точки для середнього
+                        smoothedPoint[sensor] = parseFloat(((val + prevVal) / 2).toFixed(2));
+                    } else {
+                        // Стабільна ситуація - 3 точки
+                        smoothedPoint[sensor] = parseFloat(((val + prevVal + prevPrevVal) / 3).toFixed(2));
+                    }
+                } else {
+                    // Тільки 2 точки доступні
+                    smoothedPoint[sensor] = parseFloat(((val + prevVal) / 2).toFixed(2));
+                }
+            }
         });
+        return smoothedPoint;
     });
 
-    if (timeRange === 'all') return convertedData;
+    if (timeRange === 'all') return smoothedData;
     const now = new Date().getTime();
     const threshold = timeRange === '24h' ? now - 86400000 : now - 604800000;
-    return convertedData.filter(p => p.timestamp >= threshold);
+    return smoothedData.filter(p => p.timestamp >= threshold);
   }, [data, dateColumn, sensorColumns, sensorSoils, timeRange]);
 
   const handleManualRefresh = () => {

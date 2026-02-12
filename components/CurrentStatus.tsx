@@ -30,11 +30,11 @@ const ErrorIcon = () => (
     </div>
 );
 
-const TrendIndicator: React.FC<{ current: number, previous: number, color: string, isAir: boolean }> = ({ current, previous, color, isAir }) => {
+const TrendIndicator: React.FC<{ current: number, previous: number, colorClass: string, isAir: boolean }> = ({ current, previous, colorClass, isAir }) => {
     if (isAir) {
         return (
-            <div className="flex flex-col items-center justify-center w-6 h-11 bg-gray-100 dark:bg-gray-800 rounded-lg shrink-0 border border-red-200 dark:border-red-900/30">
-                <span className="text-[14px]" title="Датчик у повітрі">💨</span>
+            <div className="flex flex-col items-center justify-center w-5 h-11 bg-red-50 dark:bg-red-900/20 rounded-lg shrink-0 border border-red-200 dark:border-red-800/50">
+                <span className="text-[16px] animate-pulse" title="Датчик у повітрі">💨</span>
             </div>
         );
     }
@@ -42,22 +42,29 @@ const TrendIndicator: React.FC<{ current: number, previous: number, color: strin
     const diff = current - previous;
     const absDiff = Math.abs(diff);
     
-    // Якщо зміна занадто мала, показуємо стабільну смужку
-    if (absDiff < 0.1) {
-        return <div className={`w-1.5 h-11 rounded-full ${color} opacity-40 shrink-0`}></div>;
+    // Якщо зміна менше 0.01% - показуємо стабільну вертикальну смужку
+    if (absDiff < 0.01) {
+        return (
+            <div className="flex flex-col items-center justify-center w-5 h-11 shrink-0">
+                <div className={`w-1.5 h-10 rounded-full ${colorClass} opacity-60 shadow-sm`}></div>
+            </div>
+        );
     }
 
     const isUp = diff > 0;
     const isDouble = absDiff >= 10;
+    
+    // Використовуємо колір зони для стрілочок
+    const textColorClass = colorClass.replace('bg-', 'text-');
 
     return (
-        <div className="flex flex-col items-center justify-center w-4 h-11 shrink-0 gap-0.5">
+        <div className="flex flex-col items-center justify-center w-5 h-11 shrink-0 gap-[-3px]">
             <svg 
                 viewBox="0 0 24 24" 
-                className={`w-4 h-4 transition-all duration-500 ${isUp ? 'text-blue-500' : 'text-amber-600 rotate-180'}`} 
+                className={`w-5 h-5 transition-all duration-500 ${textColorClass} ${!isUp ? 'rotate-180' : ''}`} 
                 fill="none" 
                 stroke="currentColor" 
-                strokeWidth="4" 
+                strokeWidth="5" 
                 strokeLinecap="round" 
                 strokeLinejoin="round"
             >
@@ -66,10 +73,10 @@ const TrendIndicator: React.FC<{ current: number, previous: number, color: strin
             {isDouble && (
                 <svg 
                     viewBox="0 0 24 24" 
-                    className={`w-4 h-4 -mt-3 transition-all duration-500 ${isUp ? 'text-blue-500' : 'text-amber-600 rotate-180'}`} 
+                    className={`w-5 h-5 -mt-3.5 transition-all duration-500 ${textColorClass} ${!isUp ? 'rotate-180' : ''}`} 
                     fill="none" 
                     stroke="currentColor" 
-                    strokeWidth="4" 
+                    strokeWidth="5" 
                     strokeLinecap="round" 
                     strokeLinejoin="round"
                 >
@@ -123,8 +130,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     const zone = getZoneInfo(value, soil.thresholds);
                     const isActive = activeSensors.includes(sensor);
                     
-                    // Логіка "Датчик у повітрі"
-                    // Якщо зараз дуже сухо (близько до 0), а було на 10% більше
+                    // Логіка "У повітрі": 
+                    // Поточне значення < 2% ТА падіння вологості >= 10% (наприклад з 15% до 1%)
                     const isAir = !isOffline && !isStale && (value < 2 && (prevValue - value) >= 10);
 
                     const colorMap: Record<string, string> = {
@@ -142,7 +149,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         'Перезвол.': 'bg-blue-50 dark:bg-blue-900/20'
                     };
                     
-                    const barColor = (isOffline || isStale) ? 'bg-gray-400' : (colorMap[zone.name] || 'bg-gray-300');
+                    const barColorClass = (isOffline || isStale) ? 'bg-gray-400' : (colorMap[zone.name] || 'bg-gray-300');
                     const badgeBg = bgMap[zone.name] || 'bg-gray-100';
                     const isCritical = zone.name === 'Сухо' || zone.name === 'Вол. зав\'ядання';
 
@@ -150,7 +157,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         <button 
                             key={sensor} 
                             onClick={() => onSensorFocus?.(sensor)}
-                            className={`flex-shrink-0 snap-center relative flex items-center gap-3 px-4 py-2.5 rounded-[1.25rem] transition-all duration-300 min-w-[170px] sm:min-w-[195px] border ${
+                            className={`flex-shrink-0 snap-center relative flex items-center gap-3 px-4 py-2.5 rounded-[1.25rem] transition-all duration-300 min-w-[180px] sm:min-w-[215px] border ${
                                 isActive 
                                 ? 'bg-white dark:bg-gray-800 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] border-blue-50 dark:border-gray-700 scale-105 z-20' 
                                 : 'bg-white/40 dark:bg-gray-900/40 opacity-50 hover:opacity-100 border-transparent'
@@ -158,20 +165,20 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         >
                             {isActive && ((isOffline || isStale) ? <ErrorIcon /> : isCritical && <AlertIcon />)}
 
-                            {/* Trend Indicator replaces the static bar */}
+                            {/* Trend Indicator (Arrows or Stability Bar) */}
                             {!isOffline && !isStale ? (
                                 <TrendIndicator 
                                     current={value} 
                                     previous={prevValue} 
-                                    color={barColor} 
+                                    colorClass={barColorClass} 
                                     isAir={isAir} 
                                 />
                             ) : (
-                                <div className={`w-1.5 h-11 rounded-full ${barColor} animate-pulse shrink-0`}></div>
+                                <div className={`w-1.5 h-10 rounded-full ${barColorClass} animate-pulse shrink-0`}></div>
                             )}
                             
-                            <div className="flex flex-col items-start gap-0 overflow-hidden ml-1">
-                                <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600'}`}>
+                            <div className="flex flex-col items-start gap-0 overflow-hidden">
+                                <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600 dark:text-blue-400'}`}>
                                     {sensor.replace('Датчик вологості ', '№ ')}
                                 </span>
                                 
@@ -179,15 +186,15 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                     <div className="flex items-baseline gap-0.5">
                                         {isOffline ? (
                                             <span className="text-lg sm:text-xl font-black text-gray-500 dark:text-gray-400 leading-none tracking-tighter uppercase">
-                                                не в мережі
+                                                offline
                                             </span>
                                         ) : isStale ? (
                                             <span className="text-lg sm:text-xl font-black text-red-500 dark:text-red-400 leading-none tracking-tighter uppercase">
-                                                не працює
+                                                error
                                             </span>
                                         ) : isAir ? (
                                             <span className="text-lg sm:text-xl font-black text-red-600 dark:text-red-500 leading-none tracking-tighter uppercase">
-                                                у повітрі
+                                                air
                                             </span>
                                         ) : (
                                             <>

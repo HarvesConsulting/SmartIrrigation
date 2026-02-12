@@ -33,8 +33,11 @@ const ErrorIcon = () => (
 const TrendIndicator: React.FC<{ current: number, previous: number, colorClass: string, isAir: boolean }> = ({ current, previous, colorClass, isAir }) => {
     if (isAir) {
         return (
-            <div className="flex flex-col items-center justify-center w-5 h-11 bg-red-50 dark:bg-red-900/20 rounded-lg shrink-0 border border-red-200 dark:border-red-800/50">
-                <span className="text-[16px] animate-pulse" title="Датчик у повітрі">💨</span>
+            <div 
+                className="flex flex-col items-center justify-center w-5 h-11 bg-red-50 dark:bg-red-900/20 rounded-lg shrink-0 border border-red-200 dark:border-red-800/50 cursor-help"
+                title="Датчик у повітрі / Втрата контакту з ґрунтом"
+            >
+                <span className="text-[16px] animate-pulse">💨</span>
             </div>
         );
     }
@@ -45,7 +48,10 @@ const TrendIndicator: React.FC<{ current: number, previous: number, colorClass: 
     // Якщо зміна менше 0.01% - показуємо стабільну вертикальну смужку
     if (absDiff < 0.01) {
         return (
-            <div className="flex flex-col items-center justify-center w-5 h-11 shrink-0">
+            <div 
+                className="flex flex-col items-center justify-center w-5 h-11 shrink-0 cursor-help"
+                title="Вологість стабільна"
+            >
                 <div className={`w-1.5 h-10 rounded-full ${colorClass} opacity-60 shadow-sm`}></div>
             </div>
         );
@@ -54,11 +60,20 @@ const TrendIndicator: React.FC<{ current: number, previous: number, colorClass: 
     const isUp = diff > 0;
     const isDouble = absDiff >= 10;
     
+    // Визначення тексту підказки
+    let tooltipText = isUp ? "Ріст вологості" : "Зниження вологості";
+    if (isDouble) {
+        tooltipText = isUp ? "Різкий ріст вологості (>10%)" : "Різке зниження вологості (>10%)";
+    }
+
     // Використовуємо колір зони для стрілочок
     const textColorClass = colorClass.replace('bg-', 'text-');
 
     return (
-        <div className="flex flex-col items-center justify-center w-5 h-11 shrink-0 gap-[-3px]">
+        <div 
+            className="flex flex-col items-center justify-center w-5 h-11 shrink-0 gap-[-3px] cursor-help"
+            title={tooltipText}
+        >
             <svg 
                 viewBox="0 0 24 24" 
                 className={`w-5 h-5 transition-all duration-500 ${textColorClass} ${!isUp ? 'rotate-180' : ''}`} 

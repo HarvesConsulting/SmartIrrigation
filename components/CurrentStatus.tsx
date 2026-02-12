@@ -30,8 +30,59 @@ const ErrorIcon = () => (
     </div>
 );
 
+const TrendIndicator: React.FC<{ current: number, previous: number, color: string, isAir: boolean }> = ({ current, previous, color, isAir }) => {
+    if (isAir) {
+        return (
+            <div className="flex flex-col items-center justify-center w-6 h-11 bg-gray-100 dark:bg-gray-800 rounded-lg shrink-0 border border-red-200 dark:border-red-900/30">
+                <span className="text-[14px]" title="Датчик у повітрі">💨</span>
+            </div>
+        );
+    }
+
+    const diff = current - previous;
+    const absDiff = Math.abs(diff);
+    
+    // Якщо зміна занадто мала, показуємо стабільну смужку
+    if (absDiff < 0.1) {
+        return <div className={`w-1.5 h-11 rounded-full ${color} opacity-40 shrink-0`}></div>;
+    }
+
+    const isUp = diff > 0;
+    const isDouble = absDiff >= 10;
+
+    return (
+        <div className="flex flex-col items-center justify-center w-4 h-11 shrink-0 gap-0.5">
+            <svg 
+                viewBox="0 0 24 24" 
+                className={`w-4 h-4 transition-all duration-500 ${isUp ? 'text-blue-500' : 'text-amber-600 rotate-180'}`} 
+                fill="none" 
+                stroke="currentColor" 
+                strokeWidth="4" 
+                strokeLinecap="round" 
+                strokeLinejoin="round"
+            >
+                <path d="m18 15-6-6-6 6"/>
+            </svg>
+            {isDouble && (
+                <svg 
+                    viewBox="0 0 24 24" 
+                    className={`w-4 h-4 -mt-3 transition-all duration-500 ${isUp ? 'text-blue-500' : 'text-amber-600 rotate-180'}`} 
+                    fill="none" 
+                    stroke="currentColor" 
+                    strokeWidth="4" 
+                    strokeLinecap="round" 
+                    strokeLinejoin="round"
+                >
+                    <path d="m18 15-6-6-6 6"/>
+                </svg>
+            )}
+        </div>
+    );
+};
+
 const CurrentStatus: React.FC<CurrentStatusProps> = ({ 
     latestDataPoint, 
+    lastPoints,
     activeSensors, 
     displaySensors,
     sensorSoils,
@@ -40,13 +91,13 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     onSensorFocus,
     onResetView
 }) => {
-    if (!latestDataPoint) return null;
+    if (!latestDataPoint || lastPoints.length < 2) return null;
 
     const allSelected = activeSensors.length === displaySensors.length;
+    const prevDataPoint = lastPoints[lastPoints.length - 2];
 
     return (
         <div className="w-full relative group">
-            {/* Edge Gradients for scroll indication */}
             <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-gray-50 dark:from-gray-950 to-transparent z-10 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"></div>
             <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-gray-50 dark:from-gray-950 to-transparent z-10 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"></div>
 
@@ -55,15 +106,15 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     <button 
                         onClick={onResetView}
                         className="flex-shrink-0 p-2.5 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white transition-all shadow-md active:scale-90"
-                        title="Скинути фокус"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                     </button>
                 )}
 
                 {displaySensors.map((sensor) => {
-                    const value = latestDataPoint[sensor];
-                    if (typeof value !== 'number') return null;
+                    const value = Number(latestDataPoint[sensor]);
+                    const prevValue = Number(prevDataPoint[sensor]);
+                    if (isNaN(value)) return null;
                     
                     const isOffline = offlineSensors?.has(sensor);
                     const isStale = staleSensors?.has(sensor);
@@ -72,6 +123,10 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     const zone = getZoneInfo(value, soil.thresholds);
                     const isActive = activeSensors.includes(sensor);
                     
+                    // Логіка "Датчик у повітрі"
+                    // Якщо зараз дуже сухо (близько до 0), а було на 10% більше
+                    const isAir = !isOffline && !isStale && (value < 2 && (prevValue - value) >= 10);
+
                     const colorMap: Record<string, string> = {
                         'Сухо': 'bg-red-500',
                         'Вол. зав\'ядання': 'bg-amber-500',
@@ -87,7 +142,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         'Перезвол.': 'bg-blue-50 dark:bg-blue-900/20'
                     };
                     
-                    const barColor = (isOffline || isStale) ? 'bg-gray-400 animate-pulse' : (colorMap[zone.name] || 'bg-gray-300');
+                    const barColor = (isOffline || isStale) ? 'bg-gray-400' : (colorMap[zone.name] || 'bg-gray-300');
                     const badgeBg = bgMap[zone.name] || 'bg-gray-100';
                     const isCritical = zone.name === 'Сухо' || zone.name === 'Вол. зав\'ядання';
 
@@ -103,17 +158,24 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         >
                             {isActive && ((isOffline || isStale) ? <ErrorIcon /> : isCritical && <AlertIcon />)}
 
-                            {/* Left Vertical Bar */}
-                            <div className={`w-1.5 h-11 rounded-full ${barColor} shadow-inner shrink-0`}></div>
+                            {/* Trend Indicator replaces the static bar */}
+                            {!isOffline && !isStale ? (
+                                <TrendIndicator 
+                                    current={value} 
+                                    previous={prevValue} 
+                                    color={barColor} 
+                                    isAir={isAir} 
+                                />
+                            ) : (
+                                <div className={`w-1.5 h-11 rounded-full ${barColor} animate-pulse shrink-0`}></div>
+                            )}
                             
-                            <div className="flex flex-col items-start gap-0 overflow-hidden">
-                                {/* Sensor Label */}
+                            <div className="flex flex-col items-start gap-0 overflow-hidden ml-1">
                                 <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600'}`}>
                                     {sensor.replace('Датчик вологості ', '№ ')}
                                 </span>
                                 
                                 <div className="flex items-center gap-2">
-                                    {/* Value / Stale Status */}
                                     <div className="flex items-baseline gap-0.5">
                                         {isOffline ? (
                                             <span className="text-lg sm:text-xl font-black text-gray-500 dark:text-gray-400 leading-none tracking-tighter uppercase">
@@ -122,6 +184,10 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                         ) : isStale ? (
                                             <span className="text-lg sm:text-xl font-black text-red-500 dark:text-red-400 leading-none tracking-tighter uppercase">
                                                 не працює
+                                            </span>
+                                        ) : isAir ? (
+                                            <span className="text-lg sm:text-xl font-black text-red-600 dark:text-red-500 leading-none tracking-tighter uppercase">
+                                                у повітрі
                                             </span>
                                         ) : (
                                             <>
@@ -133,8 +199,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                         )}
                                     </div>
 
-                                    {/* Status Badge - Hidden if stale/offline */}
-                                    {(!isStale && !isOffline) && (
+                                    {(!isStale && !isOffline && !isAir) && (
                                         <div className={`px-2 py-0.5 rounded-lg ${badgeBg} whitespace-nowrap overflow-hidden`}>
                                             <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-tight ${zone.color}`}>
                                                 {zone.name}

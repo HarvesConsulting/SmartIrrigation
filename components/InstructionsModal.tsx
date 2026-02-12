@@ -166,7 +166,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                   <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
                       <div className="w-1.5 h-10 bg-green-500 rounded-full mb-3 opacity-60"></div>
                       <h4 className="text-sm font-black uppercase mb-1">Стабільність</h4>
-                      <p className="text-xs text-gray-500 font-medium">Показник не змінився (менше 0.01%) з моменту минулого заміру.</p>
+                      <p className="text-xs text-gray-500 font-medium">Показник не змінився (менше 0.5%) з моменту минулого заміру.</p>
                   </div>
                   <div className="p-6 bg-red-50 dark:bg-red-900/10 rounded-[2rem] border border-red-100 dark:border-red-900/30 flex flex-col items-center text-center">
                       <div className="text-2xl mb-3 animate-pulse">💨</div>

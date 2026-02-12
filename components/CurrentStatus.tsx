@@ -45,12 +45,12 @@ const TrendIndicator: React.FC<{ current: number, previous: number, colorClass: 
     const diff = current - previous;
     const absDiff = Math.abs(diff);
     
-    // Якщо зміна менше 0.01% - показуємо стабільну вертикальну смужку
-    if (absDiff < 0.01) {
+    // Якщо зміна менше 0.5% - показуємо стабільну вертикальну смужку
+    if (absDiff < 0.5) {
         return (
             <div 
                 className="flex flex-col items-center justify-center w-5 h-11 shrink-0 cursor-help"
-                title="Вологість стабільна"
+                title="Вологість стабільна (зміна < 0.5%)"
             >
                 <div className={`w-1.5 h-10 rounded-full ${colorClass} opacity-60 shadow-sm`}></div>
             </div>

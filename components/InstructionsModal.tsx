@@ -141,41 +141,6 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
             </div>
           </section>
 
-          {/* Trends Explanation */}
-          <section className="space-y-6">
-              <div className="flex items-center gap-3 text-blue-600">
-                  <span className="w-8 h-1 bg-blue-600 rounded-full"></span>
-                  <span className="text-[10px] font-black uppercase tracking-[0.3em]">Робота з індикаторами</span>
-              </div>
-              <h3 className="text-2xl font-black text-gray-900 dark:text-white">Інтелектуальні іконки стану</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
-                      <div className="w-10 h-10 flex items-center justify-center text-blue-600 mb-3">
-                          <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
-                      </div>
-                      <h4 className="text-sm font-black uppercase mb-1">Полив</h4>
-                      <p className="text-xs text-gray-500 font-medium">Вологість зростає. Стрілка фарбується в колір поточної зони.</p>
-                  </div>
-                  <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
-                      <div className="w-10 h-10 flex items-center justify-center text-amber-600 mb-3 rotate-180">
-                          <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
-                      </div>
-                      <h4 className="text-sm font-black uppercase mb-1">Висихання</h4>
-                      <p className="text-xs text-gray-500 font-medium">Вода випаровується. Подвійна стрілка означає зміну {'>'}10%.</p>
-                  </div>
-                  <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
-                      <div className="w-1.5 h-10 bg-green-500 rounded-full mb-3 opacity-60"></div>
-                      <h4 className="text-sm font-black uppercase mb-1">Стабільність</h4>
-                      <p className="text-xs text-gray-500 font-medium">Показник не змінився (менше 0.5%) з моменту минулого заміру.</p>
-                  </div>
-                  <div className="p-6 bg-red-50 dark:bg-red-900/10 rounded-[2rem] border border-red-100 dark:border-red-900/30 flex flex-col items-center text-center">
-                      <div className="text-2xl mb-3 animate-pulse">💨</div>
-                      <h4 className="text-sm font-black uppercase mb-1 text-red-600">Повітря</h4>
-                      <p className="text-xs text-gray-500 font-medium">Датчик зафіксував різке падіння нижче 2%. Перевірте контакт із ґрунтом.</p>
-                  </div>
-              </div>
-          </section>
-
           {/* 4. Soil Types Reference Table */}
           <section className="space-y-6">
               <div className="flex items-center gap-3 text-blue-600">
@@ -220,7 +185,109 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
               </div>
           </section>
 
-          {/* 5. Terminology Explanations */}
+          {/* New: Troubleshooting Section */}
+          <section className="space-y-8">
+              <div className="flex items-center gap-3 text-red-600">
+                  <span className="w-8 h-1 bg-red-600 rounded-full"></span>
+                  <span className="text-[10px] font-black uppercase tracking-[0.3em]">Розв'язання проблем</span>
+              </div>
+              <h3 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">Виправлення несправностей</h3>
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Problem: Offline */}
+                  <div className="p-6 bg-white dark:bg-gray-900 rounded-[2rem] border-2 border-gray-100 dark:border-gray-800 space-y-3">
+                      <div className="flex items-center gap-3 mb-2">
+                          <span className="px-3 py-1 bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-400 text-[10px] font-black rounded-lg uppercase">Status: OFFLINE</span>
+                      </div>
+                      <h4 className="text-lg font-black text-gray-900 dark:text-white leading-tight">Відсутність нових даних</h4>
+                      <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed font-medium">
+                        Виникає, якщо контролер не надсилав дані більше 2 годин. Перевірте живлення станції та наявність сигналу Wi-Fi на місці встановлення.
+                      </p>
+                  </div>
+
+                  {/* Problem: Error/Stale */}
+                  <div className="p-6 bg-white dark:bg-gray-900 rounded-[2rem] border-2 border-red-50 dark:border-red-900/10 space-y-3">
+                      <div className="flex items-center gap-3 mb-2">
+                          <span className="px-3 py-1 bg-red-100 dark:bg-red-900/30 text-red-600 text-[10px] font-black rounded-lg uppercase">Status: ERROR / STALE</span>
+                      </div>
+                      <h4 className="text-lg font-black text-gray-900 dark:text-white leading-tight">Зависання показників</h4>
+                      <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed font-medium">
+                        Якщо останні 50 значень ідентичні до біта — сенсор може бути пошкоджений або кабель від’єднався від плати. Потрібен фізичний огляд.
+                      </p>
+                  </div>
+
+                  {/* Problem: Air */}
+                  <div className="p-6 bg-white dark:bg-gray-900 rounded-[2rem] border-2 border-amber-50 dark:border-amber-900/10 space-y-3">
+                      <div className="flex items-center gap-3 mb-2">
+                          <span className="px-3 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-600 text-[10px] font-black rounded-lg uppercase">Status: AIR / ПОВІТРЯ</span>
+                      </div>
+                      <h4 className="text-lg font-black text-gray-900 dark:text-white leading-tight">Втрата контакту</h4>
+                      <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed font-medium">
+                        Коли показник раптово падає нижче 2% — це ознака утворення повітряної камери навколо сенсора. Щільно перевстановіть датчик у ґрунт.
+                      </p>
+                  </div>
+
+                  {/* Problem: Calibration */}
+                  <div className="p-6 bg-blue-50 dark:bg-blue-900/10 rounded-[2rem] border-2 border-blue-100 dark:border-blue-900/20 space-y-3">
+                      <div className="flex items-center gap-3 mb-2">
+                          <span className="px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-600 text-[10px] font-black rounded-lg uppercase">Порада: КАЛІБРУВАННЯ</span>
+                      </div>
+                      <h4 className="text-lg font-black text-gray-900 dark:text-white leading-tight">Невідповідність графіку</h4>
+                      <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed font-medium">
+                        Якщо візуально ґрунт вологий, а графік у "Червоній зоні" — ви обрали занадто важкий тип ґрунту (напр. Глина замість Піску). Змініть тип у налаштуваннях.
+                      </p>
+                  </div>
+              </div>
+
+              <div className="bg-gray-50 dark:bg-gray-900/50 p-6 rounded-[2rem] border border-gray-100 dark:border-gray-800">
+                  <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-white dark:bg-gray-800 rounded-2xl flex items-center justify-center text-xl shadow-sm">🔄</div>
+                      <div className="flex-grow">
+                          <h5 className="text-sm font-black text-gray-900 dark:text-white uppercase mb-1">Автоматичне оновлення</h5>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 font-medium leading-relaxed">
+                            Додаток самостійно перевіряє Google Таблицю <strong>кожні 5 хвилин</strong>. Ви можете примусово оновити дані кнопкою зі стрілкою в панелі керування.
+                          </p>
+                      </div>
+                  </div>
+              </div>
+          </section>
+
+          {/* 5. Trends Explanation */}
+          <section className="space-y-6">
+              <div className="flex items-center gap-3 text-blue-600">
+                  <span className="w-8 h-1 bg-blue-600 rounded-full"></span>
+                  <span className="text-[10px] font-black uppercase tracking-[0.3em]">Робота з індикаторами</span>
+              </div>
+              <h3 className="text-2xl font-black text-gray-900 dark:text-white">Інтелектуальні іконки стану</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
+                      <div className="w-10 h-10 flex items-center justify-center text-blue-600 mb-3">
+                          <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                      </div>
+                      <h4 className="text-sm font-black uppercase mb-1">Полив</h4>
+                      <p className="text-xs text-gray-500 font-medium">Вологість зростає. Стрілка фарбується в колір поточної зони.</p>
+                  </div>
+                  <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
+                      <div className="w-10 h-10 flex items-center justify-center text-amber-600 mb-3 rotate-180">
+                          <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                      </div>
+                      <h4 className="text-sm font-black uppercase mb-1">Висихання</h4>
+                      <p className="text-xs text-gray-500 font-medium">Вода випаровується. Подвійна стрілка означає зміну {'>'}10%.</p>
+                  </div>
+                  <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
+                      <div className="w-1.5 h-10 bg-green-500 rounded-full mb-3 opacity-60"></div>
+                      <h4 className="text-sm font-black uppercase mb-1">Стабільність</h4>
+                      <p className="text-xs text-gray-500 font-medium">Показник не змінився (менше 0.5%) з моменту минулого заміру.</p>
+                  </div>
+                  <div className="p-6 bg-red-50 dark:bg-red-900/10 rounded-[2rem] border border-red-100 dark:border-red-900/30 flex flex-col items-center text-center">
+                      <div className="text-2xl mb-3 animate-pulse">💨</div>
+                      <h4 className="text-sm font-black uppercase mb-1 text-red-600">Повітря</h4>
+                      <p className="text-xs text-gray-500 font-medium">Датчик зафіксував різке падіння нижче 2%. Перевірте контакт із ґрунтом.</p>
+                  </div>
+              </div>
+          </section>
+
+          {/* 6. Terminology Explanations */}
           <section className="space-y-6">
               <div className="flex items-center gap-3 text-gray-400">
                   <span className="w-8 h-1 bg-gray-300 dark:bg-gray-700 rounded-full"></span>
@@ -265,7 +332,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
               </div>
           </section>
 
-          {/* 6. Tips & Gestures */}
+          {/* 7. Tips & Gestures */}
           <section className="grid grid-cols-1 md:grid-cols-2 gap-8 pb-16">
               <div className="bg-gray-50 dark:bg-gray-900 p-8 rounded-[2.5rem] border border-gray-100 dark:border-gray-800 space-y-8">
                   <h4 className="text-[10px] font-black uppercase tracking-[0.4em] text-gray-400">Керування</h4>

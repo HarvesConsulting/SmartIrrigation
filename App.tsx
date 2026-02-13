@@ -15,6 +15,7 @@ const DEFAULT_SHEET_ID = '1DcLfPMBDavVdnaqRgT5XQFmWDcOCtnWrVmpSRD7EEa4';
 const SHEET_NAME = 'appsheetview';
 const DATE_COLUMN_NAME = 'ДатаЧас';
 const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f97316', '#8b5cf6', '#ec4899'];
+const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 хвилин у мілісекундах
 
 const KEYS = {
   SOILS: 'sensor_soil_mapping_v1',
@@ -120,8 +121,25 @@ const App: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
-  useEffect(() => { fetchWeatherData(location.lat, location.lon); }, [location.lat, location.lon, fetchWeatherData]);
+  // Первинне завантаження
+  useEffect(() => { 
+    fetchData(); 
+  }, [fetchData]);
+
+  useEffect(() => { 
+    fetchWeatherData(location.lat, location.lon); 
+  }, [location.lat, location.lon, fetchWeatherData]);
+
+  // Автоматичне оновлення кожні 5 хвилин
+  useEffect(() => {
+    const timer = setInterval(() => {
+      console.log('Auto-refreshing data...');
+      fetchData();
+      fetchWeatherData(location.lat, location.lon);
+    }, REFRESH_INTERVAL);
+
+    return () => clearInterval(timer);
+  }, [fetchData, fetchWeatherData, location]);
 
   // Combined sensors analytics
   const sensorStatus = useMemo(() => {

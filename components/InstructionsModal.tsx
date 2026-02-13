@@ -130,7 +130,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                         <div className="p-5 bg-white/5 rounded-2xl border border-white/10">
                             <p className="text-[10px] font-black uppercase text-blue-200 mb-2 tracking-widest">Цифрова фільтрація</p>
                             <p className="text-sm font-bold text-blue-50 leading-relaxed italic">
-                                "Застосовується адаптивний алгоритм Moving Average. Якщо зміна вологості {'>'} 5%, фільтрація вимикається для точної детекції поливу."
+                                "Застосовується адаптивний алгоритм Moving Average. Якщо зміна вологості {'>'} 1%, фільтрація вимикається для точної детекції поливу."
                             </p>
                         </div>
                         <p className="text-xs text-blue-200 font-medium">
@@ -172,6 +172,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                               { name: 'Піщана глина (Sandy clay)', sat: 50, fc: 39, pwp: 27 },
                               { name: 'Пилувата глина (Silty clay)', sat: 54, fc: 50, pwp: 32 },
                               { name: 'Глина (Clay)', sat: 55, fc: 54, pwp: 39 },
+                              { name: 'Торфосуміш (Peat mix)', sat: 85, fc: 65, pwp: 35 },
                           ].map((soil, i) => (
                               <tr key={soil.name} className={i % 2 === 0 ? 'bg-white dark:bg-gray-950' : 'bg-gray-50/30 dark:bg-gray-900/20'}>
                                   <td className="px-5 py-3 text-sm font-bold text-gray-700 dark:text-gray-300">{soil.name}</td>
@@ -264,25 +265,28 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                       <div className="w-10 h-10 flex items-center justify-center text-blue-600 mb-3">
                           <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
                       </div>
-                      <h4 className="text-sm font-black uppercase mb-1">Полив</h4>
-                      <p className="text-xs text-gray-500 font-medium">Вологість зростає. Стрілка фарбується в колір поточної зони.</p>
+                      <h4 className="text-sm font-black uppercase mb-1">Плавний ріст</h4>
+                      <p className="text-xs text-gray-500 font-medium">Вологість зростає на <strong>0.1% – 1.0%</strong>. Стрілка фарбується в колір поточної зони.</p>
                   </div>
                   <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
-                      <div className="w-10 h-10 flex items-center justify-center text-amber-600 mb-3 rotate-180">
-                          <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                      <div className="w-10 h-10 flex items-center justify-center text-blue-600 mb-3 rotate-0">
+                          <div className="flex flex-col gap-[-4px]">
+                            <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                            <svg viewBox="0 0 24 24" className="w-6 h-6 -mt-4" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+                          </div>
                       </div>
-                      <h4 className="text-sm font-black uppercase mb-1">Висихання</h4>
-                      <p className="text-xs text-gray-500 font-medium">Вода випаровується. Подвійна стрілка означає зміну {'>'}10%.</p>
+                      <h4 className="text-sm font-black uppercase mb-1">Інтенсивний полив</h4>
+                      <p className="text-xs text-gray-500 font-medium">Вологість зростає на <strong>більше ніж 1.0%</strong>. Вказує на активне зволоження.</p>
                   </div>
                   <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
                       <div className="w-1.5 h-10 bg-green-500 rounded-full mb-3 opacity-60"></div>
                       <h4 className="text-sm font-black uppercase mb-1">Стабільність</h4>
-                      <p className="text-xs text-gray-500 font-medium">Показник не змінився (менше 0.5%) з моменту минулого заміру.</p>
+                      <p className="text-xs text-gray-500 font-medium">Показник майже не змінився (менше <strong>0.1%</strong>) з моменту минулого заміру.</p>
                   </div>
                   <div className="p-6 bg-red-50 dark:bg-red-900/10 rounded-[2rem] border border-red-100 dark:border-red-900/30 flex flex-col items-center text-center">
                       <div className="text-2xl mb-3 animate-pulse">💨</div>
                       <h4 className="text-sm font-black uppercase mb-1 text-red-600">Повітря</h4>
-                      <p className="text-xs text-gray-500 font-medium">Датчик зафіксував різке падіння нижче 2%. Перевірте контакт із ґрунтом.</p>
+                      <p className="text-xs text-gray-500 font-medium">Датчик зафіксував різке падіння вологості. Перевірте контакт із ґрунтом.</p>
                   </div>
               </div>
           </section>

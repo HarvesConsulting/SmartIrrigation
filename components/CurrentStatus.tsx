@@ -53,11 +53,12 @@ const TrendIndicator: React.FC<{ current: number, previous: number | undefined, 
     const diff = current - previous;
     const absDiff = Math.abs(diff);
     
-    if (absDiff < 0.5) {
+    // Новий поріг стабільності: менше 0.1%
+    if (absDiff < 0.1) {
         return (
             <div 
                 className="flex flex-col items-center justify-center w-5 h-11 shrink-0 cursor-help"
-                title="Вологість стабільна (зміна < 0.5%)"
+                title="Вологість стабільна (зміна < 0.1%)"
             >
                 <div className={`w-1.5 h-10 rounded-full ${colorClass} opacity-60 shadow-sm`}></div>
             </div>
@@ -65,11 +66,12 @@ const TrendIndicator: React.FC<{ current: number, previous: number | undefined, 
     }
 
     const isUp = diff > 0;
-    const isDouble = absDiff >= 10;
+    // Новий поріг подвійної стрілки: більше або рівно 1.0%
+    const isDouble = absDiff >= 1.0;
     
-    let tooltipText = isUp ? "Ріст вологості" : "Зниження вологості";
+    let tooltipText = isUp ? "Плавний ріст вологості" : "Плавне зниження вологості";
     if (isDouble) {
-        tooltipText = isUp ? "Різкий ріст вологості (>10%)" : "Різке зниження вологості (>10%)";
+        tooltipText = isUp ? "Інтенсивний ріст вологості (>1.0%)" : "Інтенсивне зниження вологості (>1.0%)";
     }
 
     const textColorClass = colorClass.replace('bg-', 'text-');
@@ -122,7 +124,6 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     if (!latestDataPoint) return null;
 
     const allSelected = activeSensors.length === displaySensors.length;
-    // Беремо передостанню точку, якщо вона існує в масиві
     const prevDataPoint = lastPoints.length >= 2 ? lastPoints[lastPoints.length - 2] : undefined;
 
     return (
@@ -157,8 +158,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     const wateringThreshold = (thresholds.stress + thresholds.optimal) / 2;
                     const needsWatering = !isOffline && !isStale && value <= wateringThreshold;
                     
-                    // Перевірка на "повітря" (різке падіння до мінімуму)
-                    const isAir = !isOffline && !isStale && prevValue !== undefined && (value < 2 && (prevValue - value) >= 10);
+                    const isAir = !isOffline && !isStale && prevValue !== undefined && (value < 2 && (prevValue - value) >= 1);
 
                     const colorMap: Record<string, string> = {
                         'Сухо': 'bg-red-500',

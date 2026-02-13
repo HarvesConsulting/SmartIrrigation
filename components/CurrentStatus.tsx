@@ -1,7 +1,7 @@
 
 import React from 'react';
 import type { MultiSensorChartDataPoint } from '../types';
-import { getZoneInfo } from '../utils/zoneHelper';
+import { getZoneInfo, getZoneThresholds } from '../utils/zoneHelper';
 import { SOIL_TYPES } from '../constants/soilTypes';
 
 interface CurrentStatusProps {
@@ -45,7 +45,6 @@ const TrendIndicator: React.FC<{ current: number, previous: number, colorClass: 
     const diff = current - previous;
     const absDiff = Math.abs(diff);
     
-    // Якщо зміна менше 0.5% - показуємо стабільну вертикальну смужку
     if (absDiff < 0.5) {
         return (
             <div 
@@ -60,13 +59,11 @@ const TrendIndicator: React.FC<{ current: number, previous: number, colorClass: 
     const isUp = diff > 0;
     const isDouble = absDiff >= 10;
     
-    // Визначення тексту підказки
     let tooltipText = isUp ? "Ріст вологості" : "Зниження вологості";
     if (isDouble) {
         tooltipText = isUp ? "Різкий ріст вологості (>10%)" : "Різке зниження вологості (>10%)";
     }
 
-    // Використовуємо колір зони для стрілочок
     const textColorClass = colorClass.replace('bg-', 'text-');
 
     return (
@@ -143,10 +140,11 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     const soilId = sensorSoils[sensor] || SOIL_TYPES[0].id;
                     const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
                     const zone = getZoneInfo(value, soil.thresholds);
+                    const thresholds = getZoneThresholds(soil.thresholds);
                     const isActive = activeSensors.includes(sensor);
                     
-                    // Логіка "У повітрі": 
-                    // Поточне значення < 2% ТА падіння вологості >= 10% (наприклад з 15% до 1%)
+                    const wateringThreshold = (thresholds.stress + thresholds.optimal) / 2;
+                    const needsWatering = !isOffline && !isStale && value <= wateringThreshold;
                     const isAir = !isOffline && !isStale && (value < 2 && (prevValue - value) >= 10);
 
                     const colorMap: Record<string, string> = {
@@ -180,7 +178,6 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         >
                             {isActive && ((isOffline || isStale) ? <ErrorIcon /> : isCritical && <AlertIcon />)}
 
-                            {/* Trend Indicator (Arrows or Stability Bar) */}
                             {!isOffline && !isStale ? (
                                 <TrendIndicator 
                                     current={value} 
@@ -193,9 +190,16 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                             )}
                             
                             <div className="flex flex-col items-start gap-0 overflow-hidden">
-                                <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600 dark:text-blue-400'}`}>
-                                    {sensor.replace('Датчик вологості ', '№ ')}
-                                </span>
+                                <div className="flex items-center gap-2">
+                                    <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600 dark:text-blue-400'}`}>
+                                        {sensor.replace('Датчик вологості ', '№ ')}
+                                    </span>
+                                    {needsWatering && !isAir && !isOffline && !isStale && (
+                                        <div className="flex items-center gap-1 bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-md animate-pulse">
+                                            <span className="text-[7px] sm:text-[8px] font-black text-amber-700 dark:text-amber-300 uppercase leading-none">⚠️ Полив</span>
+                                        </div>
+                                    )}
+                                </div>
                                 
                                 <div className="flex items-center gap-2">
                                     <div className="flex items-baseline gap-0.5">
@@ -233,7 +237,6 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         </button>
                     );
                 })}
-
                 <div className="flex-shrink-0 w-6 h-full"></div>
             </div>
         </div>

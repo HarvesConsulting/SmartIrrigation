@@ -30,7 +30,7 @@ const ErrorIcon = () => (
     </div>
 );
 
-const TrendIndicator: React.FC<{ current: number, previous: number, colorClass: string, isAir: boolean }> = ({ current, previous, colorClass, isAir }) => {
+const TrendIndicator: React.FC<{ current: number, previous: number | undefined, colorClass: string, isAir: boolean }> = ({ current, previous, colorClass, isAir }) => {
     if (isAir) {
         return (
             <div 
@@ -38,6 +38,14 @@ const TrendIndicator: React.FC<{ current: number, previous: number, colorClass: 
                 title="Датчик у повітрі / Втрата контакту з ґрунтом"
             >
                 <span className="text-[16px] animate-pulse">💨</span>
+            </div>
+        );
+    }
+
+    if (previous === undefined) {
+        return (
+            <div className="flex flex-col items-center justify-center w-5 h-11 shrink-0 opacity-20">
+                <div className={`w-1.5 h-6 rounded-full bg-gray-300`}></div>
             </div>
         );
     }
@@ -68,7 +76,8 @@ const TrendIndicator: React.FC<{ current: number, previous: number, colorClass: 
 
     return (
         <div 
-            className="flex flex-col items-center justify-center w-5 h-11 shrink-0 gap-[-3px] cursor-help"
+            className="flex flex-col items-center justify-center w-5 h-11 shrink-0 gap-[-3px] cursor-help animate-pulse"
+            style={{ animationDuration: '2s' }}
             title={tooltipText}
         >
             <svg 
@@ -110,10 +119,11 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     onSensorFocus,
     onResetView
 }) => {
-    if (!latestDataPoint || lastPoints.length < 2) return null;
+    if (!latestDataPoint) return null;
 
     const allSelected = activeSensors.length === displaySensors.length;
-    const prevDataPoint = lastPoints[lastPoints.length - 2];
+    // Беремо передостанню точку, якщо вона існує в масиві
+    const prevDataPoint = lastPoints.length >= 2 ? lastPoints[lastPoints.length - 2] : undefined;
 
     return (
         <div className="w-full relative group">
@@ -132,7 +142,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
 
                 {displaySensors.map((sensor) => {
                     const value = Number(latestDataPoint[sensor]);
-                    const prevValue = Number(prevDataPoint[sensor]);
+                    const prevValue = prevDataPoint ? Number(prevDataPoint[sensor]) : undefined;
+                    
                     if (isNaN(value)) return null;
                     
                     const isOffline = offlineSensors?.has(sensor);
@@ -145,7 +156,9 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     
                     const wateringThreshold = (thresholds.stress + thresholds.optimal) / 2;
                     const needsWatering = !isOffline && !isStale && value <= wateringThreshold;
-                    const isAir = !isOffline && !isStale && (value < 2 && (prevValue - value) >= 10);
+                    
+                    // Перевірка на "повітря" (різке падіння до мінімуму)
+                    const isAir = !isOffline && !isStale && prevValue !== undefined && (value < 2 && (prevValue - value) >= 10);
 
                     const colorMap: Record<string, string> = {
                         'Сухо': 'bg-red-500',

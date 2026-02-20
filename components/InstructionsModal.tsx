@@ -260,7 +260,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                   <span className="text-[10px] font-black uppercase tracking-[0.3em]">Робота з індикаторами</span>
               </div>
               <h3 className="text-2xl font-black text-gray-900 dark:text-white">Інтелектуальні іконки стану</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
                   <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
                       <div className="w-10 h-10 flex items-center justify-center text-blue-600 mb-3">
                           <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
@@ -282,6 +282,13 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                       <div className="w-1.5 h-10 bg-green-500 rounded-full mb-3 opacity-60"></div>
                       <h4 className="text-sm font-black uppercase mb-1">Стабільність</h4>
                       <p className="text-xs text-gray-500 font-medium">Показник майже не змінився (менше <strong>0.1%</strong>) з моменту минулого заміру.</p>
+                  </div>
+                  <div className="p-6 bg-amber-50 dark:bg-amber-900/10 rounded-[2rem] border border-amber-100 dark:border-amber-900/30 flex flex-col items-center text-center">
+                      <div className="flex items-center gap-1 bg-amber-100 dark:bg-amber-900/40 px-2 py-1 rounded-md mb-3">
+                          <span className="text-[10px] font-black text-amber-700 dark:text-amber-300 uppercase">⚠️ Полив</span>
+                      </div>
+                      <h4 className="text-sm font-black uppercase mb-1 text-amber-600">Полив</h4>
+                      <p className="text-xs text-gray-500 font-medium">Індикатор спрацьовує, коли вологість падає нижче середини зони оптимального зволоження. В цей час оптимально буде розпочати полив.</p>
                   </div>
                   <div className="p-6 bg-red-50 dark:bg-red-900/10 rounded-[2rem] border border-red-100 dark:border-red-900/30 flex flex-col items-center text-center">
                       <div className="text-2xl mb-3 animate-pulse">💨</div>

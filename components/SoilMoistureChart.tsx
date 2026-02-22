@@ -137,11 +137,11 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
             <Tooltip content={<CustomTooltip />} />
             
             {/* Насичені зони з чіткими межами */}
-            {isAnyDry && <ReferenceArea y1={0} y2={dry} fill={zoneColors.dry} fillOpacity={0.4} />} 
-            <ReferenceArea y1={dry} y2={stress} fill={zoneColors.stress} fillOpacity={0.4} /> 
-            <ReferenceArea y1={stress} y2={optimal} fill={zoneColors.optimal} fillOpacity={0.4} /> 
-            <ReferenceArea y1={optimal} y2={max} fill={zoneColors.wet} fillOpacity={0.4} /> 
-            <ReferenceArea y1={max} y2={maxAxisY} fill={zoneColors.over} fillOpacity={0.4} /> 
+            {isAnyDry && <ReferenceArea y1={0} y2={dry} fill={zoneColors.dry} fillOpacity={0.2} />} 
+            <ReferenceArea y1={dry} y2={stress} fill={zoneColors.stress} fillOpacity={0.2} /> 
+            <ReferenceArea y1={stress} y2={optimal} fill={zoneColors.optimal} fillOpacity={0.2} /> 
+            <ReferenceArea y1={optimal} y2={max} fill={zoneColors.wet} fillOpacity={0.2} /> 
+            <ReferenceArea y1={max} y2={maxAxisY} fill={zoneColors.over} fillOpacity={0.2} /> 
 
             {/* Чіткі межові лінії */}
             <ReferenceLine y={max} stroke="#2563eb" strokeWidth={1.5} opacity={0.6} />

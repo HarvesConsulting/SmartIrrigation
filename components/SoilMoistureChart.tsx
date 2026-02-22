@@ -144,10 +144,10 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
             <ReferenceArea y1={max} y2={maxAxisY} fill={zoneColors.over} fillOpacity={0.2} /> 
 
             {/* Чіткі межові лінії */}
-            <ReferenceLine y={max} stroke="#2563eb" strokeWidth={1.5} opacity={0.6} />
-            <ReferenceLine y={optimal} stroke="#16a34a" strokeWidth={1.5} opacity={0.6} />
-            <ReferenceLine y={stress} stroke="#d97706" strokeWidth={1.5} opacity={0.6} />
-            <ReferenceLine y={dry} stroke="#dc2626" strokeWidth={1.5} opacity={0.6} />
+            <ReferenceLine y={max} stroke="#2563eb" strokeWidth={1.5} opacity={0.2} />
+            <ReferenceLine y={optimal} stroke="#16a34a" strokeWidth={1.5} opacity={0.2} />
+            <ReferenceLine y={stress} stroke="#d97706" strokeWidth={1.5} opacity={0.2} />
+            <ReferenceLine y={dry} stroke="#dc2626" strokeWidth={1.5} opacity={0.2} />
 
             {/* Мітки зон */}
             <ReferenceLine y={midOver} stroke="none" label={{ ...labelProps('#1e40af'), value: 'ПЕРЕЗВОЛ.' }} />

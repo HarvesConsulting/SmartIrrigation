@@ -296,6 +296,20 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                       <p className="text-xs text-gray-500 font-medium">Датчик зафіксував критично високі сирі показники. Перевірте контакт із ґрунтом.</p>
                   </div>
               </div>
+
+              <div className="bg-gray-50 dark:bg-gray-900/50 p-6 rounded-[2rem] border border-gray-100 dark:border-gray-800">
+                  <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-white dark:bg-gray-800 rounded-2xl flex items-center justify-center text-xl shadow-sm animate-pulse">💓</div>
+                      <div className="flex-grow">
+                          <h5 className="text-sm font-black text-gray-900 dark:text-white uppercase mb-1">Пульсація віджетів</h5>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 font-medium leading-relaxed">
+                            Віджети датчиків починають <strong>пульсувати</strong> та підсвічувати рамку при наближенні до критичних значень: 
+                            <span className="text-amber-600 font-bold"> Жовта пульсація</span> — пора планувати полив, 
+                            <span className="text-red-600 font-bold"> Червона пульсація</span> — критичне пересихання.
+                          </p>
+                      </div>
+                  </div>
+              </div>
           </section>
 
           {/* 6. Terminology Explanations */}

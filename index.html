@@ -28,6 +28,26 @@
       .dark .custom-scrollbar::-webkit-scrollbar-thumb {
         background: #334155;
       }
+
+      @keyframes pulse-warning {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); border-color: rgba(245, 158, 11, 0.5); }
+        50% { box-shadow: 0 0 20px 2px rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.8); }
+      }
+
+      @keyframes pulse-critical {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); border-color: rgba(239, 68, 68, 0.5); }
+        50% { box-shadow: 0 0 25px 5px rgba(239, 68, 68, 0.3); border-color: rgba(239, 68, 68, 1); }
+      }
+
+      .animate-pulse-warning {
+        animation: pulse-warning 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        border-width: 2px !important;
+      }
+
+      .animate-pulse-critical {
+        animation: pulse-critical 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        border-width: 2px !important;
+      }
     </style>
     <script>
       if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {

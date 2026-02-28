@@ -187,14 +187,16 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     const badgeBg = bgMap[zone.name] || 'bg-gray-100';
                     const isCritical = zone.name === 'Сухо' || zone.name === 'Вол. зав\'ядання';
 
+                    const animationClass = isCritical ? 'animate-pulse-critical' : (needsWatering ? 'animate-pulse-warning' : '');
+
                     return (
                         <button 
                             key={sensor} 
                             onClick={() => onSensorFocus?.(sensor)}
                             className={`flex-shrink-0 snap-center relative flex items-center gap-3 px-4 py-2.5 rounded-[1.25rem] transition-all duration-300 min-w-[180px] sm:min-w-[215px] border ${
                                 isActive 
-                                ? 'bg-white dark:bg-gray-800 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] border-blue-50 dark:border-gray-700 scale-105 z-20' 
-                                : 'bg-white/40 dark:bg-gray-900/40 opacity-50 hover:opacity-100 border-transparent'
+                                ? `bg-white dark:bg-gray-800 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] border-blue-50 dark:border-gray-700 scale-105 z-20 ${animationClass}` 
+                                : `bg-white/40 dark:bg-gray-900/40 opacity-50 hover:opacity-100 border-transparent ${animationClass}`
                             }`}
                         >
                             {isActive && ((isOffline || isStale) ? <ErrorIcon /> : isCritical && <AlertIcon />)}

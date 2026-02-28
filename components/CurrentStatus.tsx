@@ -158,7 +158,15 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     const wateringThreshold = (thresholds.stress + thresholds.optimal) / 2;
                     const needsWatering = !isOffline && !isStale && value <= wateringThreshold;
                     
-                    const isAir = !isOffline && !isStale && prevValue !== undefined && (value < 2 && (prevValue - value) >= 1);
+                    const rawValue = Number(latestDataPoint[`raw_${sensor}`]);
+                    let isAir = false;
+                    if (!isOffline && !isStale && !isNaN(rawValue)) {
+                        if (sensor.includes('№1') || sensor.includes('№2') || sensor.includes('№5')) {
+                            isAir = rawValue >= 3500;
+                        } else if (sensor.includes('№3') || sensor.includes('№4')) {
+                            isAir = rawValue >= 2500;
+                        }
+                    }
 
                     const colorMap: Record<string, string> = {
                         'Сухо': 'bg-red-500',

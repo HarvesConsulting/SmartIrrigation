@@ -224,7 +224,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                       </div>
                       <h4 className="text-lg font-black text-gray-900 dark:text-white leading-tight">Втрата контакту</h4>
                       <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed font-medium">
-                        Коли показник раптово падає нижче 2% — це ознака утворення повітряної камери навколо сенсора. Щільно перевстановіть датчик у ґрунт.
+                        Виникає, коли сирі показники датчика перевищують критичний поріг (№1, №2, №5 {'>'}= 3500; №3, №4 {'>'}= 2500). Це ознака утворення повітряної камери навколо сенсора. Щільно перевстановіть датчик у ґрунт.
                       </p>
                   </div>
 
@@ -293,7 +293,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                   <div className="p-6 bg-red-50 dark:bg-red-900/10 rounded-[2rem] border border-red-100 dark:border-red-900/30 flex flex-col items-center text-center">
                       <div className="text-2xl mb-3 animate-pulse">💨</div>
                       <h4 className="text-sm font-black uppercase mb-1 text-red-600">Повітря</h4>
-                      <p className="text-xs text-gray-500 font-medium">Датчик зафіксував різке падіння вологості. Перевірте контакт із ґрунтом.</p>
+                      <p className="text-xs text-gray-500 font-medium">Датчик зафіксував критично високі сирі показники. Перевірте контакт із ґрунтом.</p>
                   </div>
               </div>
           </section>

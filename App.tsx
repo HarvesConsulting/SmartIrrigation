@@ -199,6 +199,7 @@ const App: React.FC = () => {
                 let vwc = theta_SAT * ((rawAir - rawValue) / (rawAir - rawSat)) * 1.0;
                 vwc = Math.min(theta_SAT + 5, Math.max(0, vwc));
                 convertedPoint[sensor] = vwc;
+                convertedPoint[`raw_${sensor}`] = rawValue;
             }
         });
         return convertedPoint;

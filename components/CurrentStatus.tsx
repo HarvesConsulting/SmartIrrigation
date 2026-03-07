@@ -16,6 +16,7 @@ interface CurrentStatusProps {
     offlineSensors?: Set<string>;
     onSensorFocus?: (sensorName: string) => void;
     onResetView?: () => void;
+    isGrid?: boolean;
 }
 
 const AlertIcon = () => (
@@ -53,7 +54,7 @@ const TrendIndicator: React.FC<{ current: number, previous: number | undefined, 
     const diff = current - previous;
     const absDiff = Math.abs(diff);
     
-    // Новий поріг стабільності: менше 0.1%
+    // Поріг стабільності: менше 0.1%
     if (absDiff < 0.1) {
         return (
             <div 
@@ -66,37 +67,26 @@ const TrendIndicator: React.FC<{ current: number, previous: number | undefined, 
     }
 
     const isUp = diff > 0;
-    // Новий поріг подвійної стрілки: більше або рівно 1.0%
-    const isDouble = absDiff >= 1.0;
+    // Поріг подвійної стрілки знижено до 0.7% для кращої чутливості
+    const isDouble = absDiff >= 0.7;
     
     let tooltipText = isUp ? "Плавний ріст вологості" : "Плавне зниження вологості";
     if (isDouble) {
-        tooltipText = isUp ? "Інтенсивний ріст вологості (>1.0%)" : "Інтенсивне зниження вологості (>1.0%)";
+        tooltipText = isUp ? "Інтенсивний ріст вологості (>0.7%)" : "Інтенсивне зниження вологості (>0.7%)";
     }
 
     const textColorClass = colorClass.replace('bg-', 'text-');
 
     return (
         <div 
-            className="flex flex-col items-center justify-center w-5 h-11 shrink-0 gap-[-3px] cursor-help animate-pulse"
+            className="flex flex-col items-center justify-center w-5 h-11 shrink-0 cursor-help animate-pulse"
             style={{ animationDuration: '2s' }}
             title={tooltipText}
         >
-            <svg 
-                viewBox="0 0 24 24" 
-                className={`w-5 h-5 transition-all duration-500 ${textColorClass} ${!isUp ? 'rotate-180' : ''}`} 
-                fill="none" 
-                stroke="currentColor" 
-                strokeWidth="5" 
-                strokeLinecap="round" 
-                strokeLinejoin="round"
-            >
-                <path d="m18 15-6-6-6 6"/>
-            </svg>
-            {isDouble && (
+            <div className="flex flex-col items-center -space-y-3.5">
                 <svg 
                     viewBox="0 0 24 24" 
-                    className={`w-5 h-5 -mt-3.5 transition-all duration-500 ${textColorClass} ${!isUp ? 'rotate-180' : ''}`} 
+                    className={`w-5 h-5 transition-all duration-500 ${textColorClass} ${!isUp ? 'rotate-180' : ''}`} 
                     fill="none" 
                     stroke="currentColor" 
                     strokeWidth="5" 
@@ -105,7 +95,20 @@ const TrendIndicator: React.FC<{ current: number, previous: number | undefined, 
                 >
                     <path d="m18 15-6-6-6 6"/>
                 </svg>
-            )}
+                {isDouble && (
+                    <svg 
+                        viewBox="0 0 24 24" 
+                        className={`w-5 h-5 transition-all duration-500 ${textColorClass} ${!isUp ? 'rotate-180' : ''}`} 
+                        fill="none" 
+                        stroke="currentColor" 
+                        strokeWidth="5" 
+                        strokeLinecap="round" 
+                        strokeLinejoin="round"
+                    >
+                        <path d="m18 15-6-6-6 6"/>
+                    </svg>
+                )}
+            </div>
         </div>
     );
 };
@@ -119,12 +122,163 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     staleSensors,
     offlineSensors,
     onSensorFocus,
-    onResetView
+    onResetView,
+    isGrid = false
 }) => {
     if (!latestDataPoint) return null;
 
     const allSelected = activeSensors.length === displaySensors.length;
     const prevDataPoint = lastPoints.length >= 2 ? lastPoints[lastPoints.length - 2] : undefined;
+    const prevPrevDataPoint = lastPoints.length >= 3 ? lastPoints[lastPoints.length - 3] : undefined;
+
+    const renderCard = (sensor: string) => {
+        const value = Number(latestDataPoint[sensor]);
+        const prevValue = prevDataPoint ? Number(prevDataPoint[sensor]) : undefined;
+        const prevPrevValue = prevPrevDataPoint ? Number(prevPrevDataPoint[sensor]) : undefined;
+        
+        if (isNaN(value)) return null;
+        
+        const isOffline = offlineSensors?.has(sensor);
+        const isStale = staleSensors?.has(sensor);
+        const soilId = sensorSoils[sensor] || SOIL_TYPES[0].id;
+        const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
+        const zone = getZoneInfo(value, soil.thresholds);
+        const thresholds = getZoneThresholds(soil.thresholds);
+        const isActive = activeSensors.includes(sensor);
+        
+        const wateringThreshold = (thresholds.stress + thresholds.optimal) / 2;
+        const needsWatering = !isOffline && !isStale && value <= wateringThreshold;
+        
+        const rawValue = Number(latestDataPoint[`raw_${sensor}`]);
+        let isAir = false;
+        if (!isOffline && !isStale && !isNaN(rawValue)) {
+            if (sensor.includes('№1') || sensor.includes('№2') || sensor.includes('№5')) {
+                isAir = rawValue >= 3500;
+            } else if (sensor.includes('№3') || sensor.includes('№4')) {
+                isAir = rawValue >= 2500;
+            }
+        }
+
+        const colorMap: Record<string, string> = {
+            'Сухо': 'bg-red-500',
+            'Вол. зав\'ядання': 'bg-amber-500',
+            'Оптимум': 'bg-green-500',
+            'Волого': 'bg-blue-500',
+            'Перезвол.': 'bg-blue-700'
+        };
+        const bgMap: Record<string, string> = {
+            'Сухо': 'bg-red-50 dark:bg-red-900/20',
+            'Вол. зав\'ядання': 'bg-amber-50 dark:bg-amber-900/20',
+            'Оптимум': 'bg-green-50 dark:bg-green-900/20',
+            'Волого': 'bg-blue-50 dark:bg-blue-900/20',
+            'Перезвол.': 'bg-blue-50 dark:bg-blue-900/20'
+        };
+        
+        const barColorClass = (isOffline || isStale) ? 'bg-gray-400' : (colorMap[zone.name] || 'bg-gray-300');
+        const badgeBg = bgMap[zone.name] || 'bg-gray-100';
+        const isCritical = zone.name === 'Сухо' || zone.name === 'Вол. зав\'ядання';
+
+        const animationClass = isCritical ? 'animate-pulse-critical' : (needsWatering ? 'animate-pulse-warning' : '');
+
+        // Обчислюємо тренд з урахуванням 3 точок для кращої чутливості
+        let effectivePrevValue = prevValue;
+        if (prevValue !== undefined && prevPrevValue !== undefined) {
+            const diff1 = value - prevValue;
+            const diff2 = value - prevPrevValue;
+            // Якщо за 1 крок зміна невелика, але за 2 кроки вона значна - використовуємо 2 кроки
+            if (Math.abs(diff1) < 0.7 && Math.abs(diff2) >= 0.7) {
+                effectivePrevValue = prevPrevValue;
+            }
+        }
+
+        return (
+            <button 
+                key={sensor} 
+                onClick={() => onSensorFocus?.(sensor)}
+                className={`relative flex items-center gap-3 px-4 py-4 rounded-[2rem] transition-all duration-500 border ${
+                    isGrid 
+                    ? 'w-full bg-white dark:bg-gray-900 shadow-xl hover:scale-[1.02] hover:shadow-2xl border-gray-100 dark:border-gray-800' 
+                    : `flex-shrink-0 snap-center min-w-[180px] sm:min-w-[215px] py-2.5 rounded-[1.25rem] ${
+                        isActive 
+                        ? `bg-white dark:bg-gray-800 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] border-blue-50 dark:border-gray-700 scale-105 z-20` 
+                        : `bg-white/40 dark:bg-gray-900/40 opacity-50 hover:opacity-100 border-transparent`
+                    }`
+                } ${animationClass}`}
+            >
+                {(isActive || isGrid) && ((isOffline || isStale) ? <ErrorIcon /> : isCritical && <AlertIcon />)}
+
+                {!isOffline && !isStale ? (
+                    <TrendIndicator 
+                        current={value} 
+                        previous={effectivePrevValue} 
+                        colorClass={barColorClass} 
+                        isAir={isAir} 
+                    />
+                ) : (
+                    <div className={`w-1.5 h-10 rounded-full ${barColorClass} animate-pulse shrink-0`}></div>
+                )}
+                
+                <div className="flex flex-col items-start gap-0 overflow-hidden">
+                    <div className="flex items-center gap-2">
+                        <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600 dark:text-blue-400'}`}>
+                            {sensor.replace('Датчик вологості ', '№ ')}
+                        </span>
+                        {needsWatering && !isAir && !isOffline && !isStale && (
+                            <div className="flex items-center gap-1 bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-md animate-pulse">
+                                <span className="text-[7px] sm:text-[8px] font-black text-amber-700 dark:text-amber-300 uppercase leading-none">⚠️ Полив</span>
+                            </div>
+                        )}
+                    </div>
+                    
+                    <div className="flex items-center gap-2">
+                        <div className="flex items-baseline gap-0.5">
+                            {isOffline ? (
+                                <span className="text-lg sm:text-xl font-black text-gray-500 dark:text-gray-400 leading-none tracking-tighter uppercase">
+                                    offline
+                                </span>
+                            ) : isStale ? (
+                                <span className="text-lg sm:text-xl font-black text-red-500 dark:text-red-400 leading-none tracking-tighter uppercase">
+                                    error
+                                </span>
+                            ) : isAir ? (
+                                <span className="text-lg sm:text-xl font-black text-red-600 dark:text-red-500 leading-none tracking-tighter uppercase">
+                                    air
+                                </span>
+                            ) : (
+                                <>
+                                    <span className={`${isGrid ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl'} font-black text-gray-900 dark:text-white leading-none tracking-tighter`}>
+                                        {value.toFixed(1)}
+                                    </span>
+                                    <span className="text-sm sm:text-base font-black text-gray-900 dark:text-white">%</span>
+                                </>
+                            )}
+                        </div>
+
+                        {(!isStale && !isOffline && !isAir) && (
+                            <div className={`px-2 py-0.5 rounded-lg ${badgeBg} whitespace-nowrap overflow-hidden`}>
+                                <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-tight ${zone.color}`}>
+                                    {zone.name}
+                                </span>
+                            </div>
+                        )}
+                    </div>
+                    {isGrid && (
+                        <div className="mt-1 text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                            {soil.name}
+                        </div>
+                    )}
+                </div>
+            </button>
+        );
+    };
+
+    if (isGrid) {
+        return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full">
+                {displaySensors.map(renderCard)}
+            </div>
+        );
+    }
 
     return (
         <div className="w-full relative group">
@@ -141,125 +295,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     </button>
                 )}
 
-                {displaySensors.map((sensor) => {
-                    const value = Number(latestDataPoint[sensor]);
-                    const prevValue = prevDataPoint ? Number(prevDataPoint[sensor]) : undefined;
-                    
-                    if (isNaN(value)) return null;
-                    
-                    const isOffline = offlineSensors?.has(sensor);
-                    const isStale = staleSensors?.has(sensor);
-                    const soilId = sensorSoils[sensor] || SOIL_TYPES[0].id;
-                    const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
-                    const zone = getZoneInfo(value, soil.thresholds);
-                    const thresholds = getZoneThresholds(soil.thresholds);
-                    const isActive = activeSensors.includes(sensor);
-                    
-                    const wateringThreshold = (thresholds.stress + thresholds.optimal) / 2;
-                    const needsWatering = !isOffline && !isStale && value <= wateringThreshold;
-                    
-                    const rawValue = Number(latestDataPoint[`raw_${sensor}`]);
-                    let isAir = false;
-                    if (!isOffline && !isStale && !isNaN(rawValue)) {
-                        if (sensor.includes('№1') || sensor.includes('№2') || sensor.includes('№5')) {
-                            isAir = rawValue >= 3500;
-                        } else if (sensor.includes('№3') || sensor.includes('№4')) {
-                            isAir = rawValue >= 2500;
-                        }
-                    }
-
-                    const colorMap: Record<string, string> = {
-                        'Сухо': 'bg-red-500',
-                        'Вол. зав\'ядання': 'bg-amber-500',
-                        'Оптимум': 'bg-green-500',
-                        'Волого': 'bg-blue-500',
-                        'Перезвол.': 'bg-blue-700'
-                    };
-                    const bgMap: Record<string, string> = {
-                        'Сухо': 'bg-red-50 dark:bg-red-900/20',
-                        'Вол. зав\'ядання': 'bg-amber-50 dark:bg-amber-900/20',
-                        'Оптимум': 'bg-green-50 dark:bg-green-900/20',
-                        'Волого': 'bg-blue-50 dark:bg-blue-900/20',
-                        'Перезвол.': 'bg-blue-50 dark:bg-blue-900/20'
-                    };
-                    
-                    const barColorClass = (isOffline || isStale) ? 'bg-gray-400' : (colorMap[zone.name] || 'bg-gray-300');
-                    const badgeBg = bgMap[zone.name] || 'bg-gray-100';
-                    const isCritical = zone.name === 'Сухо' || zone.name === 'Вол. зав\'ядання';
-
-                    const animationClass = isCritical ? 'animate-pulse-critical' : (needsWatering ? 'animate-pulse-warning' : '');
-
-                    return (
-                        <button 
-                            key={sensor} 
-                            onClick={() => onSensorFocus?.(sensor)}
-                            className={`flex-shrink-0 snap-center relative flex items-center gap-3 px-4 py-2.5 rounded-[1.25rem] transition-all duration-300 min-w-[180px] sm:min-w-[215px] border ${
-                                isActive 
-                                ? `bg-white dark:bg-gray-800 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] border-blue-50 dark:border-gray-700 scale-105 z-20 ${animationClass}` 
-                                : `bg-white/40 dark:bg-gray-900/40 opacity-50 hover:opacity-100 border-transparent ${animationClass}`
-                            }`}
-                        >
-                            {isActive && ((isOffline || isStale) ? <ErrorIcon /> : isCritical && <AlertIcon />)}
-
-                            {!isOffline && !isStale ? (
-                                <TrendIndicator 
-                                    current={value} 
-                                    previous={prevValue} 
-                                    colorClass={barColorClass} 
-                                    isAir={isAir} 
-                                />
-                            ) : (
-                                <div className={`w-1.5 h-10 rounded-full ${barColorClass} animate-pulse shrink-0`}></div>
-                            )}
-                            
-                            <div className="flex flex-col items-start gap-0 overflow-hidden">
-                                <div className="flex items-center gap-2">
-                                    <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600 dark:text-blue-400'}`}>
-                                        {sensor.replace('Датчик вологості ', '№ ')}
-                                    </span>
-                                    {needsWatering && !isAir && !isOffline && !isStale && (
-                                        <div className="flex items-center gap-1 bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-md animate-pulse">
-                                            <span className="text-[7px] sm:text-[8px] font-black text-amber-700 dark:text-amber-300 uppercase leading-none">⚠️ Полив</span>
-                                        </div>
-                                    )}
-                                </div>
-                                
-                                <div className="flex items-center gap-2">
-                                    <div className="flex items-baseline gap-0.5">
-                                        {isOffline ? (
-                                            <span className="text-lg sm:text-xl font-black text-gray-500 dark:text-gray-400 leading-none tracking-tighter uppercase">
-                                                offline
-                                            </span>
-                                        ) : isStale ? (
-                                            <span className="text-lg sm:text-xl font-black text-red-500 dark:text-red-400 leading-none tracking-tighter uppercase">
-                                                error
-                                            </span>
-                                        ) : isAir ? (
-                                            <span className="text-lg sm:text-xl font-black text-red-600 dark:text-red-500 leading-none tracking-tighter uppercase">
-                                                air
-                                            </span>
-                                        ) : (
-                                            <>
-                                                <span className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white leading-none tracking-tighter">
-                                                    {value.toFixed(1)}
-                                                </span>
-                                                <span className="text-sm sm:text-base font-black text-gray-900 dark:text-white">%</span>
-                                            </>
-                                        )}
-                                    </div>
-
-                                    {(!isStale && !isOffline && !isAir) && (
-                                        <div className={`px-2 py-0.5 rounded-lg ${badgeBg} whitespace-nowrap overflow-hidden`}>
-                                            <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-tight ${zone.color}`}>
-                                                {zone.name}
-                                            </span>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </button>
-                    );
-                })}
+                {displaySensors.map(renderCard)}
                 <div className="flex-shrink-0 w-6 h-full"></div>
             </div>
         </div>

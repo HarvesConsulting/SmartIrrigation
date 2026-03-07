@@ -21,7 +21,8 @@ const KEYS = {
   SOILS: 'sensor_soil_mapping_v1',
   SENSORS: 'selected_sensors_v1',
   TIME: 'time_range_v1',
-  LOCATION: 'location_v1'
+  LOCATION: 'location_v1',
+  THEME: 'theme_v1'
 };
 
 export type TimeRange = '24h' | '7d' | 'all';
@@ -65,6 +66,22 @@ const App: React.FC = () => {
   const [etData, setEtData] = useState<ETData | null>(null);
   const [isWeatherLoading, setIsWeatherLoading] = useState(false);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
+  const [isChartView, setIsChartView] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    const saved = localStorage.getItem(KEYS.THEME);
+    if (saved !== null) return saved === 'dark';
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
+
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+      localStorage.setItem(KEYS.THEME, 'dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      localStorage.setItem(KEYS.THEME, 'light');
+    }
+  }, [isDarkMode]);
 
   useEffect(() => localStorage.setItem(KEYS.SOILS, JSON.stringify(sensorSoils)), [sensorSoils]);
   useEffect(() => localStorage.setItem(KEYS.SENSORS, JSON.stringify(selectedSensors)), [selectedSensors]);
@@ -258,11 +275,13 @@ const App: React.FC = () => {
   };
 
   const handleFocusSensor = (sensorName: string) => {
-    if (selectedSensors.length === 1 && selectedSensors[0] === sensorName) {
-        setSelectedSensors([...sensorColumns]);
-    } else {
-        setSelectedSensors([sensorName]);
-    }
+    setSelectedSensors([sensorName]);
+    setIsChartView(true);
+  };
+
+  const handleBackToCards = () => {
+    setIsChartView(false);
+    setSelectedSensors([...sensorColumns]);
   };
 
   const handleSensorSoilChange = (sensor: string, soilId: string) => {
@@ -284,57 +303,112 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
-      <WeatherStatus etData={etData} locationLabel={location.label} />
-      
-      <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-2 py-0 flex justify-center">
-        <div className="w-full max-w-7xl">
-           <CurrentStatus 
-              lastUpdated={lastUpdated} 
-              latestDataPoint={processedData[processedData.length - 1] || null} 
-              lastPoints={processedData.slice(-12)}
-              displaySensors={sensorColumns}
-              activeSensors={selectedSensors}
-              colors={COLORS} 
-              sensorSoils={sensorSoils}
-              staleSensors={sensorStatus.stale}
-              offlineSensors={sensorStatus.offline}
-              onSensorFocus={handleFocusSensor}
-              onResetView={() => setSelectedSensors([...sensorColumns])}
-            />
-        </div>
-      </header>
-
-      <main className={`w-full flex-grow p-2 pt-24 sm:pt-28 landscape:pt-24 pb-28 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
-        {isLoading && data.length === 0 ? <Loader /> : (
-          <div className={`grid gap-3 w-full ${isSingleView ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
-            {(Object.entries(groupedSensors) as [string, string[]][]).map(([soilId, sensorsInGroup]) => {
-               const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
-               const groupColors = sensorsInGroup.map(s => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
-               
-               return (
-                 <div 
-                    key={soilId} 
-                    className={`bg-white dark:bg-gray-900 p-2 sm:p-3 rounded-[2rem] shadow-sm border border-gray-200 dark:border-gray-800 relative overflow-hidden transition-all hover:shadow-md flex flex-col ${
-                        isSingleView 
-                        ? 'h-[calc(100vh-200px)] min-h-[400px]' 
-                        : 'h-[400px] sm:h-[480px]'
-                    }`}
-                 >
-                    <SoilMoistureChart 
-                        data={processedData} 
-                        selectedSensors={sensorsInGroup} 
-                        zoomDomain={zoomDomain} 
-                        setZoomDomain={setZoomDomain} 
-                        colors={groupColors} 
-                        soilThresholds={soil.thresholds}
-                        soilName={soil.name}
-                    />
-                 </div>
-               );
-            })}
+      {!isChartView ? (
+        <div className="w-full max-w-7xl px-4 py-8 sm:py-12 flex flex-col items-center">
+          <div className="w-full flex flex-col items-start mb-10 sm:mb-14">
+            <div className="flex items-center gap-4 mb-2">
+              <div className="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
+                <svg viewBox="0 0 24 24" className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                </svg>
+              </div>
+              <div>
+                <h1 className="text-3xl sm:text-4xl font-black tracking-tighter leading-none flex items-center gap-2">
+                  <span className="text-blue-600">Розумний полив</span>
+                  <span className="text-emerald-500">2.0</span>
+                </h1>
+                <p className="text-gray-400 dark:text-gray-500 font-bold text-sm sm:text-base mt-1">
+                  Оберіть датчик для детального перегляду
+                </p>
+              </div>
+            </div>
           </div>
-        )}
-      </main>
+
+          {isLoading && data.length === 0 ? (
+            <div className="mt-20">
+              <Loader />
+            </div>
+          ) : (
+            <div className="w-full">
+              <CurrentStatus 
+                lastUpdated={lastUpdated} 
+                latestDataPoint={processedData[processedData.length - 1] || null} 
+                lastPoints={processedData.slice(-12)}
+                displaySensors={sensorColumns}
+                activeSensors={selectedSensors}
+                colors={COLORS} 
+                sensorSoils={sensorSoils}
+                staleSensors={sensorStatus.stale}
+                offlineSensors={sensorStatus.offline}
+                onSensorFocus={handleFocusSensor}
+                onResetView={() => setSelectedSensors([...sensorColumns])}
+                isGrid={true}
+              />
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex justify-center">
+            <div className="w-full max-w-7xl flex items-center justify-between">
+              <button 
+                onClick={handleBackToCards}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-black uppercase text-xs hover:bg-gray-50 dark:hover:bg-gray-700 transition-all shadow-sm active:scale-95"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                Назад до датчиків
+              </button>
+              
+              <div className="flex items-center gap-3">
+                <div className="hidden sm:flex flex-col items-end">
+                  <span className="text-[10px] font-black text-gray-400 uppercase leading-none">Зараз перегляд</span>
+                  <span className="text-sm font-black text-blue-600 dark:text-blue-400 uppercase tracking-tighter">
+                    {selectedSensors.length === 1 ? selectedSensors[0].replace('Датчик вологості ', '№ ') : 'Всі датчики'}
+                  </span>
+                </div>
+                <button 
+                  onClick={() => setIsInstructionsOpen(true)}
+                  className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-100 dark:border-blue-800/50 hover:bg-blue-600 hover:text-white transition-all shadow-sm"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <main className={`w-full flex-grow p-2 pt-20 sm:pt-24 pb-28 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
+            {isLoading && data.length === 0 ? <Loader /> : (
+              <div className={`grid gap-3 w-full ${isSingleView ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
+                {(Object.entries(groupedSensors) as [string, string[]][]).map(([soilId, sensorsInGroup]) => {
+                   const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
+                   const groupColors = sensorsInGroup.map(s => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
+                   
+                   return (
+                     <div 
+                        key={soilId} 
+                        className={`bg-white dark:bg-gray-900 p-2 sm:p-3 rounded-[2rem] shadow-sm border border-gray-200 dark:border-gray-800 relative overflow-hidden transition-all hover:shadow-md flex flex-col ${
+                            isSingleView 
+                            ? 'h-[calc(100vh-180px)] min-h-[400px]' 
+                            : 'h-[400px] sm:h-[480px]'
+                        }`}
+                     >
+                        <SoilMoistureChart 
+                            data={processedData} 
+                            selectedSensors={sensorsInGroup} 
+                            zoomDomain={zoomDomain} 
+                            setZoomDomain={setZoomDomain} 
+                            colors={groupColors} 
+                            soilThresholds={soil.thresholds}
+                            soilName={soil.name}
+                        />
+                     </div>
+                   );
+                })}
+              </div>
+            )}
+          </main>
+        </>
+      )}
 
       <Controls
         sensorColumns={sensorColumns}
@@ -354,6 +428,10 @@ const App: React.FC = () => {
         location={location}
         onLocationChange={setLocation}
         onOpenInstructions={() => setIsInstructionsOpen(true)}
+        lastUpdated={lastUpdated}
+        etData={etData}
+        isDarkMode={isDarkMode}
+        onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
       />
 
       <InstructionsModal isOpen={isInstructionsOpen} onClose={() => setIsInstructionsOpen(false)} />

@@ -266,7 +266,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                           <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="m18 15-6-6-6 6"/></svg>
                       </div>
                       <h4 className="text-sm font-black uppercase mb-1">Плавний ріст</h4>
-                      <p className="text-xs text-gray-500 font-medium">Вологість зростає на <strong>0.1% – 1.0%</strong>. Стрілка фарбується в колір поточної зони.</p>
+                      <p className="text-xs text-gray-500 font-medium">Вологість зростає на <strong>0.1% – 0.7%</strong>. Стрілка фарбується в колір поточної зони.</p>
                   </div>
                   <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
                       <div className="w-10 h-10 flex items-center justify-center text-blue-600 mb-3 rotate-0">
@@ -276,7 +276,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                           </div>
                       </div>
                       <h4 className="text-sm font-black uppercase mb-1">Інтенсивний полив</h4>
-                      <p className="text-xs text-gray-500 font-medium">Вологість зростає на <strong>більше ніж 1.0%</strong>. Вказує на активне зволоження.</p>
+                      <p className="text-xs text-gray-500 font-medium">Вологість зростає на <strong>більше ніж 0.7%</strong>. Вказує на активне зволоження.</p>
                   </div>
                   <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-100 dark:border-gray-800 flex flex-col items-center text-center">
                       <div className="w-1.5 h-10 bg-green-500 rounded-full mb-3 opacity-60"></div>

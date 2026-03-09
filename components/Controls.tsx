@@ -100,7 +100,7 @@ const Controls: React.FC<ControlsProps> = ({
         <div className="fixed bottom-0 left-0 right-0 z-40 w-full bg-white/95 dark:bg-gray-950/95 backdrop-blur-xl border-t border-gray-100 dark:border-gray-800 px-4 py-3 sm:py-4 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)]">
             <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
                 
-                <div className="flex items-center gap-1 sm:gap-4 overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-1 sm:gap-4">
                     {/* Sensors & Soil Selector */}
                     <div className="relative" ref={sensorMenuRef}>
                         <button 
@@ -108,7 +108,7 @@ const Controls: React.FC<ControlsProps> = ({
                             className={`px-3 py-2 rounded-xl flex items-center gap-2 transition-all duration-200 ${isSensorMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
                         >
                             <ChartIcon className="w-5 h-5" />
-                            <span className="text-xs font-black hidden lg:block uppercase tracking-tight">Конфігурація</span>
+                            <span className="text-xs font-black hidden sm:block uppercase tracking-tight">Конфігурація</span>
                             {selectedSensors.length > 0 && (
                                 <span className={`text-[10px] font-bold px-1.5 rounded-full ${isSensorMenuOpen ? 'bg-white text-blue-600' : 'bg-blue-600 text-white'}`}>
                                     {selectedSensors.length}
@@ -116,7 +116,7 @@ const Controls: React.FC<ControlsProps> = ({
                             )}
                         </button>
                         {isSensorMenuOpen && (
-                            <div className="absolute bottom-full left-0 mb-4 w-80 bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-700 py-3 animate-in slide-in-from-bottom-2 duration-200 overflow-hidden">
+                            <div className="absolute bottom-full left-0 mb-4 w-80 bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-700 py-3 animate-in slide-in-from-bottom-2 duration-200 overflow-hidden z-50">
                                 <div className="px-4 pb-2 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center mb-2">
                                     <p className="text-[10px] font-black uppercase text-gray-400">Датчики та ґрунти</p>
                                     <div className="flex gap-2">
@@ -206,7 +206,7 @@ const Controls: React.FC<ControlsProps> = ({
                             <span className="text-xs font-black hidden sm:block uppercase tracking-tight">{location.label}</span>
                         </button>
                         {isLocationMenuOpen && (
-                            <div className="absolute bottom-full left-0 mb-4 w-48 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200">
+                            <div className="absolute bottom-full left-0 mb-4 w-48 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 z-50">
                                 {UKRAINE_CITIES.map(city => (
                                     <button
                                         key={city.label}
@@ -230,7 +230,7 @@ const Controls: React.FC<ControlsProps> = ({
                             <span className="text-xs font-black hidden sm:block uppercase tracking-tight">{timeRangeLabels[timeRange]}</span>
                         </button>
                         {isTimeMenuOpen && (
-                            <div className="absolute bottom-full left-0 mb-4 w-40 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200">
+                            <div className="absolute bottom-full left-0 mb-4 w-40 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 z-50">
                                 {(Object.keys(timeRangeLabels) as TimeRange[]).map(range => (
                                     <button
                                         key={range}

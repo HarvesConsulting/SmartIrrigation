@@ -5,23 +5,24 @@ import { ETData } from '../services/weatherService';
 interface WeatherStatusProps {
   etData: ETData | null;
   locationLabel: string;
+  isExpanded: boolean;
+  onToggle: (expanded: boolean) => void;
 }
 
-const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel }) => {
-  const [isExpanded, setIsExpanded] = useState(false);
+const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, isExpanded, onToggle }) => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsExpanded(false);
+        onToggle(false);
       }
     };
     if (isExpanded) {
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isExpanded]);
+  }, [isExpanded, onToggle]);
 
   if (!etData) return null;
 
@@ -50,7 +51,7 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel }) 
       <button 
         onClick={(e) => {
           e.stopPropagation();
-          setIsExpanded(true);
+          onToggle(true);
         }}
         className={`flex items-center gap-2 px-3 py-2 rounded-2xl border border-white/50 dark:border-gray-700/50 bg-white/70 dark:bg-gray-800/70 backdrop-blur-md shadow-lg transition-all duration-500 hover:shadow-xl active:scale-95 pointer-events-auto ${isExpanded ? 'opacity-0 scale-50 translate-y-[20px] pointer-events-none' : 'opacity-100 scale-100'}`}
       >
@@ -85,7 +86,7 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel }) 
             </div>
           </div>
           <button 
-            onClick={() => setIsExpanded(false)} 
+            onClick={() => onToggle(false)} 
             className="p-2.5 bg-gray-100 dark:bg-gray-800 text-gray-500 hover:text-red-500 dark:hover:text-red-400 rounded-xl transition-all"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m18 6-12 12"/><path d="m6 6 12 12"/></svg>

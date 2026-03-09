@@ -67,15 +67,16 @@ const TrendIndicator: React.FC<{ current: number, previous: number | undefined, 
     }
 
     const isUp = diff > 0;
-    // Поріг подвійної стрілки знижено до 0.7% для кращої чутливості
-    const isDouble = absDiff >= 0.7;
+    // Поріг подвійної стрілки знижено до 0.5% для кращої чутливості
+    const isDouble = absDiff >= 0.5;
     
     let tooltipText = isUp ? "Плавний ріст вологості" : "Плавне зниження вологості";
     if (isDouble) {
-        tooltipText = isUp ? "Інтенсивний ріст вологості (>0.7%)" : "Інтенсивне зниження вологості (>0.7%)";
+        tooltipText = isUp ? "Інтенсивний ріст вологості (>0.5%)" : "Інтенсивне зниження вологості (>0.5%)";
     }
 
-    const textColorClass = colorClass.replace('bg-', 'text-');
+    // Для інтенсивного росту використовуємо синій колір
+    const textColorClass = (isUp && isDouble) ? 'text-blue-600 dark:text-blue-400' : colorClass.replace('bg-', 'text-');
 
     return (
         <div 
@@ -186,10 +187,12 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             const diff1 = value - prevValue;
             const diff2 = value - prevPrevValue;
             // Якщо за 1 крок зміна невелика, але за 2 кроки вона значна - використовуємо 2 кроки
-            if (Math.abs(diff1) < 0.7 && Math.abs(diff2) >= 0.7) {
+            if (Math.abs(diff1) < 0.5 && Math.abs(diff2) >= 0.5) {
                 effectivePrevValue = prevPrevValue;
             }
         }
+
+        const isWateringInProgress = !isOffline && !isStale && (value - (prevValue || value)) >= 0.5;
 
         return (
             <button 
@@ -223,7 +226,12 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600 dark:text-blue-400'}`}>
                             {sensor.replace('Датчик вологості ', '№ ')}
                         </span>
-                        {needsWatering && !isAir && !isOffline && !isStale && (
+                        {isWateringInProgress && !isAir && !isOffline && !isStale && (
+                            <div className="flex items-center gap-1 bg-blue-100 dark:bg-blue-900/40 px-1.5 py-0.5 rounded-md animate-bounce">
+                                <span className="text-[7px] sm:text-[8px] font-black text-blue-700 dark:text-blue-300 uppercase leading-none">💧 Полив</span>
+                            </div>
+                        )}
+                        {needsWatering && !isWateringInProgress && !isAir && !isOffline && !isStale && (
                             <div className="flex items-center gap-1 bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-md animate-pulse">
                                 <span className="text-[7px] sm:text-[8px] font-black text-amber-700 dark:text-amber-300 uppercase leading-none">⚠️ Полив</span>
                             </div>

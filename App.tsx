@@ -66,6 +66,7 @@ const App: React.FC = () => {
   const [etData, setEtData] = useState<ETData | null>(null);
   const [isWeatherLoading, setIsWeatherLoading] = useState(false);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
+  const [isWeatherExpanded, setIsWeatherExpanded] = useState(false);
   const [isChartView, setIsChartView] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     const saved = localStorage.getItem(KEYS.THEME);
@@ -237,8 +238,8 @@ const App: React.FC = () => {
             const prevVal = Number(arr[idx - 1][sensor]);
             const diff = Math.abs(val - prevVal);
 
-            // Якщо стрибок більше 1% - не згладжуємо (це полив або подія)
-            if (diff > 1) {
+            // Якщо стрибок більше 0.5% - не згладжуємо (це полив або подія)
+            if (diff > 0.5) {
                 smoothedPoint[sensor] = parseFloat(val.toFixed(2));
             } else {
                 // Плавна зміна - застосовуємо Moving Average (вікно до 3 точок)
@@ -247,7 +248,7 @@ const App: React.FC = () => {
                     const diffPrev = Math.abs(prevVal - prevPrevVal);
                     
                     // Перевіряємо, чи був стрибок на попередньому кроці
-                    if (diffPrev > 1) {
+                    if (diffPrev > 0.5) {
                         // Якщо перед цим був стрибок, беремо тільки 2 точки для середнього
                         smoothedPoint[sensor] = parseFloat(((val + prevVal) / 2).toFixed(2));
                     } else {
@@ -432,6 +433,14 @@ const App: React.FC = () => {
         etData={etData}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
+        onToggleWeather={setIsWeatherExpanded}
+      />
+
+      <WeatherStatus 
+        etData={etData} 
+        locationLabel={location.label} 
+        isExpanded={isWeatherExpanded}
+        onToggle={setIsWeatherExpanded}
       />
 
       <InstructionsModal isOpen={isInstructionsOpen} onClose={() => setIsInstructionsOpen(false)} />

@@ -67,12 +67,13 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
           </section>
 
           {/* 2. Status Cards Grid */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {[
                 { name: 'Сухо', desc: 'Критична нестача вологи. Рослина припиняє ріст.', color: 'bg-red-500', bg: 'bg-red-50 dark:bg-red-900/10', text: 'text-red-800 dark:text-red-400' },
                 { name: 'Стрес', desc: 'Точка в’янення. Необхідно терміново почати полив.', color: 'bg-amber-500', bg: 'bg-amber-50 dark:bg-amber-900/10', text: 'text-amber-800 dark:text-amber-400' },
                 { name: 'Оптимум', desc: 'Ідеальні умови для розвитку та вегетації.', color: 'bg-green-500', bg: 'bg-green-50 dark:bg-green-900/10', text: 'text-green-800 dark:text-green-400' },
                 { name: 'Волого', desc: 'Повна вологоємність ґрунту. Полив не потрібен.', color: 'bg-blue-500', bg: 'bg-blue-50 dark:bg-blue-900/10', text: 'text-blue-800 dark:text-blue-400' },
+                { name: 'Перезволоження', desc: 'Надлишок води витісняє кисень. Полив може завдати шкоди рослинам.', color: 'bg-indigo-700', bg: 'bg-indigo-50 dark:bg-indigo-900/10', text: 'text-indigo-800 dark:text-indigo-400' },
               ].map(card => (
                 <div key={card.name} className={`${card.bg} p-6 sm:p-8 rounded-[2rem] border border-gray-100 dark:border-gray-800/50 hover:shadow-lg transition-all flex gap-5 items-start`}>
                     <div className={`w-10 h-10 rounded-xl ${card.color} shadow-md shrink-0 mt-1`}></div>

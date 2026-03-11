@@ -3,16 +3,18 @@
 <html lang="uk">
   <head>
     <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="https://img.icons8.com/fluency/48/water-element.png" />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="shortcut icon" href="https://img.icons8.com/fluency/48/water-drop.png" />
-    <link rel="icon" type="image/png" href="https://img.icons8.com/fluency/48/water-drop.png" crossorigin="anonymous" />
-    <link rel="apple-touch-icon" sizes="180x180" href="https://img.icons8.com/fluency/180/water-drop.png" crossorigin="anonymous" />
-    <link rel="icon" type="image/png" sizes="32x32" href="https://img.icons8.com/fluency/32/water-drop.png" crossorigin="anonymous" />
-    <link rel="icon" type="image/png" sizes="16x16" href="https://img.icons8.com/fluency/16/water-drop.png" crossorigin="anonymous" />
-    <meta name="theme-color" content="#2563eb" />
+    
+    <!-- iOS support -->
+    <link rel="apple-touch-icon" href="https://img.icons8.com/fluency/180/water-element.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Полив" />
+    
+    <!-- Theme Color -->
+    <meta name="theme-color" content="#3b82f6" />
+    
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Розумний Полив: Графік Вологості</title>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -22,6 +24,15 @@
       }
     </script>
     <style>
+      /* Fallback for dark mode if tailwind takes time to load */
+      html.dark {
+        background-color: #030712 !important;
+      }
+      html.dark body {
+        background-color: #030712 !important;
+        color: #f9fafb !important;
+      }
+      
       .no-scrollbar::-webkit-scrollbar {
         display: none;
       }
@@ -64,11 +75,16 @@
       }
     </style>
     <script>
-      if (localStorage.getItem('theme_v1') === 'dark' || (!('theme_v1' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
+      (function() {
+        try {
+          const theme = localStorage.getItem('theme_v1');
+          if (theme === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
     </script>
     <script type="importmap">
 {

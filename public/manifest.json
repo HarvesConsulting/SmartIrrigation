@@ -1,20 +1,23 @@
 {
   "name": "Розумний Полив",
   "short_name": "Полив",
+  "description": "Моніторинг вологості ґрунту",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#2563eb",
+  "background_color": "#030712",
+  "theme_color": "#3b82f6",
   "icons": [
     {
-      "src": "https://img.icons8.com/fluency/192/water-drop.png",
+      "src": "https://img.icons8.com/fluency/192/water-element.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
-      "src": "https://img.icons8.com/fluency/512/water-drop.png",
+      "src": "https://img.icons8.com/fluency/512/water-element.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

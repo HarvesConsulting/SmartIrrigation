@@ -237,30 +237,33 @@ const App: React.FC = () => {
                 return;
             }
 
+            const isSensor3 = sensor.includes('№3');
+            const threshold = isSensor3 ? 1.0 : 0.5;
+            const maxWindow = isSensor3 ? 5 : 3;
+
             const prevVal = Number(arr[idx - 1][sensor]);
             const diff = Math.abs(val - prevVal);
 
-            // Якщо стрибок більше 0.5% - не згладжуємо (це полив або подія)
-            if (diff > 0.5) {
+            // Якщо стрибок більше порогу - не згладжуємо (це полив або подія)
+            if (diff > threshold) {
                 smoothedPoint[sensor] = parseFloat(val.toFixed(2));
             } else {
-                // Плавна зміна - застосовуємо Moving Average (вікно до 3 точок)
-                if (idx >= 2) {
-                    const prevPrevVal = Number(arr[idx - 2][sensor]);
-                    const diffPrev = Math.abs(prevVal - prevPrevVal);
+                // Адаптивне вікно: збираємо точки, поки немає різких стрибків
+                const windowPoints = [val];
+                for (let i = 1; i < maxWindow; i++) {
+                    const currentIdx = idx - i;
+                    if (currentIdx < 0) break;
                     
-                    // Перевіряємо, чи був стрибок на попередньому кроці
-                    if (diffPrev > 0.5) {
-                        // Якщо перед цим був стрибок, беремо тільки 2 точки для середнього
-                        smoothedPoint[sensor] = parseFloat(((val + prevVal) / 2).toFixed(2));
-                    } else {
-                        // Стабільна ситуація - 3 точки
-                        smoothedPoint[sensor] = parseFloat(((val + prevVal + prevPrevVal) / 3).toFixed(2));
-                    }
-                } else {
-                    // Тільки 2 точки доступні
-                    smoothedPoint[sensor] = parseFloat(((val + prevVal) / 2).toFixed(2));
+                    const currentVal = Number(arr[currentIdx][sensor]);
+                    const nextVal = Number(arr[currentIdx + 1][sensor]);
+                    
+                    if (Math.abs(currentVal - nextVal) > threshold) break;
+                    
+                    windowPoints.push(currentVal);
                 }
+                
+                const average = windowPoints.reduce((a, b) => a + b, 0) / windowPoints.length;
+                smoothedPoint[sensor] = parseFloat(average.toFixed(2));
             }
         });
         return smoothedPoint;

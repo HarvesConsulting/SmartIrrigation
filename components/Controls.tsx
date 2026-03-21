@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
-import type { TimeRange, ZoomDomain, LocationState, ETData } from '../App';
+import type { TimeRange, ZoomDomain, LocationState } from '../App';
 import { RefreshIcon } from './icons/RefreshIcon';
 import { ZoomResetIcon } from './icons/ZoomResetIcon';
 import { ChartIcon } from './icons/ChartIcon';
@@ -29,10 +29,8 @@ interface ControlsProps {
     onLocationChange: (loc: LocationState) => void;
     onOpenInstructions: () => void;
     lastUpdated: Date | null;
-    etData: ETData | null;
     isDarkMode: boolean;
     onToggleDarkMode: () => void;
-    onToggleWeather: (expanded: boolean) => void;
 }
 
 const UKRAINE_CITIES = [
@@ -69,10 +67,8 @@ const Controls: React.FC<ControlsProps> = ({
     onLocationChange,
     onOpenInstructions,
     lastUpdated,
-    etData,
     isDarkMode,
-    onToggleDarkMode,
-    onToggleWeather
+    onToggleDarkMode
 }) => {
     const [isSensorMenuOpen, setIsSensorMenuOpen] = useState(false);
     const [isTimeMenuOpen, setIsTimeMenuOpen] = useState(false);
@@ -298,26 +294,6 @@ const Controls: React.FC<ControlsProps> = ({
                                 ОНОВЛЕНО: {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                             </span>
                         </div>
-                    )}
-
-                    {etData && (
-                        <button 
-                            onClick={() => onToggleWeather(true)}
-                            className="flex items-center gap-3 px-4 py-2 bg-blue-50/50 dark:bg-blue-900/20 rounded-2xl border border-blue-100/50 dark:border-blue-800/30 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-all active:scale-95"
-                        >
-                            <div className="w-8 h-8 bg-white dark:bg-gray-800 rounded-xl flex items-center justify-center shadow-sm">
-                                <svg viewBox="0 0 24 24" className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                    <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
-                                </svg>
-                            </div>
-                            <div className="flex flex-col items-start">
-                                <span className="text-[8px] font-black text-gray-400 uppercase tracking-widest leading-none mb-0.5">ETO ПОТОЧНА</span>
-                                <div className="flex items-baseline gap-1">
-                                    <span className="text-sm font-black text-gray-900 dark:text-white leading-none tracking-tight">{etData?.current?.toFixed(2) || '0.00'}</span>
-                                    <span className="text-[10px] font-bold text-gray-500 uppercase leading-none">мм</span>
-                                </div>
-                            </div>
-                        </button>
                     )}
                 </div>
 

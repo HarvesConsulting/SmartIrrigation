@@ -155,7 +155,9 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         if (!isOffline && !isStale && !isNaN(rawValue)) {
             if (sensor.includes('№1') || sensor.includes('№2') || sensor.includes('№5')) {
                 isAir = rawValue >= 3500;
-            } else if (sensor.includes('№3') || sensor.includes('№4')) {
+            } else if (sensor.includes('№3')) {
+                isAir = rawValue >= 3200;
+            } else if (sensor.includes('№4')) {
                 isAir = rawValue >= 2500;
             }
         }

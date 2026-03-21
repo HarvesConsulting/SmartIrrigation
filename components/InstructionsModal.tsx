@@ -119,7 +119,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                             </div>
                             <div className="flex justify-between items-center border-b border-white/10 pb-3">
                                 <span className="text-sm font-black">№3</span>
-                                <span className="text-xs font-medium text-blue-200">Air: 3200 | Sat: 1000</span>
+                                <span className="text-xs font-medium text-blue-200">Air: 2500 | Sat: 900</span>
                             </div>
                             <div className="flex justify-between items-center border-b border-white/10 pb-3">
                                 <span className="text-sm font-black">№4</span>
@@ -229,7 +229,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                       </div>
                       <h4 className="text-lg font-black text-gray-900 dark:text-white leading-tight">Втрата контакту</h4>
                       <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed font-medium">
-                        Виникає, коли сирі показники датчика перевищують критичний поріг (№1, №2, №5 {'>'}= 3500; №3 {'>'}= 3200; №4 {'>'}= 2500). Це ознака утворення повітряної камери навколо сенсора. Щільно перевстановіть датчик у ґрунт.
+                        Виникає, коли сирі показники датчика перевищують критичний поріг (№1, №2, №5 {'>'}= 3500; №3, №4 {'>'}= 2500). Це ознака утворення повітряної камери навколо сенсора. Щільно перевстановіть датчик у ґрунт.
                       </p>
                   </div>
 

@@ -31,6 +31,25 @@ const ErrorIcon = () => (
     </div>
 );
 
+const getSoilColor = (soilId: string) => {
+    const colors: Record<string, string> = {
+        'sand': 'text-amber-400 dark:text-amber-200',
+        'loamy_sand': 'text-amber-500 dark:text-amber-300',
+        'sandy_loam': 'text-amber-600 dark:text-amber-400',
+        'loam': 'text-amber-700 dark:text-amber-500',
+        'silt_loam': 'text-amber-800 dark:text-stone-300',
+        'silt': 'text-amber-900 dark:text-stone-400',
+        'sandy_clay_loam': 'text-stone-600 dark:text-stone-300',
+        'clay_loam': 'text-stone-700 dark:text-stone-400',
+        'silty_clay_loam': 'text-stone-800 dark:text-stone-500',
+        'sandy_clay': 'text-stone-900 dark:text-stone-400',
+        'silty_clay': 'text-stone-950 dark:text-stone-300',
+        'clay': 'text-stone-950 dark:text-stone-300',
+        'peat_mix': 'text-stone-950 dark:text-stone-300'
+    };
+    return colors[soilId] || 'text-gray-400';
+};
+
 const TrendIndicator: React.FC<{ current: number, previous: number | undefined, colorClass: string, isAir: boolean }> = ({ current, previous, colorClass, isAir }) => {
     if (isAir) {
         return (
@@ -200,11 +219,11 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 onClick={() => onSensorFocus?.(sensor)}
                 className={`relative flex flex-col gap-2 px-4 py-4 rounded-[2rem] transition-all duration-500 border ${
                     isGrid 
-                    ? 'w-full bg-white dark:bg-gray-900 shadow-xl hover:scale-[1.02] hover:shadow-2xl border-gray-100 dark:border-gray-800' 
+                    ? 'w-full bg-white dark:bg-[#111827] shadow-xl hover:scale-[1.02] hover:shadow-2xl border-gray-100 dark:border-gray-800/50' 
                     : `flex-shrink-0 snap-center min-w-[220px] sm:min-w-[260px] rounded-[1.25rem] ${
                         isActive 
-                        ? `bg-white dark:bg-gray-800 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] border-blue-50 dark:border-gray-700 scale-105 z-20` 
-                        : `bg-white/40 dark:bg-gray-900/40 opacity-50 hover:opacity-100 border-transparent`
+                        ? `bg-white dark:bg-[#1e293b] shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] border-blue-50 dark:border-gray-700 scale-105 z-20` 
+                        : `bg-white/40 dark:bg-[#1e293b]/40 opacity-50 hover:opacity-100 border-transparent`
                     }`
                 } ${animationClass}`}
             >
@@ -212,9 +231,14 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 <div className="flex items-center justify-between w-full border-b border-gray-50 dark:border-gray-800 pb-2 mb-1">
                     <div className="flex items-center gap-2">
                         {(isActive || isGrid) && ((isOffline || isStale) ? <ErrorIcon /> : isCritical && <AlertIcon />)}
-                        <span className={`text-[13px] sm:text-[15px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600 dark:text-blue-400'}`}>
-                            {sensor.replace('Датчик вологості ', '№ ')}
+                        <span className={`text-[13px] sm:text-[15px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                            {sensor.replace('Датчик вологості ', '')}
                         </span>
+                        {isGrid && (
+                            <span className={`text-[10px] font-black uppercase tracking-widest opacity-70 dark:opacity-80 ml-1 ${getSoilColor(soilId)}`}>
+                                ({soil.name})
+                            </span>
+                        )}
                     </div>
                     
                     <div className="flex gap-1">
@@ -226,13 +250,6 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         {needsWatering && !isWateringInProgress && !isAir && !isOffline && !isStale && (
                             <div className="bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-md animate-pulse">
                                 <span className="text-[9px] sm:text-[10px] font-black text-amber-700 dark:text-amber-300 uppercase leading-none">⚠️ Полив</span>
-                            </div>
-                        )}
-                        {(!isStale && !isOffline && !isAir) && (
-                            <div className={`px-2 py-0.5 rounded-lg ${badgeBg} whitespace-nowrap`}>
-                                <span className={`text-[10px] sm:text-[11px] font-black uppercase tracking-tight ${zone.color}`}>
-                                    {zone.name}
-                                </span>
                             </div>
                         )}
                     </div>
@@ -254,8 +271,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         )}
 
                         <div className="flex flex-col items-start">
-                            <span className="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-0.5">Вологість</span>
-                            <div className="flex items-baseline gap-0.5">
+                            <span className="text-[11px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest mb-0.5">Вологість</span>
+                            <div className="flex items-center gap-0.5">
                                 {isOffline || isStale ? (
                                     <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFF</span>
                                 ) : isAir ? (
@@ -266,6 +283,14 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                             {value.toFixed(1)}
                                         </span>
                                         <span className="text-base font-black text-gray-900 dark:text-white">%</span>
+                                        
+                                        {(!isStale && !isOffline && !isAir) && (
+                                            <div className={`ml-1.5 px-1.5 py-0.5 rounded-md ${badgeBg} whitespace-nowrap self-center`}>
+                                                <span className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${zone.color}`}>
+                                                    {zone.name}
+                                                </span>
+                                            </div>
+                                        )}
                                     </>
                                 )}
                             </div>
@@ -274,7 +299,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
 
                     {/* Right: Temperature */}
                     <div className="flex-1 flex flex-col items-center pl-2">
-                        <span className="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-1">Температура</span>
+                        <span className="text-[11px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest mb-1">Температура</span>
                         <div className="flex items-baseline gap-0.5">
                             {isOffline || isStale ? (
                                 <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFF</span>
@@ -296,11 +321,6 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     </div>
                 </div>
 
-                {isGrid && (
-                    <div className="mt-1 text-center text-[11px] font-black text-gray-400 uppercase tracking-widest opacity-60">
-                        {soil.name}
-                    </div>
-                )}
             </button>
         );
     };

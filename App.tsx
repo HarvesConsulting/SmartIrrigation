@@ -449,8 +449,8 @@ const App: React.FC = () => {
               <div className="flex items-center gap-3">
                 <div className="hidden sm:flex flex-col items-end">
                   <span className="text-[10px] font-black text-gray-400 uppercase leading-none">Зараз перегляд</span>
-                  <span className="text-sm font-black text-blue-600 dark:text-blue-400 uppercase tracking-tighter">
-                    {selectedSensors.length === 1 ? selectedSensors[0].replace('Датчик вологості ', '№ ') : 'Всі датчики'}
+                  <span className="text-sm font-black text-gray-500 dark:text-gray-400 uppercase tracking-tighter">
+                    {selectedSensors.length === 1 ? selectedSensors[0].replace('Датчик вологості ', '') : 'Всі датчики'}
                   </span>
                 </div>
                 <button 

@@ -198,91 +198,109 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             <button 
                 key={sensor} 
                 onClick={() => onSensorFocus?.(sensor)}
-                className={`relative flex items-center gap-3 px-4 py-4 rounded-[2rem] transition-all duration-500 border ${
+                className={`relative flex flex-col gap-2 px-4 py-4 rounded-[2rem] transition-all duration-500 border ${
                     isGrid 
                     ? 'w-full bg-white dark:bg-gray-900 shadow-xl hover:scale-[1.02] hover:shadow-2xl border-gray-100 dark:border-gray-800' 
-                    : `flex-shrink-0 snap-center min-w-[180px] sm:min-w-[215px] py-2.5 rounded-[1.25rem] ${
+                    : `flex-shrink-0 snap-center min-w-[220px] sm:min-w-[260px] rounded-[1.25rem] ${
                         isActive 
                         ? `bg-white dark:bg-gray-800 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] border-blue-50 dark:border-gray-700 scale-105 z-20` 
                         : `bg-white/40 dark:bg-gray-900/40 opacity-50 hover:opacity-100 border-transparent`
                     }`
                 } ${animationClass}`}
             >
-                {(isActive || isGrid) && ((isOffline || isStale) ? <ErrorIcon /> : isCritical && <AlertIcon />)}
-
-                {!isOffline && !isStale ? (
-                    <TrendIndicator 
-                        current={value} 
-                        previous={effectivePrevValue} 
-                        colorClass={barColorClass} 
-                        isAir={isAir} 
-                    />
-                ) : (
-                    <div className={`w-1.5 h-10 rounded-full ${barColorClass} animate-pulse shrink-0`}></div>
-                )}
-                
-                <div className="flex flex-col items-start gap-0 overflow-hidden">
+                {/* Top Section: Name and Status */}
+                <div className="flex items-center justify-between w-full border-b border-gray-50 dark:border-gray-800 pb-2 mb-1">
                     <div className="flex items-center gap-2">
+                        {(isActive || isGrid) && ((isOffline || isStale) ? <ErrorIcon /> : isCritical && <AlertIcon />)}
                         <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600 dark:text-blue-400'}`}>
                             {sensor.replace('Датчик вологості ', '№ ')}
                         </span>
+                    </div>
+                    
+                    <div className="flex gap-1">
                         {isWateringInProgress && !isAir && !isOffline && !isStale && (
-                            <div className="flex items-center gap-1 bg-blue-100 dark:bg-blue-900/40 px-1.5 py-0.5 rounded-md animate-bounce">
+                            <div className="bg-blue-100 dark:bg-blue-900/40 px-1.5 py-0.5 rounded-md animate-bounce">
                                 <span className="text-[7px] sm:text-[8px] font-black text-blue-700 dark:text-blue-300 uppercase leading-none">💧 Полив</span>
                             </div>
                         )}
                         {needsWatering && !isWateringInProgress && !isAir && !isOffline && !isStale && (
-                            <div className="flex items-center gap-1 bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-md animate-pulse">
+                            <div className="bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-md animate-pulse">
                                 <span className="text-[7px] sm:text-[8px] font-black text-amber-700 dark:text-amber-300 uppercase leading-none">⚠️ Полив</span>
                             </div>
                         )}
-                    </div>
-                    
-                    <div className="flex items-center gap-2">
-                        <div className="flex items-baseline gap-0.5">
-                            {isOffline || isStale ? (
-                                <span className="text-lg sm:text-xl font-black text-gray-500 dark:text-gray-400 leading-none tracking-tighter uppercase">
-                                    offline
-                                </span>
-                            ) : isAir ? (
-                                <span className="text-lg sm:text-xl font-black text-red-600 dark:text-red-500 leading-none tracking-tighter uppercase">
-                                    air
-                                </span>
-                            ) : (
-                                <>
-                                    <span className={`${isGrid ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-3xl'} font-black text-gray-900 dark:text-white leading-none tracking-tighter`}>
-                                        {value.toFixed(1)}
-                                    </span>
-                                    <span className="text-sm sm:text-base font-black text-gray-900 dark:text-white">%</span>
-                                </>
-                            )}
-                        </div>
-
                         {(!isStale && !isOffline && !isAir) && (
-                            <div className="flex flex-col items-start gap-0.5">
-                                <div className={`px-2 py-0.5 rounded-lg ${badgeBg} whitespace-nowrap overflow-hidden`}>
-                                    <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-tight ${zone.color}`}>
-                                        {zone.name}
-                                    </span>
-                                </div>
-                                
-                                <div className="flex items-center gap-1 px-2 py-1 bg-gray-50 dark:bg-gray-800/50 rounded-md border border-gray-100 dark:border-gray-700/50">
-                                    <span className="text-[11px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-tighter">t°:</span>
-                                    <span className={`text-[14px] font-black tracking-tighter ${latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null ? 'text-black dark:text-white' : 'text-gray-300 dark:text-gray-600'}`}>
-                                        {latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null
-                                            ? `${Number(latestDataPoint[`temp_${sensor}`]).toFixed(1)}°`
-                                            : 'no sensor'}
-                                    </span>
-                                </div>
+                            <div className={`px-2 py-0.5 rounded-lg ${badgeBg} whitespace-nowrap`}>
+                                <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-tight ${zone.color}`}>
+                                    {zone.name}
+                                </span>
                             </div>
                         )}
                     </div>
-                    {isGrid && (
-                        <div className="mt-1 text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-                            {soil.name}
-                        </div>
-                    )}
                 </div>
+
+                {/* Main Content Section: Moisture and Temperature split */}
+                <div className="flex items-center w-full">
+                    {/* Left: Moisture */}
+                    <div className="flex-1 flex items-center gap-2 border-r border-gray-50 dark:border-gray-800 pr-2">
+                        {!isOffline && !isStale ? (
+                            <TrendIndicator 
+                                current={value} 
+                                previous={effectivePrevValue} 
+                                colorClass={barColorClass} 
+                                isAir={isAir} 
+                            />
+                        ) : (
+                            <div className={`w-1 h-8 rounded-full ${barColorClass} animate-pulse shrink-0`}></div>
+                        )}
+
+                        <div className="flex flex-col items-start">
+                            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-0.5">Вологість</span>
+                            <div className="flex items-baseline gap-0.5">
+                                {isOffline || isStale ? (
+                                    <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFF</span>
+                                ) : isAir ? (
+                                    <span className="text-xl font-black text-red-500 uppercase tracking-tighter">AIR</span>
+                                ) : (
+                                    <>
+                                        <span className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white leading-none tracking-tighter">
+                                            {value.toFixed(1)}
+                                        </span>
+                                        <span className="text-sm font-black text-gray-900 dark:text-white">%</span>
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Right: Temperature */}
+                    <div className="flex-1 flex flex-col items-center pl-2">
+                        <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Температура</span>
+                        <div className="flex items-baseline gap-0.5">
+                            {isOffline || isStale ? (
+                                <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFF</span>
+                            ) : (
+                                <>
+                                    {latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null ? (
+                                        <>
+                                            <span className="text-2xl sm:text-3xl font-black text-black dark:text-white leading-none tracking-tighter">
+                                                {Number(latestDataPoint[`temp_${sensor}`]).toFixed(1)}
+                                            </span>
+                                            <span className="text-sm font-black text-black dark:text-white">°</span>
+                                        </>
+                                    ) : (
+                                        <span className="text-xs font-black text-gray-300 dark:text-gray-600 uppercase">N/A</span>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                {isGrid && (
+                    <div className="mt-1 text-center text-[9px] font-bold text-gray-400 uppercase tracking-widest opacity-60">
+                        {soil.name}
+                    </div>
+                )}
             </button>
         );
     };

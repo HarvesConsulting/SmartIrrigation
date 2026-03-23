@@ -391,9 +391,9 @@ const App: React.FC = () => {
   return (
     <div className="min-h-screen min-h-[100dvh] bg-gray-50 dark:bg-gray-950 flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
       {!isChartView ? (
-        <div className="w-full max-w-7xl px-4 pt-4 pb-24 sm:pt-6 sm:pb-32 flex flex-col items-center">
-          <div className="w-full flex flex-col items-start mb-6 sm:mb-8">
-            <div className="flex items-center gap-4 mb-2">
+        <>
+          <header className="fixed top-0 left-0 right-0 z-40 w-full bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-md border-b border-gray-100/50 dark:border-gray-800/50 px-4 py-4 flex justify-center">
+            <div className="w-full max-w-7xl flex items-center gap-4">
               <div className="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
                 <svg viewBox="0 0 24 24" className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
@@ -409,9 +409,10 @@ const App: React.FC = () => {
                 </p>
               </div>
             </div>
-          </div>
+          </header>
 
-          {isLoading && data.length === 0 ? (
+          <div className="w-full max-w-7xl px-4 pt-32 pb-24 sm:pt-36 sm:pb-32 flex flex-col items-center">
+            {isLoading && data.length === 0 ? (
             <div className="mt-20">
               <Loader />
             </div>
@@ -433,7 +434,8 @@ const App: React.FC = () => {
               />
             </div>
           )}
-        </div>
+          </div>
+        </>
       ) : (
         <>
           <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex justify-center">

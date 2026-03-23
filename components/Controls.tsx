@@ -106,7 +106,7 @@ const Controls: React.FC<ControlsProps> = ({
                             <ChartIcon className="w-5 h-5" />
                             <span className="text-xs font-black hidden sm:block uppercase tracking-tight">Конфігурація</span>
                             {selectedSensors.length > 0 && (
-                                <span className={`text-[10px] font-bold px-1.5 rounded-full ${isSensorMenuOpen ? 'bg-white text-blue-600' : 'bg-blue-600 text-white'}`}>
+                                <span className={`text-[10px] font-black px-1.5 rounded-full ${isSensorMenuOpen ? 'bg-white text-blue-600' : 'bg-blue-600 text-white'}`}>
                                     {selectedSensors.length}
                                 </span>
                             )}
@@ -176,7 +176,7 @@ const Controls: React.FC<ControlsProps> = ({
                                                                         onSensorSoilChange(sensor, soil.id); 
                                                                         setActiveSoilPicker(null); 
                                                                     }}
-                                                                    className={`w-full px-3 py-2 text-left text-[11px] font-bold rounded-xl transition-colors ${currentSoilId === soil.id ? 'text-blue-600 bg-blue-100/50 dark:bg-blue-900/30' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}
+                                                                    className={`w-full px-3 py-2 text-left text-[11px] font-black rounded-xl transition-colors ${currentSoilId === soil.id ? 'text-blue-600 bg-blue-100/50 dark:bg-blue-900/30' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}
                                                                 >
                                                                     {soil.name}
                                                                 </button>
@@ -207,7 +207,7 @@ const Controls: React.FC<ControlsProps> = ({
                                     <button
                                         key={city.label}
                                         onClick={() => { onLocationChange(city); setIsLocationMenuOpen(false); }}
-                                        className={`w-full px-4 py-2.5 text-left text-sm font-bold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${location.label === city.label ? 'text-blue-600' : 'text-gray-700 dark:text-gray-200'}`}
+                                        className={`w-full px-4 py-2.5 text-left text-sm font-black hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${location.label === city.label ? 'text-blue-600' : 'text-gray-700 dark:text-gray-200'}`}
                                     >
                                         {city.label}
                                     </button>
@@ -231,7 +231,7 @@ const Controls: React.FC<ControlsProps> = ({
                                     <button
                                         key={range}
                                         onClick={() => { onTimeRangeChange(range); setIsTimeMenuOpen(false); }}
-                                        className={`w-full px-4 py-2.5 text-left text-sm font-bold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${timeRange === range ? 'text-blue-600' : 'text-gray-700 dark:text-gray-200'}`}
+                                        className={`w-full px-4 py-2.5 text-left text-sm font-black hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${timeRange === range ? 'text-blue-600' : 'text-gray-700 dark:text-gray-200'}`}
                                     >
                                         {timeRangeLabels[range]}
                                     </button>

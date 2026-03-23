@@ -212,7 +212,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 <div className="flex items-center justify-between w-full border-b border-gray-50 dark:border-gray-800 pb-2 mb-1">
                     <div className="flex items-center gap-2">
                         {(isActive || isGrid) && ((isOffline || isStale) ? <ErrorIcon /> : isCritical && <AlertIcon />)}
-                        <span className={`text-[11px] sm:text-[13px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600 dark:text-blue-400'}`}>
+                        <span className={`text-[13px] sm:text-[15px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-blue-600 dark:text-blue-400'}`}>
                             {sensor.replace('Датчик вологості ', '№ ')}
                         </span>
                     </div>
@@ -220,17 +220,17 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     <div className="flex gap-1">
                         {isWateringInProgress && !isAir && !isOffline && !isStale && (
                             <div className="bg-blue-100 dark:bg-blue-900/40 px-1.5 py-0.5 rounded-md animate-bounce">
-                                <span className="text-[7px] sm:text-[8px] font-black text-blue-700 dark:text-blue-300 uppercase leading-none">💧 Полив</span>
+                                <span className="text-[9px] sm:text-[10px] font-black text-blue-700 dark:text-blue-300 uppercase leading-none">💧 Полив</span>
                             </div>
                         )}
                         {needsWatering && !isWateringInProgress && !isAir && !isOffline && !isStale && (
                             <div className="bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-md animate-pulse">
-                                <span className="text-[7px] sm:text-[8px] font-black text-amber-700 dark:text-amber-300 uppercase leading-none">⚠️ Полив</span>
+                                <span className="text-[9px] sm:text-[10px] font-black text-amber-700 dark:text-amber-300 uppercase leading-none">⚠️ Полив</span>
                             </div>
                         )}
                         {(!isStale && !isOffline && !isAir) && (
                             <div className={`px-2 py-0.5 rounded-lg ${badgeBg} whitespace-nowrap`}>
-                                <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-tight ${zone.color}`}>
+                                <span className={`text-[10px] sm:text-[11px] font-black uppercase tracking-tight ${zone.color}`}>
                                     {zone.name}
                                 </span>
                             </div>
@@ -254,7 +254,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         )}
 
                         <div className="flex flex-col items-start">
-                            <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-0.5">Вологість</span>
+                            <span className="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-0.5">Вологість</span>
                             <div className="flex items-baseline gap-0.5">
                                 {isOffline || isStale ? (
                                     <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFF</span>
@@ -262,10 +262,10 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                     <span className="text-xl font-black text-red-500 uppercase tracking-tighter">AIR</span>
                                 ) : (
                                     <>
-                                        <span className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white leading-none tracking-tighter">
+                                        <span className="text-3xl sm:text-4xl font-black text-gray-900 dark:text-white leading-none tracking-tighter">
                                             {value.toFixed(1)}
                                         </span>
-                                        <span className="text-sm font-black text-gray-900 dark:text-white">%</span>
+                                        <span className="text-base font-black text-gray-900 dark:text-white">%</span>
                                     </>
                                 )}
                             </div>
@@ -274,7 +274,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
 
                     {/* Right: Temperature */}
                     <div className="flex-1 flex flex-col items-center pl-2">
-                        <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Температура</span>
+                        <span className="text-[11px] font-black text-gray-400 uppercase tracking-widest mb-1">Температура</span>
                         <div className="flex items-baseline gap-0.5">
                             {isOffline || isStale ? (
                                 <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFF</span>
@@ -282,10 +282,10 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                 <>
                                     {latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null ? (
                                         <>
-                                            <span className="text-2xl sm:text-3xl font-black text-black dark:text-white leading-none tracking-tighter">
+                                            <span className="text-3xl sm:text-4xl font-black text-black dark:text-white leading-none tracking-tighter">
                                                 {Number(latestDataPoint[`temp_${sensor}`]).toFixed(1)}
                                             </span>
-                                            <span className="text-sm font-black text-black dark:text-white">°</span>
+                                            <span className="text-base font-black text-black dark:text-white">°</span>
                                         </>
                                     ) : (
                                         <span className="text-xs font-black text-gray-300 dark:text-gray-600 uppercase">N/A</span>
@@ -297,7 +297,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 </div>
 
                 {isGrid && (
-                    <div className="mt-1 text-center text-[9px] font-bold text-gray-400 uppercase tracking-widest opacity-60">
+                    <div className="mt-1 text-center text-[11px] font-black text-gray-400 uppercase tracking-widest opacity-60">
                         {soil.name}
                     </div>
                 )}

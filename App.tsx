@@ -404,7 +404,7 @@ const App: React.FC = () => {
                   <span className="text-blue-600">Розумний полив</span>
                   <span className="text-emerald-500">2.0</span>
                 </h1>
-                <p className="text-gray-400 dark:text-gray-500 font-bold text-sm sm:text-base mt-1">
+                <p className="text-gray-400 dark:text-gray-500 font-black text-sm sm:text-base mt-1">
                   Оберіть датчик для детального перегляду
                 </p>
               </div>

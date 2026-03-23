@@ -129,7 +129,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
                 domain={zoomDomain ? [zoomDomain.x1, zoomDomain.x2] : ['auto', 'auto']}
                 tickFormatter={(t) => new Date(t).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit' })}
                 height={20} minTickGap={40}
-                tick={{ fill: '#94a3b8', fontSize: 8, fontWeight: 800 }} 
+                tick={{ fill: '#94a3b8', fontSize: 8, fontWeight: 900 }} 
                 axisLine={false}
                 tickLine={false}
             />

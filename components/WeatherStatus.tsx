@@ -128,13 +128,13 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
             );
           }) : (
             <div className="w-full flex justify-center items-center h-full">
-              <p className="text-sm text-gray-400 font-bold italic">Дані прогнозу відсутні</p>
+              <p className="text-sm text-gray-400 font-black italic">Дані прогнозу відсутні</p>
             </div>
           )}
         </div>
         
         <div className="mt-5 pt-4 border-t border-gray-50 dark:border-gray-800 flex justify-center">
-            <p className="text-[9px] text-gray-300 dark:text-gray-600 font-bold uppercase tracking-widest">Дані: Open-Meteo FAO ET0</p>
+            <p className="text-[9px] text-gray-300 dark:text-gray-600 font-black uppercase tracking-widest">Дані: Open-Meteo FAO ET0</p>
         </div>
       </div>
     </div>

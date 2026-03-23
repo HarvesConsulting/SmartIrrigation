@@ -233,8 +233,8 @@ const App: React.FC = () => {
       }
     }
 
-    // Calculate "stale" status (last 20 raw values identical)
-    const STALE_THRESHOLD = 20;
+    // Calculate "stale" status (last 40 raw values identical)
+    const STALE_THRESHOLD = 40;
     if (data.length >= STALE_THRESHOLD) {
       sensorColumns.forEach(sensor => {
         const lastValues = data.slice(-STALE_THRESHOLD).map(row => {

@@ -218,7 +218,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                       </div>
                       <h4 className="text-lg font-black text-gray-900 dark:text-white leading-tight">Зависання показників</h4>
                       <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed font-medium">
-                        Якщо останні 50 значень ідентичні до біта — сенсор може бути пошкоджений або кабель від’єднався від плати. Потрібен фізичний огляд.
+                        Якщо останні 40 значень ідентичні до біта — сенсор може бути пошкоджений або кабель від’єднався від плати. Потрібен фізичний огляд.
                       </p>
                   </div>
 

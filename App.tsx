@@ -4,6 +4,7 @@ import { getSheetData, getAvailableColumns, prepareMultiSensorChartData } from '
 import { fetchET0Data, ETData } from './services/weatherService';
 import type { SheetRow, MultiSensorChartDataPoint } from './types';
 import SoilMoistureChart from './components/SoilMoistureChart';
+import TemperatureChart from './components/TemperatureChart';
 import Loader from './components/Loader';
 import Controls from './components/Controls';
 import CurrentStatus from './components/CurrentStatus';
@@ -12,8 +13,8 @@ import InstructionsModal from './components/InstructionsModal';
 import { SOIL_TYPES } from './constants/soilTypes';
 
 const DEFAULT_SHEET_ID = '1DcLfPMBDavVdnaqRgT5XQFmWDcOCtnWrVmpSRD7EEa4';
-const SHEET_NAME = 'appsheetview';
-const DATE_COLUMN_NAME = 'ДатаЧас';
+const SHEET_NAME = 'data';
+const DATE_COLUMN_NAME = 'ДатаЧас'; // Column A in screenshot
 const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f97316', '#8b5cf6', '#ec4899'];
 const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 хвилин у мілісекундах
 
@@ -68,6 +69,7 @@ const App: React.FC = () => {
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
   const [isWeatherExpanded, setIsWeatherExpanded] = useState(false);
   const [isChartView, setIsChartView] = useState(false);
+  const [chartViewMode, setChartViewMode] = useState<'moisture' | 'temperature'>('moisture');
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     const saved = localStorage.getItem(KEYS.THEME);
     if (saved !== null) return saved === 'dark';
@@ -104,25 +106,80 @@ const App: React.FC = () => {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const fetchedData = await getSheetData(DEFAULT_SHEET_ID, SHEET_NAME);
-      const columns = getAvailableColumns(fetchedData);
-      const potentialDateColumn = columns.find(c => c.toLowerCase().includes(DATE_COLUMN_NAME.toLowerCase())) || columns[0];
-      const potentialSensorColumns = columns.filter(c => c !== potentialDateColumn && !c.toLowerCase().includes('id'));
+      // Fetch last 5000 rows to ensure we have enough history and it's fast
+      const rawData = await getSheetData(DEFAULT_SHEET_ID, SHEET_NAME, 'A:D', 'ORDER BY A DESC LIMIT 5000');
+      
+      if (rawData.length === 0) {
+        setIsLoading(false);
+        return;
+      }
+
+      // Detect column names (either labels or IDs A, B, C, D)
+      const firstRow = rawData[0];
+      const cols = Object.keys(firstRow);
+      const dateCol = cols.find(c => c.toLowerCase().includes('дата') || c === 'A') || cols[0];
+      const idCol = cols.find(c => c.toLowerCase().includes('id') || c.toLowerCase().includes('датчик') || c === 'B') || cols[1];
+      const valCol = cols.find(c => c.toLowerCase().includes('волог') || c.toLowerCase().includes('raw') || c === 'C') || cols[2];
+      const tempCol = cols.find(c => c.toLowerCase().includes('темпер') || c === 'D') || cols[3];
+
+      // Pivot long data to wide format
+      // We sort by date ascending for the pivot logic
+      const sortedRaw = [...rawData].sort((a, b) => {
+        const da = new Date(String(a[dateCol]).replace(/(\d{2})\.(\d{2})\.(\d{4})/, '$3-$2-$1')).getTime();
+        const db = new Date(String(b[dateCol]).replace(/(\d{2})\.(\d{2})\.(\d{4})/, '$3-$2-$1')).getTime();
+        return da - db;
+      });
+
+      const wideData: SheetRow[] = [];
+      let currentPoint: SheetRow = {};
+      let lastTimestamp = '';
+
+      sortedRaw.forEach(row => {
+        const ts = String(row[dateCol]);
+        const sensorId = String(row[idCol]);
+        const moisture = row[valCol];
+        const temperature = row[tempCol];
+
+        // If timestamp changed significantly (e.g. more than 10 seconds), start a new point
+        // Or if we already have this sensor in the current point
+        const sensorName = `Датчик вологості №${sensorId}`;
+        
+        if (ts !== lastTimestamp || currentPoint[sensorName] !== undefined) {
+          if (Object.keys(currentPoint).length > 0) {
+            wideData.push({ ...currentPoint });
+          }
+          // Carry forward previous values to avoid gaps in chart
+          currentPoint = wideData.length > 0 ? { ...wideData[wideData.length - 1] } : {};
+          currentPoint[dateCol] = ts;
+          lastTimestamp = ts;
+        }
+
+        currentPoint[sensorName] = moisture;
+        if (temperature !== undefined && temperature !== null && temperature !== '') {
+          currentPoint[`temp_${sensorName}`] = temperature;
+        }
+      });
+      if (Object.keys(currentPoint).length > 0) {
+        wideData.push(currentPoint);
+      }
+
+      // Keep ascending for the rest of the app logic (latest is last)
+      const fetchedData = wideData;
+      const columns = ['Датчик вологості №1', 'Датчик вологості №2', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5'];
       
       setData(fetchedData);
-      setDateColumn(potentialDateColumn);
-      setSensorColumns(potentialSensorColumns);
+      setDateColumn(dateCol);
+      setSensorColumns(columns);
       
       setSelectedSensors(prev => {
-        if (prev.length === 0) return potentialSensorColumns;
-        const valid = prev.filter(s => potentialSensorColumns.includes(s));
-        return valid.length > 0 ? valid : potentialSensorColumns;
+        if (prev.length === 0) return columns;
+        return prev.filter(s => columns.includes(s));
       });
       
       setSensorSoils(prev => {
         const next = { ...prev };
         let changed = false;
-        potentialSensorColumns.forEach(s => {
+        columns.forEach(s => {
           if (!next[s]) {
             next[s] = SOIL_TYPES[0].id;
             changed = true;
@@ -230,6 +287,20 @@ const App: React.FC = () => {
                 vwc = Math.min(theta_SAT + 5, Math.max(0, vwc));
                 convertedPoint[sensor] = vwc;
                 convertedPoint[`raw_${sensor}`] = rawValue;
+
+                // Extract temperature if available
+                const sensorNum = sensor.match(/\d+/)?.[0];
+                const tempCol = Object.keys(point).find(c => {
+                    const isTemp = c.toLowerCase().includes('темпер');
+                    if (!isTemp) return false;
+                    if (sensorNum) return c.includes(sensorNum);
+                    return true; // If no number in sensor name, just take the first temperature column
+                });
+
+                if (tempCol) {
+                    const tempVal = Number(String(point[tempCol]).replace(',', '.'));
+                    convertedPoint[`temp_${sensor}`] = isNaN(tempVal) ? null : tempVal;
+                }
             }
         });
         return convertedPoint;
@@ -408,15 +479,40 @@ const App: React.FC = () => {
                             : 'h-[400px] sm:h-[480px]'
                         }`}
                      >
-                        <SoilMoistureChart 
-                            data={processedData} 
-                            selectedSensors={sensorsInGroup} 
-                            zoomDomain={zoomDomain} 
-                            setZoomDomain={setZoomDomain} 
-                            colors={groupColors} 
-                            soilThresholds={soil.thresholds}
-                            soilName={soil.name}
-                        />
+                        <div className="absolute top-3 right-3 z-20 flex gap-1">
+                           <button 
+                               onClick={() => setChartViewMode('moisture')}
+                               className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter transition-all ${chartViewMode === 'moisture' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'bg-gray-100 dark:bg-gray-800 text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'}`}
+                           >
+                               Вологість
+                           </button>
+                           <button 
+                               onClick={() => setChartViewMode('temperature')}
+                               className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-tighter transition-all ${chartViewMode === 'temperature' ? 'bg-orange-600 text-white shadow-lg shadow-orange-500/30' : 'bg-gray-100 dark:bg-gray-800 text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'}`}
+                           >
+                               Температура
+                           </button>
+                        </div>
+
+                        {chartViewMode === 'moisture' ? (
+                           <SoilMoistureChart 
+                               data={processedData} 
+                               selectedSensors={sensorsInGroup} 
+                               zoomDomain={zoomDomain} 
+                               setZoomDomain={setZoomDomain} 
+                               colors={groupColors} 
+                               soilThresholds={soil.thresholds}
+                               soilName={soil.name}
+                           />
+                        ) : (
+                           <TemperatureChart 
+                               data={processedData} 
+                               selectedSensors={sensorsInGroup} 
+                               zoomDomain={zoomDomain} 
+                               setZoomDomain={setZoomDomain} 
+                               colors={groupColors} 
+                           />
+                        )}
                      </div>
                    );
                 })}

@@ -24,10 +24,17 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
                 <p className="font-black text-gray-900 dark:text-gray-100 mb-1.5 border-b pb-1 border-gray-100 dark:border-gray-700 text-[10px]">{formattedDate}</p>
                 <div className="space-y-0.5">
                     {payload.map((pld: any, index: number) => (
-                       <div key={`tooltip-${index}`} className="flex items-center gap-2 text-[11px]">
-                            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: pld.stroke }}></span>
-                            <span className="text-gray-500 dark:text-gray-400 font-bold">{pld.dataKey.replace('Датчик вологості ', '№')}:</span>
-                            <span className="font-black text-gray-900 dark:text-gray-100">{`${Number(pld.value).toFixed(1)}%`}</span>
+                       <div key={`tooltip-${index}`} className="flex flex-col gap-0.5 text-[11px] border-l-2 pl-1.5" style={{ borderColor: pld.stroke }}>
+                            <div className="flex items-center gap-2">
+                                <span className="text-gray-500 dark:text-gray-400 font-bold">{pld.dataKey.replace('Датчик вологості ', '№')}:</span>
+                                <span className="font-black text-gray-900 dark:text-gray-100">{`${Number(pld.value).toFixed(1)}%`}</span>
+                            </div>
+                            {pld.payload[`temp_${pld.dataKey}`] !== undefined && pld.payload[`temp_${pld.dataKey}`] !== null && (
+                                <div className="flex items-center gap-1 text-[9px] opacity-70">
+                                    <span className="text-gray-400 font-bold uppercase tracking-tighter">t°:</span>
+                                    <span className="font-black text-orange-600 dark:text-orange-400">{`${Number(pld.payload[`temp_${pld.dataKey}`]).toFixed(1)}°`}</span>
+                                </div>
+                            )}
                        </div>
                     ))}
                 </div>

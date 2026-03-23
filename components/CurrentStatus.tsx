@@ -259,10 +259,21 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         </div>
 
                         {(!isStale && !isOffline && !isAir) && (
-                            <div className={`px-2 py-0.5 rounded-lg ${badgeBg} whitespace-nowrap overflow-hidden`}>
-                                <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-tight ${zone.color}`}>
-                                    {zone.name}
-                                </span>
+                            <div className="flex flex-col items-start gap-0.5">
+                                <div className={`px-2 py-0.5 rounded-lg ${badgeBg} whitespace-nowrap overflow-hidden`}>
+                                    <span className={`text-[8px] sm:text-[9px] font-black uppercase tracking-tight ${zone.color}`}>
+                                        {zone.name}
+                                    </span>
+                                </div>
+                                
+                                <div className="flex items-center gap-1 px-2 py-1 bg-gray-50 dark:bg-gray-800/50 rounded-md border border-gray-100 dark:border-gray-700/50">
+                                    <span className="text-[11px] font-black text-gray-500 dark:text-gray-400 uppercase tracking-tighter">t°:</span>
+                                    <span className={`text-[14px] font-black tracking-tighter ${latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null ? 'text-black dark:text-white' : 'text-gray-300 dark:text-gray-600'}`}>
+                                        {latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null
+                                            ? `${Number(latestDataPoint[`temp_${sensor}`]).toFixed(1)}°`
+                                            : 'no sensor'}
+                                    </span>
+                                </div>
                             </div>
                         )}
                     </div>

@@ -5,7 +5,7 @@ const GOOGLE_SHEETS_BASE_URL = 'https://docs.google.com/spreadsheets/d';
 
 const parseGoogleSheetsData = (data: any): SheetRow[] => {
   if (!data.table || !data.table.rows) return [];
-  const headers = data.table.cols.map((col: any) => col.label);
+  const headers = data.table.cols.map((col: any) => col.label || col.id);
   return data.table.rows.map((row: any) => {
     const rowObject: SheetRow = {};
     row.c.forEach((cell: any, i: number) => {
@@ -17,9 +17,10 @@ const parseGoogleSheetsData = (data: any): SheetRow[] => {
   });
 };
 
-export const getSheetData = async (sheetId: string, sheetName?: string, range = 'A:Z'): Promise<SheetRow[]> => {
+export const getSheetData = async (sheetId: string, sheetName?: string, range = 'A:Z', query?: string): Promise<SheetRow[]> => {
   let url = `${GOOGLE_SHEETS_BASE_URL}/${sheetId}/gviz/tq?tqx=out:json&range=${range}`;
   if (sheetName) url += `&sheet=${encodeURIComponent(sheetName)}`;
+  if (query) url += `&tq=${encodeURIComponent(query)}`;
   
   const response = await fetch(url);
   const textData = await response.text();
@@ -57,9 +58,12 @@ export const prepareMultiSensorChartData = (data: SheetRow[], dateColumn: string
       timestamp,
     };
 
-    sensorColumns.forEach(col => {
+    // Copy all numeric columns
+    Object.keys(row).forEach(col => {
+      if (col === dateColumn) return;
       const val = String(row[col]).replace(',', '.');
-      point[col] = parseFloat(val);
+      const numVal = parseFloat(val);
+      point[col] = isNaN(numVal) ? row[col] : numVal;
     });
 
     return point;

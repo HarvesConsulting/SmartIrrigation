@@ -133,26 +133,26 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     const prevPrevDataPoint = lastPoints.length >= 3 ? lastPoints[lastPoints.length - 3] : undefined;
 
     const renderCard = (sensor: string) => {
-        const value = Number(latestDataPoint[sensor]);
+        const rawVal = latestDataPoint[sensor];
+        const value = Number(rawVal);
         const prevValue = prevDataPoint ? Number(prevDataPoint[sensor]) : undefined;
         const prevPrevValue = prevPrevDataPoint ? Number(prevPrevDataPoint[sensor]) : undefined;
+        const isMissing = rawVal === undefined || rawVal === null || isNaN(value);
         
-        if (isNaN(value)) return null;
-        
-        const isOffline = offlineSensors?.has(sensor);
+        const isOffline = isMissing || offlineSensors?.has(sensor);
         const isStale = staleSensors?.has(sensor);
         const soilId = sensorSoils[sensor] || SOIL_TYPES[0].id;
         const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
-        const zone = getZoneInfo(value, soil.thresholds);
+        const zone = getZoneInfo(isMissing ? 0 : value, soil.thresholds);
         const thresholds = getZoneThresholds(soil.thresholds);
         const isActive = activeSensors.includes(sensor);
         
         const wateringThreshold = (thresholds.stress + thresholds.optimal) / 2;
-        const needsWatering = !isOffline && !isStale && value <= wateringThreshold;
+        const needsWatering = !isOffline && !isStale && !isMissing && value <= wateringThreshold;
         
         const rawValue = Number(latestDataPoint[`raw_${sensor}`]);
         let isAir = false;
-        if (!isOffline && !isStale && !isNaN(rawValue)) {
+        if (!isOffline && !isStale && !isMissing && !isNaN(rawValue)) {
             if (sensor.includes('№1') || sensor.includes('№2') || sensor.includes('№5')) {
                 isAir = rawValue >= 3500;
             } else if (sensor.includes('№3') || sensor.includes('№4')) {
@@ -240,13 +240,9 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     
                     <div className="flex items-center gap-2">
                         <div className="flex items-baseline gap-0.5">
-                            {isOffline ? (
+                            {isOffline || isStale ? (
                                 <span className="text-lg sm:text-xl font-black text-gray-500 dark:text-gray-400 leading-none tracking-tighter uppercase">
                                     offline
-                                </span>
-                            ) : isStale ? (
-                                <span className="text-lg sm:text-xl font-black text-red-500 dark:text-red-400 leading-none tracking-tighter uppercase">
-                                    error
                                 </span>
                             ) : isAir ? (
                                 <span className="text-lg sm:text-xl font-black text-red-600 dark:text-red-500 leading-none tracking-tighter uppercase">

@@ -166,23 +166,33 @@ const App: React.FC = () => {
     
     if (!data.length || !dateColumn) return { stale, offline };
 
-    // Calculate "offline" status (no new rows in last 2 hours)
+    // Calculate "offline" status (no new rows in last 30 minutes)
     const rawChartData = prepareMultiSensorChartData(data.slice(-1), dateColumn, sensorColumns);
     if (rawChartData.length > 0) {
       const latestTimestamp = rawChartData[0].timestamp;
       const now = new Date().getTime();
-      if (now - latestTimestamp > 2 * 60 * 60 * 1000) {
+      if (now - latestTimestamp > 30 * 60 * 1000) {
         sensorColumns.forEach(s => offline.add(s));
       }
     }
 
-    // Calculate "stale" status (last 50 raw values identical)
-    const STALE_THRESHOLD = 50;
+    // Calculate "stale" status (last 20 raw values identical)
+    const STALE_THRESHOLD = 20;
     if (data.length >= STALE_THRESHOLD) {
       sensorColumns.forEach(sensor => {
-        const lastValues = data.slice(-STALE_THRESHOLD).map(row => String(row[sensor]));
+        const lastValues = data.slice(-STALE_THRESHOLD).map(row => {
+          const val = row[sensor];
+          return val === undefined || val === null || val === '' ? 'MISSING' : String(val);
+        });
+        
+        // If last value is missing, 0, or 4095, mark as offline
+        if (lastValues[lastValues.length - 1] === 'MISSING' || lastValues[lastValues.length - 1] === '0' || lastValues[lastValues.length - 1] === '4095') {
+          offline.add(sensor);
+          return;
+        }
+
         const firstVal = lastValues[0];
-        const isStale = lastValues.every(val => val === firstVal);
+        const isStale = lastValues.every(val => val === firstVal && val !== 'MISSING');
         if (isStale) stale.add(sensor);
       });
     }

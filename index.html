@@ -24,6 +24,10 @@
       }
     </script>
     <style>
+      html {
+        scroll-behavior: smooth;
+      }
+      
       /* Fallback for dark mode if tailwind takes time to load */
       html.dark {
         background-color: #030712 !important;
@@ -31,6 +35,32 @@
       html.dark body {
         background-color: #030712 !important;
         color: #f9fafb !important;
+      }
+
+      /* Custom scrollbar for the whole page */
+      ::-webkit-scrollbar {
+        width: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 10px;
+        border: 2px solid transparent;
+        background-clip: content-box;
+      }
+      .dark ::-webkit-scrollbar-thumb {
+        background: #334155;
+        background-clip: content-box;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+        background-clip: content-box;
+      }
+      .dark ::-webkit-scrollbar-thumb:hover {
+        background: #475569;
+        background-clip: content-box;
       }
       
       .no-scrollbar::-webkit-scrollbar {

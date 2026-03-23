@@ -389,10 +389,10 @@ const App: React.FC = () => {
   const isSingleView = numGroups === 1;
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
+    <div className="min-h-screen min-h-[100dvh] bg-gray-50 dark:bg-gray-950 flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
       {!isChartView ? (
-        <div className="w-full max-w-7xl px-4 py-8 sm:py-12 flex flex-col items-center">
-          <div className="w-full flex flex-col items-start mb-10 sm:mb-14">
+        <div className="w-full max-w-7xl px-4 pt-4 pb-24 sm:pt-6 sm:pb-32 flex flex-col items-center">
+          <div className="w-full flex flex-col items-start mb-6 sm:mb-8">
             <div className="flex items-center gap-4 mb-2">
               <div className="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
                 <svg viewBox="0 0 24 24" className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">

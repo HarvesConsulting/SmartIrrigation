@@ -274,7 +274,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                             <span className="text-[11px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest mb-0.5">Вологість</span>
                             <div className="flex items-center gap-0.5">
                                 {isOffline || isStale ? (
-                                    <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFF</span>
+                                    <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFFLINE</span>
                                 ) : isAir ? (
                                     <span className="text-xl font-black text-red-500 uppercase tracking-tighter">AIR</span>
                                 ) : (
@@ -302,7 +302,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         <span className="text-[11px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest mb-1">Температура</span>
                         <div className="flex items-baseline gap-0.5">
                             {isOffline || isStale ? (
-                                <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFF</span>
+                                <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFFLINE</span>
                             ) : (
                                 <>
                                     {latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null ? (

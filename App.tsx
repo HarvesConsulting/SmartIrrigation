@@ -218,43 +218,58 @@ const App: React.FC = () => {
 
   // Combined sensors analytics
   const sensorStatus = useMemo(() => {
-    const stale: Set<string> = new Set();
+    const error: Set<string> = new Set();
     const offline: Set<string> = new Set();
     
-    if (!data.length || !dateColumn) return { stale, offline };
+    if (!data.length || !dateColumn) return { error, offline };
 
-    // Calculate "offline" status (no new rows in last 30 minutes)
-    const rawChartData = prepareMultiSensorChartData(data.slice(-1), dateColumn, sensorColumns);
-    if (rawChartData.length > 0) {
-      const latestTimestamp = rawChartData[0].timestamp;
-      const now = new Date().getTime();
-      if (now - latestTimestamp > 30 * 60 * 1000) {
-        sensorColumns.forEach(s => offline.add(s));
+    // 2. Individual sensor checks
+    sensorColumns.forEach(sensor => {
+      const lastRow = data[data.length - 1];
+      const lastValRaw = lastRow ? lastRow[sensor] : undefined;
+      const isMissing = lastValRaw === undefined || lastValRaw === null || lastValRaw === '';
+
+      // If last value is missing, mark as offline
+      if (isMissing) {
+        offline.add(sensor);
+        return;
       }
-    }
 
-    // Calculate "stale" status (last 80 raw values identical)
-    const STALE_THRESHOLD = 80;
-    if (data.length >= STALE_THRESHOLD) {
-      sensorColumns.forEach(sensor => {
+      const lastValStr = String(lastValRaw);
+      // If last value is 0 or 4095, mark as error
+      if (lastValStr === '0' || lastValStr === '4095') {
+        error.add(sensor);
+        return;
+      }
+
+      // Check for stale data (identical values)
+      const STALE_THRESHOLD = 80;
+      if (data.length >= STALE_THRESHOLD) {
         const lastValues = data.slice(-STALE_THRESHOLD).map(row => {
           const val = row[sensor];
           return val === undefined || val === null || val === '' ? 'MISSING' : String(val);
         });
         
-        // If last value is missing, 0, or 4095, mark as offline
-        if (lastValues[lastValues.length - 1] === 'MISSING' || lastValues[lastValues.length - 1] === '0' || lastValues[lastValues.length - 1] === '4095') {
-          offline.add(sensor);
-          return;
-        }
-
         const firstVal = lastValues[0];
         const isStale = lastValues.every(val => val === firstVal && val !== 'MISSING');
-        if (isStale) stale.add(sensor);
-      });
+        if (isStale) error.add(sensor);
+      }
+    });
+
+    // System-wide offline check takes precedence for UI
+    if (offline.size === sensorColumns.length && sensorColumns.length > 0) {
+      const rawChartData = prepareMultiSensorChartData(data.slice(-1), dateColumn, sensorColumns);
+      if (rawChartData.length > 0) {
+        const latestTimestamp = rawChartData[0].timestamp;
+        const now = new Date().getTime();
+        if (now - latestTimestamp > 120 * 60 * 1000) {
+          error.clear();
+          sensorColumns.forEach(s => offline.add(s));
+        }
+      }
     }
     
-    return { stale, offline };
+    return { error, offline };
   }, [data, dateColumn, sensorColumns]);
 
   const processedData = useMemo(() => {
@@ -264,7 +279,7 @@ const App: React.FC = () => {
     
     // 1. Первинна конвертація Raw -> VWC
     const convertedData = rawChartData.map(point => {
-        const convertedPoint = { ...point };
+        const convertedPoint: MultiSensorChartDataPoint = { ...point };
         sensorColumns.forEach(sensor => {
             const rawValue = Number(point[sensor]);
             if (!isNaN(rawValue)) {
@@ -294,7 +309,7 @@ const App: React.FC = () => {
                     const isTemp = c.toLowerCase().includes('темпер');
                     if (!isTemp) return false;
                     if (sensorNum) return c.includes(sensorNum);
-                    return true; // If no number in sensor name, just take the first temperature column
+                    return true;
                 });
 
                 if (tempCol) {
@@ -308,10 +323,10 @@ const App: React.FC = () => {
 
     // 2. Адаптивне згладжування (Moving Average)
     const smoothedData = convertedData.map((point, idx, arr) => {
-        const smoothedPoint = { ...point };
+        const smoothedPoint: MultiSensorChartDataPoint = { ...point };
         sensorColumns.forEach(sensor => {
-            const val = Number(point[sensor]);
-            if (isNaN(val)) return;
+            const val = point[sensor];
+            if (val === null || val === undefined || typeof val !== 'number') return;
 
             if (idx === 0) {
                 smoothedPoint[sensor] = parseFloat(val.toFixed(2));
@@ -322,22 +337,26 @@ const App: React.FC = () => {
             const threshold = isSensor3 ? 1.0 : 0.5;
             const maxWindow = isSensor3 ? 5 : 3;
 
-            const prevVal = Number(arr[idx - 1][sensor]);
+            const prevVal = arr[idx - 1][sensor];
+            if (prevVal === null || prevVal === undefined || typeof prevVal !== 'number') {
+                smoothedPoint[sensor] = parseFloat(val.toFixed(2));
+                return;
+            }
+
             const diff = Math.abs(val - prevVal);
 
-            // Якщо стрибок більше порогу - не згладжуємо (це полив або подія)
             if (diff > threshold) {
                 smoothedPoint[sensor] = parseFloat(val.toFixed(2));
             } else {
-                // Адаптивне вікно: збираємо точки, поки немає різких стрибків
                 const windowPoints = [val];
                 for (let i = 1; i < maxWindow; i++) {
                     const currentIdx = idx - i;
                     if (currentIdx < 0) break;
                     
-                    const currentVal = Number(arr[currentIdx][sensor]);
-                    const nextVal = Number(arr[currentIdx + 1][sensor]);
+                    const currentVal = arr[currentIdx][sensor];
+                    const nextVal = arr[currentIdx + 1][sensor];
                     
+                    if (typeof currentVal !== 'number' || typeof nextVal !== 'number') break;
                     if (Math.abs(currentVal - nextVal) > threshold) break;
                     
                     windowPoints.push(currentVal);
@@ -426,7 +445,7 @@ const App: React.FC = () => {
                 activeSensors={selectedSensors}
                 colors={COLORS} 
                 sensorSoils={sensorSoils}
-                staleSensors={sensorStatus.stale}
+                errorSensors={sensorStatus.error}
                 offlineSensors={sensorStatus.offline}
                 onSensorFocus={handleFocusSensor}
                 onResetView={() => setSelectedSensors([...sensorColumns])}

@@ -171,7 +171,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
                     stroke={colors[index % colors.length]} 
                     strokeWidth={3} 
                     dot={false} 
-                    activeDot={{ r: 6, stroke: '#fff', strokeWidth: 3, shadow: '0 0 10px rgba(0,0,0,0.5)' }} 
+                    activeDot={{ r: 6, stroke: '#fff', strokeWidth: 3 }} 
                     connectNulls 
                     animationDuration={600} 
                 />

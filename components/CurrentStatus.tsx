@@ -1,5 +1,7 @@
 
 import React from 'react';
+import { EyeOff, AlertTriangle, Droplets, Thermometer, Info, AlertCircle } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
 import type { MultiSensorChartDataPoint } from '../types';
 import { getZoneInfo, getZoneThresholds } from '../utils/zoneHelper';
 import { SOIL_TYPES } from '../constants/soilTypes';
@@ -12,7 +14,7 @@ interface CurrentStatusProps {
     displaySensors: string[];   
     colors: string[];
     sensorSoils: Record<string, string>;
-    staleSensors?: Set<string>;
+    errorSensors?: Set<string>;
     offlineSensors?: Set<string>;
     onSensorFocus?: (sensorName: string) => void;
     onResetView?: () => void;
@@ -20,14 +22,20 @@ interface CurrentStatusProps {
 }
 
 const AlertIcon = () => (
-    <div className="absolute -top-1 -right-1 w-5 h-5 bg-amber-400 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-gray-800 animate-bounce">
-        <span className="text-white font-black text-[10px]">!</span>
+    <div className="absolute -top-1 -right-1 w-6 h-6 bg-amber-400 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-gray-900 z-30">
+        <AlertCircle className="text-white w-3.5 h-3.5" strokeWidth={3} />
     </div>
 );
 
 const ErrorIcon = () => (
-    <div className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-gray-800">
-        <span className="text-white font-black text-[10px]">?</span>
+    <div className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-gray-900 z-30">
+        <AlertTriangle className="text-white w-3.5 h-3.5" strokeWidth={3} />
+    </div>
+);
+
+const OfflineIcon = () => (
+    <div className="absolute -top-1 -right-1 w-6 h-6 bg-gray-400 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-gray-900 z-30">
+        <EyeOff className="text-white w-3.5 h-3.5" strokeWidth={3} />
     </div>
 );
 
@@ -139,7 +147,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     activeSensors, 
     displaySensors,
     sensorSoils,
-    staleSensors,
+    errorSensors,
     offlineSensors,
     onSensorFocus,
     onResetView,
@@ -159,7 +167,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         const isMissing = rawVal === undefined || rawVal === null || isNaN(value);
         
         const isOffline = isMissing || offlineSensors?.has(sensor);
-        const isStale = staleSensors?.has(sensor);
+        const isError = errorSensors?.has(sensor);
         const soilId = sensorSoils[sensor] || SOIL_TYPES[0].id;
         const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
         const zone = getZoneInfo(isMissing ? 0 : value, soil.thresholds);
@@ -167,11 +175,11 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         const isActive = activeSensors.includes(sensor);
         
         const wateringThreshold = (thresholds.stress + thresholds.optimal) / 2;
-        const needsWatering = !isOffline && !isStale && !isMissing && value <= wateringThreshold;
+        const needsWatering = !isOffline && !isError && !isMissing && value <= wateringThreshold;
         
         const rawValue = Number(latestDataPoint[`raw_${sensor}`]);
         let isAir = false;
-        if (!isOffline && !isStale && !isMissing && !isNaN(rawValue)) {
+        if (!isOffline && !isError && !isMissing && !isNaN(rawValue)) {
             if (sensor.includes('№1') || sensor.includes('№2') || sensor.includes('№5')) {
                 isAir = rawValue >= 3500;
             } else if (sensor.includes('№3') || sensor.includes('№4')) {
@@ -194,7 +202,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             'Перезвол.': 'bg-blue-50 dark:bg-blue-900/20'
         };
         
-        const barColorClass = (isOffline || isStale) ? 'bg-gray-400' : (colorMap[zone.name] || 'bg-gray-300');
+        const barColorClass = (isOffline || isError) ? 'bg-gray-400' : (colorMap[zone.name] || 'bg-gray-300');
         const badgeBg = bgMap[zone.name] || 'bg-gray-100';
         const isCritical = zone.name === 'Сухо' || zone.name === 'Вол. зав\'ядання';
 
@@ -211,27 +219,34 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             }
         }
 
-        const isWateringInProgress = !isOffline && !isStale && (value - (prevValue || value)) >= 0.5;
+        const isWateringInProgress = !isOffline && !isError && (value - (prevValue || value)) >= 0.5;
 
         return (
-            <button 
+            <motion.button 
                 key={sensor} 
+                layout
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
                 onClick={() => onSensorFocus?.(sensor)}
                 className={`relative flex flex-col gap-2 px-4 py-4 rounded-[2rem] transition-all duration-500 border ${
                     isGrid 
-                    ? 'w-full bg-white dark:bg-[#111827] shadow-xl hover:scale-[1.02] hover:shadow-2xl border-gray-100 dark:border-gray-800/50' 
+                    ? 'w-full bg-white dark:bg-gray-900 shadow-xl hover:scale-[1.02] hover:shadow-2xl border-gray-100 dark:border-gray-800/50' 
                     : `flex-shrink-0 snap-center min-w-[220px] sm:min-w-[260px] rounded-[1.25rem] ${
                         isActive 
-                        ? `bg-white dark:bg-[#1e293b] shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] border-blue-50 dark:border-gray-700 scale-105 z-20` 
-                        : `bg-white/40 dark:bg-[#1e293b]/40 opacity-50 hover:opacity-100 border-transparent`
+                        ? `bg-white dark:bg-gray-800 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] border-blue-50 dark:border-gray-700 scale-105 z-20` 
+                        : `bg-white/40 dark:bg-gray-800/40 opacity-50 hover:opacity-100 border-transparent`
                     }`
                 } ${animationClass}`}
             >
                 {/* Top Section: Name and Status */}
                 <div className="flex items-center justify-between w-full border-b border-gray-50 dark:border-gray-800 pb-2 mb-1">
                     <div className="flex items-center gap-2">
-                        {(isActive || isGrid) && ((isOffline || isStale) ? <ErrorIcon /> : isCritical && <AlertIcon />)}
-                        <span className={`text-[13px] sm:text-[15px] font-black uppercase tracking-tighter ${(isOffline || isStale) ? 'text-gray-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                        {(isActive || isGrid) && (
+                            isError ? <ErrorIcon /> : 
+                            isOffline ? <OfflineIcon /> : 
+                            isCritical ? <AlertIcon /> : null
+                        )}
+                        <span className={`text-[13px] sm:text-[15px] font-black uppercase tracking-tighter ${(isOffline || isError) ? 'text-gray-400' : 'text-gray-500 dark:text-gray-400'}`}>
                             {sensor.replace('Датчик вологості ', '')}
                         </span>
                         {isGrid && (
@@ -242,12 +257,12 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     </div>
                     
                     <div className="flex gap-1">
-                        {isWateringInProgress && !isAir && !isOffline && !isStale && (
+                        {isWateringInProgress && !isAir && !isOffline && !isError && (
                             <div className="bg-blue-100 dark:bg-blue-900/40 px-1.5 py-0.5 rounded-md animate-bounce">
                                 <span className="text-[9px] sm:text-[10px] font-black text-blue-700 dark:text-blue-300 uppercase leading-none">💧 Полив</span>
                             </div>
                         )}
-                        {needsWatering && !isWateringInProgress && !isAir && !isOffline && !isStale && (
+                        {needsWatering && !isWateringInProgress && !isAir && !isOffline && !isError && (
                             <div className="bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-md animate-pulse">
                                 <span className="text-[9px] sm:text-[10px] font-black text-amber-700 dark:text-amber-300 uppercase leading-none">⚠️ Полив</span>
                             </div>
@@ -259,7 +274,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 <div className="flex items-center w-full">
                     {/* Left: Moisture */}
                     <div className="flex-1 flex items-center gap-2 border-r border-gray-50 dark:border-gray-800 pr-2">
-                        {!isOffline && !isStale ? (
+                        {!isOffline && !isError ? (
                             <TrendIndicator 
                                 current={value} 
                                 previous={effectivePrevValue} 
@@ -271,10 +286,19 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         )}
 
                         <div className="flex flex-col items-start">
-                            <span className="text-[11px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest mb-0.5">Вологість</span>
+                            <div className="flex items-center gap-1 mb-0.5">
+                                <Droplets className="w-3 h-3 text-blue-500" />
+                                <span className="text-[11px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest">Вологість</span>
+                            </div>
                             <div className="flex items-center gap-0.5">
-                                {isOffline || isStale ? (
-                                    <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFFLINE</span>
+                                {isOffline ? (
+                                    <span className="text-xl font-black text-gray-400 uppercase tracking-tighter flex items-center gap-1">
+                                        OFFLINE
+                                    </span>
+                                ) : isError ? (
+                                    <span className="text-xl font-black text-red-400 uppercase tracking-tighter flex items-center gap-1">
+                                        ERROR
+                                    </span>
                                 ) : isAir ? (
                                     <span className="text-xl font-black text-red-500 uppercase tracking-tighter">AIR</span>
                                 ) : (
@@ -284,7 +308,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                         </span>
                                         <span className="text-base font-black text-gray-900 dark:text-white">%</span>
                                         
-                                        {(!isStale && !isOffline && !isAir) && (
+                                        {(!isError && !isOffline && !isAir) && (
                                             <div className={`ml-1.5 px-1.5 py-0.5 rounded-md ${badgeBg} whitespace-nowrap self-center`}>
                                                 <span className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${zone.color}`}>
                                                     {zone.name}
@@ -299,10 +323,15 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
 
                     {/* Right: Temperature */}
                     <div className="flex-1 flex flex-col items-center pl-2">
-                        <span className="text-[11px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest mb-1">Температура</span>
+                        <div className="flex items-center gap-1 mb-1">
+                            <Thermometer className="w-3 h-3 text-orange-500" />
+                            <span className="text-[11px] font-black text-orange-500 dark:text-orange-400 uppercase tracking-widest">Темп.</span>
+                        </div>
                         <div className="flex items-baseline gap-0.5">
-                            {isOffline || isStale ? (
+                            {isOffline ? (
                                 <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFFLINE</span>
+                            ) : isError ? (
+                                <span className="text-xl font-black text-red-400 uppercase tracking-tighter">ERROR</span>
                             ) : (
                                 <>
                                     {latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null ? (
@@ -321,7 +350,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     </div>
                 </div>
 
-            </button>
+            </motion.button>
         );
     };
 

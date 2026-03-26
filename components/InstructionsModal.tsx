@@ -114,16 +114,24 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                         </p>
                         <div className="space-y-4">
                             <div className="flex justify-between items-center border-b border-white/10 pb-3">
-                                <span className="text-sm font-black">№1, №2, №5</span>
+                                <span className="text-sm font-black">Датчик №1</span>
                                 <span className="text-xs font-medium text-blue-200">Air: 3000 | Sat: 275</span>
                             </div>
                             <div className="flex justify-between items-center border-b border-white/10 pb-3">
-                                <span className="text-sm font-black">№3</span>
+                                <span className="text-sm font-black">Датчик №2</span>
+                                <span className="text-xs font-medium text-blue-200">Air: 3000 | Sat: 275</span>
+                            </div>
+                            <div className="flex justify-between items-center border-b border-white/10 pb-3">
+                                <span className="text-sm font-black">Датчик №3</span>
                                 <span className="text-xs font-medium text-blue-200">Air: 2500 | Sat: 900</span>
                             </div>
                             <div className="flex justify-between items-center border-b border-white/10 pb-3">
-                                <span className="text-sm font-black">№4</span>
+                                <span className="text-sm font-black">Датчик №4</span>
                                 <span className="text-xs font-medium text-blue-200">Air: 2300 | Sat: 860</span>
+                            </div>
+                            <div className="flex justify-between items-center border-b border-white/10 pb-3">
+                                <span className="text-sm font-black">Датчик №5</span>
+                                <span className="text-xs font-medium text-blue-200">Air: 3000 | Sat: 275</span>
                             </div>
                             <div className="flex justify-between items-center">
                                 <span className="text-sm font-black italic">Інші моделі</span>

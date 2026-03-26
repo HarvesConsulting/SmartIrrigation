@@ -291,9 +291,9 @@ const App: React.FC = () => {
                 if (sensor.includes('№1') || sensor.includes('№2') || sensor.includes('№5')) {
                     rawAir = 3000; rawSat = 275;
                 } else if (sensor.includes('№3')) {
-                    rawAir = 2500; rawSat = 900;
+                    rawAir = 2450; rawSat = 900;
                 } else if (sensor.includes('№4')) {
-                    rawAir = 2300; rawSat = 860;
+                    rawAir = 2350; rawSat = 860;
                 } else {
                     rawAir = 3000; rawSat = 300;
                 }

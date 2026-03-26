@@ -1,7 +1,9 @@
 
 import React, { useState, useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea } from 'recharts';
+import { Sun, Moon, Thermometer } from 'lucide-react';
 import { MultiSensorChartDataPoint } from '../types';
+import { ETData } from '../services/weatherService';
 
 interface TemperatureChartProps {
   data: MultiSensorChartDataPoint[];
@@ -9,6 +11,14 @@ interface TemperatureChartProps {
   zoomDomain: { x1: number, x2: number } | null;
   setZoomDomain: (domain: { x1: number, x2: number } | null) => void;
   colors: string[];
+  etData?: ETData | null;
+}
+
+interface Stats {
+    min: number;
+    max: number;
+    avg: number;
+    count: number;
 }
 
 const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
@@ -34,7 +44,7 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
     return null;
 };
 
-const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors }) => {
+const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors, etData }) => {
   const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
 
@@ -46,6 +56,63 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
   
   const minAxisY = Math.floor(dataMin - 2);
   const maxAxisY = Math.ceil(dataMax + 2);
+
+  const analytics = useMemo(() => {
+    if (!data.length || !tempKeys.length) return null;
+
+    const dayStats: Stats = { min: Infinity, max: -Infinity, avg: 0, count: 0 };
+    const nightStats: Stats = { min: Infinity, max: -Infinity, avg: 0, count: 0 };
+
+    // Only consider data from the last 24 hours for "last" day/night
+    const now = data[data.length - 1].timestamp;
+    const last24h = now - (24 * 60 * 60 * 1000);
+
+    data.forEach(point => {
+        if (point.timestamp < last24h) return;
+
+        const date = new Date(point.timestamp);
+        let isDay = false;
+
+        if (etData && etData.sunrise && etData.sunset) {
+            // Find sunrise/sunset for this specific date
+            const dateStr = date.toISOString().split('T')[0];
+            const sunriseStr = etData.sunrise.find(s => s.startsWith(dateStr));
+            const sunsetStr = etData.sunset.find(s => s.startsWith(dateStr));
+
+            if (sunriseStr && sunsetStr) {
+                const sunriseTime = new Date(sunriseStr).getTime();
+                const sunsetTime = new Date(sunsetStr).getTime();
+                isDay = point.timestamp >= sunriseTime && point.timestamp < sunsetTime;
+            } else {
+                // Fallback to fixed hours if no match for date
+                const hour = date.getHours();
+                isDay = hour >= 6 && hour < 21;
+            }
+        } else {
+            // Fallback to fixed hours
+            const hour = date.getHours();
+            isDay = hour >= 6 && hour < 21;
+        }
+
+        tempKeys.forEach(key => {
+            const val = point[key];
+            if (val !== null && !isNaN(Number(val))) {
+                const numVal = Number(val);
+                const target = isDay ? dayStats : nightStats;
+                
+                target.min = Math.min(target.min, numVal);
+                target.max = Math.max(target.max, numVal);
+                target.avg += numVal;
+                target.count++;
+            }
+        });
+    });
+
+    if (dayStats.count > 0) dayStats.avg /= dayStats.count;
+    if (nightStats.count > 0) nightStats.avg /= nightStats.count;
+
+    return { day: dayStats, night: nightStats };
+  }, [data, tempKeys, etData]);
 
   const zoom = () => {
     if (refAreaLeft === refAreaRight || refAreaRight === null || refAreaLeft === null) {
@@ -60,12 +127,61 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
 
   return (
     <div className="w-full h-full relative flex flex-col" style={{ userSelect: 'none' }}>
-      <div className="absolute top-2 left-2 z-10 pointer-events-none">
-          <div className="px-2.5 py-1 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl border border-orange-100 dark:border-orange-900/30 shadow-md">
+      <div className="absolute top-2 left-2 z-10 pointer-events-none flex flex-col gap-2">
+          <div className="px-2.5 py-1 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl border border-orange-100 dark:border-orange-900/30 shadow-md w-fit">
             <p className="text-[10px] font-black uppercase tracking-[0.1em] text-orange-600 dark:text-orange-400">
               Температура ґрунту (°C)
             </p>
           </div>
+
+          {analytics && (
+            <div className="flex gap-2 pointer-events-auto">
+                {analytics.day.count > 0 && (
+                    <div className="px-2 py-1.5 bg-orange-50/90 dark:bg-orange-900/20 backdrop-blur-sm rounded-xl border border-orange-100 dark:border-orange-900/30 shadow-sm flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5 text-orange-600 dark:text-orange-400">
+                            <Sun size={10} strokeWidth={3} />
+                            <span className="text-[9px] font-black uppercase tracking-wider">День</span>
+                        </div>
+                        <div className="flex gap-3 items-center">
+                            <div className="flex flex-col">
+                                <span className="text-[8px] text-orange-500/70 dark:text-orange-400/50 font-bold uppercase">Мін</span>
+                                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.day.min.toFixed(1)}°</span>
+                            </div>
+                            <div className="flex flex-col">
+                                <span className="text-[8px] text-orange-500/70 dark:text-orange-400/50 font-bold uppercase">Сер</span>
+                                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.day.avg.toFixed(1)}°</span>
+                            </div>
+                            <div className="flex flex-col">
+                                <span className="text-[8px] text-orange-500/70 dark:text-orange-400/50 font-bold uppercase">Макс</span>
+                                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.day.max.toFixed(1)}°</span>
+                            </div>
+                        </div>
+                    </div>
+                )}
+                {analytics.night.count > 0 && (
+                    <div className="px-2 py-1.5 bg-blue-50/90 dark:bg-blue-900/20 backdrop-blur-sm rounded-xl border border-blue-100 dark:border-blue-900/30 shadow-sm flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
+                            <Moon size={10} strokeWidth={3} />
+                            <span className="text-[9px] font-black uppercase tracking-wider">Ніч</span>
+                        </div>
+                        <div className="flex gap-3 items-center">
+                            <div className="flex flex-col">
+                                <span className="text-[8px] text-blue-500/70 dark:text-blue-400/50 font-bold uppercase">Мін</span>
+                                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.night.min.toFixed(1)}°</span>
+                            </div>
+                            <div className="flex flex-col">
+                                <span className="text-[8px] text-blue-500/70 dark:text-blue-400/50 font-bold uppercase">Сер</span>
+                                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.night.avg.toFixed(1)}°</span>
+                            </div>
+                            <div className="flex flex-col">
+                                <span className="text-[8px] text-blue-500/70 dark:text-blue-400/50 font-bold uppercase">Макс</span>
+                                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.night.max.toFixed(1)}°</span>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+          )}
       </div>
 
       <div className="flex-grow w-full h-full">

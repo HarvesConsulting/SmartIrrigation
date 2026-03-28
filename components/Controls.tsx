@@ -25,6 +25,8 @@ interface ControlsProps {
     isLoading: boolean;
     sensorSoils: Record<string, string>;
     onSensorSoilChange: (sensor: string, soilId: string) => void;
+    sensorLabels: Record<string, string>;
+    onSensorLabelChange: (sensor: string, label: string) => void;
     location: LocationState;
     onLocationChange: (loc: LocationState) => void;
     onOpenInstructions: () => void;
@@ -63,6 +65,8 @@ const Controls: React.FC<ControlsProps> = ({
     onZoomReset,
     sensorSoils,
     onSensorSoilChange,
+    sensorLabels,
+    onSensorLabelChange,
     location,
     onLocationChange,
     onOpenInstructions,
@@ -143,9 +147,19 @@ const Controls: React.FC<ControlsProps> = ({
                                                         {selectedSensors.includes(sensor) && <div className="w-2 h-2 bg-white rounded-full"></div>}
                                                     </button>
                                                     <div className="flex-grow min-w-0">
-                                                        <p className={`text-xs font-black truncate leading-tight ${selectedSensors.includes(sensor) ? 'text-gray-900 dark:text-white' : 'text-gray-400'}`}>
-                                                            {sensor}
-                                                        </p>
+                                                        <div className="flex flex-col gap-1">
+                                                            <input 
+                                                                type="text"
+                                                                value={sensorLabels[sensor] || ''}
+                                                                placeholder={sensor}
+                                                                onChange={(e) => onSensorLabelChange(sensor, e.target.value)}
+                                                                onClick={(e) => e.stopPropagation()}
+                                                                className="text-xs font-black bg-transparent border-none p-0 focus:ring-0 placeholder:text-gray-400 dark:placeholder:text-gray-500 w-full"
+                                                            />
+                                                            <p className="text-[9px] font-black text-gray-300 dark:text-gray-600 uppercase tracking-tighter">
+                                                                ID: {sensor}
+                                                            </p>
+                                                        </div>
                                                         <button 
                                                             onClick={(e) => { 
                                                                 e.preventDefault();

@@ -23,7 +23,8 @@ const KEYS = {
   SENSORS: 'selected_sensors_v1',
   TIME: 'time_range_v1',
   LOCATION: 'location_v1',
-  THEME: 'theme_v1'
+  THEME: 'theme_v1',
+  LABELS: 'sensor_labels_v1'
 };
 
 export type TimeRange = '24h' | '7d' | 'all';
@@ -53,6 +54,11 @@ const App: React.FC = () => {
 
   const [sensorSoils, setSensorSoils] = useState<Record<string, string>>(() => {
     const saved = localStorage.getItem(KEYS.SOILS);
+    return saved ? JSON.parse(saved) : {};
+  });
+
+  const [sensorLabels, setSensorLabels] = useState<Record<string, string>>(() => {
+    const saved = localStorage.getItem(KEYS.LABELS);
     return saved ? JSON.parse(saved) : {};
   });
 
@@ -87,6 +93,7 @@ const App: React.FC = () => {
   }, [isDarkMode]);
 
   useEffect(() => localStorage.setItem(KEYS.SOILS, JSON.stringify(sensorSoils)), [sensorSoils]);
+  useEffect(() => localStorage.setItem(KEYS.LABELS, JSON.stringify(sensorLabels)), [sensorLabels]);
   useEffect(() => localStorage.setItem(KEYS.SENSORS, JSON.stringify(selectedSensors)), [selectedSensors]);
   useEffect(() => localStorage.setItem(KEYS.TIME, timeRange), [timeRange]);
   useEffect(() => localStorage.setItem(KEYS.LOCATION, JSON.stringify(location)), [location]);
@@ -394,6 +401,10 @@ const App: React.FC = () => {
     setSensorSoils(prev => ({ ...prev, [sensor]: soilId }));
   };
 
+  const handleSensorLabelChange = (sensor: string, label: string) => {
+    setSensorLabels(prev => ({ ...prev, [sensor]: label }));
+  };
+
   const groupedSensors = useMemo(() => {
     const groups: Record<string, string[]> = {};
     selectedSensors.forEach(sensor => {
@@ -445,6 +456,7 @@ const App: React.FC = () => {
                 activeSensors={selectedSensors}
                 colors={COLORS} 
                 sensorSoils={sensorSoils}
+                sensorLabels={sensorLabels}
                 errorSensors={sensorStatus.error}
                 offlineSensors={sensorStatus.offline}
                 onSensorFocus={handleFocusSensor}
@@ -524,6 +536,7 @@ const App: React.FC = () => {
                                colors={groupColors} 
                                soilThresholds={soil.thresholds}
                                soilName={soil.name}
+                               sensorLabels={sensorLabels}
                            />
                         ) : (
                            <TemperatureChart 
@@ -532,6 +545,7 @@ const App: React.FC = () => {
                                zoomDomain={zoomDomain} 
                                setZoomDomain={setZoomDomain} 
                                colors={groupColors} 
+                               sensorLabels={sensorLabels}
                            />
                         )}
                      </div>
@@ -558,6 +572,8 @@ const App: React.FC = () => {
         isLoading={isLoading}
         sensorSoils={sensorSoils}
         onSensorSoilChange={handleSensorSoilChange}
+        sensorLabels={sensorLabels}
+        onSensorLabelChange={handleSensorLabelChange}
         location={location}
         onLocationChange={setLocation}
         onOpenInstructions={() => setIsInstructionsOpen(true)}

@@ -14,6 +14,7 @@ interface CurrentStatusProps {
     displaySensors: string[];   
     colors: string[];
     sensorSoils: Record<string, string>;
+    sensorLabels: Record<string, string>;
     errorSensors?: Set<string>;
     offlineSensors?: Set<string>;
     onSensorFocus?: (sensorName: string) => void;
@@ -147,6 +148,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     activeSensors, 
     displaySensors,
     sensorSoils,
+    sensorLabels,
     errorSensors,
     offlineSensors,
     onSensorFocus,
@@ -246,9 +248,16 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                             isOffline ? <OfflineIcon /> : 
                             isCritical ? <AlertIcon /> : null
                         )}
-                        <span className={`text-[13px] sm:text-[15px] font-black uppercase tracking-tighter ${(isOffline || isError) ? 'text-gray-400' : 'text-gray-500 dark:text-gray-400'}`}>
-                            {sensor.replace('Датчик вологості ', '')}
-                        </span>
+                        <div className="flex flex-col items-start">
+                            <span className={`text-[13px] sm:text-[15px] font-black uppercase tracking-tighter ${(isOffline || isError) ? 'text-gray-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                                {sensorLabels[sensor] || sensor.replace('Датчик вологості ', '')}
+                            </span>
+                            {sensorLabels[sensor] && (
+                                <span className="text-[9px] font-black text-gray-300 dark:text-gray-600 uppercase tracking-tighter">
+                                    ID: {sensor.replace('Датчик вологості ', '')}
+                                </span>
+                            )}
+                        </div>
                         {isGrid && (
                             <span className={`text-[10px] font-black uppercase tracking-widest opacity-70 dark:opacity-80 ml-1 ${getSoilColor(soilId)}`}>
                                 ({soil.name})

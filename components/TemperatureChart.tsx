@@ -12,6 +12,7 @@ interface TemperatureChartProps {
   setZoomDomain: (domain: { x1: number, x2: number } | null) => void;
   colors: string[];
   etData?: ETData | null;
+  sensorLabels: Record<string, string>;
 }
 
 interface Stats {
@@ -21,7 +22,7 @@ interface Stats {
     count: number;
 }
 
-const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
+const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels }) => {
     if (active && payload && payload.length) {
         const formattedDate = new Date(label).toLocaleString('uk-UA', {
             year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
@@ -30,13 +31,17 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
             <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-md p-2 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl">
                 <p className="font-black text-gray-900 dark:text-gray-100 mb-1.5 border-b pb-1 border-gray-100 dark:border-gray-700 text-[10px]">{formattedDate}</p>
                 <div className="space-y-0.5">
-                    {payload.map((pld: any, index: number) => (
-                       <div key={`tooltip-${index}`} className="flex items-center gap-2 text-[11px]">
-                            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: pld.stroke }}></span>
-                            <span className="text-gray-500 dark:text-gray-400 font-bold">{pld.dataKey.replace('temp_Датчик вологості ', '№')}:</span>
-                            <span className="font-black text-gray-900 dark:text-gray-100">{`${Number(pld.value).toFixed(1)}°C`}</span>
-                       </div>
-                    ))}
+                    {payload.map((pld: any, index: number) => {
+                       const sensorId = pld.dataKey.replace('temp_', '');
+                       const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '№');
+                       return (
+                        <div key={`tooltip-${index}`} className="flex items-center gap-2 text-[11px]">
+                             <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: pld.stroke }}></span>
+                             <span className="text-gray-500 dark:text-gray-400 font-bold">{label}:</span>
+                             <span className="font-black text-gray-900 dark:text-gray-100">{`${Number(pld.value).toFixed(1)}°C`}</span>
+                        </div>
+                       );
+                    })}
                 </div>
             </div>
         );
@@ -44,7 +49,7 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
     return null;
 };
 
-const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors, etData }) => {
+const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors, etData, sensorLabels }) => {
   const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
 
@@ -210,7 +215,7 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
                 axisLine={false} 
                 tickLine={false} 
             />
-            <Tooltip content={<CustomTooltip />} />
+            <Tooltip content={<CustomTooltip sensorLabels={sensorLabels} />} />
             
             {tempKeys.map((key, index) => (
                 <Line 

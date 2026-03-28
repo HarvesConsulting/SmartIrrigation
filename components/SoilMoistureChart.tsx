@@ -12,9 +12,10 @@ interface SoilMoistureChartProps {
   colors: string[];
   soilThresholds: SoilThresholds;
   soilName: string;
+  sensorLabels: Record<string, string>;
 }
 
-const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
+const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels }) => {
     if (active && payload && payload.length) {
         const formattedDate = new Date(label).toLocaleString('uk-UA', {
             year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
@@ -23,20 +24,24 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
             <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-md p-2 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl">
                 <p className="font-black text-gray-900 dark:text-gray-100 mb-1.5 border-b pb-1 border-gray-100 dark:border-gray-700 text-[10px]">{formattedDate}</p>
                 <div className="space-y-0.5">
-                    {payload.map((pld: any, index: number) => (
-                       <div key={`tooltip-${index}`} className="flex flex-col gap-0.5 text-[11px] border-l-2 pl-1.5" style={{ borderColor: pld.stroke }}>
-                            <div className="flex items-center gap-2">
-                                <span className="text-gray-500 dark:text-gray-400 font-bold">{pld.dataKey.replace('Датчик вологості ', '№')}:</span>
-                                <span className="font-black text-gray-900 dark:text-gray-100">{`${Number(pld.value).toFixed(1)}%`}</span>
-                            </div>
-                            {pld.payload[`temp_${pld.dataKey}`] !== undefined && pld.payload[`temp_${pld.dataKey}`] !== null && (
-                                <div className="flex items-center gap-1 text-[9px] opacity-70">
-                                    <span className="text-gray-400 font-bold uppercase tracking-tighter">t°:</span>
-                                    <span className="font-black text-orange-600 dark:text-orange-400">{`${Number(pld.payload[`temp_${pld.dataKey}`]).toFixed(1)}°`}</span>
-                                </div>
-                            )}
-                       </div>
-                    ))}
+                    {payload.map((pld: any, index: number) => {
+                       const sensorId = pld.dataKey;
+                       const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '№');
+                       return (
+                        <div key={`tooltip-${index}`} className="flex flex-col gap-0.5 text-[11px] border-l-2 pl-1.5" style={{ borderColor: pld.stroke }}>
+                             <div className="flex items-center gap-2">
+                                 <span className="text-gray-500 dark:text-gray-400 font-bold">{label}:</span>
+                                 <span className="font-black text-gray-900 dark:text-gray-100">{`${Number(pld.value).toFixed(1)}%`}</span>
+                             </div>
+                             {pld.payload[`temp_${pld.dataKey}`] !== undefined && pld.payload[`temp_${pld.dataKey}`] !== null && (
+                                 <div className="flex items-center gap-1 text-[9px] opacity-70">
+                                     <span className="text-gray-400 font-bold uppercase tracking-tighter">t°:</span>
+                                     <span className="font-black text-orange-600 dark:text-orange-400">{`${Number(pld.payload[`temp_${pld.dataKey}`]).toFixed(1)}°`}</span>
+                                 </div>
+                             )}
+                        </div>
+                       );
+                    })}
                 </div>
             </div>
         );
@@ -44,7 +49,7 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label }) => {
     return null;
 };
 
-const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors, soilThresholds, soilName }) => {
+const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors, soilThresholds, soilName, sensorLabels }) => {
   const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
 
@@ -141,7 +146,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({ data, selectedSen
                 axisLine={false} 
                 tickLine={false} 
             />
-            <Tooltip content={<CustomTooltip />} />
+            <Tooltip content={<CustomTooltip sensorLabels={sensorLabels} />} />
             
             {/* Насичені зони з чіткими межами */}
             {isAnyDry && <ReferenceArea y1={0} y2={dry} fill={zoneColors.dry} fillOpacity={0.2} />} 

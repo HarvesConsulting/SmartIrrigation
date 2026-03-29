@@ -162,6 +162,7 @@ const App: React.FC = () => {
         }
 
         currentPoint[sensorName] = moisture;
+        currentPoint[`ts_${sensorName}`] = ts;
         if (temperature !== undefined && temperature !== null && temperature !== '') {
           currentPoint[`temp_${sensorName}`] = temperature;
         }
@@ -233,15 +234,19 @@ const App: React.FC = () => {
     // 2. Individual sensor checks
     sensorColumns.forEach(sensor => {
       const lastRow = data[data.length - 1];
-      const lastValRaw = lastRow ? lastRow[sensor] : undefined;
-      const isMissing = lastValRaw === undefined || lastValRaw === null || lastValRaw === '';
+      if (!lastRow) return;
 
-      // If last value is missing, mark as offline
-      if (isMissing) {
+      const lastTsStr = lastRow[`ts_${sensor}`];
+      const lastTs = lastTsStr ? new Date(String(lastTsStr).replace(/(\d{2})\.(\d{2})\.(\d{4})/, '$3-$2-$1')).getTime() : 0;
+      const now = new Date().getTime();
+
+      // 30 хвилин поріг офлайну
+      if (!lastTs || (now - lastTs > 30 * 60 * 1000)) {
         offline.add(sensor);
         return;
       }
 
+      const lastValRaw = lastRow[sensor];
       const lastValStr = String(lastValRaw);
       // If last value is 0 or 4095, mark as error
       if (lastValStr === '0' || lastValStr === '4095') {
@@ -269,7 +274,7 @@ const App: React.FC = () => {
       if (rawChartData.length > 0) {
         const latestTimestamp = rawChartData[0].timestamp;
         const now = new Date().getTime();
-        if (now - latestTimestamp > 120 * 60 * 1000) {
+        if (now - latestTimestamp > 30 * 60 * 1000) {
           error.clear();
           sensorColumns.forEach(s => offline.add(s));
         }

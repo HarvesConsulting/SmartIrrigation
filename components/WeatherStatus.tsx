@@ -45,7 +45,7 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
   return (
     <div 
       ref={containerRef}
-      className="fixed bottom-28 right-6 z-[100] flex flex-col items-end"
+      className="relative flex flex-col items-end"
     >
       {/* Кнопка-хмаринка (Collapsed) */}
       <button 
@@ -53,25 +53,24 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
           e.stopPropagation();
           onToggle(true);
         }}
-        className={`flex items-center gap-2 px-3 py-2 rounded-2xl border border-white/50 dark:border-gray-700/50 bg-white/70 dark:bg-gray-800/70 backdrop-blur-md shadow-lg transition-all duration-500 hover:shadow-xl active:scale-95 pointer-events-auto ${isExpanded ? 'opacity-0 scale-50 translate-y-[20px] pointer-events-none' : 'opacity-100 scale-100'}`}
+        className={`flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-100 dark:border-gray-800 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all duration-300 active:scale-95 ${isExpanded ? 'opacity-0 scale-50 translate-y-[20px] pointer-events-none' : 'opacity-100 scale-100'}`}
       >
         <div className="relative">
-          <div className="absolute inset-0 bg-blue-400/20 rounded-full animate-ping"></div>
-          <div className="relative p-1.5 bg-blue-500/10 rounded-lg">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-blue-600 dark:text-blue-400">
+          <div className="p-1 bg-blue-500/10 rounded-lg">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-blue-600 dark:text-blue-400">
               <path d="M12 2v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="M20 12h2" /><path d="m19.07 4.93-1.41 1.41" /><path d="M15.947 12.65a4 4 0 0 0-5.925-4.128" /><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z" />
             </svg>
           </div>
         </div>
         <div className="flex flex-col items-start leading-none pr-1">
-          <span className="text-[8px] font-black uppercase text-gray-500 tracking-tighter">ET0 Поточна</span>
-          <span className="text-sm font-black text-gray-900 dark:text-white">{etData.current.toFixed(2)} <span className="text-[10px] text-gray-400 font-bold">мм</span></span>
+          <span className="text-[8px] font-black uppercase text-gray-400 tracking-tighter">ET0</span>
+          <span className="text-xs font-black text-gray-900 dark:text-white">{etData.current.toFixed(2)} <span className="text-[9px] text-gray-400 font-bold">мм</span></span>
         </div>
       </button>
 
       {/* Розгорнутий прогноз (Expanded) */}
       <div 
-        className={`absolute bottom-0 right-0 w-[300px] sm:w-[360px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-2xl p-6 rounded-[2.5rem] shadow-[0_-20px_60px_rgba(0,0,0,0.25)] border border-white/30 dark:border-gray-800 transition-all duration-500 origin-bottom-right pointer-events-auto ${isExpanded ? 'scale-100 opacity-100 translate-y-0' : 'scale-0 opacity-0 translate-y-[40px] pointer-events-none'}`}
+        className={`absolute bottom-full right-0 mb-4 w-[300px] sm:w-[360px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-2xl p-6 rounded-[2.5rem] shadow-[0_-20px_60px_rgba(0,0,0,0.25)] border border-gray-100 dark:border-gray-800 transition-all duration-500 origin-bottom-right pointer-events-auto z-50 ${isExpanded ? 'scale-100 opacity-100 translate-y-0' : 'scale-0 opacity-0 translate-y-[40px] pointer-events-none'}`}
       >
         <div className="flex items-start justify-between mb-5">
           <div className="flex items-center gap-3">

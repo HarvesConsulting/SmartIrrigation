@@ -9,6 +9,8 @@ import { BookOpenIcon } from './icons/BookOpenIcon';
 import { SproutIcon } from './icons/SproutIcon';
 import { MapPinIcon } from './icons/MapPinIcon';
 import { SOIL_TYPES } from '../constants/soilTypes';
+import WeatherStatus from './WeatherStatus';
+import { ETData } from '../services/weatherService';
 
 interface ControlsProps {
     sensorColumns: string[];
@@ -33,6 +35,9 @@ interface ControlsProps {
     lastUpdated: Date | null;
     isDarkMode: boolean;
     onToggleDarkMode: () => void;
+    etData: ETData | null;
+    isWeatherExpanded: boolean;
+    onToggleWeather: (expanded: boolean) => void;
 }
 
 const UKRAINE_CITIES = [
@@ -72,7 +77,10 @@ const Controls: React.FC<ControlsProps> = ({
     onOpenInstructions,
     lastUpdated,
     isDarkMode,
-    onToggleDarkMode
+    onToggleDarkMode,
+    etData,
+    isWeatherExpanded,
+    onToggleWeather
 }) => {
     const [isSensorMenuOpen, setIsSensorMenuOpen] = useState(false);
     const [isTimeMenuOpen, setIsTimeMenuOpen] = useState(false);
@@ -297,6 +305,13 @@ const Controls: React.FC<ControlsProps> = ({
                                 <ZoomResetIcon className="w-5 h-5" />
                             </button>
                         )}
+
+                        <WeatherStatus 
+                            etData={etData} 
+                            locationLabel={location.label} 
+                            isExpanded={isWeatherExpanded}
+                            onToggle={onToggleWeather}
+                        />
                     </div>
                 </div>
 

@@ -585,13 +585,9 @@ const App: React.FC = () => {
         lastUpdated={lastUpdated}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
-      />
-
-      <WeatherStatus 
-        etData={etData} 
-        locationLabel={location.label} 
-        isExpanded={isWeatherExpanded}
-        onToggle={setIsWeatherExpanded}
+        etData={etData}
+        isWeatherExpanded={isWeatherExpanded}
+        onToggleWeather={setIsWeatherExpanded}
       />
 
       <InstructionsModal isOpen={isInstructionsOpen} onClose={() => setIsInstructionsOpen(false)} />

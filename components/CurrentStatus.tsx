@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { EyeOff, AlertTriangle, Droplets, Thermometer, Info, AlertCircle } from 'lucide-react';
+import { EyeOff, AlertTriangle, Droplets, Thermometer, Info, AlertCircle, Battery, BatteryLow, BatteryMedium, BatteryFull } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import type { MultiSensorChartDataPoint } from '../types';
 import { getZoneInfo, getZoneThresholds } from '../utils/zoneHelper';
@@ -39,6 +39,29 @@ const OfflineIcon = () => (
         <EyeOff className="text-white w-3.5 h-3.5" strokeWidth={3} />
     </div>
 );
+
+const BatteryIndicator: React.FC<{ value: number }> = ({ value }) => {
+    const getBatteryIcon = () => {
+        if (value > 75) return <BatteryFull className="w-3 h-3 text-emerald-500" />;
+        if (value > 40) return <BatteryMedium className="w-3 h-3 text-amber-500" />;
+        if (value > 15) return <BatteryLow className="w-3 h-3 text-orange-500" />;
+        return <Battery className="w-3 h-3 text-red-500 animate-pulse" />;
+    };
+
+    const getBatteryColor = () => {
+        if (value > 75) return 'text-emerald-600 dark:text-emerald-400';
+        if (value > 40) return 'text-amber-600 dark:text-amber-400';
+        if (value > 15) return 'text-orange-600 dark:text-orange-400';
+        return 'text-red-600 dark:text-red-400';
+    };
+
+    return (
+        <div className="flex items-center gap-1 bg-gray-50 dark:bg-gray-800/50 px-1.5 py-0.5 rounded-md border border-gray-100 dark:border-gray-700/50">
+            {getBatteryIcon()}
+            <span className={`text-[10px] font-black ${getBatteryColor()}`}>{Math.round(value)}%</span>
+        </div>
+    );
+};
 
 const getSoilColor = (soilId: string) => {
     const colors: Record<string, string> = {
@@ -266,16 +289,9 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         )}
                     </div>
                     
-                    <div className="flex gap-1">
-                        {isWateringInProgress && !isAir && !isOffline && !isError && (
-                            <div className="bg-blue-100 dark:bg-blue-900/40 px-1.5 py-0.5 rounded-md animate-bounce">
-                                <span className="text-[9px] sm:text-[10px] font-black text-blue-700 dark:text-blue-300 uppercase leading-none">💧 Полив</span>
-                            </div>
-                        )}
-                        {needsWatering && !isWateringInProgress && !isAir && !isOffline && !isError && (
-                            <div className="bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-md animate-pulse">
-                                <span className="text-[9px] sm:text-[10px] font-black text-amber-700 dark:text-amber-300 uppercase leading-none">⚠️ Полив</span>
-                            </div>
+                    <div className="flex gap-1 items-center">
+                        {latestDataPoint[`batt_${sensor}`] !== undefined && latestDataPoint[`batt_${sensor}`] !== null && (
+                            <BatteryIndicator value={Number(latestDataPoint[`batt_${sensor}`])} />
                         )}
                     </div>
                 </div>

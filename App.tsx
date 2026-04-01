@@ -114,20 +114,21 @@ const App: React.FC = () => {
     setIsLoading(true);
     try {
       // Fetch last 5000 rows to ensure we have enough history and it's fast
-      const rawData = await getSheetData(DEFAULT_SHEET_ID, SHEET_NAME, 'A:D', 'ORDER BY A DESC LIMIT 5000');
+      const rawData = await getSheetData(DEFAULT_SHEET_ID, SHEET_NAME, 'A:E', 'ORDER BY A DESC LIMIT 5000');
       
       if (rawData.length === 0) {
         setIsLoading(false);
         return;
       }
 
-      // Detect column names (either labels or IDs A, B, C, D)
+      // Detect column names (either labels or IDs A, B, C, D, E)
       const firstRow = rawData[0];
       const cols = Object.keys(firstRow);
       const dateCol = cols.find(c => c.toLowerCase().includes('дата') || c === 'A') || cols[0];
       const idCol = cols.find(c => c.toLowerCase().includes('id') || c.toLowerCase().includes('датчик') || c === 'B') || cols[1];
       const valCol = cols.find(c => c.toLowerCase().includes('волог') || c.toLowerCase().includes('raw') || c === 'C') || cols[2];
       const tempCol = cols.find(c => c.toLowerCase().includes('темпер') || c === 'D') || cols[3];
+      const battCol = cols.find(c => c.toLowerCase().includes('батарея') || c.toLowerCase().includes('batt') || c === 'E') || cols[4];
 
       // Pivot long data to wide format
       // We sort by date ascending for the pivot logic
@@ -146,6 +147,7 @@ const App: React.FC = () => {
         const sensorId = String(row[idCol]);
         const moisture = row[valCol];
         const temperature = row[tempCol];
+        const battery = row[battCol];
 
         // If timestamp changed significantly (e.g. more than 10 seconds), start a new point
         // Or if we already have this sensor in the current point
@@ -165,6 +167,9 @@ const App: React.FC = () => {
         currentPoint[`ts_${sensorName}`] = ts;
         if (temperature !== undefined && temperature !== null && temperature !== '') {
           currentPoint[`temp_${sensorName}`] = temperature;
+        }
+        if (battery !== undefined && battery !== null && battery !== '') {
+          currentPoint[`batt_${sensorName}`] = battery;
         }
       });
       if (Object.keys(currentPoint).length > 0) {

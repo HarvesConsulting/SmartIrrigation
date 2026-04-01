@@ -208,7 +208,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         const badgeBg = bgMap[zone.name] || 'bg-gray-100';
         const isCritical = zone.name === 'Сухо' || zone.name === 'Вол. зав\'ядання';
 
-        const animationClass = isCritical ? 'animate-pulse-critical' : (needsWatering ? 'animate-pulse-warning' : '');
+        const tempValue = Number(latestDataPoint[`temp_${sensor}`]);
+        const isTempCritical = !isOffline && !isError && !isNaN(tempValue) && tempValue < 8;
 
         // Обчислюємо тренд з урахуванням 3 точок для кращої чутливості
         let effectivePrevValue = prevValue;
@@ -238,7 +239,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         ? `bg-white dark:bg-gray-800 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] border-blue-50 dark:border-gray-700 scale-105 z-20` 
                         : `bg-white/40 dark:bg-gray-800/40 opacity-50 hover:opacity-100 border-transparent`
                     }`
-                } ${animationClass}`}
+                }`}
             >
                 {/* Top Section: Name and Status */}
                 <div className="flex items-center justify-between w-full border-b border-gray-50 dark:border-gray-800 pb-2 mb-1">
@@ -312,10 +313,14 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                     <span className="text-xl font-black text-red-500 uppercase tracking-tighter">AIR</span>
                                 ) : (
                                     <>
-                                        <span className="text-3xl sm:text-4xl font-black text-gray-900 dark:text-white leading-none tracking-tighter">
+                                        <span className={`text-3xl sm:text-4xl font-black leading-none tracking-tighter ${zone.color} ${
+                                            isCritical ? 'animate-pulse-text-critical' : ''
+                                        }`}>
                                             {value.toFixed(1)}
                                         </span>
-                                        <span className="text-base font-black text-gray-900 dark:text-white">%</span>
+                                        <span className={`text-base font-black ${zone.color} ${
+                                            isCritical ? 'animate-pulse-text-critical' : ''
+                                        }`}>%</span>
                                         
                                         {(!isError && !isOffline && !isAir) && (
                                             <div className={`ml-1.5 px-1.5 py-0.5 rounded-md ${badgeBg} whitespace-nowrap self-center`}>
@@ -345,10 +350,18 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                 <>
                                     {latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null ? (
                                         <>
-                                            <span className="text-3xl sm:text-4xl font-black text-black dark:text-white leading-none tracking-tighter">
-                                                {Number(latestDataPoint[`temp_${sensor}`]).toFixed(1)}
+                                            <span className={`text-3xl sm:text-4xl font-black leading-none tracking-tighter ${
+                                                isTempCritical 
+                                                ? 'text-red-600 dark:text-red-500 animate-pulse-text-critical' 
+                                                : 'text-black dark:text-white'
+                                            }`}>
+                                                {tempValue.toFixed(1)}
                                             </span>
-                                            <span className="text-base font-black text-black dark:text-white">°</span>
+                                            <span className={`text-base font-black ${
+                                                isTempCritical 
+                                                ? 'text-red-600 dark:text-red-500 animate-pulse-text-critical' 
+                                                : 'text-black dark:text-white'
+                                            }`}>°</span>
                                         </>
                                     ) : (
                                         <span className="text-xs font-black text-gray-300 dark:text-gray-600 uppercase">N/A</span>

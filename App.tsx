@@ -432,7 +432,7 @@ const App: React.FC = () => {
     <div className="min-h-screen min-h-[100dvh] bg-gray-50 dark:bg-gray-950 flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
       {!isChartView ? (
         <>
-          <header className="fixed top-0 left-0 right-0 z-40 w-full bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-md border-b border-gray-100/50 dark:border-gray-800/50 px-4 py-4 flex justify-center">
+          <header className="fixed top-0 left-0 right-0 z-40 w-full bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-md border-b border-gray-100/50 dark:border-gray-800/50 px-4 py-4 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
             <div className="w-full max-w-7xl flex items-center gap-4">
               <div className="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
                 <svg viewBox="0 0 24 24" className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -451,7 +451,7 @@ const App: React.FC = () => {
             </div>
           </header>
 
-          <div className="w-full max-w-7xl px-4 pt-32 pb-24 sm:pt-36 sm:pb-32 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 flex flex-col items-center">
+          <div className="w-full max-w-7xl px-4 pt-32 pb-24 sm:pt-36 sm:pb-32 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col items-center">
             {isLoading && data.length === 0 ? (
             <div className="mt-20">
               <Loader />
@@ -479,7 +479,7 @@ const App: React.FC = () => {
         </>
       ) : (
         <>
-          <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex justify-center">
+          <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
             <div className="w-full max-w-7xl flex items-center justify-between">
               <button 
                 onClick={handleBackToCards}
@@ -506,7 +506,7 @@ const App: React.FC = () => {
             </div>
           </header>
 
-          <main className={`w-full flex-grow p-2 pt-20 sm:pt-24 pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
+          <main className={`w-full flex-grow p-2 pt-20 sm:pt-24 pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
             {isLoading && data.length === 0 ? <Loader /> : (
               <div className={`grid gap-3 w-full ${isSingleView ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
                 {(Object.entries(groupedSensors) as [string, string[]][]).map(([soilId, sensorsInGroup]) => {

@@ -87,6 +87,8 @@ const Controls: React.FC<ControlsProps> = ({
     const [isLocationMenuOpen, setIsLocationMenuOpen] = useState(false);
     const [activeSoilPicker, setActiveSoilPicker] = useState<string | null>(null);
     
+    const [isManuallyVisible, setIsManuallyVisible] = useState(false);
+    
     const sensorMenuRef = useRef<HTMLDivElement>(null);
     const timeMenuRef = useRef<HTMLDivElement>(null);
     const locationMenuRef = useRef<HTMLDivElement>(null);
@@ -105,8 +107,25 @@ const Controls: React.FC<ControlsProps> = ({
     }, []);
 
     return (
-        <div className="fixed bottom-0 left-0 right-0 z-40 w-full bg-white/95 dark:bg-gray-950/95 backdrop-blur-xl border-t border-gray-100 dark:border-gray-800 px-4 py-3 sm:py-4 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)] [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
-            <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+        <>
+            {/* Landscape Toggle Button */}
+            <button 
+                onClick={() => setIsManuallyVisible(true)}
+                className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-blue-600/90 text-white rounded-full shadow-lg backdrop-blur-md border border-white/20 font-black text-[10px] uppercase tracking-widest transition-all hover:bg-blue-700 active:scale-95 hidden [@media(orientation:landscape)_and_(max-height:500px)]:flex items-center gap-2 ${isManuallyVisible ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+            >
+                <ChartIcon className="w-4 h-4" />
+                Панель керування
+            </button>
+
+            <div className={`fixed bottom-0 left-0 right-0 z-40 w-full bg-white/95 dark:bg-gray-950/95 backdrop-blur-xl border-t border-gray-100 dark:border-gray-800 px-4 py-3 sm:py-4 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)] transition-transform duration-300 ${isManuallyVisible ? 'translate-y-0' : '[@media(orientation:landscape)_and_(max-height:500px)]:translate-y-full'}`}>
+                <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 relative">
+                    {/* Close Button for Landscape */}
+                    <button 
+                        onClick={() => setIsManuallyVisible(false)}
+                        className="absolute -top-10 right-0 p-2 bg-gray-900/50 dark:bg-gray-100/10 backdrop-blur-md text-white rounded-full hidden [@media(orientation:landscape)_and_(max-height:500px)]:block"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
                 
                 <div className="flex items-center gap-1 sm:gap-4">
                     {/* Sensors & Soil Selector */}
@@ -328,6 +347,7 @@ const Controls: React.FC<ControlsProps> = ({
 
             </div>
         </div>
+        </>
     );
 };
 

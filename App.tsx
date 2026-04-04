@@ -451,7 +451,7 @@ const App: React.FC = () => {
             </div>
           </header>
 
-          <div className="w-full max-w-7xl px-4 pt-32 pb-24 sm:pt-36 sm:pb-32 flex flex-col items-center">
+          <div className="w-full max-w-7xl px-4 pt-32 pb-24 sm:pt-36 sm:pb-32 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 flex flex-col items-center">
             {isLoading && data.length === 0 ? (
             <div className="mt-20">
               <Loader />
@@ -506,7 +506,7 @@ const App: React.FC = () => {
             </div>
           </header>
 
-          <main className={`w-full flex-grow p-2 pt-20 sm:pt-24 pb-28 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
+          <main className={`w-full flex-grow p-2 pt-20 sm:pt-24 pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
             {isLoading && data.length === 0 ? <Loader /> : (
               <div className={`grid gap-3 w-full ${isSingleView ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
                 {(Object.entries(groupedSensors) as [string, string[]][]).map(([soilId, sensorsInGroup]) => {
@@ -518,8 +518,8 @@ const App: React.FC = () => {
                         key={soilId} 
                         className={`bg-white dark:bg-gray-900 p-2 sm:p-3 rounded-[2rem] shadow-sm border border-gray-200 dark:border-gray-800 relative overflow-hidden transition-all hover:shadow-md flex flex-col ${
                             isSingleView 
-                            ? 'h-[calc(100vh-180px)] min-h-[400px]' 
-                            : 'h-[400px] sm:h-[480px]'
+                            ? 'h-[calc(100vh-180px)] [@media(orientation:landscape)_and_(max-height:500px)]:h-[calc(100vh-80px)] min-h-[400px] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[300px]' 
+                            : 'h-[400px] sm:h-[480px] [@media(orientation:landscape)_and_(max-height:500px)]:h-[350px]'
                         }`}
                      >
                         <div className="absolute top-3 right-3 z-20 flex gap-1">

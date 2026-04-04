@@ -173,6 +173,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                       </thead>
                       <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
                           {[
+                              { name: 'Торфосуміш (Peat mix)', sat: 85, fc: 65, pwp: 35 },
                               { name: 'Пісок (Sand)', sat: 36, fc: 13, pwp: 6 },
                               { name: 'Супісок (Loamy sand)', sat: 38, fc: 16, pwp: 8 },
                               { name: 'Піщаний суглинок (Sandy loam)', sat: 41, fc: 22, pwp: 10 },
@@ -185,7 +186,6 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                               { name: 'Піщана глина (Sandy clay)', sat: 50, fc: 39, pwp: 27 },
                               { name: 'Пилувата глина (Silty clay)', sat: 54, fc: 50, pwp: 32 },
                               { name: 'Глина (Clay)', sat: 55, fc: 54, pwp: 39 },
-                              { name: 'Торфосуміш (Peat mix)', sat: 85, fc: 65, pwp: 35 },
                           ].map((soil, i) => (
                               <tr key={soil.name} className={i % 2 === 0 ? 'bg-white dark:bg-gray-950' : 'bg-gray-50/30 dark:bg-gray-900/20'}>
                                   <td className="px-5 py-3 text-sm font-bold text-gray-700 dark:text-gray-300">{soil.name}</td>
@@ -295,13 +295,6 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                       <div className="w-1.5 h-10 bg-green-500 rounded-full mb-3 opacity-60"></div>
                       <h4 className="text-sm font-black uppercase mb-1">Стабільність</h4>
                       <p className="text-xs text-gray-500 font-medium">Показник майже не змінився (менше <strong>0.1%</strong>) з моменту минулого заміру.</p>
-                  </div>
-                  <div className="p-6 bg-amber-50 dark:bg-amber-900/10 rounded-[2rem] border border-amber-100 dark:border-amber-900/30 flex flex-col items-center text-center">
-                      <div className="flex items-center gap-1 bg-amber-100 dark:bg-amber-900/40 px-2 py-1 rounded-md mb-3">
-                          <span className="text-[10px] font-black text-amber-700 dark:text-amber-300 uppercase">⚠️ Полив</span>
-                      </div>
-                      <h4 className="text-sm font-black uppercase mb-1 text-amber-600">Полив</h4>
-                      <p className="text-xs text-gray-500 font-medium">Індикатор спрацьовує, коли вологість падає нижче середини зони оптимального зволоження.</p>
                   </div>
                   <div className="p-6 bg-red-50 dark:bg-red-900/10 rounded-[2rem] border border-red-100 dark:border-red-900/30 flex flex-col items-center text-center">
                       <div className="text-2xl mb-3 animate-pulse">💨</div>

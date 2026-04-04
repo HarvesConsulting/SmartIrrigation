@@ -8,6 +8,7 @@ import { SoilType } from '../types';
  * PWP (Permanent Wilting Point) - Точка в'янення
  */
 export const SOIL_TYPES: SoilType[] = [
+  { id: 'peat_mix', name: 'Торфосуміш (Peat mix)', thresholds: { pwp: 35, fc: 65, sat: 85 } },
   { id: 'sand', name: 'Пісок (Sand)', thresholds: { pwp: 6, fc: 13, sat: 36 } },
   { id: 'loamy_sand', name: 'Супісок (Loamy sand)', thresholds: { pwp: 8, fc: 16, sat: 38 } },
   { id: 'sandy_loam', name: 'Піщаний суглинок (Sandy loam)', thresholds: { pwp: 10, fc: 22, sat: 41 } },
@@ -20,5 +21,4 @@ export const SOIL_TYPES: SoilType[] = [
   { id: 'sandy_clay', name: 'Піщана глина (Sandy clay)', thresholds: { pwp: 27, fc: 39, sat: 50 } },
   { id: 'silty_clay', name: 'Пилувата глина (Silty clay)', thresholds: { pwp: 32, fc: 50, sat: 54 } },
   { id: 'clay', name: 'Глина (Clay)', thresholds: { pwp: 39, fc: 54, sat: 55 } },
-  { id: 'peat_mix', name: 'Торфосуміш (Peat mix)', thresholds: { pwp: 35, fc: 65, sat: 85 } },
 ];

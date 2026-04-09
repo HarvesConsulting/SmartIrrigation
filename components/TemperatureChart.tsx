@@ -116,7 +116,24 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
     if (dayStats.count > 0) dayStats.avg /= dayStats.count;
     if (nightStats.count > 0) nightStats.avg /= nightStats.count;
 
-    return { day: dayStats, night: nightStats };
+    // Calculate dynamics (change over the last hour)
+    const hourAgo = now - (60 * 60 * 1000);
+    const dynamics: Record<string, number> = {};
+    
+    tempKeys.forEach(key => {
+        const currentPoint = data[data.length - 1];
+        const currentVal = Number(currentPoint[key]);
+        
+        // Find the point closest to 1 hour ago
+        const hourAgoPoint = data.find(p => p.timestamp >= hourAgo);
+        const hourAgoVal = hourAgoPoint ? Number(hourAgoPoint[key]) : NaN;
+        
+        if (!isNaN(currentVal) && !isNaN(hourAgoVal)) {
+            dynamics[key] = currentVal - hourAgoVal;
+        }
+    });
+
+    return { day: dayStats, night: nightStats, dynamics };
   }, [data, tempKeys, etData]);
 
   const zoom = () => {
@@ -182,6 +199,36 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
                                 <span className="text-[8px] text-blue-500/70 dark:text-blue-400/50 font-bold uppercase">Макс</span>
                                 <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.night.max.toFixed(1)}°</span>
                             </div>
+                        </div>
+                    </div>
+                )}
+                
+                {/* Dynamics Section */}
+                {Object.keys(analytics.dynamics).length > 0 && (
+                    <div className="px-2 py-1.5 bg-gray-50/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm flex flex-col gap-1">
+                        <div className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
+                            <Thermometer size={10} strokeWidth={3} />
+                            <span className="text-[9px] font-black uppercase tracking-wider">Динаміка (1г)</span>
+                        </div>
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 items-center max-w-[200px]">
+                            {tempKeys.map((key, idx) => {
+                                const val = analytics.dynamics[key];
+                                if (val === undefined) return null;
+                                const sensorId = key.replace('temp_', '');
+                                const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '№');
+                                const isRising = val > 0;
+                                const isFalling = val < 0;
+                                
+                                return (
+                                    <div key={key} className="flex items-center gap-1">
+                                        <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: colors[idx % colors.length] }}></span>
+                                        <span className="text-[8px] font-bold text-gray-400 uppercase">{label}:</span>
+                                        <span className={`text-[10px] font-black ${isRising ? 'text-red-500' : isFalling ? 'text-blue-500' : 'text-gray-500'}`}>
+                                            {isRising ? '+' : ''}{val.toFixed(1)}°
+                                        </span>
+                                    </div>
+                                );
+                            })}
                         </div>
                     </div>
                 )}

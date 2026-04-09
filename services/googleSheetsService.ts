@@ -34,24 +34,30 @@ export const getAvailableColumns = (data: SheetRow[]): string[] => {
 };
 
 export const prepareMultiSensorChartData = (data: SheetRow[], dateColumn: string, sensorColumns: string[]): MultiSensorChartDataPoint[] => {
+  const parseDate = (dateStr: string) => {
+    if (!dateStr) return 0;
+    // Handle DD.MM.YYYY HH:MM:SS
+    const parts = dateStr.match(/(\d{2})\.(\d{2})\.(\d{4})/);
+    if (parts) {
+      const timeParts = dateStr.match(/(\d{2}):(\d{2}):(\d{2})/);
+      const d = new Date(
+        parseInt(parts[3]),
+        parseInt(parts[2]) - 1,
+        parseInt(parts[1]),
+        timeParts ? parseInt(timeParts[1]) : 0,
+        timeParts ? parseInt(timeParts[2]) : 0,
+        timeParts ? parseInt(timeParts[3]) : 0
+      );
+      return d.getTime();
+    }
+    // Fallback to native parsing
+    const d = new Date(dateStr);
+    return isNaN(d.getTime()) ? 0 : d.getTime();
+  };
+
   return data.map(row => {
     const dateStr = String(row[dateColumn]);
-    const parts = dateStr.match(/(\d{2})\.(\d{2})\.(\d{4})\s(\d{2}):(\d{2}):(\d{2})/);
-    let timestamp = 0;
-    
-    if (parts) {
-      const d = new Date(
-        parseInt(parts[3]), 
-        parseInt(parts[2]) - 1, 
-        parseInt(parts[1]), 
-        parseInt(parts[4]), 
-        parseInt(parts[5]), 
-        parseInt(parts[6])
-      );
-      timestamp = d.getTime();
-    } else {
-      timestamp = new Date(dateStr).getTime();
-    }
+    const timestamp = parseDate(dateStr);
 
     const point: MultiSensorChartDataPoint = {
       date: dateStr,

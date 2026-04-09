@@ -11,6 +11,7 @@ import { MapPinIcon } from './icons/MapPinIcon';
 import { SOIL_TYPES } from '../constants/soilTypes';
 import WeatherStatus from './WeatherStatus';
 import { ETData } from '../services/weatherService';
+import { NotificationManager } from './NotificationManager';
 
 interface ControlsProps {
     sensorColumns: string[];
@@ -38,6 +39,7 @@ interface ControlsProps {
     etData: ETData | null;
     isWeatherExpanded: boolean;
     onToggleWeather: (expanded: boolean) => void;
+    latestData: any;
 }
 
 const UKRAINE_CITIES = [
@@ -80,7 +82,8 @@ const Controls: React.FC<ControlsProps> = ({
     onToggleDarkMode,
     etData,
     isWeatherExpanded,
-    onToggleWeather
+    onToggleWeather,
+    latestData
 }) => {
     const [isSensorMenuOpen, setIsSensorMenuOpen] = useState(false);
     const [isTimeMenuOpen, setIsTimeMenuOpen] = useState(false);
@@ -128,6 +131,12 @@ const Controls: React.FC<ControlsProps> = ({
                     </button>
                 
                 <div className="flex items-center gap-1 sm:gap-4">
+                    <NotificationManager 
+                        latestData={latestData} 
+                        sensorLabels={sensorLabels} 
+                        sensorColumns={sensorColumns} 
+                    />
+                    
                     {/* Sensors & Soil Selector */}
                     <div className="relative" ref={sensorMenuRef}>
                         <button 

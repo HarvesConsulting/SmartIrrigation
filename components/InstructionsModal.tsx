@@ -377,7 +377,43 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
               </div>
           </section>
 
-          {/* 7. Tips & Gestures */}
+          {/* 7. Frost Alerts Section */}
+          <section className="space-y-6">
+              <div className="flex items-center gap-3 text-orange-600">
+                  <span className="w-8 h-1 bg-orange-600 rounded-full"></span>
+                  <span className="text-[10px] font-black uppercase tracking-[0.3em]">Розділ 7</span>
+              </div>
+              <div className="flex flex-col lg:flex-row gap-10 items-start">
+                  <div className="flex-1 space-y-6">
+                      <h3 className="text-2xl sm:text-4xl font-black text-gray-900 dark:text-white leading-tight">Сповіщення про заморозки</h3>
+                      <p className="text-base sm:text-lg text-gray-600 dark:text-gray-400 leading-relaxed">
+                        Система автоматично відстежує температуру ґрунту. Якщо вона опускається нижче <strong>3°C</strong>, ви отримаєте сповіщення на телефон зі звуковим сигналом.
+                      </p>
+                      <div className="space-y-4">
+                          <div className="flex items-center gap-4 p-4 bg-orange-50 dark:bg-orange-900/10 rounded-2xl border border-orange-100 dark:border-orange-900/30">
+                              <div className="w-10 h-10 bg-orange-600 rounded-xl flex items-center justify-center text-white shadow-lg">
+                                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                              </div>
+                              <div>
+                                  <p className="font-black text-gray-900 dark:text-white text-sm">Як увімкнути на смартфоні:</p>
+                                  <p className="text-xs text-gray-500 dark:text-gray-400">Натисніть іконку дзвоника на панелі керування та дозвольте сповіщення.</p>
+                              </div>
+                          </div>
+                          <div className="flex items-center gap-4 p-4 bg-blue-50 dark:bg-blue-900/10 rounded-2xl border border-blue-100 dark:border-blue-900/30">
+                              <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg">
+                                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
+                              </div>
+                              <div>
+                                  <p className="font-black text-gray-900 dark:text-white text-sm">Для роботи у фоні:</p>
+                                  <p className="text-xs text-gray-500 dark:text-gray-400">Додайте додаток на "Головний екран" (Add to Home Screen) через меню браузера.</p>
+                              </div>
+                          </div>
+                      </div>
+                  </div>
+              </div>
+          </section>
+
+          {/* 8. Tips & Gestures */}
           <section className="grid grid-cols-1 md:grid-cols-2 gap-8 pb-16">
               <div className="bg-gray-50 dark:bg-gray-900 p-8 rounded-[2.5rem] border border-gray-100 dark:border-gray-800 space-y-8">
                   <h4 className="text-[10px] font-black uppercase tracking-[0.4em] text-gray-400">Керування</h4>

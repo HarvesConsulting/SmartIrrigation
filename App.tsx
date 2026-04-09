@@ -113,8 +113,8 @@ const App: React.FC = () => {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      // Fetch last 5000 rows to ensure we have enough history and it's fast
-      const rawData = await getSheetData(DEFAULT_SHEET_ID, SHEET_NAME, 'A:E', 'ORDER BY A DESC LIMIT 5000');
+      // Fetch last 10000 rows to ensure we have enough history and it's fast
+      const rawData = await getSheetData(DEFAULT_SHEET_ID, SHEET_NAME, 'A:Z', 'ORDER BY A DESC LIMIT 10000');
       
       if (rawData.length === 0) {
         setIsLoading(false);
@@ -130,11 +130,32 @@ const App: React.FC = () => {
       const tempCol = cols.find(c => c.toLowerCase().includes('темпер') || c === 'D') || cols[3];
       const battCol = cols.find(c => c.toLowerCase().includes('батарея') || c.toLowerCase().includes('batt') || c === 'E') || cols[4];
 
+      const parseDate = (dateStr: string) => {
+        if (!dateStr) return 0;
+        // Handle DD.MM.YYYY HH:MM:SS
+        const parts = dateStr.match(/(\d{2})\.(\d{2})\.(\d{4})/);
+        if (parts) {
+          const timeParts = dateStr.match(/(\d{2}):(\d{2}):(\d{2})/);
+          const d = new Date(
+            parseInt(parts[3]),
+            parseInt(parts[2]) - 1,
+            parseInt(parts[1]),
+            timeParts ? parseInt(timeParts[1]) : 0,
+            timeParts ? parseInt(timeParts[2]) : 0,
+            timeParts ? parseInt(timeParts[3]) : 0
+          );
+          return d.getTime();
+        }
+        // Fallback to native parsing
+        const d = new Date(dateStr);
+        return isNaN(d.getTime()) ? 0 : d.getTime();
+      };
+
       // Pivot long data to wide format
       // We sort by date ascending for the pivot logic
       const sortedRaw = [...rawData].sort((a, b) => {
-        const da = new Date(String(a[dateCol]).replace(/(\d{2})\.(\d{2})\.(\d{4})/, '$3-$2-$1')).getTime();
-        const db = new Date(String(b[dateCol]).replace(/(\d{2})\.(\d{2})\.(\d{4})/, '$3-$2-$1')).getTime();
+        const da = parseDate(String(a[dateCol]));
+        const db = parseDate(String(b[dateCol]));
         return da - db;
       });
 
@@ -386,7 +407,14 @@ const App: React.FC = () => {
         return smoothedPoint;
     });
 
-    if (timeRange === 'all') return smoothedData;
+    if (timeRange === 'all') {
+        // Downsample if too many points for performance
+        if (smoothedData.length > 2000) {
+            const factor = Math.ceil(smoothedData.length / 2000);
+            return smoothedData.filter((_, i) => i % factor === 0);
+        }
+        return smoothedData;
+    }
     const now = new Date().getTime();
     const threshold = timeRange === '24h' ? now - 86400000 : now - 604800000;
     return smoothedData.filter(p => p.timestamp >= threshold);
@@ -593,6 +621,7 @@ const App: React.FC = () => {
         etData={etData}
         isWeatherExpanded={isWeatherExpanded}
         onToggleWeather={setIsWeatherExpanded}
+        latestData={processedData[processedData.length - 1]}
       />
 
       <InstructionsModal isOpen={isInstructionsOpen} onClose={() => setIsInstructionsOpen(false)} />

@@ -12,8 +12,14 @@ const ALERT_THRESHOLD = 3;
 const COOLDOWN_PERIOD = 30 * 60 * 1000; // 30 minutes cooldown for the same sensor
 
 export const NotificationManager: React.FC<NotificationManagerProps> = ({ latestData, sensorLabels, sensorColumns }) => {
-    const [isEnabled, setIsEnabled] = useState(() => localStorage.getItem('notifications_enabled') === 'true');
-    const [isSoundEnabled, setIsSoundEnabled] = useState(() => localStorage.getItem('notification_sound_enabled') === 'true');
+    const [isEnabled, setIsEnabled] = useState(() => {
+        const saved = localStorage.getItem('notifications_enabled');
+        return saved === null ? true : saved === 'true';
+    });
+    const [isSoundEnabled, setIsSoundEnabled] = useState(() => {
+        const saved = localStorage.getItem('notification_sound_enabled');
+        return saved === null ? true : saved === 'true';
+    });
     const [lastAlerts, setLastAlerts] = useState<Record<string, number>>({});
 
     const playAlertSound = useCallback(() => {

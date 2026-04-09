@@ -385,10 +385,14 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
               </div>
               <div className="flex flex-col lg:flex-row gap-10 items-start">
                   <div className="flex-1 space-y-6">
-                      <h3 className="text-2xl sm:text-4xl font-black text-gray-900 dark:text-white leading-tight">Сповіщення про заморозки</h3>
+                      <h3 className="text-2xl sm:text-4xl font-black text-gray-900 dark:text-white leading-tight">Температурні сповіщення</h3>
                       <p className="text-base sm:text-lg text-gray-600 dark:text-gray-400 leading-relaxed">
-                        Система автоматично відстежує температуру ґрунту. Якщо вона опускається нижче <strong>3°C</strong>, ви отримаєте сповіщення на телефон зі звуковим сигналом.
+                        Система автоматично відстежує температуру ґрунту та надсилає пуш-сповіщення у наступних випадках:
                       </p>
+                      <ul className="list-disc list-inside text-sm text-gray-600 dark:text-gray-400 space-y-2 ml-4">
+                        <li><strong>Заморозки:</strong> при зниженні температури нижче <strong>3°C</strong>.</li>
+                        <li><strong>Перегрів:</strong> при підвищенні температури понад <strong>30°C</strong>.</li>
+                      </ul>
                       <div className="space-y-4">
                           <div className="flex items-center gap-4 p-4 bg-orange-50 dark:bg-orange-900/10 rounded-2xl border border-orange-100 dark:border-orange-900/30">
                               <div className="w-10 h-10 bg-orange-600 rounded-xl flex items-center justify-center text-white shadow-lg">

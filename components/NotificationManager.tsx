@@ -8,7 +8,8 @@ interface NotificationManagerProps {
     sensorColumns: string[];
 }
 
-const ALERT_THRESHOLD = 3;
+const ALERT_THRESHOLD_LOW = 3;
+const ALERT_THRESHOLD_HIGH = 30;
 const COOLDOWN_PERIOD = 30 * 60 * 1000; // 30 minutes cooldown for the same sensor
 
 export const NotificationManager: React.FC<NotificationManagerProps> = ({ latestData, sensorLabels, sensorColumns }) => {
@@ -32,18 +33,20 @@ export const NotificationManager: React.FC<NotificationManagerProps> = ({ latest
         }
     }, [isSoundEnabled]);
 
-    const sendNotification = useCallback((sensorName: string, temp: number) => {
+    const sendNotification = useCallback((sensorName: string, temp: number, type: 'frost' | 'heat') => {
         if (!isEnabled) return;
 
         const label = sensorLabels[sensorName] || sensorName.replace('Датчик вологості ', '№');
-        const title = '⚠️ Попередження про заморозки!';
-        const body = `Температура на ${label} опустилася до ${temp.toFixed(1)}°C!`;
+        const title = type === 'frost' ? '⚠️ Попередження про заморозки!' : '🔥 Попередження про перегрів!';
+        const body = type === 'frost' 
+            ? `Температура на ${label} опустилася до ${temp.toFixed(1)}°C!` 
+            : `Температура на ${label} піднялася до ${temp.toFixed(1)}°C!`;
 
         if (Notification.permission === 'granted') {
             new Notification(title, {
                 body,
                 icon: '/favicon.ico',
-                tag: `frost-alert-${sensorName}`,
+                tag: `${type}-alert-${sensorName}`,
             });
             playAlertSound();
         }
@@ -66,11 +69,22 @@ export const NotificationManager: React.FC<NotificationManagerProps> = ({ latest
         const now = Date.now();
         sensorColumns.forEach(sensor => {
             const temp = latestData[`temp_${sensor}`];
-            if (temp !== undefined && temp !== null && temp < ALERT_THRESHOLD) {
-                const lastAlertTime = lastAlerts[sensor] || 0;
-                if (now - lastAlertTime > COOLDOWN_PERIOD) {
-                    sendNotification(sensor, temp);
-                    setLastAlerts(prev => ({ ...prev, [sensor]: now }));
+            if (temp !== undefined && temp !== null) {
+                // Frost alert
+                if (temp < ALERT_THRESHOLD_LOW) {
+                    const lastAlertTime = lastAlerts[`frost_${sensor}`] || 0;
+                    if (now - lastAlertTime > COOLDOWN_PERIOD) {
+                        sendNotification(sensor, temp, 'frost');
+                        setLastAlerts(prev => ({ ...prev, [`frost_${sensor}`]: now }));
+                    }
+                }
+                // Heat alert
+                else if (temp > ALERT_THRESHOLD_HIGH) {
+                    const lastAlertTime = lastAlerts[`heat_${sensor}`] || 0;
+                    if (now - lastAlertTime > COOLDOWN_PERIOD) {
+                        sendNotification(sensor, temp, 'heat');
+                        setLastAlerts(prev => ({ ...prev, [`heat_${sensor}`]: now }));
+                    }
                 }
             }
         });

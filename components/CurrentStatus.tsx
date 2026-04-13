@@ -256,11 +256,11 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 onClick={() => onSensorFocus?.(sensor)}
                 className={`relative flex flex-col gap-2 px-4 py-4 rounded-[2rem] transition-all duration-500 border ${
                     isGrid 
-                    ? 'w-full bg-white dark:bg-gray-900 shadow-xl hover:scale-[1.02] hover:shadow-2xl border-gray-100 dark:border-gray-800/50' 
+                    ? 'w-full bg-white dark:bg-gray-900 shadow-2xl hover:scale-[1.02] hover:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.3)] border-gray-300 dark:border-gray-800' 
                     : `flex-shrink-0 snap-center min-w-[220px] sm:min-w-[260px] rounded-[1.25rem] ${
                         isActive 
-                        ? `bg-white dark:bg-gray-800 shadow-[0_10px_25px_-5px_rgba(0,0,0,0.1)] border-blue-50 dark:border-gray-700 scale-105 z-20` 
-                        : `bg-white/40 dark:bg-gray-800/40 opacity-50 hover:opacity-100 border-transparent`
+                        ? `bg-white dark:bg-gray-800 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.2)] border-blue-200 dark:border-gray-700 scale-105 z-20` 
+                        : `bg-white/60 dark:bg-gray-800/60 opacity-60 hover:opacity-100 border-gray-200 dark:border-gray-700`
                     }`
                 }`}
             >

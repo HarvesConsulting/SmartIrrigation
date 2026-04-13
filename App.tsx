@@ -457,10 +457,10 @@ const App: React.FC = () => {
   const isSingleView = numGroups === 1;
 
   return (
-    <div className="min-h-screen min-h-[100dvh] bg-gray-50 dark:bg-gray-950 flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
+    <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
       {!isChartView ? (
         <>
-          <header className="fixed top-0 left-0 right-0 z-40 w-full bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-md border-b border-gray-100/50 dark:border-gray-800/50 px-4 py-4 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
+          <header className="fixed top-0 left-0 right-0 z-40 w-full bg-gray-200/90 dark:bg-black/90 backdrop-blur-md border-b border-gray-300/50 dark:border-gray-800/50 px-4 py-4 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
             <div className="w-full max-w-7xl flex items-center gap-4">
               <div className="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
                 <svg viewBox="0 0 24 24" className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -507,7 +507,7 @@ const App: React.FC = () => {
         </>
       ) : (
         <>
-          <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-50/80 dark:bg-gray-950/80 backdrop-blur-xl border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
+          <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-200/80 dark:bg-black/80 backdrop-blur-xl border-b border-gray-300 dark:border-gray-800 px-4 py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
             <div className="w-full max-w-7xl flex items-center justify-between">
               <button 
                 onClick={handleBackToCards}
@@ -544,7 +544,7 @@ const App: React.FC = () => {
                    return (
                      <div 
                         key={soilId} 
-                        className={`bg-white dark:bg-gray-900 p-2 sm:p-3 rounded-[2rem] shadow-sm border border-gray-200 dark:border-gray-800 relative overflow-hidden transition-all hover:shadow-md flex flex-col ${
+                        className={`bg-white dark:bg-gray-900 p-2 sm:p-3 rounded-[2rem] shadow-2xl border border-gray-300 dark:border-gray-800 relative overflow-hidden transition-all hover:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.3)] flex flex-col ${
                             isSingleView 
                             ? 'h-[calc(100vh-180px)] [@media(orientation:landscape)_and_(max-height:500px)]:h-[calc(100vh-80px)] min-h-[400px] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[300px]' 
                             : 'h-[400px] sm:h-[480px] [@media(orientation:landscape)_and_(max-height:500px)]:h-[350px]'

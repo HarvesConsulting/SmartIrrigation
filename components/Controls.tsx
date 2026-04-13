@@ -120,7 +120,7 @@ const Controls: React.FC<ControlsProps> = ({
                 Панель керування
             </button>
 
-            <div className={`fixed bottom-0 left-0 right-0 z-40 w-full bg-white/95 dark:bg-gray-950/95 backdrop-blur-xl border-t border-gray-100 dark:border-gray-800 px-4 py-3 sm:py-4 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)] transition-transform duration-300 ${isManuallyVisible ? 'translate-y-0' : '[@media(orientation:landscape)_and_(max-height:500px)]:translate-y-full'}`}>
+            <div className={`fixed bottom-0 left-0 right-0 z-40 w-full bg-white dark:bg-black backdrop-blur-xl border-t border-gray-300 dark:border-gray-800 px-4 py-3 sm:py-4 shadow-[0_-20px_50px_-15px_rgba(0,0,0,0.3)] transition-transform duration-300 ${isManuallyVisible ? 'translate-y-0' : '[@media(orientation:landscape)_and_(max-height:500px)]:translate-y-full'}`}>
                 <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 relative">
                     {/* Close Button for Landscape */}
                     <button 

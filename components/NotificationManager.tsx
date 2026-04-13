@@ -6,13 +6,19 @@ interface NotificationManagerProps {
     latestData: any;
     sensorLabels: Record<string, string>;
     sensorColumns: string[];
+    renderCustomUI?: (props: {
+        isEnabled: boolean;
+        isSoundEnabled: boolean;
+        toggleNotifications: () => void;
+        toggleSound: () => void;
+    }) => React.ReactNode;
 }
 
 const ALERT_THRESHOLD_LOW = 3;
 const ALERT_THRESHOLD_HIGH = 30;
 const COOLDOWN_PERIOD = 30 * 60 * 1000; // 30 minutes cooldown for the same sensor
 
-export const NotificationManager: React.FC<NotificationManagerProps> = ({ latestData, sensorLabels, sensorColumns }) => {
+export const NotificationManager: React.FC<NotificationManagerProps> = ({ latestData, sensorLabels, sensorColumns, renderCustomUI }) => {
     const [isEnabled, setIsEnabled] = useState(() => {
         const saved = localStorage.getItem('notifications_enabled');
         return saved === null ? true : saved === 'true';
@@ -123,6 +129,10 @@ export const NotificationManager: React.FC<NotificationManagerProps> = ({ latest
             audio.play().catch(() => {});
         }
     };
+
+    if (renderCustomUI) {
+        return <>{renderCustomUI({ isEnabled, isSoundEnabled, toggleNotifications, toggleSound })}</>;
+    }
 
     return (
         <div className="flex items-center gap-2">

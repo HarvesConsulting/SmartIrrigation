@@ -8,6 +8,7 @@ import { CalendarIcon } from './icons/CalendarIcon';
 import { BookOpenIcon } from './icons/BookOpenIcon';
 import { SproutIcon } from './icons/SproutIcon';
 import { MapPinIcon } from './icons/MapPinIcon';
+import { Menu, X, Bell, BellOff, Volume2, VolumeX } from 'lucide-react';
 import { SOIL_TYPES } from '../constants/soilTypes';
 import WeatherStatus from './WeatherStatus';
 import { ETData } from '../services/weatherService';
@@ -88,6 +89,7 @@ const Controls: React.FC<ControlsProps> = ({
     const [isSensorMenuOpen, setIsSensorMenuOpen] = useState(false);
     const [isTimeMenuOpen, setIsTimeMenuOpen] = useState(false);
     const [isLocationMenuOpen, setIsLocationMenuOpen] = useState(false);
+    const [isSandwichMenuOpen, setIsSandwichMenuOpen] = useState(false);
     const [activeSoilPicker, setActiveSoilPicker] = useState<string | null>(null);
     
     const [isManuallyVisible, setIsManuallyVisible] = useState(false);
@@ -95,6 +97,7 @@ const Controls: React.FC<ControlsProps> = ({
     const sensorMenuRef = useRef<HTMLDivElement>(null);
     const timeMenuRef = useRef<HTMLDivElement>(null);
     const locationMenuRef = useRef<HTMLDivElement>(null);
+    const sandwichMenuRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -104,6 +107,7 @@ const Controls: React.FC<ControlsProps> = ({
             }
             if (timeMenuRef.current && !timeMenuRef.current.contains(event.target as Node)) setIsTimeMenuOpen(false);
             if (locationMenuRef.current && !locationMenuRef.current.contains(event.target as Node)) setIsLocationMenuOpen(false);
+            if (sandwichMenuRef.current && !sandwichMenuRef.current.contains(event.target as Node)) setIsSandwichMenuOpen(false);
         };
         document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -131,11 +135,89 @@ const Controls: React.FC<ControlsProps> = ({
                     </button>
                 
                 <div className="flex items-center gap-1 sm:gap-4">
-                    <NotificationManager 
-                        latestData={latestData} 
-                        sensorLabels={sensorLabels} 
-                        sensorColumns={sensorColumns} 
-                    />
+                    {/* Combined Sandwich Menu */}
+                    <div className="relative" ref={sandwichMenuRef}>
+                        <button 
+                            onClick={() => setIsSandwichMenuOpen(!isSandwichMenuOpen)}
+                            className={`p-2.5 rounded-xl transition-all duration-200 ${isSandwichMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
+                            title="Меню"
+                        >
+                            {isSandwichMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                        </button>
+
+                        {isSandwichMenuOpen && (
+                            <div className="absolute bottom-full left-0 mb-4 w-64 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 z-50 overflow-hidden">
+                                {/* Notifications Section */}
+                                <div className="px-4 py-2 border-b border-gray-50 dark:border-gray-700">
+                                    <p className="text-[9px] font-black uppercase text-gray-400 mb-2 tracking-widest">Сповіщення</p>
+                                    <NotificationManager 
+                                        latestData={latestData} 
+                                        sensorLabels={sensorLabels} 
+                                        sensorColumns={sensorColumns}
+                                        renderCustomUI={({ isEnabled, isSoundEnabled, toggleNotifications, toggleSound }) => (
+                                            <div className="flex flex-col gap-2">
+                                                <button 
+                                                    onClick={toggleNotifications}
+                                                    className={`flex items-center justify-between w-full px-3 py-2 rounded-xl transition-all ${isEnabled ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400' : 'bg-gray-50 dark:bg-gray-900 text-gray-400'}`}
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        {isEnabled ? <Bell size={16} strokeWidth={3} /> : <BellOff size={16} strokeWidth={3} />}
+                                                        <span className="text-[11px] font-black uppercase">Пуш-сповіщення</span>
+                                                    </div>
+                                                    <div className={`w-8 h-4 rounded-full relative transition-colors ${isEnabled ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-700'}`}>
+                                                        <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${isEnabled ? 'left-4.5' : 'left-0.5'}`}></div>
+                                                    </div>
+                                                </button>
+                                                {isEnabled && (
+                                                    <button 
+                                                        onClick={toggleSound}
+                                                        className={`flex items-center justify-between w-full px-3 py-2 rounded-xl transition-all ${isSoundEnabled ? 'bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400' : 'bg-gray-50 dark:bg-gray-900 text-gray-400'}`}
+                                                    >
+                                                        <div className="flex items-center gap-2">
+                                                            {isSoundEnabled ? <Volume2 size={16} strokeWidth={3} /> : <VolumeX size={16} strokeWidth={3} />}
+                                                            <span className="text-[11px] font-black uppercase">Звук</span>
+                                                        </div>
+                                                        <div className={`w-8 h-4 rounded-full relative transition-colors ${isSoundEnabled ? 'bg-orange-500' : 'bg-gray-300 dark:bg-gray-700'}`}>
+                                                            <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${isSoundEnabled ? 'left-4.5' : 'left-0.5'}`}></div>
+                                                        </div>
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                    />
+                                </div>
+
+                                {/* Location Section */}
+                                <div className="px-4 py-2 border-b border-gray-50 dark:border-gray-700">
+                                    <p className="text-[9px] font-black uppercase text-gray-400 mb-2 tracking-widest">Локація</p>
+                                    <div className="grid grid-cols-2 gap-1">
+                                        {UKRAINE_CITIES.map(city => (
+                                            <button
+                                                key={city.label}
+                                                onClick={() => { onLocationChange(city); }}
+                                                className={`px-2 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all ${location.label === city.label ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-50 dark:bg-gray-900 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'}`}
+                                            >
+                                                {city.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Info Section */}
+                                <div className="p-1">
+                                    <button 
+                                        onClick={() => { onOpenInstructions(); setIsSandwichMenuOpen(false); }}
+                                        className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all group"
+                                    >
+                                        <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all">
+                                            <BookOpenIcon className="w-4 h-4" />
+                                        </div>
+                                        <span className="text-xs font-black uppercase tracking-tight">Інструкція</span>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
                     
                     {/* Sensors & Soil Selector */}
                     <div className="relative" ref={sensorMenuRef}>
@@ -242,30 +324,6 @@ const Controls: React.FC<ControlsProps> = ({
                         )}
                     </div>
 
-                    {/* Location Selector */}
-                    <div className="relative" ref={locationMenuRef}>
-                        <button 
-                            onClick={() => setIsLocationMenuOpen(!isLocationMenuOpen)}
-                            className={`px-3 py-2 rounded-xl flex items-center gap-2 transition-all duration-200 ${isLocationMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
-                        >
-                            <MapPinIcon className="w-5 h-5" />
-                            <span className="text-xs font-black hidden sm:block uppercase tracking-tight">{location.label}</span>
-                        </button>
-                        {isLocationMenuOpen && (
-                            <div className="absolute bottom-full left-0 mb-4 w-48 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 z-50">
-                                {UKRAINE_CITIES.map(city => (
-                                    <button
-                                        key={city.label}
-                                        onClick={() => { onLocationChange(city); setIsLocationMenuOpen(false); }}
-                                        className={`w-full px-4 py-2.5 text-left text-sm font-black hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${location.label === city.label ? 'text-blue-600' : 'text-gray-700 dark:text-gray-200'}`}
-                                    >
-                                        {city.label}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
                     {/* Time Range */}
                     <div className="relative" ref={timeMenuRef}>
                         <button 
@@ -298,14 +356,6 @@ const Controls: React.FC<ControlsProps> = ({
                             title="Оновити дані"
                         >
                             <RefreshIcon className="w-5 h-5" />
-                        </button>
-
-                        <button 
-                            onClick={onOpenInstructions}
-                            className="p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-all"
-                            title="Інструкція"
-                        >
-                            <BookOpenIcon className="w-5 h-5" />
                         </button>
 
                         <button 

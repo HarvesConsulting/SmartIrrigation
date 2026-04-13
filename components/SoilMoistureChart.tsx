@@ -26,7 +26,7 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels }) 
                 <div className="space-y-0.5">
                     {payload.map((pld: any, index: number) => {
                        const sensorId = pld.dataKey;
-                       const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '№');
+                       const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '');
                        return (
                         <div key={`tooltip-${index}`} className="flex flex-col gap-0.5 text-[11px] border-l-2 pl-1.5" style={{ borderColor: pld.stroke }}>
                              <div className="flex items-center gap-2">

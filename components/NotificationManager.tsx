@@ -36,7 +36,7 @@ export const NotificationManager: React.FC<NotificationManagerProps> = ({ latest
     const sendNotification = useCallback((sensorName: string, temp: number, type: 'frost' | 'heat') => {
         if (!isEnabled) return;
 
-        const label = sensorLabels[sensorName] || sensorName.replace('Датчик вологості ', '№');
+        const label = sensorLabels[sensorName] || sensorName.replace('Датчик вологості ', '');
         const title = type === 'frost' ? '⚠️ Попередження про заморозки!' : '🔥 Попередження про перегрів!';
         const body = type === 'frost' 
             ? `Температура на ${label} опустилася до ${temp.toFixed(1)}°C!` 

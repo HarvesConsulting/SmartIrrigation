@@ -33,7 +33,7 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels }) 
                 <div className="space-y-0.5">
                     {payload.map((pld: any, index: number) => {
                        const sensorId = pld.dataKey.replace('temp_', '');
-                       const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '№');
+                       const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '');
                        return (
                         <div key={`tooltip-${index}`} className="flex items-center gap-2 text-[11px]">
                              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: pld.stroke }}></span>
@@ -47,6 +47,13 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels }) 
         );
     }
     return null;
+};
+
+const TARGET_TEMPS: Record<string, { day: string, night: string }> = {
+    'Датчик вологості №1': { day: '20-30°', night: '20-25°' },
+    'Датчик вологості №3': { day: '12-18°', night: '8-10°' },
+    'Датчик вологості №5': { day: '12-18°', night: '8-10°' },
+    'Датчик вологості №4': { day: '18-30°', night: '17-19°' },
 };
 
 const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors, etData, sensorLabels }) => {
@@ -158,50 +165,49 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
 
           {analytics && (
             <div className="flex gap-2 pointer-events-auto">
-                {analytics.day.count > 0 && (
-                    <div className="px-2 py-1.5 bg-orange-50/90 dark:bg-orange-900/20 backdrop-blur-sm rounded-xl border border-orange-100 dark:border-orange-900/30 shadow-sm flex flex-col gap-1">
-                        <div className="flex items-center gap-1.5 text-orange-600 dark:text-orange-400">
-                            <Sun size={10} strokeWidth={3} />
-                            <span className="text-[9px] font-black uppercase tracking-wider">День</span>
-                        </div>
-                        <div className="flex gap-3 items-center">
-                            <div className="flex flex-col">
-                                <span className="text-[8px] text-orange-500/70 dark:text-orange-400/50 font-bold uppercase">Мін</span>
-                                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.day.min.toFixed(1)}°</span>
-                            </div>
-                            <div className="flex flex-col">
-                                <span className="text-[8px] text-orange-500/70 dark:text-orange-400/50 font-bold uppercase">Сер</span>
-                                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.day.avg.toFixed(1)}°</span>
-                            </div>
-                            <div className="flex flex-col">
-                                <span className="text-[8px] text-orange-500/70 dark:text-orange-400/50 font-bold uppercase">Макс</span>
-                                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.day.max.toFixed(1)}°</span>
-                            </div>
-                        </div>
+                {/* Target Day Section */}
+                <div className="px-2 py-1.5 bg-orange-50/90 dark:bg-orange-900/20 backdrop-blur-sm rounded-xl border border-orange-100 dark:border-orange-900/30 shadow-sm flex flex-col gap-1">
+                    <div className="flex items-center gap-1.5 text-orange-600 dark:text-orange-400">
+                        <Sun size={10} strokeWidth={3} />
+                        <span className="text-[9px] font-black uppercase tracking-wider">Задана (День)</span>
                     </div>
-                )}
-                {analytics.night.count > 0 && (
-                    <div className="px-2 py-1.5 bg-blue-50/90 dark:bg-blue-900/20 backdrop-blur-sm rounded-xl border border-blue-100 dark:border-blue-900/30 shadow-sm flex flex-col gap-1">
-                        <div className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
-                            <Moon size={10} strokeWidth={3} />
-                            <span className="text-[9px] font-black uppercase tracking-wider">Ніч</span>
-                        </div>
-                        <div className="flex gap-3 items-center">
-                            <div className="flex flex-col">
-                                <span className="text-[8px] text-blue-500/70 dark:text-blue-400/50 font-bold uppercase">Мін</span>
-                                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.night.min.toFixed(1)}°</span>
-                            </div>
-                            <div className="flex flex-col">
-                                <span className="text-[8px] text-blue-500/70 dark:text-blue-400/50 font-bold uppercase">Сер</span>
-                                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.night.avg.toFixed(1)}°</span>
-                            </div>
-                            <div className="flex flex-col">
-                                <span className="text-[8px] text-blue-500/70 dark:text-blue-400/50 font-bold uppercase">Макс</span>
-                                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100">{analytics.night.max.toFixed(1)}°</span>
-                            </div>
-                        </div>
+                    <div className="flex flex-col gap-0.5">
+                        {tempKeys.map((key) => {
+                            const sensorId = key.replace('temp_', '');
+                            const target = TARGET_TEMPS[sensorId];
+                            if (!target) return null;
+                            const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '');
+                            return (
+                                <div key={`day-${key}`} className="flex items-center gap-2">
+                                    <span className="text-[8px] font-bold text-orange-500/70 uppercase w-6">{label}:</span>
+                                    <span className="text-[10px] font-black text-gray-900 dark:text-gray-100">{target.day}</span>
+                                </div>
+                            );
+                        })}
                     </div>
-                )}
+                </div>
+
+                {/* Target Night Section */}
+                <div className="px-2 py-1.5 bg-blue-50/90 dark:bg-blue-900/20 backdrop-blur-sm rounded-xl border border-blue-100 dark:border-blue-900/30 shadow-sm flex flex-col gap-1">
+                    <div className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
+                        <Moon size={10} strokeWidth={3} />
+                        <span className="text-[9px] font-black uppercase tracking-wider">Задана (Ніч)</span>
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                        {tempKeys.map((key) => {
+                            const sensorId = key.replace('temp_', '');
+                            const target = TARGET_TEMPS[sensorId];
+                            if (!target) return null;
+                            const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '');
+                            return (
+                                <div key={`night-${key}`} className="flex items-center gap-2">
+                                    <span className="text-[8px] font-bold text-blue-500/70 uppercase w-6">{label}:</span>
+                                    <span className="text-[10px] font-black text-gray-900 dark:text-gray-100">{target.night}</span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
                 
                 {/* Dynamics Section */}
                 {Object.keys(analytics.dynamics).length > 0 && (
@@ -215,7 +221,7 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
                                 const val = analytics.dynamics[key];
                                 if (val === undefined) return null;
                                 const sensorId = key.replace('temp_', '');
-                                const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '№');
+                                const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '');
                                 const isRising = val > 0;
                                 const isFalling = val < 0;
                                 

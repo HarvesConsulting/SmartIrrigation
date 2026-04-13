@@ -165,6 +165,47 @@ const TrendIndicator: React.FC<{ current: number, previous: number | undefined, 
     );
 };
 
+const TempTrendArrow: React.FC<{ current: number, previous: number | undefined }> = ({ current, previous }) => {
+    if (previous === undefined) return null;
+    const diff = current - previous;
+    const absDiff = Math.abs(diff);
+    
+    // Stability threshold: less than 0.1 degree
+    if (absDiff < 0.1) return null;
+
+    const isUp = diff > 0;
+    const isDouble = absDiff >= 0.5;
+
+    return (
+        <div className={`flex items-center -space-x-2.5 ${isUp ? 'text-orange-500' : 'text-blue-500'} mr-0.5`}>
+            <svg 
+                viewBox="0 0 24 24" 
+                className={`w-3.5 h-3.5 ${!isUp ? 'rotate-180' : ''}`} 
+                fill="none" 
+                stroke="currentColor" 
+                strokeWidth="5" 
+                strokeLinecap="round" 
+                strokeLinejoin="round"
+            >
+                <path d="m18 15-6-6-6 6"/>
+            </svg>
+            {isDouble && (
+                <svg 
+                    viewBox="0 0 24 24" 
+                    className={`w-3.5 h-3.5 ${!isUp ? 'rotate-180' : ''}`} 
+                    fill="none" 
+                    stroke="currentColor" 
+                    strokeWidth="5" 
+                    strokeLinecap="round" 
+                    strokeLinejoin="round"
+                >
+                    <path d="m18 15-6-6-6 6"/>
+                </svg>
+            )}
+        </div>
+    );
+};
+
 const CurrentStatus: React.FC<CurrentStatusProps> = ({ 
     latestDataPoint, 
     lastPoints,
@@ -232,7 +273,20 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         const isCritical = zone.name === 'Сухо' || zone.name === 'Вол. зав\'ядання';
 
         const tempValue = Number(latestDataPoint[`temp_${sensor}`]);
+        const tempPrevValue = prevDataPoint ? Number(prevDataPoint[`temp_${sensor}`]) : undefined;
+        const tempPrevPrevValue = prevPrevDataPoint ? Number(prevPrevDataPoint[`temp_${sensor}`]) : undefined;
+        
         const isTempCritical = !isOffline && !isError && !isNaN(tempValue) && tempValue < 8;
+
+        // Обчислюємо тренд температури з урахуванням 3 точок
+        let effectiveTempPrevValue = tempPrevValue;
+        if (tempPrevValue !== undefined && tempPrevPrevValue !== undefined) {
+            const diff1 = tempValue - tempPrevValue;
+            const diff2 = tempValue - tempPrevPrevValue;
+            if (Math.abs(diff1) < 0.2 && Math.abs(diff2) >= 0.2) {
+                effectiveTempPrevValue = tempPrevPrevValue;
+            }
+        }
 
         // Обчислюємо тренд з урахуванням 3 точок для кращої чутливості
         let effectivePrevValue = prevValue;
@@ -363,9 +417,10 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                             ) : isError ? (
                                 <span className="text-xl font-black text-red-400 uppercase tracking-tighter">ERROR</span>
                             ) : (
-                                <>
+                                <div className="flex items-center">
                                     {latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null ? (
                                         <>
+                                            <TempTrendArrow current={tempValue} previous={effectiveTempPrevValue} />
                                             <span className={`text-3xl sm:text-4xl font-black leading-none tracking-tighter ${
                                                 isTempCritical 
                                                 ? 'text-red-600 dark:text-red-500 animate-pulse-text-critical' 
@@ -382,7 +437,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                     ) : (
                                         <span className="text-xs font-black text-gray-300 dark:text-gray-600 uppercase">N/A</span>
                                     )}
-                                </>
+                                </div>
                             )}
                         </div>
                     </div>

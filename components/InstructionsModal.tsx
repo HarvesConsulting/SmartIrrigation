@@ -390,7 +390,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                         Система автоматично відстежує температуру ґрунту та надсилає пуш-сповіщення у наступних випадках:
                       </p>
                       <ul className="list-disc list-inside text-sm text-gray-600 dark:text-gray-400 space-y-2 ml-4">
-                        <li><strong>Заморозки:</strong> при зниженні температури нижче <strong>3°C</strong>.</li>
+                        <li><strong>Заморозки:</strong> при зниженні температури нижче <strong>3°C</strong> (для датчиків №1 та №4 поріг встановлено на <strong>17°C</strong>).</li>
                         <li><strong>Перегрів:</strong> при підвищенні температури понад <strong>30°C</strong>.</li>
                       </ul>
                       <div className="space-y-4">

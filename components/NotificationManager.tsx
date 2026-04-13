@@ -70,8 +70,14 @@ export const NotificationManager: React.FC<NotificationManagerProps> = ({ latest
         sensorColumns.forEach(sensor => {
             const temp = latestData[`temp_${sensor}`];
             if (temp !== undefined && temp !== null) {
+                // Get sensor-specific threshold
+                let lowThreshold = ALERT_THRESHOLD_LOW;
+                if (sensor === 'Датчик вологості №1' || sensor === 'Датчик вологості №4') {
+                    lowThreshold = 17;
+                }
+
                 // Frost alert
-                if (temp < ALERT_THRESHOLD_LOW) {
+                if (temp < lowThreshold) {
                     const lastAlertTime = lastAlerts[`frost_${sensor}`] || 0;
                     if (now - lastAlertTime > COOLDOWN_PERIOD) {
                         sendNotification(sensor, temp, 'frost');

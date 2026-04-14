@@ -326,7 +326,9 @@ const App: React.FC = () => {
                 const theta_SAT = soil.thresholds.sat;
 
                 let rawAir, rawSat;
-                if (sensor.includes('№1') || sensor.includes('№2') || sensor.includes('№5')) {
+                if (sensor.includes('№1')) {
+                    rawAir = 3000; rawSat = 2600;
+                } else if (sensor.includes('№2') || sensor.includes('№5')) {
                     rawAir = 3000; rawSat = 275;
                 } else if (sensor.includes('№3')) {
                     rawAir = 2450; rawSat = 900;

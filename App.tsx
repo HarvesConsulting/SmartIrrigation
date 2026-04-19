@@ -54,7 +54,13 @@ const App: React.FC = () => {
 
   const [sensorSoils, setSensorSoils] = useState<Record<string, string>>(() => {
     const saved = localStorage.getItem(KEYS.SOILS);
-    return saved ? JSON.parse(saved) : {};
+    const initial = saved ? JSON.parse(saved) : {};
+    // Ensure peat_mix is the default if not present
+    const defaultSoil = SOIL_TYPES[0]?.id || 'peat_mix';
+    ['Датчик вологості №1', 'Датчик вологості №2', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5'].forEach(s => {
+      if (!initial[s]) initial[s] = defaultSoil;
+    });
+    return initial;
   });
 
   const [sensorLabels, setSensorLabels] = useState<Record<string, string>>(() => {
@@ -213,9 +219,10 @@ const App: React.FC = () => {
       setSensorSoils(prev => {
         const next = { ...prev };
         let changed = false;
+        const defaultSoil = SOIL_TYPES[0]?.id || 'peat_mix';
         columns.forEach(s => {
           if (!next[s]) {
-            next[s] = SOIL_TYPES[0].id;
+            next[s] = defaultSoil;
             changed = true;
           }
         });

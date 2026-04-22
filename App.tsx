@@ -336,7 +336,7 @@ const App: React.FC = () => {
                 if (sensor.includes('№1')) {
                     rawAir = 3000; rawSat = 2230;
                 } else if (sensor.includes('№2')) {
-                    rawAir = 3000; rawSat = 2460;
+                    rawAir = 3000; rawSat = 2320;
                 } else if (sensor.includes('№5')) {
                     rawAir = 3000; rawSat = 275;
                 } else if (sensor.includes('№3')) {

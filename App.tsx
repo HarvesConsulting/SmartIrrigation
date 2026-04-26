@@ -119,8 +119,9 @@ const App: React.FC = () => {
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      // Fetch last 10000 rows to ensure we have enough history and it's fast
-      const rawData = await getSheetData(DEFAULT_SHEET_ID, SHEET_NAME, 'A:Z', 'ORDER BY A DESC LIMIT 10000');
+      // Fetch more rows to ensure "All time" has enough history
+      const rowLimit = 60000;
+      const rawData = await getSheetData(DEFAULT_SHEET_ID, SHEET_NAME, 'A:Z', `ORDER BY A DESC LIMIT ${rowLimit}`);
       
       if (rawData.length === 0) {
         setIsLoading(false);
@@ -340,9 +341,9 @@ const App: React.FC = () => {
                 } else if (sensor.includes('№5')) {
                     rawAir = 3000; rawSat = 275;
                 } else if (sensor.includes('№3')) {
-                    rawAir = 2450; rawSat = 900;
+                    rawAir = 2500; rawSat = 900;
                 } else if (sensor.includes('№4')) {
-                    rawAir = 2350; rawSat = 1410;
+                    rawAir = 2350; rawSat = 1330;
                 } else {
                     rawAir = 3000; rawSat = 300;
                 }
@@ -430,6 +431,11 @@ const App: React.FC = () => {
     const threshold = timeRange === '24h' ? now - 86400000 : now - 604800000;
     return smoothedData.filter(p => p.timestamp >= threshold);
   }, [data, dateColumn, sensorColumns, sensorSoils, timeRange]);
+
+  const onTimeRangeChange = (range: TimeRange) => {
+    setTimeRange(range);
+    setZoomDomain(null); // Reset zoom when changing time range to avoid out-of-bounds issues
+  };
 
   const handleManualRefresh = () => {
     fetchData();
@@ -610,7 +616,7 @@ const App: React.FC = () => {
         onSelectAllSensors={() => setSelectedSensors([...sensorColumns])}
         onClearSensors={() => setSelectedSensors([])}
         timeRange={timeRange}
-        onTimeRangeChange={setTimeRange}
+        onTimeRangeChange={onTimeRangeChange}
         isRefreshing={isLoading}
         onRefresh={handleManualRefresh}
         zoomDomain={zoomDomain}

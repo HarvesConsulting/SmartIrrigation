@@ -475,25 +475,15 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
+      <div className="marquee-container shadow-lg">
+        <div className="marquee-content">
+          Перевірте з'єднання температурного датчика №5. Датчик відключено. &bull; Перевірте з'єднання температурного датчика №5. Датчик відключено. &bull; Перевірте з'єднання температурного датчика №5. Датчик відключено.
+        </div>
+      </div>
+
       {!isChartView ? (
         <>
-          <header className="fixed top-0 left-0 right-0 z-40 w-full bg-gray-200/90 dark:bg-black/90 backdrop-blur-md border-b border-gray-300/50 dark:border-gray-800/50 px-4 py-4 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
-            <div className="w-full max-w-7xl flex items-center gap-4">
-              <div className="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/20">
-                <svg viewBox="0 0 24 24" className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
-                </svg>
-              </div>
-              <div>
-                <h1 className="text-3xl sm:text-4xl font-black tracking-tighter leading-none flex items-center gap-2">
-                  <span className="text-blue-600">Розумний полив</span>
-                  <span className="text-emerald-500">2.0</span>
-                </h1>
-              </div>
-            </div>
-          </header>
-
-          <div className="w-full max-w-7xl px-4 pt-32 pb-24 sm:pt-36 sm:pb-32 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col items-center">
+          <div className="w-full max-w-7xl px-4 pt-12 pb-24 sm:pt-16 sm:pb-32 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col items-center">
             {isLoading && data.length === 0 ? (
             <div className="mt-20">
               <Loader />
@@ -521,7 +511,7 @@ const App: React.FC = () => {
         </>
       ) : (
         <>
-          <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-200/80 dark:bg-black/80 backdrop-blur-xl border-b border-gray-300 dark:border-gray-800 px-4 py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
+          <header className="fixed top-[28px] left-0 right-0 z-30 w-full bg-gray-200/80 dark:bg-black/80 backdrop-blur-xl border-b border-gray-300 dark:border-gray-800 px-4 py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
             <div className="w-full max-w-7xl flex items-center justify-between">
               <button 
                 onClick={handleBackToCards}
@@ -548,7 +538,7 @@ const App: React.FC = () => {
             </div>
           </header>
 
-          <main className={`w-full flex-grow p-2 pt-20 sm:pt-24 pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
+          <main className={`w-full flex-grow p-2 pt-24 sm:pt-28 pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex justify-center ${isSingleView ? 'max-w-full' : 'max-w-7xl'}`}>
             {isLoading && data.length === 0 ? <Loader /> : (
               <div className={`grid gap-3 w-full ${isSingleView ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
                 {(Object.entries(groupedSensors) as [string, string[]][]).map(([soilId, sensorsInGroup]) => {

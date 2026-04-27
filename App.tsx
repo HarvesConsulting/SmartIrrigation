@@ -477,7 +477,7 @@ const App: React.FC = () => {
     <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
       <div className="marquee-container shadow-lg">
         <div className="marquee-content">
-          Перевірте з'єднання температурного датчика №5. Датчик відключено. &bull; Перевірте з'єднання температурного датчика №5. Датчик відключено. &bull; Перевірте з'єднання температурного датчика №5. Датчик відключено.
+          Всім гарного дня! &bull; Всім гарного дня! &bull; Всім гарного дня! &bull; Всім гарного дня! &bull; Всім гарного дня!
         </div>
       </div>
 

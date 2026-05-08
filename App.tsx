@@ -477,7 +477,7 @@ const App: React.FC = () => {
     <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
       <div className="marquee-container shadow-lg">
         <div className="marquee-content">
-          Перевірте температурний датчик №5 &bull; Перевірте температурний датчик №5 &bull; Перевірте температурний датчик №5 &bull; Перевірте температурний датчик №5 &bull; Перевірте температурний датчик №5
+          перевірте батарею. темблнр на платі має бути переведений у праве положення &bull; перевірте батарею. темблнр на платі має бути переведений у праве положення &bull; перевірте батарею. темблнр на платі має бути переведений у праве положення &bull; перевірте батарею. темблнр на платі має бути переведений у праве положення
         </div>
       </div>
 

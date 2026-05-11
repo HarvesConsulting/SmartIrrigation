@@ -274,8 +274,8 @@ const App: React.FC = () => {
       const lastTs = lastTsStr ? new Date(String(lastTsStr).replace(/(\d{2})\.(\d{2})\.(\d{4})/, '$3-$2-$1')).getTime() : 0;
       const now = new Date().getTime();
 
-      // 30 хвилин поріг офлайну
-      if (!lastTs || (now - lastTs > 30 * 60 * 1000)) {
+      // 1.5 години поріг офлайну
+      if (!lastTs || (now - lastTs > 90 * 60 * 1000)) {
         offline.add(sensor);
         return;
       }
@@ -308,7 +308,7 @@ const App: React.FC = () => {
       if (rawChartData.length > 0) {
         const latestTimestamp = rawChartData[0].timestamp;
         const now = new Date().getTime();
-        if (now - latestTimestamp > 30 * 60 * 1000) {
+        if (now - latestTimestamp > 90 * 60 * 1000) {
           error.clear();
           sensorColumns.forEach(s => offline.add(s));
         }

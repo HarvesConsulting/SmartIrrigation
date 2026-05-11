@@ -391,12 +391,12 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                             <span className="text-xl font-black text-red-500 uppercase tracking-tighter">AIR</span>
                                         ) : (
                                             <>
-                                                <span className={`text-5xl sm:text-6xl font-black leading-none tracking-tighter ${zone.color} ${
+                                                <span className={`text-4xl sm:text-5xl font-black leading-none tracking-tighter ${zone.color} ${
                                                     isCritical ? 'animate-pulse-text-critical' : ''
                                                 }`}>
                                                     {value.toFixed(1)}
                                                 </span>
-                                                <span className={`text-xl font-black ${zone.color} ${
+                                                <span className={`text-lg font-black ${zone.color} ${
                                                     isCritical ? 'animate-pulse-text-critical' : ''
                                                 }`}>%</span>
                                                 
@@ -429,14 +429,14 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                             {latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null ? (
                                                 <>
                                                     <TempTrendArrow current={tempValue} previous={effectiveTempPrevValue} />
-                                                    <span className={`text-5xl sm:text-6xl font-black leading-none tracking-tighter ${
+                                                    <span className={`text-4xl sm:text-5xl font-black leading-none tracking-tighter ${
                                                         isTempCritical 
                                                         ? 'text-red-600 dark:text-red-500 animate-pulse-text-critical' 
                                                         : 'text-black dark:text-white'
                                                     }`}>
                                                         {tempValue.toFixed(1)}
                                                     </span>
-                                                    <span className={`text-xl font-black ${
+                                                    <span className={`text-lg font-black ${
                                                         isTempCritical 
                                                         ? 'text-red-600 dark:text-red-500 animate-pulse-text-critical' 
                                                         : 'text-black dark:text-white'

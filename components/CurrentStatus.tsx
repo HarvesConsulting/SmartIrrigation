@@ -414,7 +414,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                             </div>
 
                             {/* Right: Temperature */}
-                            <div className="flex-1 flex flex-col items-center pl-2">
+                            <div className="flex-1 flex flex-col items-end pl-2">
                                 <div className="flex items-center gap-1 mb-1">
                                     <Thermometer className="w-3 h-3 text-orange-500" />
                                     <span className="text-[11px] font-black text-orange-500 dark:text-orange-400 uppercase tracking-widest">Темп.</span>

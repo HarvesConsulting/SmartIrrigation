@@ -57,7 +57,7 @@ const App: React.FC = () => {
     const initial = saved ? JSON.parse(saved) : {};
     // Ensure peat_mix is the default if not present
     const defaultSoil = SOIL_TYPES[0]?.id || 'peat_mix';
-    ['Датчик вологості №1', 'Датчик вологості №2', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5'].forEach(s => {
+    ['Датчик вологості №1', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5'].forEach(s => {
       if (!initial[s]) initial[s] = defaultSoil;
     });
     return initial;
@@ -206,7 +206,7 @@ const App: React.FC = () => {
 
       // Keep ascending for the rest of the app logic (latest is last)
       const fetchedData = wideData;
-      const columns = ['Датчик вологості №1', 'Датчик вологості №2', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5'];
+      const columns = ['Датчик вологості №4', 'Датчик вологості №5'];
       
       setData(fetchedData);
       setDateColumn(dateCol);
@@ -475,11 +475,6 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
-      <div className="marquee-container shadow-lg">
-        <div className="marquee-content">
-          датчик №1 буде встановлено на шпалері &bull; датчик №1 буде встановлено на шпалері &bull; датчик №1 буде встановлено на шпалері &bull; датчик №1 буде встановлено на шпалері
-        </div>
-      </div>
 
       {!isChartView ? (
         <>

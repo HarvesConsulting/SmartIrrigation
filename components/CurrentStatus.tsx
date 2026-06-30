@@ -352,105 +352,95 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
 
                 {/* Main Content Section: Moisture and Temperature split */}
                 <div className="flex items-center justify-center w-full min-h-[5rem]">
-                    {sensor.includes('№1') ? (
-                        <div className="flex flex-col items-center justify-center py-4">
-                            <span className="text-xl sm:text-2xl font-black text-gray-400 dark:text-gray-600 uppercase tracking-widest animate-pulse">
-                                reinstallation
-                            </span>
-                        </div>
-                    ) : (
-                        <>
-                            {/* Left: Moisture */}
-                            <div className="flex-1 flex items-center gap-2 border-r border-gray-50 dark:border-gray-800 pr-2">
-                                {!isOffline && !isError ? (
-                                    <TrendIndicator 
-                                        current={value} 
-                                        previous={effectivePrevValue} 
-                                        colorClass={barColorClass} 
-                                        isAir={isAir} 
-                                    />
-                                ) : (
-                                    <div className={`w-1 h-8 rounded-full ${barColorClass} animate-pulse shrink-0`}></div>
-                                )}
+                    {/* Left: Moisture */}
+                    <div className="flex-1 flex items-center gap-2 border-r border-gray-50 dark:border-gray-800 pr-2">
+                        {!isOffline && !isError ? (
+                            <TrendIndicator 
+                                current={value} 
+                                previous={effectivePrevValue} 
+                                colorClass={barColorClass} 
+                                isAir={isAir} 
+                            />
+                        ) : (
+                            <div className={`w-1 h-8 rounded-full ${barColorClass} animate-pulse shrink-0`}></div>
+                        )}
 
-                                <div className="flex flex-col items-start">
-                                    <div className="flex items-center gap-1 mb-0.5">
-                                        <Droplets className="w-3 h-3 text-blue-500" />
-                                        <span className="text-[11px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest">Вологість</span>
-                                    </div>
-                                    <div className="flex items-center gap-0.5">
-                                        {isOffline ? (
-                                            <span className="text-xl font-black text-gray-400 uppercase tracking-tighter flex items-center gap-1">
-                                                OFFLINE
-                                            </span>
-                                        ) : isError ? (
-                                            <span className="text-xl font-black text-red-400 uppercase tracking-tighter flex items-center gap-1">
-                                                ERROR
-                                            </span>
-                                        ) : isAir ? (
-                                            <span className="text-xl font-black text-red-500 uppercase tracking-tighter">AIR</span>
-                                        ) : (
-                                            <>
-                                                <span className={`text-4xl sm:text-5xl font-black leading-none tracking-tighter ${zone.color} ${
-                                                    isCritical ? 'animate-pulse-text-critical' : ''
-                                                }`}>
-                                                    {value.toFixed(1)}
-                                                </span>
-                                                <span className={`text-lg font-black ${zone.color} ${
-                                                    isCritical ? 'animate-pulse-text-critical' : ''
-                                                }`}>%</span>
-                                                
-                                                {(!isError && !isOffline && !isAir) && (
-                                                    <div className={`ml-1.5 px-1.5 py-0.5 rounded-md ${badgeBg} whitespace-nowrap self-center`}>
-                                                        <span className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${zone.color}`}>
-                                                            {zone.name}
-                                                        </span>
-                                                    </div>
-                                                )}
-                                            </>
-                                        )}
-                                    </div>
-                                </div>
+                        <div className="flex flex-col items-start">
+                            <div className="flex items-center gap-1 mb-0.5">
+                                <Droplets className="w-3 h-3 text-blue-500" />
+                                <span className="text-[11px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest">Вологість</span>
                             </div>
+                            <div className="flex items-center gap-0.5">
+                                {isOffline ? (
+                                    <span className="text-xl font-black text-gray-400 uppercase tracking-tighter flex items-center gap-1">
+                                        OFFLINE
+                                    </span>
+                                ) : isError ? (
+                                    <span className="text-xl font-black text-red-400 uppercase tracking-tighter flex items-center gap-1">
+                                        ERROR
+                                    </span>
+                                ) : isAir ? (
+                                    <span className="text-xl font-black text-red-500 uppercase tracking-tighter">AIR</span>
+                                ) : (
+                                    <>
+                                        <span className={`text-4xl sm:text-5xl font-black leading-none tracking-tighter ${zone.color} ${
+                                            isCritical ? 'animate-pulse-text-critical' : ''
+                                        }`}>
+                                            {value.toFixed(1)}
+                                        </span>
+                                        <span className={`text-lg font-black ${zone.color} ${
+                                            isCritical ? 'animate-pulse-text-critical' : ''
+                                        }`}>%</span>
+                                        
+                                        {(!isError && !isOffline && !isAir) && (
+                                            <div className={`ml-1.5 px-1.5 py-0.5 rounded-md ${badgeBg} whitespace-nowrap self-center`}>
+                                                <span className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${zone.color}`}>
+                                                    {zone.name}
+                                                </span>
+                                            </div>
+                                        )}
+                                    </>
+                                )}
+                            </div>
+                        </div>
+                    </div>
 
-                            {/* Right: Temperature */}
-                            <div className="flex-1 flex flex-col items-end pl-2">
-                                <div className="flex items-center gap-1 mb-1">
-                                    <Thermometer className="w-3 h-3 text-orange-500" />
-                                    <span className="text-[11px] font-black text-orange-500 dark:text-orange-400 uppercase tracking-widest">Темп.</span>
-                                </div>
-                                <div className="flex items-baseline gap-0.5">
-                                    {isOffline ? (
-                                        <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFFLINE</span>
-                                    ) : isError ? (
-                                        <span className="text-xl font-black text-red-400 uppercase tracking-tighter">ERROR</span>
+                    {/* Right: Temperature */}
+                    <div className="flex-1 flex flex-col items-end pl-2">
+                        <div className="flex items-center gap-1 mb-1">
+                            <Thermometer className="w-3 h-3 text-orange-500" />
+                            <span className="text-[11px] font-black text-orange-500 dark:text-orange-400 uppercase tracking-widest">Темп.</span>
+                        </div>
+                        <div className="flex items-baseline gap-0.5">
+                            {isOffline ? (
+                                <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">OFFLINE</span>
+                            ) : isError ? (
+                                <span className="text-xl font-black text-red-400 uppercase tracking-tighter">ERROR</span>
+                            ) : (
+                                <div className="flex items-center">
+                                    {latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null ? (
+                                        <>
+                                            <TempTrendArrow current={tempValue} previous={effectiveTempPrevValue} />
+                                            <span className={`text-4xl sm:text-5xl font-black leading-none tracking-tighter ${
+                                                isTempCritical 
+                                                ? 'text-red-600 dark:text-red-500 animate-pulse-text-critical' 
+                                                : 'text-black dark:text-white'
+                                            }`}>
+                                                {tempValue.toFixed(1)}
+                                            </span>
+                                            <span className={`text-lg font-black ${
+                                                isTempCritical 
+                                                ? 'text-red-600 dark:text-red-500 animate-pulse-text-critical' 
+                                                : 'text-black dark:text-white'
+                                            }`}>°</span>
+                                        </>
                                     ) : (
-                                        <div className="flex items-center">
-                                            {latestDataPoint[`temp_${sensor}`] !== undefined && latestDataPoint[`temp_${sensor}`] !== null ? (
-                                                <>
-                                                    <TempTrendArrow current={tempValue} previous={effectiveTempPrevValue} />
-                                                    <span className={`text-4xl sm:text-5xl font-black leading-none tracking-tighter ${
-                                                        isTempCritical 
-                                                        ? 'text-red-600 dark:text-red-500 animate-pulse-text-critical' 
-                                                        : 'text-black dark:text-white'
-                                                    }`}>
-                                                        {tempValue.toFixed(1)}
-                                                    </span>
-                                                    <span className={`text-lg font-black ${
-                                                        isTempCritical 
-                                                        ? 'text-red-600 dark:text-red-500 animate-pulse-text-critical' 
-                                                        : 'text-black dark:text-white'
-                                                    }`}>°</span>
-                                                </>
-                                            ) : (
-                                                <span className="text-xs font-black text-gray-300 dark:text-gray-600 uppercase">N/A</span>
-                                            )}
-                                        </div>
+                                        <span className="text-xs font-black text-gray-300 dark:text-gray-600 uppercase">N/A</span>
                                     )}
                                 </div>
-                            </div>
-                        </>
-                    )}
+                            )}
+                        </div>
+                    </div>
                 </div>
 
             </motion.button>

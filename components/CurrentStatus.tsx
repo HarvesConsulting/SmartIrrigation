@@ -22,6 +22,18 @@ interface CurrentStatusProps {
     isGrid?: boolean;
 }
 
+// Helper to safely get clean numbered sensor label
+const formatSensorTitle = (sensor: string, customLabel?: string) => {
+    if (customLabel && !customLabel.toLowerCase().includes('тепляк') && !customLabel.toLowerCase().includes('четверта')) {
+        return customLabel;
+    }
+    const match = sensor.match(/№\s*(\d+)/i) || sensor.match(/(\d+)/);
+    if (match) {
+        return `Датчик №${match[1]}`;
+    }
+    return sensor;
+};
+
 const AlertIcon = () => (
     <div className="absolute -top-1 -right-1 w-6 h-6 bg-amber-400 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-gray-900 z-30">
         <AlertCircle className="text-white w-3.5 h-3.5" strokeWidth={3} />
@@ -327,14 +339,9 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                             isCritical ? <AlertIcon /> : null
                         )}
                         <div className="flex flex-col items-start">
-                            <span className={`text-[13px] sm:text-[15px] font-black uppercase tracking-tighter ${(isOffline || isError) ? 'text-gray-400' : 'text-gray-500 dark:text-gray-400'}`}>
-                                {sensorLabels[sensor] || sensor.replace('Датчик вологості ', '')}
+                            <span className={`text-[13px] sm:text-[15px] font-black uppercase tracking-tight ${(isOffline || isError) ? 'text-gray-400' : 'text-gray-800 dark:text-gray-100'}`}>
+                                {formatSensorTitle(sensor, sensorLabels[sensor])}
                             </span>
-                            {sensorLabels[sensor] && (
-                                <span className="text-[9px] font-black text-gray-300 dark:text-gray-600 uppercase tracking-tighter">
-                                    ID: {sensor.replace('Датчик вологості ', '')}
-                                </span>
-                            )}
                         </div>
                         {isGrid && (
                             <span className={`text-[10px] font-black uppercase tracking-widest opacity-70 dark:opacity-80 ml-1 ${getSoilColor(soilId)}`}>

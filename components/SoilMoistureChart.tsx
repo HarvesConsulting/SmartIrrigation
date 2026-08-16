@@ -15,6 +15,17 @@ interface SoilMoistureChartProps {
   sensorLabels: Record<string, string>;
 }
 
+const formatSensorTooltipLabel = (sensorId: string, customLabel?: string) => {
+    if (customLabel && !customLabel.toLowerCase().includes('тепляк') && !customLabel.toLowerCase().includes('четверта')) {
+        return customLabel;
+    }
+    const match = sensorId.match(/№\s*(\d+)/i) || sensorId.match(/(\d+)/);
+    if (match) {
+        return `№${match[1]}`;
+    }
+    return sensorId.replace('Датчик вологості ', '');
+};
+
 const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels }) => {
     if (active && payload && payload.length) {
         const formattedDate = new Date(label).toLocaleString('uk-UA', {
@@ -26,7 +37,7 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels }) 
                 <div className="space-y-0.5">
                     {payload.map((pld: any, index: number) => {
                        const sensorId = pld.dataKey;
-                       const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '');
+                       const label = formatSensorTooltipLabel(sensorId, sensorLabels?.[sensorId]);
                        return (
                         <div key={`tooltip-${index}`} className="flex flex-col gap-0.5 text-[11px] border-l-2 pl-1.5" style={{ borderColor: pld.stroke }}>
                              <div className="flex items-center gap-2">

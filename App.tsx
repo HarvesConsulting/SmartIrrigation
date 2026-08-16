@@ -24,7 +24,7 @@ const KEYS = {
   TIME: 'time_range_v1',
   LOCATION: 'location_v1',
   THEME: 'theme_v1',
-  LABELS: 'sensor_labels_v1'
+  LABELS: 'sensor_labels_v2'
 };
 
 export type TimeRange = '24h' | '7d' | 'all';
@@ -57,15 +57,18 @@ const App: React.FC = () => {
     const initial = saved ? JSON.parse(saved) : {};
     // Ensure peat_mix is the default if not present
     const defaultSoil = SOIL_TYPES[0]?.id || 'peat_mix';
-    ['Датчик вологості №1', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5'].forEach(s => {
+    ['Датчик вологості №1', 'Датчик вологості №2', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5'].forEach(s => {
       if (!initial[s]) initial[s] = defaultSoil;
     });
     return initial;
   });
 
   const [sensorLabels, setSensorLabels] = useState<Record<string, string>>(() => {
-    const saved = localStorage.getItem(KEYS.LABELS);
-    return saved ? JSON.parse(saved) : {};
+    // Clear old versions if present
+    localStorage.removeItem('sensor_labels_v1');
+    localStorage.removeItem('sensor_labels_v2');
+    localStorage.removeItem('sensor_labels_v3');
+    return {};
   });
 
   const [location, setLocation] = useState<LocationState>(() => {
@@ -206,7 +209,7 @@ const App: React.FC = () => {
 
       // Keep ascending for the rest of the app logic (latest is last)
       const fetchedData = wideData;
-      const columns = ['Датчик вологості №4', 'Датчик вологості №5'];
+      const columns = ['Датчик вологості №1', 'Датчик вологості №3', 'Датчик вологості №5'];
       
       setData(fetchedData);
       setDateColumn(dateCol);
@@ -335,11 +338,11 @@ const App: React.FC = () => {
 
                 let rawAir, rawSat;
                 if (sensor.includes('№1')) {
-                    rawAir = 3500; rawSat = 2230;
+                    rawAir = 3500; rawSat = 275;
                 } else if (sensor.includes('№2')) {
                     rawAir = 3500; rawSat = 2320;
                 } else if (sensor.includes('№5')) {
-                    rawAir = 3000; rawSat = 275;
+                    rawAir = 3500; rawSat = 275;
                 } else if (sensor.includes('№3')) {
                     rawAir = 2500; rawSat = 900;
                 } else if (sensor.includes('№4')) {

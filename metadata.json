@@ -3,5 +3,8 @@
   "description": "Інтерактивний додаток для візуалізації даних про вологості ґрунту з інтеграцією агрометеорологічних даних (ET0).",
   "requestFramePermissions": [
     "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]
 }

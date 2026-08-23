@@ -1,10 +1,8 @@
-
 import React from 'react';
-import { EyeOff, AlertTriangle, Droplets, Thermometer, Info, AlertCircle, Battery, BatteryLow, BatteryMedium, BatteryFull } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
-import type { MultiSensorChartDataPoint } from '../types';
-import { getZoneInfo, getZoneThresholds } from '../utils/zoneHelper';
-import { SOIL_TYPES } from '../constants/soilTypes';
+import { EyeOff, AlertTriangle, Droplets, Thermometer, AlertCircle, Battery, BatteryLow, BatteryMedium, BatteryFull } from 'lucide-react';
+import { motion } from 'motion/react';
+import type { MultiSensorChartDataPoint, MoistureState } from '../types';
+import { evaluateMoisture, getSensorModel } from '../utils/moistureModel';
 
 interface CurrentStatusProps {
     lastUpdated: Date | null;
@@ -13,7 +11,7 @@ interface CurrentStatusProps {
     activeSensors: string[];    
     displaySensors: string[];   
     colors: string[];
-    sensorSoils: Record<string, string>;
+    preIrrigationThresholds?: Record<string, number>;
     sensorLabels: Record<string, string>;
     errorSensors?: Set<string>;
     offlineSensors?: Set<string>;
@@ -75,27 +73,8 @@ const BatteryIndicator: React.FC<{ value: number }> = ({ value }) => {
     );
 };
 
-const getSoilColor = (soilId: string) => {
-    const colors: Record<string, string> = {
-        'sand': 'text-amber-400 dark:text-amber-200',
-        'loamy_sand': 'text-amber-500 dark:text-amber-300',
-        'sandy_loam': 'text-amber-600 dark:text-amber-400',
-        'loam': 'text-amber-700 dark:text-amber-500',
-        'silt_loam': 'text-amber-800 dark:text-stone-300',
-        'silt': 'text-amber-900 dark:text-stone-400',
-        'sandy_clay_loam': 'text-stone-600 dark:text-stone-300',
-        'clay_loam': 'text-stone-700 dark:text-stone-400',
-        'silty_clay_loam': 'text-stone-800 dark:text-stone-500',
-        'sandy_clay': 'text-stone-900 dark:text-stone-400',
-        'silty_clay': 'text-stone-950 dark:text-stone-300',
-        'clay': 'text-stone-950 dark:text-stone-300',
-        'peat_mix': 'text-stone-950 dark:text-stone-300'
-    };
-    return colors[soilId] || 'text-gray-400';
-};
-
-const TrendIndicator: React.FC<{ current: number, previous: number | undefined, colorClass: string, isAir: boolean }> = ({ current, previous, colorClass, isAir }) => {
-    if (isAir) {
+const TrendIndicator: React.FC<{ current: number | null, previous: number | null | undefined, state: MoistureState }> = ({ current, previous, state }) => {
+    if (state === 'AIR') {
         return (
             <div 
                 className="flex flex-col items-center justify-center w-5 h-11 bg-red-50 dark:bg-red-900/20 rounded-lg shrink-0 border border-red-200 dark:border-red-800/50 cursor-help"
@@ -106,10 +85,18 @@ const TrendIndicator: React.FC<{ current: number, previous: number | undefined, 
         );
     }
 
-    if (previous === undefined) {
+    if (state === 'OUT_OF_RANGE' || current === null) {
         return (
             <div className="flex flex-col items-center justify-center w-5 h-11 shrink-0 opacity-20">
-                <div className={`w-1.5 h-6 rounded-full bg-gray-300`}></div>
+                <div className="w-1.5 h-6 rounded-full bg-gray-300"></div>
+            </div>
+        );
+    }
+
+    if (previous === undefined || previous === null) {
+        return (
+            <div className="flex flex-col items-center justify-center w-5 h-11 shrink-0 opacity-30">
+                <div className="w-1.5 h-8 rounded-full bg-gray-300"></div>
             </div>
         );
     }
@@ -117,29 +104,26 @@ const TrendIndicator: React.FC<{ current: number, previous: number | undefined, 
     const diff = current - previous;
     const absDiff = Math.abs(diff);
     
-    // Поріг стабільності: менше 0.1%
-    if (absDiff < 0.1) {
+    // Стабільність
+    if (absDiff < 0.5) {
         return (
             <div 
                 className="flex flex-col items-center justify-center w-5 h-11 shrink-0 cursor-help"
-                title="Вологість стабільна (зміна < 0.1%)"
+                title="Індекс стабільний (зміна < 0.5)"
             >
-                <div className={`w-1.5 h-10 rounded-full ${colorClass} opacity-60 shadow-sm`}></div>
+                <div className="w-1.5 h-10 rounded-full bg-emerald-500/60 shadow-sm"></div>
             </div>
         );
     }
 
     const isUp = diff > 0;
-    // Поріг подвійної стрілки знижено до 0.5% для кращої чутливості
-    const isDouble = absDiff >= 0.5;
+    const isDouble = absDiff >= 2.0;
     
-    let tooltipText = isUp ? "Плавний ріст вологості" : "Плавне зниження вологості";
-    if (isDouble) {
-        tooltipText = isUp ? "Інтенсивний ріст вологості (>0.5%)" : "Інтенсивне зниження вологості (>0.5%)";
-    }
+    const tooltipText = isUp 
+        ? (isDouble ? "Інтенсивне зволоження (ріст індексу > 2)" : "Плавне зволоження")
+        : (isDouble ? "Швидке висихання (падіння індексу > 2)" : "Плавне зниження");
 
-    // Для інтенсивного росту використовуємо синій колір
-    const textColorClass = (isUp && isDouble) ? 'text-blue-600 dark:text-blue-400' : colorClass.replace('bg-', 'text-');
+    const textColorClass = isUp ? 'text-blue-600 dark:text-blue-400' : 'text-amber-600 dark:text-amber-400';
 
     return (
         <div 
@@ -182,7 +166,6 @@ const TempTrendArrow: React.FC<{ current: number, previous: number | undefined }
     const diff = current - previous;
     const absDiff = Math.abs(diff);
     
-    // Stability threshold: less than 0.1 degree
     if (absDiff < 0.1) return null;
 
     const isUp = diff > 0;
@@ -223,7 +206,6 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     lastPoints,
     activeSensors, 
     displaySensors,
-    sensorSoils,
     sensorLabels,
     errorSensors,
     offlineSensors,
@@ -239,58 +221,25 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
 
     const renderCard = (sensor: string) => {
         const rawVal = latestDataPoint[sensor];
-        const value = Number(rawVal);
-        const prevValue = prevDataPoint ? Number(prevDataPoint[sensor]) : undefined;
-        const prevPrevValue = prevPrevDataPoint ? Number(prevPrevDataPoint[sensor]) : undefined;
-        const isMissing = rawVal === undefined || rawVal === null || isNaN(value);
+        const rawAdc = Number(latestDataPoint[`raw_${sensor}`] ?? rawVal);
+        const prevRawAdc = prevDataPoint ? Number(prevDataPoint[`raw_${sensor}`] ?? prevDataPoint[sensor]) : undefined;
         
+        const isMissing = isNaN(rawAdc);
         const isOffline = isMissing || offlineSensors?.has(sensor);
         const isError = errorSensors?.has(sensor);
-        const soilId = sensorSoils[sensor] || SOIL_TYPES[0].id;
-        const soil = SOIL_TYPES.find(s => s.id === soilId) || SOIL_TYPES[0];
-        const zone = getZoneInfo(isMissing ? 0 : value, soil.thresholds);
-        const thresholds = getZoneThresholds(soil.thresholds);
-        const isActive = activeSensors.includes(sensor);
-        
-        const wateringThreshold = (thresholds.stress + thresholds.optimal) / 2;
-        const needsWatering = !isOffline && !isError && !isMissing && value <= wateringThreshold;
-        
-        const rawValue = Number(latestDataPoint[`raw_${sensor}`]);
-        let isAir = false;
-        if (!isOffline && !isError && !isMissing && !isNaN(rawValue)) {
-            if (sensor.includes('№1') || sensor.includes('№2') || sensor.includes('№5')) {
-                isAir = rawValue >= 3500;
-            } else if (sensor.includes('№3') || sensor.includes('№4')) {
-                isAir = rawValue >= 2500;
-            }
-        }
 
-        const colorMap: Record<string, string> = {
-            'Сухо': 'bg-red-500',
-            'Вол. зав\'ядання': 'bg-amber-500',
-            'Оптимум': 'bg-green-500',
-            'Волого': 'bg-blue-500',
-            'Перезвол.': 'bg-blue-700'
-        };
-        const bgMap: Record<string, string> = {
-            'Сухо': 'bg-red-50 dark:bg-red-900/20',
-            'Вол. зав\'ядання': 'bg-amber-50 dark:bg-amber-900/20',
-            'Оптимум': 'bg-green-50 dark:bg-green-900/20',
-            'Волого': 'bg-blue-50 dark:bg-blue-900/20',
-            'Перезвол.': 'bg-blue-50 dark:bg-blue-900/20'
-        };
+        const model = getSensorModel(sensor);
+        const evaluation = evaluateMoisture(rawAdc, model);
+        const prevEvaluation = prevRawAdc !== undefined && !isNaN(prevRawAdc) ? evaluateMoisture(prevRawAdc, model) : undefined;
         
-        const barColorClass = (isOffline || isError) ? 'bg-gray-400' : (colorMap[zone.name] || 'bg-gray-300');
-        const badgeBg = bgMap[zone.name] || 'bg-gray-100';
-        const isCritical = zone.name === 'Сухо' || zone.name === 'Вол. зав\'ядання';
+        const isActive = activeSensors.includes(sensor);
+        const isCritical = evaluation.state === 'DRY' || evaluation.state === 'WILTING';
 
         const tempValue = Number(latestDataPoint[`temp_${sensor}`]);
         const tempPrevValue = prevDataPoint ? Number(prevDataPoint[`temp_${sensor}`]) : undefined;
         const tempPrevPrevValue = prevPrevDataPoint ? Number(prevPrevDataPoint[`temp_${sensor}`]) : undefined;
-        
         const isTempCritical = !isOffline && !isError && !isNaN(tempValue) && tempValue < 8;
 
-        // Обчислюємо тренд температури з урахуванням 3 точок
         let effectiveTempPrevValue = tempPrevValue;
         if (tempPrevValue !== undefined && tempPrevPrevValue !== undefined) {
             const diff1 = tempValue - tempPrevValue;
@@ -299,19 +248,6 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 effectiveTempPrevValue = tempPrevPrevValue;
             }
         }
-
-        // Обчислюємо тренд з урахуванням 3 точок для кращої чутливості
-        let effectivePrevValue = prevValue;
-        if (prevValue !== undefined && prevPrevValue !== undefined) {
-            const diff1 = value - prevValue;
-            const diff2 = value - prevPrevValue;
-            // Якщо за 1 крок зміна невелика, але за 2 кроки вона значна - використовуємо 2 кроки
-            if (Math.abs(diff1) < 0.5 && Math.abs(diff2) >= 0.5) {
-                effectivePrevValue = prevPrevValue;
-            }
-        }
-
-        const isWateringInProgress = !isOffline && !isError && (value - (prevValue || value)) >= 0.5;
 
         return (
             <motion.button 
@@ -330,8 +266,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     }`
                 }`}
             >
-                {/* Top Section: Name and Status */}
-                <div className="flex items-center justify-between w-full border-b border-gray-50 dark:border-gray-800 pb-2 mb-1">
+                {/* Top Section: Sensor Name and Hardware Model Tag */}
+                <div className="flex items-center justify-between w-full border-b border-gray-100 dark:border-gray-800 pb-2 mb-1">
                     <div className="flex items-center gap-2">
                         {(isActive || isGrid) && (
                             isError ? <ErrorIcon /> : 
@@ -343,11 +279,9 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                 {formatSensorTitle(sensor, sensorLabels[sensor])}
                             </span>
                         </div>
-                        {isGrid && (
-                            <span className={`text-[10px] font-black uppercase tracking-widest opacity-70 dark:opacity-80 ml-1 ${getSoilColor(soilId)}`}>
-                                ({soil.name})
-                            </span>
-                        )}
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 uppercase tracking-tight">
+                            {model}
+                        </span>
                     </div>
                     
                     <div className="flex gap-1 items-center">
@@ -357,27 +291,28 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     </div>
                 </div>
 
-                {/* Main Content Section: Moisture and Temperature split */}
+                {/* Main Content Section: Moisture Index and Temperature split */}
                 <div className="flex items-center justify-center w-full min-h-[5rem]">
-                    {/* Left: Moisture */}
-                    <div className="flex-1 flex items-center gap-2 border-r border-gray-50 dark:border-gray-800 pr-2">
+                    {/* Left: Moisture Index & State */}
+                    <div className="flex-1 flex items-center gap-2 border-r border-gray-100 dark:border-gray-800 pr-2">
                         {!isOffline && !isError ? (
                             <TrendIndicator 
-                                current={value} 
-                                previous={effectivePrevValue} 
-                                colorClass={barColorClass} 
-                                isAir={isAir} 
+                                current={evaluation.index} 
+                                previous={prevEvaluation?.index} 
+                                state={evaluation.state} 
                             />
                         ) : (
-                            <div className={`w-1 h-8 rounded-full ${barColorClass} animate-pulse shrink-0`}></div>
+                            <div className="w-1 h-8 rounded-full bg-gray-400 animate-pulse shrink-0"></div>
                         )}
 
                         <div className="flex flex-col items-start">
                             <div className="flex items-center gap-1 mb-0.5">
                                 <Droplets className="w-3 h-3 text-blue-500" />
-                                <span className="text-[11px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest">Вологість</span>
+                                <span className="text-[11px] font-black text-blue-500 dark:text-blue-400 uppercase tracking-widest">
+                                    Індекс вологості
+                                </span>
                             </div>
-                            <div className="flex items-center gap-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                                 {isOffline ? (
                                     <span className="text-xl font-black text-gray-400 uppercase tracking-tighter flex items-center gap-1">
                                         OFFLINE
@@ -386,29 +321,39 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                     <span className="text-xl font-black text-red-400 uppercase tracking-tighter flex items-center gap-1">
                                         ERROR
                                     </span>
-                                ) : isAir ? (
-                                    <span className="text-xl font-black text-red-500 uppercase tracking-tighter">AIR</span>
+                                ) : evaluation.state === 'AIR' ? (
+                                    <div className="flex items-center gap-1.5">
+                                        <span className="text-2xl sm:text-3xl font-black text-red-500 uppercase tracking-tighter">AIR</span>
+                                        <div className="px-1.5 py-0.5 rounded-md bg-red-50 dark:bg-red-900/20">
+                                            <span className="text-[9px] font-black text-red-600 dark:text-red-400 uppercase">ПОВІТРЯ</span>
+                                        </div>
+                                    </div>
+                                ) : evaluation.state === 'OUT_OF_RANGE' ? (
+                                    <div className="flex items-center gap-1">
+                                        <span className="text-lg font-black text-purple-600 uppercase tracking-tight">OUT RANGE</span>
+                                    </div>
                                 ) : (
                                     <>
-                                        <span className={`text-4xl sm:text-5xl font-black leading-none tracking-tighter ${zone.color} ${
+                                        <span className={`text-4xl sm:text-5xl font-black leading-none tracking-tighter ${evaluation.colorClass} ${
                                             isCritical ? 'animate-pulse-text-critical' : ''
                                         }`}>
-                                            {value.toFixed(1)}
+                                            {evaluation.index !== null ? evaluation.index.toFixed(1) : '—'}
                                         </span>
-                                        <span className={`text-lg font-black ${zone.color} ${
-                                            isCritical ? 'animate-pulse-text-critical' : ''
-                                        }`}>%</span>
                                         
-                                        {(!isError && !isOffline && !isAir) && (
-                                            <div className={`ml-1.5 px-1.5 py-0.5 rounded-md ${badgeBg} whitespace-nowrap self-center`}>
-                                                <span className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${zone.color}`}>
-                                                    {zone.name}
-                                                </span>
-                                            </div>
-                                        )}
+                                        <div className={`px-2 py-0.5 rounded-md ${evaluation.badgeBgClass} whitespace-nowrap self-center`}>
+                                            <span className={`text-[10px] sm:text-[11px] font-black uppercase tracking-tight ${evaluation.colorClass}`}>
+                                                {evaluation.labelUk}
+                                            </span>
+                                        </div>
                                     </>
                                 )}
                             </div>
+                            
+                            {!isOffline && !isError && (
+                                <div className="text-[10px] text-gray-400 font-medium mt-0.5">
+                                    ADC: {rawAdc}
+                                </div>
+                            )}
                         </div>
                     </div>
 

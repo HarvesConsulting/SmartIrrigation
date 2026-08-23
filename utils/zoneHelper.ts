@@ -1,38 +1,36 @@
+import { UNIFIED_ZONES } from './moistureModel';
 
-import { SoilThresholds } from '../types';
-
-interface ZoneInfo {
+export interface ZoneInfo {
   name: string;
   color: string;
 }
 
-export const getZoneThresholds = (thresholds: SoilThresholds) => {
-  const { pwp, fc, sat } = thresholds;
-  // Визначаємо межу "Розриву капілярів" як середину між точкою в’янення та польовою вологоємністю
-  const capillaryBreak = pwp + (fc - pwp) * 0.5;
-  
+export const getUnifiedZoneThresholds = () => {
   return {
-    dry: pwp,
-    stress: capillaryBreak,
-    optimal: fc,
-    max: sat
+    dry: UNIFIED_ZONES.dry.max,       // 25
+    stress: UNIFIED_ZONES.wilting.max, // 50
+    optimal: UNIFIED_ZONES.optimal.max, // 80
+    max: UNIFIED_ZONES.overwet.max,    // 100
   };
 };
 
-export const getZoneInfo = (value: number, thresholds: SoilThresholds): ZoneInfo => {
-  const { dry, stress, optimal, max } = getZoneThresholds(thresholds);
+export const getZoneThresholds = (_thresholds?: any) => {
+  return getUnifiedZoneThresholds();
+};
 
-  if (value > max) {
-    return { name: 'Перезвол.', color: 'text-blue-700 dark:text-blue-500' };
+export const getZoneInfo = (moistureIndex: number | null, _thresholds?: any): ZoneInfo => {
+  if (moistureIndex === null || isNaN(moistureIndex)) {
+    return { name: 'Немає даних', color: 'text-gray-400 dark:text-gray-500' };
   }
-  if (value <= dry) {
+
+  if (moistureIndex > 80) {
+    return { name: 'Перезвол.', color: 'text-blue-700 dark:text-blue-400' };
+  }
+  if (moistureIndex <= 25) {
     return { name: 'Сухо', color: 'text-red-700 dark:text-red-500' };
   }
-  if (value <= stress) {
-    return { name: 'Вол. зав\'ядання', color: 'text-amber-600 dark:text-amber-400' };
+  if (moistureIndex <= 50) {
+    return { name: "В'янення", color: 'text-amber-600 dark:text-amber-400' };
   }
-  if (value <= optimal) {
-    return { name: 'Оптимум', color: 'text-green-600 dark:text-green-400' };
-  }
-  return { name: 'Волого', color: 'text-blue-500 dark:text-blue-400' };
+  return { name: 'Оптимум', color: 'text-green-600 dark:text-green-400' };
 };

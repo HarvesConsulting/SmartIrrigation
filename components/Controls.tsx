@@ -6,10 +6,8 @@ import { ZoomResetIcon } from './icons/ZoomResetIcon';
 import { ChartIcon } from './icons/ChartIcon';
 import { CalendarIcon } from './icons/CalendarIcon';
 import { BookOpenIcon } from './icons/BookOpenIcon';
-import { SproutIcon } from './icons/SproutIcon';
-import { MapPinIcon } from './icons/MapPinIcon';
-import { Menu, X, Bell, BellOff, Volume2, VolumeX } from 'lucide-react';
-import { SOIL_TYPES } from '../constants/soilTypes';
+import { Menu, X, Bell, BellOff, Volume2, VolumeX, Droplets } from 'lucide-react';
+import { PRE_IRRIGATION_LEVELS } from '../constants/irrigation';
 import WeatherStatus from './WeatherStatus';
 import { ETData } from '../services/weatherService';
 import { NotificationManager } from './NotificationManager';
@@ -27,8 +25,8 @@ interface ControlsProps {
     zoomDomain: ZoomDomain;
     onZoomReset: () => void;
     isLoading: boolean;
-    sensorSoils: Record<string, string>;
-    onSensorSoilChange: (sensor: string, soilId: string) => void;
+    preIrrigationThresholds: Record<string, number>;
+    onPreIrrigationThresholdChange: (sensor: string, threshold: number) => void;
     sensorLabels: Record<string, string>;
     onSensorLabelChange: (sensor: string, label: string) => void;
     location: LocationState;
@@ -71,8 +69,8 @@ const Controls: React.FC<ControlsProps> = ({
     onRefresh,
     zoomDomain,
     onZoomReset,
-    sensorSoils,
-    onSensorSoilChange,
+    preIrrigationThresholds,
+    onPreIrrigationThresholdChange,
     sensorLabels,
     onSensorLabelChange,
     location,
@@ -90,7 +88,7 @@ const Controls: React.FC<ControlsProps> = ({
     const [isTimeMenuOpen, setIsTimeMenuOpen] = useState(false);
     const [isLocationMenuOpen, setIsLocationMenuOpen] = useState(false);
     const [isSandwichMenuOpen, setIsSandwichMenuOpen] = useState(false);
-    const [activeSoilPicker, setActiveSoilPicker] = useState<string | null>(null);
+    const [activeThresholdPicker, setActiveThresholdPicker] = useState<string | null>(null);
     
     const [isManuallyVisible, setIsManuallyVisible] = useState(false);
     
@@ -103,7 +101,7 @@ const Controls: React.FC<ControlsProps> = ({
         const handleClickOutside = (event: MouseEvent) => {
             if (sensorMenuRef.current && !sensorMenuRef.current.contains(event.target as Node)) {
                 setIsSensorMenuOpen(false);
-                setActiveSoilPicker(null);
+                setActiveThresholdPicker(null);
             }
             if (timeMenuRef.current && !timeMenuRef.current.contains(event.target as Node)) setIsTimeMenuOpen(false);
             if (locationMenuRef.current && !locationMenuRef.current.contains(event.target as Node)) setIsLocationMenuOpen(false);
@@ -219,7 +217,7 @@ const Controls: React.FC<ControlsProps> = ({
                         )}
                     </div>
                     
-                    {/* Sensors & Soil Selector */}
+                    {/* Sensors & Pre-irrigation Threshold Selector */}
                     <div className="relative" ref={sensorMenuRef}>
                         <button 
                             onClick={() => setIsSensorMenuOpen(!isSensorMenuOpen)}
@@ -236,7 +234,7 @@ const Controls: React.FC<ControlsProps> = ({
                         {isSensorMenuOpen && (
                             <div className="absolute bottom-full left-0 mb-4 w-80 bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-700 py-3 animate-in slide-in-from-bottom-2 duration-200 overflow-hidden z-50">
                                 <div className="px-4 pb-2 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center mb-2">
-                                    <p className="text-[10px] font-black uppercase text-gray-400">Датчики та ґрунти</p>
+                                    <p className="text-[10px] font-black uppercase text-gray-400">Датчики та передполивна вологість</p>
                                     <div className="flex gap-2">
                                         <button 
                                             onClick={(e) => { e.stopPropagation(); onSelectAllSensors(); }}
@@ -251,9 +249,8 @@ const Controls: React.FC<ControlsProps> = ({
                                 </div>
                                 <div className="max-h-[50vh] overflow-y-auto custom-scrollbar px-2 space-y-1">
                                     {sensorColumns.map(sensor => {
-                                        const currentSoilId = sensorSoils[sensor] || SOIL_TYPES[0].id;
-                                        const currentSoil = SOIL_TYPES.find(s => s.id === currentSoilId);
-                                        const isPicking = activeSoilPicker === sensor;
+                                        const currentThreshold = preIrrigationThresholds[sensor] || 70;
+                                        const isPicking = activeThresholdPicker === sensor;
                                         
                                         return (
                                             <div key={sensor} className={`flex flex-col rounded-2xl transition-all ${isPicking ? 'bg-blue-50/50 dark:bg-blue-900/10 ring-1 ring-blue-500/20' : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'}`}>
@@ -282,12 +279,12 @@ const Controls: React.FC<ControlsProps> = ({
                                                             onClick={(e) => { 
                                                                 e.preventDefault();
                                                                 e.stopPropagation(); 
-                                                                setActiveSoilPicker(isPicking ? null : sensor); 
+                                                                setActiveThresholdPicker(isPicking ? null : sensor); 
                                                             }}
                                                             className="flex items-center gap-1.5 mt-1 text-[10px] font-black text-blue-600 dark:text-blue-400 hover:underline decoration-2 underline-offset-2 uppercase tracking-wide"
                                                         >
-                                                            <SproutIcon className="w-3 h-3" />
-                                                            {currentSoil?.name.split('(')[0] || 'Оберіть ґрунт'}
+                                                            <Droplets className="w-3 h-3 text-blue-500" />
+                                                            <span>Передполивна вологість: <strong className="text-blue-700 dark:text-blue-300">{currentThreshold}%</strong></span>
                                                             <svg className={`w-3 h-3 transition-transform ${isPicking ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M19 9l-7 7-7-7" />
                                                             </svg>
@@ -296,21 +293,22 @@ const Controls: React.FC<ControlsProps> = ({
                                                 </div>
                                                 
                                                 {isPicking && (
-                                                    <div className="px-3 pb-3 pt-1 grid grid-cols-1 gap-1 animate-in slide-in-from-top-1 duration-200">
+                                                    <div className="px-3 pb-3 pt-1 animate-in slide-in-from-top-1 duration-200">
                                                         <div className="h-px bg-gray-200 dark:bg-gray-700 mb-2 mx-1"></div>
-                                                        <div className="max-h-48 overflow-y-auto custom-scrollbar space-y-0.5">
-                                                            {SOIL_TYPES.map(soil => (
+                                                        <p className="text-[9px] font-black uppercase text-gray-400 mb-1.5 px-1">Оберіть поріг (пунктир на графіку):</p>
+                                                        <div className="grid grid-cols-4 gap-1.5">
+                                                            {PRE_IRRIGATION_LEVELS.map(level => (
                                                                 <button
-                                                                    key={soil.id}
+                                                                    key={level}
                                                                     onClick={(e) => { 
                                                                         e.preventDefault();
                                                                         e.stopPropagation(); 
-                                                                        onSensorSoilChange(sensor, soil.id); 
-                                                                        setActiveSoilPicker(null); 
+                                                                        onPreIrrigationThresholdChange(sensor, level); 
+                                                                        setActiveThresholdPicker(null); 
                                                                     }}
-                                                                    className={`w-full px-3 py-2 text-left text-[11px] font-black rounded-xl transition-colors ${currentSoilId === soil.id ? 'text-blue-600 bg-blue-100/50 dark:bg-blue-900/30' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}`}
+                                                                    className={`py-1.5 px-1 text-center text-xs font-black rounded-xl transition-all ${currentThreshold === level ? 'text-white bg-blue-600 shadow-md shadow-blue-500/30 scale-105' : 'text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700/60 hover:bg-blue-50 dark:hover:bg-blue-900/30'}`}
                                                                 >
-                                                                    {soil.name}
+                                                                    {level}%
                                                                 </button>
                                                             ))}
                                                         </div>

@@ -29,9 +29,9 @@ export const SENSOR_CHARACTERISTICS: Record<SensorModel, SensorCharacteristic> =
     wiltingMax: 1300,
     wiltingMin: 1200,
     optimalMax: 1200,
-    optimalMin: 950,
-    overwetMax: 950,
-    overwetMin: 900,
+    optimalMin: 900,
+    overwetMax: 900,
+    overwetMin: 800,
     outOfRangeLow: 800,
   },
   'SEN0308': {
@@ -47,8 +47,8 @@ export const SENSOR_CHARACTERISTICS: Record<SensorModel, SensorCharacteristic> =
     optimalMax: 900,
     optimalMin: 600,
     overwetMax: 600,
-    overwetMin: 500,
-    outOfRangeLow: 500,
+    overwetMin: 300,
+    outOfRangeLow: 300,
   },
 };
 
@@ -115,17 +115,17 @@ export const evaluateMoisture = (rawAdc: number, model: SensorModel = 'SEN0308')
       const ratio = (char.wiltingMax - rawAdc) / (char.wiltingMax - char.wiltingMin);
       index = 25 + 25 * ratio;
     } else if (rawAdc >= char.optimalMin) {
-      // 950 - 1200 -> OPTIMAL (Index 50..80)
+      // 900 - 1200 -> OPTIMAL (Index 50..80)
       state = 'OPTIMAL';
       const ratio = (char.optimalMax - rawAdc) / (char.optimalMax - char.optimalMin);
       index = 50 + 30 * ratio;
     } else if (rawAdc >= char.overwetMin) {
-      // 900 - 950 -> OVERWET (Index 80..100)
+      // 800 - 900 -> OVERWET (Index 80..100)
       state = 'OVERWET';
       const ratio = (char.overwetMax - rawAdc) / (char.overwetMax - char.overwetMin);
       index = 80 + 20 * ratio;
     } else {
-      // < 900 (or < 800) -> OUT_OF_RANGE / дуже мокрий
+      // < 800 -> OUT_OF_RANGE / дуже мокрий (Помилка / КЗ)
       state = 'OUT_OF_RANGE';
       index = null;
     }
@@ -154,12 +154,12 @@ export const evaluateMoisture = (rawAdc: number, model: SensorModel = 'SEN0308')
       const ratio = (char.optimalMax - rawAdc) / (char.optimalMax - char.optimalMin);
       index = 50 + 30 * ratio;
     } else if (rawAdc >= char.overwetMin) {
-      // 500 - 600 -> OVERWET (Index 80..100)
+      // 300 - 600 -> OVERWET (Index 80..100)
       state = 'OVERWET';
       const ratio = (char.overwetMax - rawAdc) / (char.overwetMax - char.overwetMin);
       index = 80 + 20 * ratio;
     } else {
-      // < 500 -> OUT_OF_RANGE
+      // < 300 -> OUT_OF_RANGE
       state = 'OUT_OF_RANGE';
       index = null;
     }

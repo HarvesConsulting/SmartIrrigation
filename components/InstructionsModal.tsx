@@ -181,11 +181,11 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                                 <span className="font-black text-emerald-300">OPTIMAL (Індекс 50–80)</span>
                             </div>
                             <div className="flex justify-between items-center py-1 border-b border-white/10">
-                                <span className="opacity-80">600 – 300</span>
+                                <span className="opacity-80">600 – 200</span>
                                 <span className="font-black text-blue-300">OVERWET (Індекс 80–100)</span>
                             </div>
                             <div className="flex justify-between items-center py-1">
-                                <span className="opacity-80">ADC &lt; 300</span>
+                                <span className="opacity-80">ADC &lt; 200</span>
                                 <span className="font-black text-purple-300">OUT_OF_RANGE (Помилка)</span>
                             </div>
                         </div>

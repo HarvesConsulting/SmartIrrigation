@@ -31,8 +31,8 @@ export const SENSOR_CHARACTERISTICS: Record<SensorModel, SensorCharacteristic> =
     optimalMax: 1200,
     optimalMin: 900,
     overwetMax: 900,
-    overwetMin: 800,
-    outOfRangeLow: 800,
+    overwetMin: 0,
+    outOfRangeLow: 0,
   },
   'SEN0308': {
     model: 'SEN0308',
@@ -119,15 +119,11 @@ export const evaluateMoisture = (rawAdc: number, model: SensorModel = 'SEN0308')
       state = 'OPTIMAL';
       const ratio = (char.optimalMax - rawAdc) / (char.optimalMax - char.optimalMin);
       index = 50 + 30 * ratio;
-    } else if (rawAdc >= char.overwetMin) {
-      // 800 - 900 -> OVERWET (Index 80..100)
-      state = 'OVERWET';
-      const ratio = (char.overwetMax - rawAdc) / (char.overwetMax - char.overwetMin);
-      index = 80 + 20 * ratio;
     } else {
-      // < 800 -> OUT_OF_RANGE / дуже мокрий (Помилка / КЗ)
-      state = 'OUT_OF_RANGE';
-      index = null;
+      // 900 - 0 -> OVERWET (Index 80..100)
+      state = 'OVERWET';
+      const ratio = (char.overwetMax - Math.max(0, rawAdc)) / (char.overwetMax - (char.overwetMin || 0));
+      index = 80 + 20 * ratio;
     }
   } else {
     // SEN0308 (Датчик №1, №5)

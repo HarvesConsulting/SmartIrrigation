@@ -37,8 +37,8 @@ export const SENSOR_CHARACTERISTICS: Record<SensorModel, SensorCharacteristic> =
   'SEN0308': {
     model: 'SEN0308',
     displayName: 'DFRobot SEN0308',
-    outOfRangeHigh: 3500,
-    airMax: 3500,
+    outOfRangeHigh: 4096,
+    airMax: 4096,
     airMin: 3000,
     dryMax: 3000,
     dryMin: 1000,
@@ -47,8 +47,8 @@ export const SENSOR_CHARACTERISTICS: Record<SensorModel, SensorCharacteristic> =
     optimalMax: 900,
     optimalMin: 600,
     overwetMax: 600,
-    overwetMin: 200,
-    outOfRangeLow: 200,
+    overwetMin: 0,
+    outOfRangeLow: 0,
   },
 };
 
@@ -131,11 +131,8 @@ export const evaluateMoisture = (rawAdc: number, model: SensorModel = 'SEN0308')
     }
   } else {
     // SEN0308 (Датчик №1, №5)
-    if (rawAdc > char.outOfRangeHigh) {
-      state = 'OUT_OF_RANGE';
-      index = null;
-    } else if (rawAdc >= char.airMin) {
-      // 3000 - 3500 (or > 3000) -> AIR
+    if (rawAdc >= char.airMin) {
+      // >= 3000 -> AIR (Повітря / втрата контакту)
       state = 'AIR';
       index = null;
     } else if (rawAdc >= char.dryMin) {
@@ -153,15 +150,11 @@ export const evaluateMoisture = (rawAdc: number, model: SensorModel = 'SEN0308')
       state = 'OPTIMAL';
       const ratio = (char.optimalMax - rawAdc) / (char.optimalMax - char.optimalMin);
       index = 50 + 30 * ratio;
-    } else if (rawAdc >= char.overwetMin) {
-      // 200 - 600 -> OVERWET (Index 80..100)
-      state = 'OVERWET';
-      const ratio = (char.overwetMax - rawAdc) / (char.overwetMax - char.overwetMin);
-      index = 80 + 20 * ratio;
     } else {
-      // < 200 -> OUT_OF_RANGE
-      state = 'OUT_OF_RANGE';
-      index = null;
+      // 600 - 0 -> OVERWET (Index 80..100)
+      state = 'OVERWET';
+      const ratio = (char.overwetMax - Math.max(0, rawAdc)) / (char.overwetMax - (char.overwetMin || 0));
+      index = 80 + 20 * ratio;
     }
   }
 

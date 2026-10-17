@@ -157,7 +157,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                     <div className="bg-white/10 backdrop-blur-md p-6 sm:p-8 rounded-[2rem] border border-white/15 shadow-inner space-y-4">
                         <div className="flex items-center justify-between border-b border-white/20 pb-3">
                             <span className="text-lg font-black">DFRobot SEN0308</span>
-                            <span className="text-xs px-2.5 py-1 bg-white/20 rounded-lg font-black uppercase">Датчики №1, №5</span>
+                            <span className="text-xs px-2.5 py-1 bg-white/20 rounded-lg font-black uppercase">Датчики №1, №4, №5</span>
                         </div>
                         <div className="space-y-2.5 text-xs font-semibold">
                             <div className="flex justify-between items-center py-1 border-b border-white/10">

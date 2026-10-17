@@ -64,7 +64,7 @@ export const getSensorModel = (sensorIdOrName: string): SensorModel => {
   if (normalized.includes('3') || normalized.includes('№3')) {
     return 'V1.2';
   }
-  // Sensors 1 and 5 (and default) are SEN0308
+  // Sensors 1, 4 and 5 (and default) are SEN0308
   return 'SEN0308';
 };
 

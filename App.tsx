@@ -13,7 +13,7 @@ import { evaluateMoisture, getSensorModel } from './utils/moistureModel';
 
 const DEFAULT_SHEET_ID = '1DcLfPMBDavVdnaqRgT5XQFmWDcOCtnWrVmpSRD7EEa4';
 const SHEET_NAME = 'data';
-const COLORS = ['#3b82f6', '#10b981', '#ef4444', '#f97316', '#8b5cf6', '#ec4899'];
+const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f97316', '#ec4899', '#06b6d4'];
 const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 хвилин у мілісекундах
 
 const KEYS = {
@@ -43,7 +43,16 @@ const App: React.FC = () => {
   
   const [selectedSensors, setSelectedSensors] = useState<string[]>(() => {
     const saved = localStorage.getItem(KEYS.SENSORS);
-    return saved ? JSON.parse(saved) : [];
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0 && !parsed.includes('Датчик вологості №4')) {
+        return [...parsed, 'Датчик вологості №4'];
+      }
+      return parsed;
+    } catch {
+      return [];
+    }
   });
 
   const [timeRange, setTimeRange] = useState<TimeRange>(() => {
@@ -194,7 +203,7 @@ const App: React.FC = () => {
       }
 
       const fetchedData = wideData;
-      const columns = ['Датчик вологості №1', 'Датчик вологості №3', 'Датчик вологості №5'];
+      const columns = ['Датчик вологості №1', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5'];
       
       setData(fetchedData);
       setDateColumn(dateCol);
@@ -202,7 +211,11 @@ const App: React.FC = () => {
       
       setSelectedSensors(prev => {
         if (prev.length === 0) return columns;
-        return prev.filter(s => columns.includes(s));
+        const valid = prev.filter(s => columns.includes(s));
+        if (!valid.includes('Датчик вологості №4')) {
+          valid.push('Датчик вологості №4');
+        }
+        return columns.filter(col => valid.includes(col));
       });
       
       setPreIrrigationThresholds(prev => {
@@ -320,13 +333,13 @@ const App: React.FC = () => {
                 // Extract temperature if available
                 const sensorNum = sensor.match(/\d+/)?.[0];
                 const tempCol = Object.keys(point).find(c => {
-                    const isTemp = c.toLowerCase().includes('темпер');
+                    const isTemp = c.toLowerCase().includes('темпер') || c.toLowerCase().startsWith('temp_');
                     if (!isTemp) return false;
                     if (sensorNum) return c.includes(sensorNum);
                     return true;
                 });
 
-                if (tempCol) {
+                if (tempCol && point[tempCol] !== undefined && point[tempCol] !== null && point[tempCol] !== '') {
                     const tempVal = Number(String(point[tempCol]).replace(',', '.'));
                     convertedPoint[`temp_${sensor}`] = isNaN(tempVal) ? null : tempVal;
                 }

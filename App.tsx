@@ -1,18 +1,27 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import { Building2, ChevronDown, Droplets, AlertTriangle, RefreshCw } from 'lucide-react';
 import { getSheetData, prepareMultiSensorChartData } from './services/googleSheetsService';
 import { fetchET0Data, ETData } from './services/weatherService';
-import type { SheetRow, MultiSensorChartDataPoint } from './types';
+import {
+  DEFAULT_ENTERPRISE,
+  DEFAULT_SHEET_ID,
+  getStoredEnterprises,
+  saveEnterprises,
+  getStoredActiveEnterpriseId,
+  saveActiveEnterpriseId,
+} from './services/enterpriseService';
+import type { SheetRow, MultiSensorChartDataPoint, EnterpriseConfig, SensorCalibration } from './types';
 import SoilMoistureChart from './components/SoilMoistureChart';
 import TemperatureChart from './components/TemperatureChart';
 import Loader from './components/Loader';
 import Controls from './components/Controls';
 import CurrentStatus from './components/CurrentStatus';
 import InstructionsModal from './components/InstructionsModal';
+import EnterpriseModal from './components/EnterpriseModal';
+import ConfigurationModal from './components/ConfigurationModal';
 import { DEFAULT_PRE_IRRIGATION_LEVEL } from './constants/irrigation';
 import { evaluateMoisture, getSensorModel } from './utils/moistureModel';
 
-const DEFAULT_SHEET_ID = '1DcLfPMBDavVdnaqRgT5XQFmWDcOCtnWrVmpSRD7EEa4';
-const SHEET_NAME = 'data';
 const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f97316', '#ec4899', '#06b6d4'];
 const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 хвилин у мілісекундах
 
@@ -22,11 +31,24 @@ const KEYS = {
   TIME: 'time_range_v1',
   LOCATION: 'location_v1',
   THEME: 'theme_v1',
-  LABELS: 'sensor_labels_v2'
+  LABELS: 'sensor_labels_v4',
+  CALIBRATIONS: 'sensor_calibrations_v1',
+};
+
+const getScopedKey = (baseKey: string, enterpriseId: string) =>
+  enterpriseId === DEFAULT_ENTERPRISE.id ? baseKey : `${baseKey}_${enterpriseId}`;
+
+const loadJson = <T,>(key: string, fallback: T): T => {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved ? JSON.parse(saved) : fallback;
+  } catch {
+    return fallback;
+  }
 };
 
 export type TimeRange = '24h' | '7d' | 'all';
-export type ZoomDomain = { x1: number, x2: number } | null;
+export type ZoomDomain = { x1: number; x2: number } | null;
 
 export interface LocationState {
   lat: number;
@@ -37,22 +59,32 @@ export interface LocationState {
 const DEFAULT_LOCATION: LocationState = { lat: 51.6578, lon: 24.5264, label: 'Ратне' };
 
 const App: React.FC = () => {
+  const [enterprises, setEnterprises] = useState<EnterpriseConfig[]>(() => getStoredEnterprises());
+  const [activeEnterpriseId, setActiveEnterpriseId] = useState<string>(() =>
+    getStoredActiveEnterpriseId(getStoredEnterprises())
+  );
+
+  const activeEnterprise = useMemo(
+    () => enterprises.find((e) => e.id === activeEnterpriseId) || enterprises[0] || DEFAULT_ENTERPRISE,
+    [enterprises, activeEnterpriseId]
+  );
+
   const [data, setData] = useState<SheetRow[]>([]);
   const [sensorColumns, setSensorColumns] = useState<string[]>([]);
   const [dateColumn, setDateColumn] = useState<string>('');
-  
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
   const [selectedSensors, setSelectedSensors] = useState<string[]>(() => {
-    const saved = localStorage.getItem(KEYS.SENSORS);
-    if (!saved) return [];
-    try {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0 && !parsed.includes('Датчик вологості №4')) {
-        return [...parsed, 'Датчик вологості №4'];
-      }
-      return parsed;
-    } catch {
-      return [];
+    const parsed = loadJson<string[]>(getScopedKey(KEYS.SENSORS, activeEnterpriseId), []);
+    if (
+      activeEnterpriseId === DEFAULT_ENTERPRISE.id &&
+      Array.isArray(parsed) &&
+      parsed.length > 0 &&
+      !parsed.includes('Датчик вологості №4')
+    ) {
+      return [...parsed, 'Датчик вологості №4'];
     }
+    return Array.isArray(parsed) ? parsed : [];
   });
 
   const [timeRange, setTimeRange] = useState<TimeRange>(() => {
@@ -60,24 +92,28 @@ const App: React.FC = () => {
   });
 
   const [preIrrigationThresholds, setPreIrrigationThresholds] = useState<Record<string, number>>(() => {
-    const saved = localStorage.getItem(KEYS.PRE_IRRIGATION);
-    const initial = saved ? JSON.parse(saved) : {};
-    ['Датчик вологості №1', 'Датчик вологості №2', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5'].forEach(s => {
-      if (!initial[s]) initial[s] = DEFAULT_PRE_IRRIGATION_LEVEL;
-    });
+    const initial = loadJson<Record<string, number>>(
+      getScopedKey(KEYS.PRE_IRRIGATION, activeEnterpriseId),
+      {}
+    );
+    if (activeEnterpriseId === DEFAULT_ENTERPRISE.id) {
+      ['Датчик вологості №1', 'Датчик вологості №2', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5'].forEach((s) => {
+        if (!initial[s]) initial[s] = DEFAULT_PRE_IRRIGATION_LEVEL;
+      });
+    }
     return initial;
   });
 
-  const [sensorLabels, setSensorLabels] = useState<Record<string, string>>(() => {
-    localStorage.removeItem('sensor_labels_v1');
-    localStorage.removeItem('sensor_labels_v2');
-    localStorage.removeItem('sensor_labels_v3');
-    return {};
-  });
+  const [sensorLabels, setSensorLabels] = useState<Record<string, string>>(() =>
+    loadJson<Record<string, string>>(getScopedKey(KEYS.LABELS, activeEnterpriseId), {})
+  );
+
+  const [sensorCalibrations, setSensorCalibrations] = useState<Record<string, SensorCalibration>>(() =>
+    loadJson<Record<string, SensorCalibration>>(getScopedKey(KEYS.CALIBRATIONS, activeEnterpriseId), {})
+  );
 
   const [location, setLocation] = useState<LocationState>(() => {
-    const saved = localStorage.getItem(KEYS.LOCATION);
-    return saved ? JSON.parse(saved) : DEFAULT_LOCATION;
+    return loadJson<LocationState>(KEYS.LOCATION, DEFAULT_LOCATION);
   });
 
   const [zoomDomain, setZoomDomain] = useState<ZoomDomain>(null);
@@ -86,6 +122,8 @@ const App: React.FC = () => {
   const [etData, setEtData] = useState<ETData | null>(null);
   const [, setIsWeatherLoading] = useState(false);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
+  const [isEnterpriseModalOpen, setIsEnterpriseModalOpen] = useState(false);
+  const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [isWeatherExpanded, setIsWeatherExpanded] = useState(false);
   const [isChartView, setIsChartView] = useState(false);
   const [chartViewMode, setChartViewMode] = useState<'moisture' | 'temperature'>('moisture');
@@ -105,9 +143,31 @@ const App: React.FC = () => {
     }
   }, [isDarkMode]);
 
-  useEffect(() => localStorage.setItem(KEYS.PRE_IRRIGATION, JSON.stringify(preIrrigationThresholds)), [preIrrigationThresholds]);
-  useEffect(() => localStorage.setItem(KEYS.LABELS, JSON.stringify(sensorLabels)), [sensorLabels]);
-  useEffect(() => localStorage.setItem(KEYS.SENSORS, JSON.stringify(selectedSensors)), [selectedSensors]);
+  useEffect(() => saveEnterprises(enterprises), [enterprises]);
+  useEffect(() => saveActiveEnterpriseId(activeEnterpriseId), [activeEnterpriseId]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      getScopedKey(KEYS.PRE_IRRIGATION, activeEnterpriseId),
+      JSON.stringify(preIrrigationThresholds)
+    );
+  }, [preIrrigationThresholds, activeEnterpriseId]);
+
+  useEffect(() => {
+    localStorage.setItem(getScopedKey(KEYS.LABELS, activeEnterpriseId), JSON.stringify(sensorLabels));
+  }, [sensorLabels, activeEnterpriseId]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      getScopedKey(KEYS.CALIBRATIONS, activeEnterpriseId),
+      JSON.stringify(sensorCalibrations)
+    );
+  }, [sensorCalibrations, activeEnterpriseId]);
+
+  useEffect(() => {
+    localStorage.setItem(getScopedKey(KEYS.SENSORS, activeEnterpriseId), JSON.stringify(selectedSensors));
+  }, [selectedSensors, activeEnterpriseId]);
+
   useEffect(() => localStorage.setItem(KEYS.TIME, timeRange), [timeRange]);
   useEffect(() => localStorage.setItem(KEYS.LOCATION, JSON.stringify(location)), [location]);
 
@@ -116,7 +176,7 @@ const App: React.FC = () => {
     try {
       const weather = await fetchET0Data(lat, lon);
       setEtData(weather);
-    } catch (e) {
+    } catch {
       console.warn('Weather fetch failed');
     } finally {
       setIsWeatherLoading(false);
@@ -125,22 +185,31 @@ const App: React.FC = () => {
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
+    setFetchError(null);
     try {
       const rowLimit = 60000;
-      const rawData = await getSheetData(DEFAULT_SHEET_ID, SHEET_NAME, 'A:Z', `ORDER BY A DESC LIMIT ${rowLimit}`);
-      
+      const rawData = await getSheetData(
+        activeEnterprise.sheetId,
+        activeEnterprise.sheetName,
+        'A:Z',
+        `ORDER BY A DESC LIMIT ${rowLimit}`
+      );
+
       if (rawData.length === 0) {
+        setData([]);
+        setSensorColumns([]);
+        setFetchError('У вибраній Google Таблиці немає записів. Перевірте назву аркуша або наявність даних.');
         setIsLoading(false);
         return;
       }
 
       const firstRow = rawData[0];
       const cols = Object.keys(firstRow);
-      const dateCol = cols.find(c => c.toLowerCase().includes('дата') || c === 'A') || cols[0];
-      const idCol = cols.find(c => c.toLowerCase().includes('id') || c.toLowerCase().includes('датчик') || c === 'B') || cols[1];
-      const valCol = cols.find(c => c.toLowerCase().includes('волог') || c.toLowerCase().includes('raw') || c === 'C') || cols[2];
-      const tempCol = cols.find(c => c.toLowerCase().includes('темпер') || c === 'D') || cols[3];
-      const battCol = cols.find(c => c.toLowerCase().includes('батарея') || c.toLowerCase().includes('batt') || c === 'E') || cols[4];
+      const dateCol = cols.find((c) => c.toLowerCase().includes('дата') || c === 'A') || cols[0];
+      const idCol = cols.find((c) => c.toLowerCase().includes('id') || c.toLowerCase().includes('датчик') || c === 'B') || cols[1];
+      const valCol = cols.find((c) => c.toLowerCase().includes('волог') || c.toLowerCase().includes('raw') || c === 'C') || cols[2];
+      const tempCol = cols.find((c) => c.toLowerCase().includes('темпер') || c === 'D') || cols[3];
+      const battCol = cols.find((c) => c.toLowerCase().includes('батарея') || c.toLowerCase().includes('batt') || c === 'E') || cols[4];
 
       const parseDate = (dateStr: string) => {
         if (!dateStr) return 0;
@@ -170,16 +239,19 @@ const App: React.FC = () => {
       const wideData: SheetRow[] = [];
       let currentPoint: SheetRow = {};
       let lastTimestamp = '';
+      const discoveredIds = new Set<string>();
 
-      sortedRaw.forEach(row => {
+      sortedRaw.forEach((row) => {
         const ts = String(row[dateCol]);
-        const sensorId = String(row[idCol]);
+        const sensorId = String(row[idCol] ?? '').trim();
+        if (!sensorId) return;
         const moisture = row[valCol];
         const temperature = row[tempCol];
         const battery = row[battCol];
 
+        discoveredIds.add(sensorId);
         const sensorName = `Датчик вологості №${sensorId}`;
-        
+
         if (ts !== lastTimestamp || currentPoint[sensorName] !== undefined) {
           if (Object.keys(currentPoint).length > 0) {
             wideData.push({ ...currentPoint });
@@ -203,25 +275,32 @@ const App: React.FC = () => {
       }
 
       const fetchedData = wideData;
-      const columns = ['Датчик вологості №1', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5'];
-      
+      const isDefaultSheet = activeEnterprise.sheetId === DEFAULT_SHEET_ID;
+      const columns = isDefaultSheet
+        ? ['Датчик вологості №1', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5']
+        : Array.from(discoveredIds)
+            .sort((a, b) => {
+              const numA = Number(a);
+              const numB = Number(b);
+              if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
+              return a.localeCompare(b);
+            })
+            .map((id) => `Датчик вологості №${id}`);
+
       setData(fetchedData);
       setDateColumn(dateCol);
       setSensorColumns(columns);
-      
-      setSelectedSensors(prev => {
-        if (prev.length === 0) return columns;
-        const valid = prev.filter(s => columns.includes(s));
-        if (!valid.includes('Датчик вологості №4')) {
-          valid.push('Датчик вологості №4');
-        }
-        return columns.filter(col => valid.includes(col));
+
+      setSelectedSensors((prev) => {
+        const valid = prev.filter((s) => columns.includes(s));
+        if (valid.length === 0) return columns;
+        return columns.filter((col) => valid.includes(col));
       });
-      
-      setPreIrrigationThresholds(prev => {
+
+      setPreIrrigationThresholds((prev) => {
         const next = { ...prev };
         let changed = false;
-        columns.forEach(s => {
+        columns.forEach((s) => {
           if (!next[s]) {
             next[s] = DEFAULT_PRE_IRRIGATION_LEVEL;
             changed = true;
@@ -229,21 +308,24 @@ const App: React.FC = () => {
         });
         return changed ? next : prev;
       });
-      
+
       setLastUpdated(new Date());
-    } catch (e) {
+    } catch (e: any) {
       console.error('Fetch error:', e);
+      setData([]);
+      setSensorColumns([]);
+      setFetchError(e?.message || 'Помилка завантаження даних із Google Таблиці.');
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [activeEnterprise.sheetId, activeEnterprise.sheetName]);
 
-  useEffect(() => { 
-    fetchData(); 
+  useEffect(() => {
+    fetchData();
   }, [fetchData]);
 
-  useEffect(() => { 
-    fetchWeatherData(location.lat, location.lon); 
+  useEffect(() => {
+    fetchWeatherData(location.lat, location.lon);
   }, [location.lat, location.lon, fetchWeatherData]);
 
   useEffect(() => {
@@ -255,22 +337,62 @@ const App: React.FC = () => {
     return () => clearInterval(timer);
   }, [fetchData, fetchWeatherData, location]);
 
+  // Switch enterprise handler
+  const handleSelectEnterprise = (id: string) => {
+    if (id === activeEnterpriseId) return;
+    setActiveEnterpriseId(id);
+    setData([]);
+    setSensorColumns([]);
+    setZoomDomain(null);
+    setIsChartView(false);
+    setFetchError(null);
+
+    setSelectedSensors(loadJson<string[]>(getScopedKey(KEYS.SENSORS, id), []));
+    setPreIrrigationThresholds(loadJson<Record<string, number>>(getScopedKey(KEYS.PRE_IRRIGATION, id), {}));
+    setSensorLabels(loadJson<Record<string, string>>(getScopedKey(KEYS.LABELS, id), {}));
+    setSensorCalibrations(loadJson<Record<string, SensorCalibration>>(getScopedKey(KEYS.CALIBRATIONS, id), {}));
+  };
+
+  const handleSaveEnterprise = (enterprise: EnterpriseConfig) => {
+    setEnterprises((prev) => {
+      const exists = prev.some((e) => e.id === enterprise.id);
+      if (exists) {
+        return prev.map((e) => (e.id === enterprise.id ? enterprise : e));
+      }
+      return [...prev, enterprise];
+    });
+    handleSelectEnterprise(enterprise.id);
+  };
+
+  const handleDeleteEnterprise = (id: string) => {
+    setEnterprises((prev) => {
+      const next = prev.filter((e) => e.id !== id);
+      if (next.length === 0) return [DEFAULT_ENTERPRISE];
+      if (id === activeEnterpriseId) {
+        handleSelectEnterprise(next[0].id);
+      }
+      return next;
+    });
+  };
+
   // Combined sensors analytics
   const sensorStatus = useMemo(() => {
     const error: Set<string> = new Set();
     const offline: Set<string> = new Set();
-    
+
     if (!data.length || !dateColumn) return { error, offline };
 
-    sensorColumns.forEach(sensor => {
+    sensorColumns.forEach((sensor) => {
       const lastRow = data[data.length - 1];
       if (!lastRow) return;
 
       const lastTsStr = lastRow[`ts_${sensor}`];
-      const lastTs = lastTsStr ? new Date(String(lastTsStr).replace(/(\d{2})\.(\d{2})\.(\d{4})/, '$3-$2-$1')).getTime() : 0;
+      const lastTs = lastTsStr
+        ? new Date(String(lastTsStr).replace(/(\d{2})\.(\d{2})\.(\d{4})/, '$3-$2-$1')).getTime()
+        : 0;
       const now = new Date().getTime();
 
-      if (!lastTs || (now - lastTs > 90 * 60 * 1000)) {
+      if (!lastTs || now - lastTs > 90 * 60 * 1000) {
         offline.add(sensor);
         return;
       }
@@ -284,13 +406,13 @@ const App: React.FC = () => {
 
       const STALE_THRESHOLD = 80;
       if (data.length >= STALE_THRESHOLD) {
-        const lastValues = data.slice(-STALE_THRESHOLD).map(row => {
+        const lastValues = data.slice(-STALE_THRESHOLD).map((row) => {
           const val = row[sensor];
           return val === undefined || val === null || val === '' ? 'MISSING' : String(val);
         });
-        
+
         const firstVal = lastValues[0];
-        const isStale = lastValues.every(val => val === firstVal && val !== 'MISSING');
+        const isStale = lastValues.every((val) => val === firstVal && val !== 'MISSING');
         if (isStale) error.add(sensor);
       }
     });
@@ -302,111 +424,112 @@ const App: React.FC = () => {
         const now = new Date().getTime();
         if (now - latestTimestamp > 90 * 60 * 1000) {
           error.clear();
-          sensorColumns.forEach(s => offline.add(s));
+          sensorColumns.forEach((s) => offline.add(s));
         }
       }
     }
-    
+
     return { error, offline };
   }, [data, dateColumn, sensorColumns]);
 
   const processedData = useMemo(() => {
     if (!data.length || !dateColumn) return [];
-    
+
     const rawChartData = prepareMultiSensorChartData(data, dateColumn, sensorColumns);
-    
+
     // 1. Конвертація Raw ADC -> Moisture Evaluation (State + Normalized Moisture Index 0..100)
-    const convertedData = rawChartData.map(point => {
-        const convertedPoint: MultiSensorChartDataPoint = { ...point };
-        sensorColumns.forEach(sensor => {
-            const rawValue = Number(point[sensor]);
-            if (!isNaN(rawValue)) {
-                const model = getSensorModel(sensor);
-                const evalResult = evaluateMoisture(rawValue, model);
+    const convertedData = rawChartData.map((point) => {
+      const convertedPoint: MultiSensorChartDataPoint = { ...point };
+      sensorColumns.forEach((sensor) => {
+        const rawValue = Number(point[sensor]);
+        if (!isNaN(rawValue)) {
+          const calibration = sensorCalibrations[sensor];
+          const model = getSensorModel(sensor, calibration);
+          const evalResult = evaluateMoisture(rawValue, model, calibration);
 
-                // Store normalized index (0..100) or null if AIR / OUT_OF_RANGE
-                convertedPoint[sensor] = evalResult.index;
-                convertedPoint[`state_${sensor}`] = evalResult.state;
-                convertedPoint[`eval_${sensor}`] = evalResult;
-                convertedPoint[`raw_${sensor}`] = rawValue;
+          // Store normalized index (0..100) or null if AIR / OUT_OF_RANGE
+          convertedPoint[sensor] = evalResult.index;
+          convertedPoint[`state_${sensor}`] = evalResult.state;
+          convertedPoint[`eval_${sensor}`] = evalResult;
+          convertedPoint[`raw_${sensor}`] = rawValue;
 
-                // Extract temperature if available
-                const sensorNum = sensor.match(/\d+/)?.[0];
-                const tempCol = Object.keys(point).find(c => {
-                    const isTemp = c.toLowerCase().includes('темпер') || c.toLowerCase().startsWith('temp_');
-                    if (!isTemp) return false;
-                    if (sensorNum) return c.includes(sensorNum);
-                    return true;
-                });
+          // Extract temperature if available
+          const sensorNum = sensor.match(/\d+/)?.[0];
+          const tempCol = Object.keys(point).find((c) => {
+            const isTemp = c.toLowerCase().includes('темпер') || c.toLowerCase().startsWith('temp_');
+            if (!isTemp) return false;
+            if (sensorNum) return c.includes(sensorNum);
+            return true;
+          });
 
-                if (tempCol && point[tempCol] !== undefined && point[tempCol] !== null && point[tempCol] !== '') {
-                    const tempVal = Number(String(point[tempCol]).replace(',', '.'));
-                    convertedPoint[`temp_${sensor}`] = isNaN(tempVal) ? null : tempVal;
-                }
-            }
-        });
-        return convertedPoint;
+          if (tempCol && point[tempCol] !== undefined && point[tempCol] !== null && point[tempCol] !== '') {
+            const tempVal = Number(String(point[tempCol]).replace(',', '.'));
+            convertedPoint[`temp_${sensor}`] = isNaN(tempVal) ? null : tempVal;
+          }
+        }
+      });
+      return convertedPoint;
     });
 
     // 2. Адаптивне згладжування (Moving Average)
     const smoothedData = convertedData.map((point, idx, arr) => {
-        const smoothedPoint: MultiSensorChartDataPoint = { ...point };
-        sensorColumns.forEach(sensor => {
-            const val = point[sensor];
-            if (val === null || val === undefined || typeof val !== 'number') return;
+      const smoothedPoint: MultiSensorChartDataPoint = { ...point };
+      sensorColumns.forEach((sensor) => {
+        const val = point[sensor];
+        if (val === null || val === undefined || typeof val !== 'number') return;
 
-            if (idx === 0) {
-                smoothedPoint[sensor] = parseFloat(val.toFixed(2));
-                return;
-            }
+        if (idx === 0) {
+          smoothedPoint[sensor] = parseFloat(val.toFixed(2));
+          return;
+        }
 
-            const isSensor3 = sensor.includes('№3');
-            const threshold = isSensor3 ? 1.5 : 1.0;
-            const maxWindow = isSensor3 ? 5 : 3;
+        const isSensor3 = sensor.includes('№3');
+        const threshold = isSensor3 ? 1.5 : 1.0;
+        const maxWindow = isSensor3 ? 5 : 3;
 
-            const prevVal = arr[idx - 1][sensor];
-            if (prevVal === null || prevVal === undefined || typeof prevVal !== 'number') {
-                smoothedPoint[sensor] = parseFloat(val.toFixed(2));
-                return;
-            }
+        const prevVal = arr[idx - 1][sensor];
+        if (prevVal === null || prevVal === undefined || typeof prevVal !== 'number') {
+          smoothedPoint[sensor] = parseFloat(val.toFixed(2));
+          return;
+        }
 
-            const diff = Math.abs(val - prevVal);
+        const diff = Math.abs(val - prevVal);
 
-            if (diff > threshold) {
-                smoothedPoint[sensor] = parseFloat(val.toFixed(2));
-            } else {
-                const windowPoints = [val];
-                for (let i = 1; i < maxWindow; i++) {
-                    const currentIdx = idx - i;
-                    if (currentIdx < 0) break;
-                    
-                    const currentVal = arr[currentIdx][sensor];
-                    const nextVal = arr[currentIdx + 1][sensor];
-                    
-                    if (typeof currentVal !== 'number' || typeof nextVal !== 'number') break;
-                    if (Math.abs(currentVal - nextVal) > threshold) break;
-                    
-                    windowPoints.push(currentVal);
-                }
-                
-                const average = windowPoints.reduce((a, b) => a + b, 0) / windowPoints.length;
-                smoothedPoint[sensor] = parseFloat(average.toFixed(2));
-            }
-        });
-        return smoothedPoint;
+        if (diff > threshold) {
+          smoothedPoint[sensor] = parseFloat(val.toFixed(2));
+        } else {
+          const windowPoints = [val];
+          for (let i = 1; i < maxWindow; i++) {
+            const currentIdx = idx - i;
+            if (currentIdx < 0) break;
+
+            const currentVal = arr[currentIdx][sensor];
+            const nextVal = arr[currentIdx + 1][sensor];
+
+            if (typeof currentVal !== 'number' || typeof nextVal !== 'number') break;
+            if (Math.abs(currentVal - nextVal) > threshold) break;
+
+            windowPoints.push(currentVal);
+          }
+
+          const average = windowPoints.reduce((a, b) => a + b, 0) / windowPoints.length;
+          smoothedPoint[sensor] = parseFloat(average.toFixed(2));
+        }
+      });
+      return smoothedPoint;
     });
 
     if (timeRange === 'all') {
-        if (smoothedData.length > 2000) {
-            const factor = Math.ceil(smoothedData.length / 2000);
-            return smoothedData.filter((_, i) => i % factor === 0);
-        }
-        return smoothedData;
+      if (smoothedData.length > 2000) {
+        const factor = Math.ceil(smoothedData.length / 2000);
+        return smoothedData.filter((_, i) => i % factor === 0);
+      }
+      return smoothedData;
     }
     const now = new Date().getTime();
     const threshold = timeRange === '24h' ? now - 86400000 : now - 604800000;
-    return smoothedData.filter(p => p.timestamp >= threshold);
-  }, [data, dateColumn, sensorColumns, timeRange]);
+    return smoothedData.filter((p) => p.timestamp >= threshold);
+  }, [data, dateColumn, sensorColumns, sensorCalibrations, timeRange]);
 
   const onTimeRangeChange = (range: TimeRange) => {
     setTimeRange(range);
@@ -429,124 +552,209 @@ const App: React.FC = () => {
   };
 
   const handleSensorThresholdChange = (sensor: string, threshold: number) => {
-    setPreIrrigationThresholds(prev => ({ ...prev, [sensor]: threshold }));
+    setPreIrrigationThresholds((prev) => ({ ...prev, [sensor]: threshold }));
   };
 
   const handleSensorLabelChange = (sensor: string, label: string) => {
-    setSensorLabels(prev => ({ ...prev, [sensor]: label }));
+    setSensorLabels((prev) => ({ ...prev, [sensor]: label }));
+  };
+
+  const handleSensorCalibrationChange = (sensor: string, calibration: SensorCalibration) => {
+    setSensorCalibrations((prev) => ({ ...prev, [sensor]: calibration }));
+  };
+
+  const handleSensorCalibrationReset = (sensor: string) => {
+    setSensorCalibrations((prev) => {
+      const next = { ...prev };
+      if (next[sensor]) {
+        next[sensor] = {
+          model: next[sensor].model,
+          useCustomRange: false,
+        };
+      }
+      return next;
+    });
   };
 
   const handleSensorToggle = (sensor: string) => {
-    setSelectedSensors(prev => 
-      prev.includes(sensor) ? prev.filter(s => s !== sensor) : [...prev, sensor]
+    setSelectedSensors((prev) =>
+      prev.includes(sensor) ? prev.filter((s) => s !== sensor) : [...prev, sensor]
     );
   };
 
   const chartSensors = selectedSensors.length > 0 ? selectedSensors : sensorColumns;
-  const chartColors = chartSensors.map(s => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
+  const chartColors = chartSensors.map((s) => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
-
       {!isChartView ? (
         <>
-          <div className="w-full max-w-7xl px-4 pt-12 pb-24 sm:pt-16 sm:pb-32 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col items-center">
+          {/* Clean Top Bar: Brand + Enterprise Selector */}
+          <header className="w-full max-w-7xl px-4 pt-5 sm:pt-7 pb-2 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/25 shrink-0">
+                <Droplets className="w-5 h-5" strokeWidth={2.5} />
+              </div>
+              <h1 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate">
+                Розумний полив
+              </h1>
+            </div>
+
+            <button
+              onClick={() => setIsEnterpriseModalOpen(true)}
+              className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 hover:border-blue-400 dark:hover:border-blue-600 text-gray-800 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[60%] sm:max-w-xs"
+              title="Обрати або додати підприємство (Google Таблицю)"
+            >
+              <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span className="text-xs font-black truncate">{activeEnterprise.name}</span>
+              <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
+            </button>
+          </header>
+
+          <div className="w-full max-w-7xl px-4 pt-4 pb-24 sm:pt-6 sm:pb-32 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col items-center">
             {isLoading && data.length === 0 ? (
-            <div className="mt-20">
-              <Loader />
-            </div>
-          ) : (
-            <div className="w-full">
-              <CurrentStatus 
-                lastUpdated={lastUpdated} 
-                latestDataPoint={processedData[processedData.length - 1] || null} 
-                lastPoints={processedData.slice(-12)}
-                displaySensors={sensorColumns}
-                activeSensors={selectedSensors}
-                colors={COLORS} 
-                preIrrigationThresholds={preIrrigationThresholds}
-                sensorLabels={sensorLabels}
-                errorSensors={sensorStatus.error}
-                offlineSensors={sensorStatus.offline}
-                onSensorFocus={handleFocusSensor}
-                onResetView={() => setSelectedSensors([...sensorColumns])}
-                isGrid={true}
-              />
-            </div>
-          )}
+              <div className="mt-20">
+                <Loader />
+              </div>
+            ) : fetchError ? (
+              <div className="mt-10 w-full max-w-lg bg-white dark:bg-gray-900 rounded-[2rem] p-6 sm:p-8 shadow-xl border border-red-200 dark:border-red-900/50 text-center space-y-4">
+                <div className="w-12 h-12 mx-auto rounded-2xl bg-red-50 dark:bg-red-900/30 text-red-500 flex items-center justify-center">
+                  <AlertTriangle className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-black text-gray-900 dark:text-white">Не вдалося завантажити таблицю</h2>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5 font-medium leading-relaxed">
+                    {fetchError}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  <button
+                    onClick={() => setIsEnterpriseModalOpen(true)}
+                    className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-2"
+                  >
+                    <Building2 className="w-4 h-4" />
+                    Налаштувати підприємство
+                  </button>
+                  <button
+                    onClick={handleManualRefresh}
+                    className="px-4 py-2.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-black uppercase tracking-wider active:scale-95 transition-all flex items-center gap-2"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    Повторити
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="w-full">
+                <CurrentStatus
+                  lastUpdated={lastUpdated}
+                  latestDataPoint={processedData[processedData.length - 1] || null}
+                  lastPoints={processedData.slice(-12)}
+                  displaySensors={sensorColumns}
+                  activeSensors={selectedSensors}
+                  colors={COLORS}
+                  preIrrigationThresholds={preIrrigationThresholds}
+                  sensorLabels={sensorLabels}
+                  sensorCalibrations={sensorCalibrations}
+                  errorSensors={sensorStatus.error}
+                  offlineSensors={sensorStatus.offline}
+                  onSensorFocus={handleFocusSensor}
+                  onResetView={() => setSelectedSensors([...sensorColumns])}
+                  isGrid={true}
+                />
+              </div>
+            )}
           </div>
         </>
       ) : (
         <>
-          <header className="fixed top-[28px] left-0 right-0 z-30 w-full bg-gray-200/80 dark:bg-black/80 backdrop-blur-xl border-b border-gray-300 dark:border-gray-800 px-4 py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
-            <div className="w-full max-w-7xl flex items-center justify-between">
-              <button 
+          <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-200/85 dark:bg-black/85 backdrop-blur-xl border-b border-gray-300 dark:border-gray-800 px-4 py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
+            <div className="w-full max-w-7xl flex items-center justify-between gap-2">
+              <button
                 onClick={handleBackToCards}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-black uppercase text-xs hover:bg-gray-50 dark:hover:bg-gray-700 transition-all shadow-sm active:scale-95"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
                 Назад до датчиків
               </button>
-              
-              <div className="flex items-center gap-3">
+
+              <div className="flex items-center gap-2 sm:gap-3">
+                <button
+                  onClick={() => setIsEnterpriseModalOpen(true)}
+                  className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-black text-gray-700 dark:text-gray-200 hover:border-blue-400 transition-all"
+                >
+                  <Building2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span className="truncate max-w-[160px]">{activeEnterprise.name}</span>
+                </button>
+
                 <div className="hidden sm:flex flex-col items-end">
                   <span className="text-[10px] font-black text-gray-400 uppercase leading-none">Зараз перегляд</span>
                   <span className="text-sm font-black text-gray-500 dark:text-gray-400 uppercase tracking-tighter">
-                    {selectedSensors.length === 1 ? selectedSensors[0].replace('Датчик вологості ', '') : 'Всі датчики'}
+                    {selectedSensors.length === 1
+                      ? sensorLabels[selectedSensors[0]] || selectedSensors[0].replace('Датчик вологості ', '')
+                      : 'Всі датчики'}
                   </span>
                 </div>
-                <button 
+                <button
                   onClick={() => setIsInstructionsOpen(true)}
                   className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-100 dark:border-blue-800/50 hover:bg-blue-600 hover:text-white transition-all shadow-sm"
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>
                 </button>
               </div>
             </div>
           </header>
 
-          <main className="w-full flex-grow p-2 pt-24 sm:pt-28 pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex justify-center max-w-7xl">
-            {isLoading && data.length === 0 ? <Loader /> : (
+          <main className="w-full flex-grow p-2 pt-20 sm:pt-24 pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex justify-center max-w-7xl">
+            {isLoading && data.length === 0 ? (
+              <Loader />
+            ) : (
               <div className="w-full">
-                 <div 
-                    className="bg-white dark:bg-gray-900 p-2 sm:p-4 rounded-[2rem] shadow-2xl border border-gray-300 dark:border-gray-800 relative overflow-hidden transition-all h-[calc(100vh-180px)] [@media(orientation:landscape)_and_(max-height:500px)]:h-[calc(100vh-80px)] min-h-[400px] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[300px] flex flex-col"
-                 >
-                    <div className="absolute top-3 right-3 z-20 flex gap-1">
-                       <button 
-                           onClick={() => setChartViewMode('moisture')}
-                           className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${chartViewMode === 'moisture' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'bg-gray-100 dark:bg-gray-800 text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'}`}
-                       >
-                           Індекс вологості
-                       </button>
-                       <button 
-                           onClick={() => setChartViewMode('temperature')}
-                           className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${chartViewMode === 'temperature' ? 'bg-orange-600 text-white shadow-lg shadow-orange-500/30' : 'bg-gray-100 dark:bg-gray-800 text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'}`}
-                       >
-                           Температура
-                       </button>
-                    </div>
+                <div className="bg-white dark:bg-gray-900 p-2 sm:p-4 rounded-[2rem] shadow-2xl border border-gray-300 dark:border-gray-800 relative overflow-hidden transition-all h-[calc(100vh-170px)] [@media(orientation:landscape)_and_(max-height:500px)]:h-[calc(100vh-80px)] min-h-[400px] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[300px] flex flex-col">
+                  <div className="absolute top-3 right-3 z-20 flex gap-1">
+                    <button
+                      onClick={() => setChartViewMode('moisture')}
+                      className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
+                        chartViewMode === 'moisture'
+                          ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
+                          : 'bg-gray-100 dark:bg-gray-800 text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      Індекс вологості
+                    </button>
+                    <button
+                      onClick={() => setChartViewMode('temperature')}
+                      className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
+                        chartViewMode === 'temperature'
+                          ? 'bg-orange-600 text-white shadow-lg shadow-orange-500/30'
+                          : 'bg-gray-100 dark:bg-gray-800 text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      Температура
+                    </button>
+                  </div>
 
-                    {chartViewMode === 'moisture' ? (
-                       <SoilMoistureChart 
-                           data={processedData} 
-                           selectedSensors={chartSensors} 
-                           zoomDomain={zoomDomain} 
-                           setZoomDomain={setZoomDomain} 
-                           colors={chartColors} 
-                           sensorLabels={sensorLabels}
-                           preIrrigationThresholds={preIrrigationThresholds}
-                       />
-                    ) : (
-                       <TemperatureChart 
-                           data={processedData} 
-                           selectedSensors={chartSensors} 
-                           zoomDomain={zoomDomain} 
-                           setZoomDomain={setZoomDomain} 
-                           colors={chartColors} 
-                           sensorLabels={sensorLabels}
-                       />
-                    )}
-                 </div>
+                  {chartViewMode === 'moisture' ? (
+                    <SoilMoistureChart
+                      data={processedData}
+                      selectedSensors={chartSensors}
+                      zoomDomain={zoomDomain}
+                      setZoomDomain={setZoomDomain}
+                      colors={chartColors}
+                      sensorLabels={sensorLabels}
+                      preIrrigationThresholds={preIrrigationThresholds}
+                    />
+                  ) : (
+                    <TemperatureChart
+                      data={processedData}
+                      selectedSensors={chartSensors}
+                      zoomDomain={zoomDomain}
+                      setZoomDomain={setZoomDomain}
+                      colors={chartColors}
+                      sensorLabels={sensorLabels}
+                    />
+                  )}
+                </div>
               </div>
             )}
           </main>
@@ -556,9 +764,6 @@ const App: React.FC = () => {
       <Controls
         sensorColumns={sensorColumns}
         selectedSensors={selectedSensors}
-        onSensorChange={handleSensorToggle}
-        onSelectAllSensors={() => setSelectedSensors([...sensorColumns])}
-        onClearSensors={() => setSelectedSensors([])}
         timeRange={timeRange}
         onTimeRangeChange={onTimeRangeChange}
         isRefreshing={isLoading}
@@ -566,25 +771,55 @@ const App: React.FC = () => {
         zoomDomain={zoomDomain}
         onZoomReset={() => setZoomDomain(null)}
         isLoading={isLoading}
-        preIrrigationThresholds={preIrrigationThresholds}
-        onPreIrrigationThresholdChange={handleSensorThresholdChange}
         sensorLabels={sensorLabels}
-        onSensorLabelChange={handleSensorLabelChange}
         location={location}
         onLocationChange={setLocation}
         onOpenInstructions={() => setIsInstructionsOpen(true)}
+        onOpenConfig={() => setIsConfigModalOpen(true)}
+        onOpenEnterprises={() => setIsEnterpriseModalOpen(true)}
+        activeEnterpriseName={activeEnterprise.name}
         lastUpdated={lastUpdated}
         isDarkMode={isDarkMode}
-        onToggleDarkMode={() => setIsDarkMode(prev => !prev)}
+        onToggleDarkMode={() => setIsDarkMode((prev) => !prev)}
         etData={etData}
         isWeatherExpanded={isWeatherExpanded}
         onToggleWeather={(exp) => setIsWeatherExpanded(exp)}
         latestData={processedData[processedData.length - 1] || null}
       />
 
-      <InstructionsModal 
-        isOpen={isInstructionsOpen} 
-        onClose={() => setIsInstructionsOpen(false)} 
+      <EnterpriseModal
+        isOpen={isEnterpriseModalOpen}
+        onClose={() => setIsEnterpriseModalOpen(false)}
+        enterprises={enterprises}
+        activeEnterpriseId={activeEnterprise.id}
+        onSelectEnterprise={handleSelectEnterprise}
+        onSaveEnterprise={handleSaveEnterprise}
+        onDeleteEnterprise={handleDeleteEnterprise}
+      />
+
+      <ConfigurationModal
+        isOpen={isConfigModalOpen}
+        onClose={() => setIsConfigModalOpen(false)}
+        enterpriseName={activeEnterprise.name}
+        onOpenEnterprises={() => setIsEnterpriseModalOpen(true)}
+        sensorColumns={sensorColumns}
+        selectedSensors={selectedSensors}
+        onSensorToggle={handleSensorToggle}
+        onSelectAllSensors={() => setSelectedSensors([...sensorColumns])}
+        onClearSensors={() => setSelectedSensors([])}
+        sensorLabels={sensorLabels}
+        onSensorLabelChange={handleSensorLabelChange}
+        preIrrigationThresholds={preIrrigationThresholds}
+        onPreIrrigationThresholdChange={handleSensorThresholdChange}
+        sensorCalibrations={sensorCalibrations}
+        onSensorCalibrationChange={handleSensorCalibrationChange}
+        onSensorCalibrationReset={handleSensorCalibrationReset}
+        latestData={processedData[processedData.length - 1] || null}
+      />
+
+      <InstructionsModal
+        isOpen={isInstructionsOpen}
+        onClose={() => setIsInstructionsOpen(false)}
       />
     </div>
   );

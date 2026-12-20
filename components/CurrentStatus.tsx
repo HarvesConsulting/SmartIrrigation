@@ -1,7 +1,7 @@
 import React from 'react';
 import { EyeOff, AlertTriangle, Droplets, Thermometer, AlertCircle, Battery, BatteryLow, BatteryMedium, BatteryFull } from 'lucide-react';
 import { motion } from 'motion/react';
-import type { MultiSensorChartDataPoint, MoistureState } from '../types';
+import type { MultiSensorChartDataPoint, MoistureState, SensorCalibration } from '../types';
 import { evaluateMoisture, getSensorModel } from '../utils/moistureModel';
 
 interface CurrentStatusProps {
@@ -13,6 +13,7 @@ interface CurrentStatusProps {
     colors: string[];
     preIrrigationThresholds?: Record<string, number>;
     sensorLabels: Record<string, string>;
+    sensorCalibrations?: Record<string, SensorCalibration>;
     errorSensors?: Set<string>;
     offlineSensors?: Set<string>;
     onSensorFocus?: (sensorName: string) => void;
@@ -207,6 +208,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     activeSensors, 
     displaySensors,
     sensorLabels,
+    sensorCalibrations,
     errorSensors,
     offlineSensors,
     onSensorFocus,
@@ -228,9 +230,10 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         const isOffline = isMissing || offlineSensors?.has(sensor);
         const isError = errorSensors?.has(sensor);
 
-        const model = getSensorModel(sensor);
-        const evaluation = evaluateMoisture(rawAdc, model);
-        const prevEvaluation = prevRawAdc !== undefined && !isNaN(prevRawAdc) ? evaluateMoisture(prevRawAdc, model) : undefined;
+        const calibration = sensorCalibrations?.[sensor];
+        const model = getSensorModel(sensor, calibration);
+        const evaluation = evaluateMoisture(rawAdc, model, calibration);
+        const prevEvaluation = prevRawAdc !== undefined && !isNaN(prevRawAdc) ? evaluateMoisture(prevRawAdc, model, calibration) : undefined;
         
         const isActive = activeSensors.includes(sensor);
         const isCritical = evaluation.state === 'DRY' || evaluation.state === 'WILTING';
@@ -279,8 +282,12 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                                 {formatSensorTitle(sensor, sensorLabels[sensor])}
                             </span>
                         </div>
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 uppercase tracking-tight">
-                            {model}
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md uppercase tracking-tight ${
+                            calibration?.useCustomRange
+                              ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
+                              : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
+                        }`}>
+                            {calibration?.useCustomRange ? 'Ручне' : model}
                         </span>
                     </div>
                     

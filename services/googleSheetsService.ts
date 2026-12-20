@@ -18,13 +18,32 @@ const parseGoogleSheetsData = (data: any): SheetRow[] => {
 };
 
 export const getSheetData = async (sheetId: string, sheetName?: string, range = 'A:Z', query?: string): Promise<SheetRow[]> => {
-  let url = `${GOOGLE_SHEETS_BASE_URL}/${sheetId}/gviz/tq?tqx=out:json&range=${range}`;
-  if (sheetName) url += `&sheet=${encodeURIComponent(sheetName)}`;
+  const cleanId = sheetId.trim();
+  if (!cleanId) {
+    throw new Error('Не вказано ID Google Таблиці.');
+  }
+
+  let url = `${GOOGLE_SHEETS_BASE_URL}/${encodeURIComponent(cleanId)}/gviz/tq?tqx=out:json&range=${range}`;
+  if (sheetName && sheetName.trim()) url += `&sheet=${encodeURIComponent(sheetName.trim())}`;
   if (query) url += `&tq=${encodeURIComponent(query)}`;
   
   const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Помилка завантаження таблиці (HTTP ${response.status}). Перевірте ID таблиці та відкритий доступ для перегляду.`);
+  }
+
   const textData = await response.text();
-  const jsonData = JSON.parse(textData.substring(47).slice(0, -2));
+  const match = textData.match(/google\.visualization\.Query\.setResponse\(([\s\S]*?)\);?\s*$/);
+  if (!match || !match[1]) {
+    throw new Error('Не вдалося прочитати Google Таблицю. Переконайтеся, що відкрито доступ «Усі, хто має посилання — Переглядач».');
+  }
+
+  const jsonData = JSON.parse(match[1]);
+  if (jsonData.status === 'error') {
+    const firstErr = jsonData.errors?.[0]?.detailed_message || jsonData.errors?.[0]?.message || 'Невідома помилка таблиці';
+    throw new Error(`Помилка Google Таблиці: ${firstErr}`);
+  }
+
   return parseGoogleSheetsData(jsonData);
 };
 

@@ -1,4 +1,4 @@
-import { MoistureState, SensorModel, MoistureEvaluation } from '../types';
+import { MoistureState, SensorModel, MoistureEvaluation, SensorCalibration } from '../types';
 
 export interface SensorCharacteristic {
   model: SensorModel;
@@ -59,7 +59,10 @@ export const UNIFIED_ZONES = {
   overwet: { min: 80, max: 100, name: 'Перезволоження', label: 'ПЕРЕЗВОЛ.', color: '#93c5fd', stroke: '#2563eb' },
 };
 
-export const getSensorModel = (sensorIdOrName: string): SensorModel => {
+export const getSensorModel = (sensorIdOrName: string, calibration?: SensorCalibration): SensorModel => {
+  if (calibration?.model) {
+    return calibration.model;
+  }
   const normalized = sensorIdOrName.toLowerCase();
   if (normalized.includes('3') || normalized.includes('№3')) {
     return 'V1.2';
@@ -68,22 +71,36 @@ export const getSensorModel = (sensorIdOrName: string): SensorModel => {
   return 'SEN0308';
 };
 
+export const getDefaultDryWetAdc = (model: SensorModel): { dryAdc: number; wetAdc: number } => {
+  const char = SENSOR_CHARACTERISTICS[model] || SENSOR_CHARACTERISTICS['SEN0308'];
+  return {
+    dryAdc: char.dryMax,
+    wetAdc: char.overwetMax,
+  };
+};
+
 /**
  * Multi-tier Moisture Evaluation:
  * 1. ADC Sensor Value
- * 2. Sensor Characteristic (V1.2 or SEN0308)
+ * 2. Sensor Characteristic (V1.2, SEN0308, or custom manual Dry/Wet ADC range)
  * 3. Unified Soil Moisture State (AIR, DRY, WILTING, OPTIMAL, OVERWET, OUT_OF_RANGE)
  * 4. Normalized Moisture Index (0...100)
  * 5. Irrigation Control Logic
  */
-export const evaluateMoisture = (rawAdc: number, model: SensorModel = 'SEN0308'): MoistureEvaluation => {
+export const evaluateMoisture = (
+  rawAdc: number,
+  model: SensorModel = 'SEN0308',
+  calibration?: SensorCalibration
+): MoistureEvaluation => {
+  const effectiveModel = calibration?.model || model;
+
   if (rawAdc === undefined || rawAdc === null || isNaN(rawAdc)) {
     return {
       state: 'OUT_OF_RANGE',
       index: null,
       rawAdc: 0,
-      model,
-      modelName: SENSOR_CHARACTERISTICS[model]?.displayName || model,
+      model: effectiveModel,
+      modelName: SENSOR_CHARACTERISTICS[effectiveModel]?.displayName || effectiveModel,
       labelUk: 'НЕМАЄ ДАНИХ',
       colorClass: 'text-gray-400',
       badgeBgClass: 'bg-gray-100 dark:bg-gray-800',
@@ -92,11 +109,34 @@ export const evaluateMoisture = (rawAdc: number, model: SensorModel = 'SEN0308')
     };
   }
 
-  const char = SENSOR_CHARACTERISTICS[model] || SENSOR_CHARACTERISTICS['SEN0308'];
+  const char = SENSOR_CHARACTERISTICS[effectiveModel] || SENSOR_CHARACTERISTICS['SEN0308'];
   let state: MoistureState = 'OUT_OF_RANGE';
   let index: number | null = null;
 
-  if (model === 'V1.2') {
+  const hasCustomRange =
+    Boolean(calibration?.useCustomRange) &&
+    typeof calibration?.dryAdc === 'number' &&
+    typeof calibration?.wetAdc === 'number' &&
+    !isNaN(calibration.dryAdc) &&
+    !isNaN(calibration.wetAdc) &&
+    calibration.dryAdc !== calibration.wetAdc;
+
+  if (hasCustomRange && calibration?.dryAdc !== undefined && calibration?.wetAdc !== undefined) {
+    const dryAdc = calibration.dryAdc;
+    const wetAdc = calibration.wetAdc;
+    const ratio = (dryAdc - rawAdc) / (dryAdc - wetAdc);
+    index = Math.max(0, Math.min(100, ratio * 100));
+
+    if (index < 25) {
+      state = 'DRY';
+    } else if (index < 50) {
+      state = 'WILTING';
+    } else if (index < 80) {
+      state = 'OPTIMAL';
+    } else {
+      state = 'OVERWET';
+    }
+  } else if (effectiveModel === 'V1.2') {
     if (rawAdc > char.outOfRangeHigh) {
       state = 'OUT_OF_RANGE';
       index = null;
@@ -126,7 +166,7 @@ export const evaluateMoisture = (rawAdc: number, model: SensorModel = 'SEN0308')
       index = 80 + 20 * ratio;
     }
   } else {
-    // SEN0308 (Датчик №1, №5)
+    // SEN0308 (Датчик №1, №4, №5)
     if (rawAdc >= char.airMin) {
       // >= 3000 -> AIR (Повітря / втрата контакту)
       state = 'AIR';
@@ -214,8 +254,8 @@ export const evaluateMoisture = (rawAdc: number, model: SensorModel = 'SEN0308')
     state,
     index,
     rawAdc,
-    model,
-    modelName: char.displayName,
+    model: effectiveModel,
+    modelName: hasCustomRange ? 'Ручне калібрування' : char.displayName,
     labelUk,
     colorClass,
     badgeBgClass,

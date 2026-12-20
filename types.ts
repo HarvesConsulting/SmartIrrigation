@@ -38,3 +38,19 @@ export interface SoilType {
   name: string;
   thresholds: SoilThresholds;
 }
+
+export interface EnterpriseConfig {
+  id: string;
+  name: string;
+  sheetId: string;
+  sheetName: string;
+  isDefault?: boolean;
+}
+
+export interface SensorCalibration {
+  model?: SensorModel;
+  useCustomRange?: boolean;
+  dryAdc?: number; // Raw ADC value for dry sensor (0%)
+  wetAdc?: number; // Raw ADC value for wet sensor (100%)
+}
+

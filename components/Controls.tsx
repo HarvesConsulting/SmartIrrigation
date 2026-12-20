@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import type { TimeRange, ZoomDomain, LocationState } from '../App';
 import { RefreshIcon } from './icons/RefreshIcon';
@@ -6,8 +5,7 @@ import { ZoomResetIcon } from './icons/ZoomResetIcon';
 import { ChartIcon } from './icons/ChartIcon';
 import { CalendarIcon } from './icons/CalendarIcon';
 import { BookOpenIcon } from './icons/BookOpenIcon';
-import { Menu, X, Bell, BellOff, Volume2, VolumeX, Droplets } from 'lucide-react';
-import { PRE_IRRIGATION_LEVELS } from '../constants/irrigation';
+import { Menu, X, Bell, BellOff, Volume2, VolumeX, Building2 } from 'lucide-react';
 import WeatherStatus from './WeatherStatus';
 import { ETData } from '../services/weatherService';
 import { NotificationManager } from './NotificationManager';
@@ -15,9 +13,6 @@ import { NotificationManager } from './NotificationManager';
 interface ControlsProps {
     sensorColumns: string[];
     selectedSensors: string[];
-    onSensorChange: (sensorName: string) => void;
-    onSelectAllSensors: () => void;
-    onClearSensors: () => void;
     timeRange: TimeRange;
     onTimeRangeChange: (range: TimeRange) => void;
     isRefreshing: boolean;
@@ -25,13 +20,13 @@ interface ControlsProps {
     zoomDomain: ZoomDomain;
     onZoomReset: () => void;
     isLoading: boolean;
-    preIrrigationThresholds: Record<string, number>;
-    onPreIrrigationThresholdChange: (sensor: string, threshold: number) => void;
     sensorLabels: Record<string, string>;
-    onSensorLabelChange: (sensor: string, label: string) => void;
     location: LocationState;
     onLocationChange: (loc: LocationState) => void;
     onOpenInstructions: () => void;
+    onOpenConfig: () => void;
+    onOpenEnterprises: () => void;
+    activeEnterpriseName: string;
     lastUpdated: Date | null;
     isDarkMode: boolean;
     onToggleDarkMode: () => void;
@@ -60,22 +55,19 @@ const timeRangeLabels: Record<TimeRange, string> = {
 const Controls: React.FC<ControlsProps> = ({
     sensorColumns,
     selectedSensors,
-    onSensorChange,
-    onSelectAllSensors,
-    onClearSensors,
     timeRange,
     onTimeRangeChange,
     isRefreshing,
     onRefresh,
     zoomDomain,
     onZoomReset,
-    preIrrigationThresholds,
-    onPreIrrigationThresholdChange,
     sensorLabels,
-    onSensorLabelChange,
     location,
     onLocationChange,
     onOpenInstructions,
+    onOpenConfig,
+    onOpenEnterprises,
+    activeEnterpriseName,
     lastUpdated,
     isDarkMode,
     onToggleDarkMode,
@@ -84,27 +76,16 @@ const Controls: React.FC<ControlsProps> = ({
     onToggleWeather,
     latestData
 }) => {
-    const [isSensorMenuOpen, setIsSensorMenuOpen] = useState(false);
     const [isTimeMenuOpen, setIsTimeMenuOpen] = useState(false);
-    const [isLocationMenuOpen, setIsLocationMenuOpen] = useState(false);
     const [isSandwichMenuOpen, setIsSandwichMenuOpen] = useState(false);
-    const [activeThresholdPicker, setActiveThresholdPicker] = useState<string | null>(null);
-    
     const [isManuallyVisible, setIsManuallyVisible] = useState(false);
     
-    const sensorMenuRef = useRef<HTMLDivElement>(null);
     const timeMenuRef = useRef<HTMLDivElement>(null);
-    const locationMenuRef = useRef<HTMLDivElement>(null);
     const sandwichMenuRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
-            if (sensorMenuRef.current && !sensorMenuRef.current.contains(event.target as Node)) {
-                setIsSensorMenuOpen(false);
-                setActiveThresholdPicker(null);
-            }
             if (timeMenuRef.current && !timeMenuRef.current.contains(event.target as Node)) setIsTimeMenuOpen(false);
-            if (locationMenuRef.current && !locationMenuRef.current.contains(event.target as Node)) setIsLocationMenuOpen(false);
             if (sandwichMenuRef.current && !sandwichMenuRef.current.contains(event.target as Node)) setIsSandwichMenuOpen(false);
         };
         document.addEventListener('mousedown', handleClickOutside);
@@ -145,6 +126,22 @@ const Controls: React.FC<ControlsProps> = ({
 
                         {isSandwichMenuOpen && (
                             <div className="absolute bottom-full left-0 mb-4 w-64 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 z-50 overflow-hidden">
+                                {/* Enterprise Section */}
+                                <div className="p-1 border-b border-gray-50 dark:border-gray-700">
+                                    <button 
+                                        onClick={() => { onOpenEnterprises(); setIsSandwichMenuOpen(false); }}
+                                        className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all group"
+                                    >
+                                        <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all shrink-0">
+                                            <Building2 className="w-4 h-4" />
+                                        </div>
+                                        <div className="text-left min-w-0">
+                                            <span className="text-xs font-black uppercase tracking-tight block">Підприємство</span>
+                                            <span className="text-[10px] font-bold text-gray-400 truncate block">{activeEnterpriseName}</span>
+                                        </div>
+                                    </button>
+                                </div>
+
                                 {/* Notifications Section */}
                                 <div className="px-4 py-2 border-b border-gray-50 dark:border-gray-700">
                                     <p className="text-[9px] font-black uppercase text-gray-400 mb-2 tracking-widest">Сповіщення</p>
@@ -217,110 +214,20 @@ const Controls: React.FC<ControlsProps> = ({
                         )}
                     </div>
                     
-                    {/* Sensors & Pre-irrigation Threshold Selector */}
-                    <div className="relative" ref={sensorMenuRef}>
-                        <button 
-                            onClick={() => setIsSensorMenuOpen(!isSensorMenuOpen)}
-                            className={`px-3 py-2 rounded-xl flex items-center gap-2 transition-all duration-200 ${isSensorMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
-                        >
-                            <ChartIcon className="w-5 h-5" />
-                            <span className="text-xs font-black hidden sm:block uppercase tracking-tight">Конфігурація</span>
-                            {selectedSensors.length > 0 && (
-                                <span className={`text-[10px] font-black px-1.5 rounded-full ${isSensorMenuOpen ? 'bg-white text-blue-600' : 'bg-blue-600 text-white'}`}>
-                                    {selectedSensors.length}
-                                </span>
-                            )}
-                        </button>
-                        {isSensorMenuOpen && (
-                            <div className="absolute bottom-full left-0 mb-4 w-80 bg-white dark:bg-gray-800 rounded-3xl shadow-2xl border border-gray-100 dark:border-gray-700 py-3 animate-in slide-in-from-bottom-2 duration-200 overflow-hidden z-50">
-                                <div className="px-4 pb-2 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center mb-2">
-                                    <p className="text-[10px] font-black uppercase text-gray-400">Датчики та передполивна вологість</p>
-                                    <div className="flex gap-2">
-                                        <button 
-                                            onClick={(e) => { e.stopPropagation(); onSelectAllSensors(); }}
-                                            className="text-[9px] font-black text-blue-600 hover:underline uppercase"
-                                        >Всі</button>
-                                        <span className="text-gray-300 text-[9px]">|</span>
-                                        <button 
-                                            onClick={(e) => { e.stopPropagation(); onClearSensors(); }}
-                                            className="text-[9px] font-black text-gray-400 hover:text-red-500 uppercase"
-                                        >Скинути</button>
-                                    </div>
-                                </div>
-                                <div className="max-h-[50vh] overflow-y-auto custom-scrollbar px-2 space-y-1">
-                                    {sensorColumns.map(sensor => {
-                                        const currentThreshold = preIrrigationThresholds[sensor] || 70;
-                                        const isPicking = activeThresholdPicker === sensor;
-                                        
-                                        return (
-                                            <div key={sensor} className={`flex flex-col rounded-2xl transition-all ${isPicking ? 'bg-blue-50/50 dark:bg-blue-900/10 ring-1 ring-blue-500/20' : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'}`}>
-                                                <div className="flex items-center gap-3 p-3">
-                                                    <button
-                                                        onClick={(e) => { e.stopPropagation(); onSensorChange(sensor); }}
-                                                        className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all flex-shrink-0 ${selectedSensors.includes(sensor) ? 'bg-blue-600 border-blue-600 scale-105 shadow-md shadow-blue-500/20' : 'border-gray-300 dark:border-gray-600'}`}
-                                                    >
-                                                        {selectedSensors.includes(sensor) && <div className="w-2 h-2 bg-white rounded-full"></div>}
-                                                    </button>
-                                                    <div className="flex-grow min-w-0">
-                                                        <div className="flex flex-col gap-1">
-                                                            <input 
-                                                                type="text"
-                                                                value={sensorLabels[sensor] || ''}
-                                                                placeholder={sensor}
-                                                                onChange={(e) => onSensorLabelChange(sensor, e.target.value)}
-                                                                onClick={(e) => e.stopPropagation()}
-                                                                className="text-xs font-black bg-transparent border-none p-0 focus:ring-0 placeholder:text-gray-400 dark:placeholder:text-gray-500 w-full"
-                                                            />
-                                                            <p className="text-[9px] font-black text-gray-300 dark:text-gray-600 uppercase tracking-tighter">
-                                                                ID: {sensor}
-                                                            </p>
-                                                        </div>
-                                                        <button 
-                                                            onClick={(e) => { 
-                                                                e.preventDefault();
-                                                                e.stopPropagation(); 
-                                                                setActiveThresholdPicker(isPicking ? null : sensor); 
-                                                            }}
-                                                            className="flex items-center gap-1.5 mt-1 text-[10px] font-black text-blue-600 dark:text-blue-400 hover:underline decoration-2 underline-offset-2 uppercase tracking-wide"
-                                                        >
-                                                            <Droplets className="w-3 h-3 text-blue-500" />
-                                                            <span>Передполивна вологість: <strong className="text-blue-700 dark:text-blue-300">{currentThreshold}%</strong></span>
-                                                            <svg className={`w-3 h-3 transition-transform ${isPicking ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M19 9l-7 7-7-7" />
-                                                            </svg>
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                                
-                                                {isPicking && (
-                                                    <div className="px-3 pb-3 pt-1 animate-in slide-in-from-top-1 duration-200">
-                                                        <div className="h-px bg-gray-200 dark:bg-gray-700 mb-2 mx-1"></div>
-                                                        <p className="text-[9px] font-black uppercase text-gray-400 mb-1.5 px-1">Оберіть поріг (пунктир на графіку):</p>
-                                                        <div className="grid grid-cols-4 gap-1.5">
-                                                            {PRE_IRRIGATION_LEVELS.map(level => (
-                                                                <button
-                                                                    key={level}
-                                                                    onClick={(e) => { 
-                                                                        e.preventDefault();
-                                                                        e.stopPropagation(); 
-                                                                        onPreIrrigationThresholdChange(sensor, level); 
-                                                                        setActiveThresholdPicker(null); 
-                                                                    }}
-                                                                    className={`py-1.5 px-1 text-center text-xs font-black rounded-xl transition-all ${currentThreshold === level ? 'text-white bg-blue-600 shadow-md shadow-blue-500/30 scale-105' : 'text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700/60 hover:bg-blue-50 dark:hover:bg-blue-900/30'}`}
-                                                                >
-                                                                    {level}%
-                                                                </button>
-                                                            ))}
-                                                        </div>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
+                    {/* Configuration Button -> Opens Configuration Modal */}
+                    <button 
+                        onClick={onOpenConfig}
+                        className="px-3 py-2 rounded-xl flex items-center gap-2 transition-all duration-200 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
+                        title="Конфігурація та калібрування датчиків"
+                    >
+                        <ChartIcon className="w-5 h-5" />
+                        <span className="text-xs font-black hidden sm:block uppercase tracking-tight">Конфігурація</span>
+                        {selectedSensors.length > 0 && (
+                            <span className="text-[10px] font-black px-1.5 rounded-full bg-blue-600 text-white">
+                                {selectedSensors.length}
+                            </span>
                         )}
-                    </div>
+                    </button>
 
                     {/* Time Range */}
                     <div className="relative" ref={timeMenuRef}>

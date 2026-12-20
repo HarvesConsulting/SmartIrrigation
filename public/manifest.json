@@ -1,6 +1,6 @@
 {
-  "name": "Розумний Полив",
-  "short_name": "Полив",
+  "name": "Розумний полив",
+  "short_name": "Розумний полив",
   "description": "Моніторинг вологості ґрунту",
   "start_url": "/",
   "display": "standalone",

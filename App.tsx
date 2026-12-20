@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, startTransition } from 'react';
 import { Building2, ChevronDown, Droplets, AlertTriangle, RefreshCw } from 'lucide-react';
 import { getSheetData, prepareMultiSensorChartData } from './services/googleSheetsService';
 import { fetchET0Data, ETData } from './services/weatherService';
@@ -18,7 +18,7 @@ import Controls from './components/Controls';
 import CurrentStatus from './components/CurrentStatus';
 import InstructionsModal from './components/InstructionsModal';
 import EnterpriseModal from './components/EnterpriseModal';
-import ConfigurationModal from './components/ConfigurationModal';
+import ConfigurationModal, { ConfigSavePayload } from './components/ConfigurationModal';
 import { DEFAULT_PRE_IRRIGATION_LEVEL } from './constants/irrigation';
 import {
   evaluateMoisture,
@@ -482,15 +482,92 @@ const App: React.FC = () => {
     return { error, offline };
   }, [data, dateColumn, sensorColumns]);
 
-  const processedData = useMemo(() => {
+  // 0. Парсинг сирих даних Google Таблиці виконується ЛИШЕ коли змінюються вхідні дані (не при зміні калібрувань!)
+  const baseChartData = useMemo(() => {
     if (!data.length || !dateColumn) return [];
 
     const rawChartData = prepareMultiSensorChartData(data, dateColumn, sensorColumns);
+    if (!rawChartData.length) return [];
 
-    // 1. Централізована оцінка: сирий Raw ADC -> MoistureEvaluation (AW% або відносний індекс)
-    const convertedData = rawChartData.map((point) => {
+    // Одноразово знаходимо відповідність колонок температури для кожного датчика
+    const sampleKeys = new Set<string>();
+    const sampleStep = Math.max(1, Math.floor(rawChartData.length / 20));
+    for (let i = 0; i < rawChartData.length; i += sampleStep) {
+      Object.keys(rawChartData[i]).forEach((k) => sampleKeys.add(k));
+    }
+    Object.keys(rawChartData[rawChartData.length - 1]).forEach((k) => sampleKeys.add(k));
+    const allKeys = Array.from(sampleKeys);
+
+    const tempColBySensor: Record<string, string | undefined> = {};
+    sensorColumns.forEach((sensor) => {
+      const exactKey = `temp_${sensor}`;
+      if (sampleKeys.has(exactKey)) {
+        tempColBySensor[sensor] = exactKey;
+        return;
+      }
+      const sensorNum = sensor.match(/\d+/)?.[0];
+      tempColBySensor[sensor] = allKeys.find((c) => {
+        const lower = c.toLowerCase();
+        const isTemp = lower.includes('темпер') || lower.startsWith('temp_');
+        if (!isTemp) return false;
+        if (sensorNum) return c.includes(sensorNum);
+        return true;
+      });
+    });
+
+    // Попередньо нормалізуємо числові значення температури
+    return rawChartData.map((point) => {
+      let enriched: MultiSensorChartDataPoint | null = null;
+      for (let i = 0; i < sensorColumns.length; i++) {
+        const sensor = sensorColumns[i];
+        const tempCol = tempColBySensor[sensor];
+        if (tempCol && point[tempCol] !== undefined && point[tempCol] !== null && point[tempCol] !== '') {
+          const rawTemp = point[tempCol];
+          const tempVal = typeof rawTemp === 'number' ? rawTemp : Number(String(rawTemp).replace(',', '.'));
+          const normalized = isNaN(tempVal) ? null : tempVal;
+          if (point[`temp_${sensor}`] !== normalized) {
+            if (!enriched) enriched = { ...point };
+            enriched[`temp_${sensor}`] = normalized;
+          }
+        }
+      }
+      return enriched || point;
+    });
+  }, [data, dateColumn, sensorColumns]);
+
+  const processedData = useMemo(() => {
+    if (!baseChartData.length) return [];
+
+    // 1. Відбираємо лише потрібне вікно часу (або проріджуємо для 'all') ДО розрахунку моделі — у десятки разів швидше
+    let workingData: MultiSensorChartDataPoint[];
+    let warmupCount = 0;
+
+    if (timeRange === 'all') {
+      if (baseChartData.length > 2000) {
+        const factor = Math.ceil(baseChartData.length / 2000);
+        workingData = baseChartData.filter(
+          (_, i) => i % factor === 0 || i === baseChartData.length - 1
+        );
+      } else {
+        workingData = baseChartData;
+      }
+    } else {
+      const now = Date.now();
+      const cutoff = timeRange === '24h' ? now - 86400000 : now - 604800000;
+      const firstInRangeIdx = baseChartData.findIndex((p) => p.timestamp >= cutoff);
+      if (firstInRangeIdx === -1) {
+        return [];
+      }
+      const sliceStart = Math.max(0, firstInRangeIdx - 5);
+      warmupCount = firstInRangeIdx - sliceStart;
+      workingData = baseChartData.slice(sliceStart);
+    }
+
+    // 2. Централізована оцінка: сирий Raw ADC -> MoistureEvaluation (AW% або відносний індекс)
+    const convertedData = workingData.map((point) => {
       const convertedPoint: MultiSensorChartDataPoint = { ...point };
-      sensorColumns.forEach((sensor) => {
+      for (let i = 0; i < sensorColumns.length; i++) {
+        const sensor = sensorColumns[i];
         const rawValue = Number(point[sensor]);
         if (!isNaN(rawValue)) {
           const calibration = sensorCalibrations[sensor];
@@ -502,35 +579,22 @@ const App: React.FC = () => {
           convertedPoint[`state_${sensor}`] = evalResult.state;
           convertedPoint[`eval_${sensor}`] = evalResult;
           convertedPoint[`raw_${sensor}`] = rawValue;
-
-          // Extract temperature if available
-          const sensorNum = sensor.match(/\d+/)?.[0];
-          const tempCol = Object.keys(point).find((c) => {
-            const isTemp = c.toLowerCase().includes('темпер') || c.toLowerCase().startsWith('temp_');
-            if (!isTemp) return false;
-            if (sensorNum) return c.includes(sensorNum);
-            return true;
-          });
-
-          if (tempCol && point[tempCol] !== undefined && point[tempCol] !== null && point[tempCol] !== '') {
-            const tempVal = Number(String(point[tempCol]).replace(',', '.'));
-            convertedPoint[`temp_${sensor}`] = isNaN(tempVal) ? null : tempVal;
-          }
         }
-      });
+      }
       return convertedPoint;
     });
 
-    // 2. Адаптивне згладжування (Moving Average) без обрізання діапазону >100% AW
+    // 3. Адаптивне згладжування (Moving Average) без обрізання діапазону >100% AW
     const smoothedData = convertedData.map((point, idx, arr) => {
       const smoothedPoint: MultiSensorChartDataPoint = { ...point };
-      sensorColumns.forEach((sensor) => {
+      for (let sIdx = 0; sIdx < sensorColumns.length; sIdx++) {
+        const sensor = sensorColumns[sIdx];
         const val = point[sensor];
-        if (val === null || val === undefined || typeof val !== 'number') return;
+        if (val === null || val === undefined || typeof val !== 'number') continue;
 
         if (idx === 0) {
           smoothedPoint[sensor] = parseFloat(val.toFixed(2));
-          return;
+          continue;
         }
 
         const isV12Model = sensorCalibrations[sensor]?.model === 'V1.2';
@@ -540,7 +604,7 @@ const App: React.FC = () => {
         const prevVal = arr[idx - 1][sensor];
         if (prevVal === null || prevVal === undefined || typeof prevVal !== 'number') {
           smoothedPoint[sensor] = parseFloat(val.toFixed(2));
-          return;
+          continue;
         }
 
         const diff = Math.abs(val - prevVal);
@@ -548,7 +612,8 @@ const App: React.FC = () => {
         if (diff > threshold) {
           smoothedPoint[sensor] = parseFloat(val.toFixed(2));
         } else {
-          const windowPoints = [val];
+          let sum = val;
+          let count = 1;
           for (let i = 1; i < maxWindow; i++) {
             const currentIdx = idx - i;
             if (currentIdx < 0) break;
@@ -559,27 +624,31 @@ const App: React.FC = () => {
             if (typeof currentVal !== 'number' || typeof nextVal !== 'number') break;
             if (Math.abs(currentVal - nextVal) > threshold) break;
 
-            windowPoints.push(currentVal);
+            sum += currentVal;
+            count += 1;
           }
 
-          const average = windowPoints.reduce((a, b) => a + b, 0) / windowPoints.length;
-          smoothedPoint[sensor] = parseFloat(average.toFixed(2));
+          smoothedPoint[sensor] = parseFloat((sum / count).toFixed(2));
         }
-      });
+      }
       return smoothedPoint;
     });
 
-    if (timeRange === 'all') {
-      if (smoothedData.length > 2000) {
-        const factor = Math.ceil(smoothedData.length / 2000);
-        return smoothedData.filter((_, i) => i % factor === 0);
-      }
-      return smoothedData;
-    }
-    const now = new Date().getTime();
-    const threshold = timeRange === '24h' ? now - 86400000 : now - 604800000;
-    return smoothedData.filter((p) => p.timestamp >= threshold);
-  }, [data, dateColumn, sensorColumns, sensorCalibrations, preIrrigationThresholds, timeRange]);
+    return warmupCount > 0 ? smoothedData.slice(warmupCount) : smoothedData;
+  }, [baseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds, timeRange]);
+
+  const latestRawPointForConfig = useMemo(() => {
+    const latestProcessed = processedData[processedData.length - 1];
+    if (latestProcessed) return latestProcessed;
+    const lastBase = baseChartData[baseChartData.length - 1];
+    if (!lastBase) return null;
+    const fallback: MultiSensorChartDataPoint = { ...lastBase };
+    sensorColumns.forEach((sensor) => {
+      const rawVal = Number(lastBase[sensor]);
+      if (!isNaN(rawVal)) fallback[`raw_${sensor}`] = rawVal;
+    });
+    return fallback;
+  }, [processedData, baseChartData, sensorColumns]);
 
   const onTimeRangeChange = (range: TimeRange) => {
     setTimeRange(range);
@@ -601,42 +670,14 @@ const App: React.FC = () => {
     setSelectedSensors([...sensorColumns]);
   };
 
-  const handleSensorThresholdChange = (sensor: string, threshold: number) => {
-    setPreIrrigationThresholds((prev) => ({ ...prev, [sensor]: threshold }));
-  };
-
-  const handleSensorLabelChange = (sensor: string, label: string) => {
-    setSensorLabels((prev) => ({ ...prev, [sensor]: label }));
-  };
-
-  const handleSensorCalibrationChange = (sensor: string, calibration: SensorCalibration) => {
-    setSensorCalibrations((prev) => ({ ...prev, [sensor]: calibration }));
-  };
-
-  const handleSensorCalibrationReset = (sensor: string) => {
-    setSensorCalibrations((prev) => {
-      const next = { ...prev };
-      const current = next[sensor];
-      if (current) {
-        next[sensor] = {
-          stationId: current.stationId || extractStationId(sensor),
-          model: current.model || 'SEN0308',
-          mode: current.mode || 'relative',
-          soilTypeId: current.soilTypeId,
-          allowableDepletionPct: current.allowableDepletionPct,
-          cropName: current.cropName,
-          useCustomRange: false,
-        };
-      }
-      return next;
+  const handleApplyConfig = useCallback((payload: ConfigSavePayload) => {
+    startTransition(() => {
+      setSelectedSensors(payload.selectedSensors);
+      setSensorLabels(payload.sensorLabels);
+      setPreIrrigationThresholds(payload.preIrrigationThresholds);
+      setSensorCalibrations(payload.sensorCalibrations);
     });
-  };
-
-  const handleSensorToggle = (sensor: string) => {
-    setSelectedSensors((prev) =>
-      prev.includes(sensor) ? prev.filter((s) => s !== sensor) : [...prev, sensor]
-    );
-  };
+  }, []);
 
   const chartSensors = selectedSensors.length > 0 ? selectedSensors : sensorColumns;
   const chartColors = chartSensors.map((s) => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
@@ -861,17 +902,11 @@ const App: React.FC = () => {
         onOpenEnterprises={() => setIsEnterpriseModalOpen(true)}
         sensorColumns={sensorColumns}
         selectedSensors={selectedSensors}
-        onSensorToggle={handleSensorToggle}
-        onSelectAllSensors={() => setSelectedSensors([...sensorColumns])}
-        onClearSensors={() => setSelectedSensors([])}
         sensorLabels={sensorLabels}
-        onSensorLabelChange={handleSensorLabelChange}
         preIrrigationThresholds={preIrrigationThresholds}
-        onPreIrrigationThresholdChange={handleSensorThresholdChange}
         sensorCalibrations={sensorCalibrations}
-        onSensorCalibrationChange={handleSensorCalibrationChange}
-        onSensorCalibrationReset={handleSensorCalibrationReset}
-        latestData={processedData[processedData.length - 1] || null}
+        onApplyConfig={handleApplyConfig}
+        latestData={latestRawPointForConfig}
       />
 
       <InstructionsModal

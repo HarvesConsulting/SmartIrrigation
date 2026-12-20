@@ -20,7 +20,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
   if (!isOpen) return null;
 
   return (
-    <div 
+    <div
       className="fixed inset-0 z-[9999] bg-white dark:bg-gray-950 flex flex-col animate-in fade-in duration-300 overflow-hidden w-screen h-screen"
       onClick={(e) => e.stopPropagation()}
     >
@@ -28,20 +28,46 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
       <div className="flex items-center justify-between px-6 py-4 sm:px-10 sm:py-6 border-b border-gray-100 dark:border-gray-800 bg-white/80 dark:bg-gray-950/80 backdrop-blur-xl sticky top-0 z-10">
         <div className="flex items-center gap-4">
           <div className="p-2.5 bg-blue-600 rounded-2xl shadow-lg shadow-blue-500/30">
-            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M8 7h6"/><path d="M8 11h8"/>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="white"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
+              <path d="M8 7h6" />
+              <path d="M8 11h8" />
             </svg>
           </div>
           <div>
-              <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">Посібник користувача</h2>
-              <p className="text-[10px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-[0.2em] mt-0.5">Багаторівнева модель станів вологості v3.0</p>
+            <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
+              Посібник користувача
+            </h2>
+            <p className="text-[10px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-[0.2em] mt-0.5">
+              Трирівнева агрономічна модель FAO-56 (AW%) · v4.0
+            </p>
           </div>
         </div>
         <button
           onClick={onClose}
           className="p-3 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="28"
+            height="28"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -50,189 +76,244 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
 
       {/* Main Content Area - Scrollable */}
       <div className="flex-grow overflow-y-auto custom-scrollbar bg-white dark:bg-gray-950">
-        <div className="max-w-5xl mx-auto px-6 py-8 sm:px-10 sm:py-12 space-y-16">
-          
-          {/* 1. Introduction: Multi-tier Model */}
-          <section className="space-y-4">
-              <div className="flex items-center gap-3 text-blue-600">
-                  <span className="w-8 h-1 bg-blue-600 rounded-full"></span>
-                  <span className="text-[10px] font-black uppercase tracking-[0.3em]">Концепція</span>
+        <div className="max-w-5xl mx-auto px-6 py-8 sm:px-10 sm:py-12 space-y-14">
+          {/* 1. Three-level architecture */}
+          <section className="space-y-5">
+            <div className="flex items-center gap-3 text-emerald-600">
+              <span className="w-8 h-1 bg-emerald-600 rounded-full"></span>
+              <span className="text-[10px] font-black uppercase tracking-[0.3em]">Методика FAO-56</span>
+            </div>
+            <h3 className="text-2xl sm:text-4xl font-black text-gray-900 dark:text-white leading-tight">
+              Три незалежні рівні інтерпретації
+            </h3>
+            <p className="text-base sm:text-lg text-gray-600 dark:text-gray-400 leading-relaxed max-w-3xl">
+              Щоб не змішувати електричну характеристику датчика з агрономічним станом ґрунту, система розділяє обробку на три рівні й підтримує <strong>два режими роботи</strong> для кожної станції.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-5 rounded-[1.75rem] bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/40 space-y-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400">
+                  Рівень 1 · Датчик
+                </span>
+                <h4 className="text-base font-black text-gray-900 dark:text-white">RAW ADC → VWC (%)</h4>
+                <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
+                  Перерахунок сирого сигналу конкретної станції в об&apos;ємну вологість ґрунту (VWC, %) за трьома фізичними точками: <strong>RAW PWP</strong>, <strong>RAW FC</strong> та <strong>RAW SAT</strong>.
+                </p>
               </div>
-              <h3 className="text-2xl sm:text-4xl font-black text-gray-900 dark:text-white leading-tight">Багаторівнева модель вологості</h3>
-              <p className="text-base sm:text-lg text-gray-600 dark:text-gray-400 leading-relaxed max-w-3xl">
-                Система не намагається перетворювати сире значення ADC безпосередньо у фізичний WVC (%), оскільки ємнісні датчики мають різні робочі характеристики.
-                Замість цього застосовується багаторівнева модель:
-              </p>
-              
-              <div className="p-6 bg-blue-50 dark:bg-blue-900/20 rounded-[2rem] border border-blue-100 dark:border-blue-800/40">
-                <div className="flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm font-black uppercase tracking-tight">
-                  <span className="px-3 py-1.5 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-blue-100 dark:border-blue-900 text-gray-800 dark:text-gray-200">ADC датчика</span>
-                  <span className="text-blue-500">➔</span>
-                  <span className="px-3 py-1.5 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-blue-100 dark:border-blue-900 text-gray-800 dark:text-gray-200">Характеристика моделі</span>
-                  <span className="text-blue-500">➔</span>
-                  <span className="px-3 py-1.5 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-blue-100 dark:border-blue-900 text-gray-800 dark:text-gray-200">Стан вологості</span>
-                  <span className="text-blue-500">➔</span>
-                  <span className="px-3 py-1.5 bg-blue-600 text-white rounded-xl shadow-md">Індекс (0–100)</span>
-                  <span className="text-blue-500">➔</span>
-                  <span className="px-3 py-1.5 bg-emerald-600 text-white rounded-xl shadow-md">Керування поливом</span>
-                </div>
+
+              <div className="p-5 rounded-[1.75rem] bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800/40 space-y-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+                  Рівень 2 · Ґрунт
+                </span>
+                <h4 className="text-base font-black text-gray-900 dark:text-white">VWC → Доступна вода (AW%)</h4>
+                <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
+                  Розрахунок частки доступної рослинам води між точкою в&apos;янення (PWP) та польовою вологоємністю (FC) для вибраного типу ґрунту.
+                </p>
               </div>
-          </section>
 
-          {/* 2. Unified 5 States */}
-          <section className="space-y-6">
-              <div className="flex items-center gap-3 text-blue-600">
-                  <span className="w-8 h-1 bg-blue-600 rounded-full"></span>
-                  <span className="text-[10px] font-black uppercase tracking-[0.3em]">Єдина шкала станів</span>
+              <div className="p-5 rounded-[1.75rem] bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800/40 space-y-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
+                  Рівень 3 · Агрономія
+                </span>
+                <h4 className="text-base font-black text-gray-900 dark:text-white">Культура + MAD → Полив</h4>
+                <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
+                  Порівняння поточного <strong>AW%</strong> із передполивним порогом (<code>100% − MAD</code>) для культури та фази росту.
+                </p>
               </div>
-              <h3 className="text-2xl font-black text-gray-900 dark:text-white">Шкала Moisture Index (0–100)</h3>
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {[
-                    { name: 'AIR (Повітря)', range: 'Спеціальний стан', desc: 'Датчик знаходиться у повітрі або втратив контакт із ґрунтом (повітряна кишеня).', color: 'bg-red-400', bg: 'bg-red-50 dark:bg-red-900/10', text: 'text-red-700 dark:text-red-400' },
-                    { name: 'DRY (Сухо)', range: '0 – 25', desc: 'Критично сухий ґрунт. Рослина припиняє ріст. Потрібен терміновий полив.', color: 'bg-red-600', bg: 'bg-red-50 dark:bg-red-900/10', text: 'text-red-800 dark:text-red-500' },
-                    { name: "WILTING (В'янення)", range: '25 – 50', desc: "Зона в'янення / водного стресу рослин. Необхідно вмикати полив.", color: 'bg-amber-500', bg: 'bg-amber-50 dark:bg-amber-900/10', text: 'text-amber-800 dark:text-amber-400' },
-                    { name: 'OPTIMAL (Оптимум)', range: '50 – 80', desc: 'Оптимальний діапазон вологості для активної вегетації кореневої системи.', color: 'bg-green-600', bg: 'bg-green-50 dark:bg-green-900/10', text: 'text-green-800 dark:text-green-400' },
-                    { name: 'OVERWET (Перезвол.)', range: '80 – 100', desc: 'Перезволоження ґрунту, пори заповнені водою, нестача кисню. Полив призупинено.', color: 'bg-blue-600', bg: 'bg-blue-50 dark:bg-blue-900/10', text: 'text-blue-800 dark:text-blue-400' },
-                    { name: 'OUT OF RANGE', range: 'Помилка', desc: 'Значення ADC виходить за допустимі межі (несправність/коротке замикання).', color: 'bg-purple-600', bg: 'bg-purple-50 dark:bg-purple-900/10', text: 'text-purple-800 dark:text-purple-400' },
-                  ].map(card => (
-                    <div key={card.name} className={`${card.bg} p-6 rounded-[2rem] border border-gray-100 dark:border-gray-800/50 hover:shadow-lg transition-all flex flex-col justify-between`}>
-                        <div className="flex items-center justify-between mb-3">
-                            <h4 className={`text-base font-black uppercase ${card.text}`}>{card.name}</h4>
-                            <span className="text-[11px] font-black px-2 py-0.5 rounded-md bg-white/80 dark:bg-gray-800 shadow-sm text-gray-700 dark:text-gray-300">
-                                {card.range}
-                            </span>
-                        </div>
-                        <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-snug font-medium">{card.desc}</p>
-                    </div>
-                  ))}
+            {/* AW% Formula Box */}
+            <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-200 dark:border-gray-800 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-gray-500">
+                  Основна метрика — доступна вода (AW%)
+                </span>
+                <span className="text-xs font-black px-3 py-1 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300">
+                  AW% = 100 × (VWC − PWP) / (FC − PWP)
+                </span>
               </div>
-          </section>
-
-          {/* 3. Sensor Characteristics (V1.2 vs SEN0308) */}
-          <section className="bg-gradient-to-br from-blue-700 to-indigo-900 p-8 sm:p-12 rounded-[2.5rem] text-white shadow-xl relative overflow-hidden">
-            <div className="relative z-10 space-y-8">
-                <header>
-                    <h5 className="text-[10px] font-black uppercase tracking-[0.4em] text-blue-200 mb-1">Калібрувальні таблиці сенсорів</h5>
-                    <h3 className="text-2xl sm:text-3xl font-black">Характеристики конкретних моделей</h3>
-                    <p className="text-sm text-blue-100 font-medium">Для ємнісних сенсорів значення ADC зменшується зі збільшенням вологості (високий ADC = сухо, низький = мокро).</p>
-                </header>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Model 1: V1.2 */}
-                    <div className="bg-white/10 backdrop-blur-md p-6 sm:p-8 rounded-[2rem] border border-white/15 shadow-inner space-y-4">
-                        <div className="flex items-center justify-between border-b border-white/20 pb-3">
-                            <span className="text-lg font-black">Capacitive V 1.2</span>
-                            <span className="text-xs px-2.5 py-1 bg-white/20 rounded-lg font-black uppercase">Датчик №3</span>
-                        </div>
-                        <div className="space-y-2.5 text-xs font-semibold">
-                            <div className="flex justify-between items-center py-1 border-b border-white/10">
-                                <span className="opacity-80">ADC &gt; 2900</span>
-                                <span className="font-black text-purple-300">OUT_OF_RANGE</span>
-                            </div>
-                            <div className="flex justify-between items-center py-1 border-b border-white/10">
-                                <span className="opacity-80">2900 – 2500</span>
-                                <span className="font-black text-red-300">AIR (Повітря)</span>
-                            </div>
-                            <div className="flex justify-between items-center py-1 border-b border-white/10">
-                                <span className="opacity-80">2500 – 1300</span>
-                                <span className="font-black text-red-400">DRY (Індекс 0–25)</span>
-                            </div>
-                            <div className="flex justify-between items-center py-1 border-b border-white/10">
-                                <span className="opacity-80">1300 – 1200</span>
-                                <span className="font-black text-amber-300">WILTING (Індекс 25–50)</span>
-                            </div>
-                            <div className="flex justify-between items-center py-1 border-b border-white/10">
-                                <span className="opacity-80">1200 – 900</span>
-                                <span className="font-black text-emerald-300">OPTIMAL (Індекс 50–80)</span>
-                            </div>
-                            <div className="flex justify-between items-center py-1">
-                                <span className="opacity-80">900 – 0</span>
-                                <span className="font-black text-blue-300">OVERWET (Індекс 80–100)</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Model 2: SEN0308 */}
-                    <div className="bg-white/10 backdrop-blur-md p-6 sm:p-8 rounded-[2rem] border border-white/15 shadow-inner space-y-4">
-                        <div className="flex items-center justify-between border-b border-white/20 pb-3">
-                            <span className="text-lg font-black">DFRobot SEN0308</span>
-                            <span className="text-xs px-2.5 py-1 bg-white/20 rounded-lg font-black uppercase">Датчики №1, №4, №5</span>
-                        </div>
-                        <div className="space-y-2.5 text-xs font-semibold">
-                            <div className="flex justify-between items-center py-1 border-b border-white/10">
-                                <span className="opacity-80">ADC &gt; 3000</span>
-                                <span className="font-black text-red-300">AIR (Повітря)</span>
-                            </div>
-                            <div className="flex justify-between items-center py-1 border-b border-white/10">
-                                <span className="opacity-80">3000 – 1000</span>
-                                <span className="font-black text-red-400">DRY (Індекс 0–25)</span>
-                            </div>
-                            <div className="flex justify-between items-center py-1 border-b border-white/10">
-                                <span className="opacity-80">1000 – 900</span>
-                                <span className="font-black text-amber-300">WILTING (Індекс 25–50)</span>
-                            </div>
-                            <div className="flex justify-between items-center py-1 border-b border-white/10">
-                                <span className="opacity-80">900 – 600</span>
-                                <span className="font-black text-emerald-300">OPTIMAL (Індекс 50–80)</span>
-                            </div>
-                            <div className="flex justify-between items-center py-1">
-                                <span className="opacity-80">600 – 0</span>
-                                <span className="font-black text-blue-300">OVERWET (Індекс 80–100)</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+              <ul className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 space-y-1 font-medium list-disc list-inside">
+                <li>
+                  <strong>0% AW</strong> — точка постійного в&apos;янення (<strong>PWP</strong>).
+                </li>
+                <li>
+                  <strong>100% AW</strong> — польова вологоємність (<strong>FC</strong>).
+                </li>
+                <li>
+                  <strong>&gt; 100% AW</strong> — вологість вище FC після дощу або поливу (гравітаційний дренаж / насичення <strong>SAT</strong>). Значення <strong>не обрізаються</strong>, щоб бачити швидкість дренажу на графіку.
+                </li>
+              </ul>
             </div>
           </section>
 
-          {/* 4. Troubleshooting */}
-          <section className="space-y-6">
-              <div className="flex items-center gap-3 text-red-600">
-                  <span className="w-8 h-1 bg-red-600 rounded-full"></span>
-                  <span className="text-[10px] font-black uppercase tracking-[0.3em]">Діагностика</span>
-              </div>
-              <h3 className="text-2xl font-black text-gray-900 dark:text-white">Діагностика стану сенсорів</h3>
-              
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                  <div className="p-6 bg-white dark:bg-gray-900 rounded-[2rem] border border-gray-200 dark:border-gray-800 space-y-2">
-                      <span className="px-2.5 py-1 bg-red-50 dark:bg-red-900/30 text-red-600 text-[10px] font-black rounded-lg uppercase">AIR (Повітря)</span>
-                      <h4 className="text-base font-black text-gray-900 dark:text-white">Втрата контакту</h4>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">Утворення повітряної порожнини навколо плати датчика. Щільно ущільніть ґрунт навколо сенсора.</p>
-                  </div>
+          {/* 2. Two Modes */}
+          <section className="space-y-5">
+            <div className="flex items-center gap-3 text-blue-600">
+              <span className="w-8 h-1 bg-blue-600 rounded-full"></span>
+              <span className="text-[10px] font-black uppercase tracking-[0.3em]">Режими станцій</span>
+            </div>
+            <h3 className="text-2xl font-black text-gray-900 dark:text-white">
+              Агрономічний AW% vs Відносний індекс
+            </h3>
 
-                  <div className="p-6 bg-white dark:bg-gray-900 rounded-[2rem] border border-gray-200 dark:border-gray-800 space-y-2">
-                      <span className="px-2.5 py-1 bg-purple-50 dark:bg-purple-900/30 text-purple-600 text-[10px] font-black rounded-lg uppercase">OUT_OF_RANGE</span>
-                      <h4 className="text-base font-black text-gray-900 dark:text-white">Поза діапазоном</h4>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">ADC виходить за допустимі робочі межі датчика. Перевірте цілісність кабелю та живлення.</p>
-                  </div>
-
-                  <div className="p-6 bg-white dark:bg-gray-900 rounded-[2rem] border border-gray-200 dark:border-gray-800 space-y-2">
-                      <span className="px-2.5 py-1 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 text-[10px] font-black rounded-lg uppercase">OFFLINE</span>
-                      <h4 className="text-base font-black text-gray-900 dark:text-white">Немає оновлень</h4>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">Контролер не передавав нові дані більше 2 годин. Перевірте інтернет та живлення ESP32.</p>
-                  </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="p-6 rounded-[2rem] bg-emerald-50/70 dark:bg-emerald-900/15 border border-emerald-200 dark:border-emerald-900/40 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-lg font-black text-emerald-800 dark:text-emerald-300">
+                    Агрономічний режим (AW%)
+                  </h4>
+                  <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-emerald-600 text-white">
+                    Для каліброваних
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 leading-relaxed font-medium">
+                  Вмикається у <strong>Конфігурації</strong> через 3-кроковий майстер калібрування станції:
+                </p>
+                <ol className="text-xs text-gray-600 dark:text-gray-400 space-y-1.5 font-medium list-decimal list-inside">
+                  <li>Зніміть або введіть опорні точки <strong>RAW PWP</strong>, <strong>RAW FC</strong> (після 24–48 год дренажу) та <strong>RAW SAT</strong>.</li>
+                  <li>Оберіть тип ґрунту зі списку (13 ґрунтів із табличними SAT / FC / PWP).</li>
+                  <li>Задайте культуру та допустиме виснаження (<strong>MAD, %</strong>), наприклад 40% → поріг <strong>60% AW</strong>.</li>
+                </ol>
               </div>
+
+              <div className="p-6 rounded-[2rem] bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-lg font-black text-gray-900 dark:text-white">
+                    Відносний індекс (0–100)
+                  </h4>
+                  <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">
+                    Без калібрування
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed font-medium">
+                  Використовується для станцій, які ще не відкалібровані під конкретний ґрунт. Працює за базовою характеристикою моделі датчика (DFRobot SEN0308 або Capacitive V1.2) або за 2 точками (Сухий / Мокрий ADC).
+                </p>
+                <p className="text-xs text-amber-700 dark:text-amber-400 font-bold">
+                  Важливо: індекс 0–100 є відносним орієнтиром і не дорівнює об&apos;ємній вологості VWC%.
+                </p>
+              </div>
+            </div>
           </section>
 
-          {/* 5. Temperature alerts */}
-          <section className="space-y-6">
-              <div className="flex items-center gap-3 text-orange-600">
-                  <span className="w-8 h-1 bg-orange-600 rounded-full"></span>
-                  <span className="text-[10px] font-black uppercase tracking-[0.3em]">Сповіщення</span>
+          {/* 3. Sensor Characteristics (Relative mode baseline) */}
+          <section className="bg-gradient-to-br from-blue-700 to-indigo-900 p-8 sm:p-10 rounded-[2.5rem] text-white shadow-xl relative overflow-hidden">
+            <div className="relative z-10 space-y-6">
+              <header>
+                <h5 className="text-[10px] font-black uppercase tracking-[0.4em] text-blue-200 mb-1">
+                  Базові характеристики (відносний режим)
+                </h5>
+                <h3 className="text-2xl sm:text-3xl font-black">Моделі датчиків за ID станції</h3>
+                <p className="text-sm text-blue-100 font-medium mt-1">
+                  Модель датчика зберігається явно в налаштуваннях кожної станції. Сирий RAW ADC не змінюється — перерахунок історії відбувається автоматично.
+                </p>
+              </header>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="bg-white/10 backdrop-blur-md p-6 rounded-[2rem] border border-white/15 space-y-3">
+                  <div className="flex items-center justify-between border-b border-white/20 pb-2.5">
+                    <span className="text-lg font-black">Capacitive V 1.2</span>
+                    <span className="text-xs px-2.5 py-1 bg-white/20 rounded-lg font-black uppercase">
+                      Станція №3
+                    </span>
+                  </div>
+                  <div className="space-y-2 text-xs font-semibold">
+                    <div className="flex justify-between py-1 border-b border-white/10">
+                      <span className="opacity-80">2900 – 2500</span>
+                      <span className="font-black text-red-300">AIR (Повітря)</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-white/10">
+                      <span className="opacity-80">2500 – 1300</span>
+                      <span className="font-black text-red-400">DRY (0–25)</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-white/10">
+                      <span className="opacity-80">1300 – 1200</span>
+                      <span className="font-black text-amber-300">WILTING (25–50)</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-white/10">
+                      <span className="opacity-80">1200 – 900</span>
+                      <span className="font-black text-emerald-300">OPTIMAL (50–80)</span>
+                    </div>
+                    <div className="flex justify-between py-1">
+                      <span className="opacity-80">900 – 0</span>
+                      <span className="font-black text-blue-300">OVERWET (80–100)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white/10 backdrop-blur-md p-6 rounded-[2rem] border border-white/15 space-y-3">
+                  <div className="flex items-center justify-between border-b border-white/20 pb-2.5">
+                    <span className="text-lg font-black">DFRobot SEN0308</span>
+                    <span className="text-xs px-2.5 py-1 bg-white/20 rounded-lg font-black uppercase">
+                      Станції №1, №4, №5
+                    </span>
+                  </div>
+                  <div className="space-y-2 text-xs font-semibold">
+                    <div className="flex justify-between py-1 border-b border-white/10">
+                      <span className="opacity-80">ADC ≥ 3000</span>
+                      <span className="font-black text-red-300">AIR (Повітря)</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-white/10">
+                      <span className="opacity-80">3000 – 1000</span>
+                      <span className="font-black text-red-400">DRY (0–25)</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-white/10">
+                      <span className="opacity-80">1000 – 900</span>
+                      <span className="font-black text-amber-300">WILTING (25–50)</span>
+                    </div>
+                    <div className="flex justify-between py-1 border-b border-white/10">
+                      <span className="opacity-80">900 – 600</span>
+                      <span className="font-black text-emerald-300">OPTIMAL (50–80)</span>
+                    </div>
+                    <div className="flex justify-between py-1">
+                      <span className="opacity-80">600 – 0</span>
+                      <span className="font-black text-blue-300">OVERWET (80–100)</span>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div className="p-6 sm:p-8 bg-orange-50 dark:bg-orange-900/20 rounded-[2.5rem] border border-orange-100 dark:border-orange-900/40 space-y-4">
-                  <h3 className="text-xl font-black text-gray-900 dark:text-white">Контроль температури кореневої зони</h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed font-medium">
-                    Система цілодобово моніторить температуру кожного датчика та інформує про небезпечні відхилення:
-                  </p>
-                  <ul className="list-disc list-inside text-xs sm:text-sm text-gray-700 dark:text-gray-300 space-y-1.5 font-medium ml-2">
-                      <li><strong>Заморозки:</strong> температура нижче <strong>3°C</strong> (для теплиць №1 та №4 поріг <strong>17°C</strong>).</li>
-                      <li><strong>Перегрів:</strong> температура кореневої зони понад <strong>30°C</strong>.</li>
-                  </ul>
-              </div>
+            </div>
           </section>
 
+          {/* 4. Diagnostics */}
+          <section className="space-y-5">
+            <div className="flex items-center gap-3 text-red-600">
+              <span className="w-8 h-1 bg-red-600 rounded-full"></span>
+              <span className="text-[10px] font-black uppercase tracking-[0.3em]">Діагностика</span>
+            </div>
+            <h3 className="text-2xl font-black text-gray-900 dark:text-white">Діагностика стану сенсорів</h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="p-6 bg-white dark:bg-gray-900 rounded-[2rem] border border-gray-200 dark:border-gray-800 space-y-2">
+                <span className="px-2.5 py-1 bg-sky-50 dark:bg-sky-900/30 text-sky-600 text-[10px] font-black rounded-lg uppercase">
+                  &gt; 100% AW (FC)
+                </span>
+                <h4 className="text-base font-black text-gray-900 dark:text-white">Гравітаційний дренаж</h4>
+                <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                  Нормальне явище одразу після рясного поливу чи дощу. Якщо показник не спадає до 100% AW понад 24–48 год — можливе перезволоження.
+                </p>
+              </div>
+
+              <div className="p-6 bg-white dark:bg-gray-900 rounded-[2rem] border border-gray-200 dark:border-gray-800 space-y-2">
+                <span className="px-2.5 py-1 bg-red-50 dark:bg-red-900/30 text-red-600 text-[10px] font-black rounded-lg uppercase">
+                  AIR (Повітря)
+                </span>
+                <h4 className="text-base font-black text-gray-900 dark:text-white">Втрата контакту</h4>
+                <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                  Повітряна порожнина навколо плати датчика. Щільно ущільніть ґрунт навколо сенсора.
+                </p>
+              </div>
+
+              <div className="p-6 bg-white dark:bg-gray-900 rounded-[2rem] border border-gray-200 dark:border-gray-800 space-y-2">
+                <span className="px-2.5 py-1 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 text-[10px] font-black rounded-lg uppercase">
+                  OFFLINE
+                </span>
+                <h4 className="text-base font-black text-gray-900 dark:text-white">Немає оновлень</h4>
+                <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                  Контролер не передавав нові дані понад 90 хвилин. Перевірте живлення та зв&apos;язок станції.
+                </p>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
 

@@ -20,7 +20,12 @@ import InstructionsModal from './components/InstructionsModal';
 import EnterpriseModal from './components/EnterpriseModal';
 import ConfigurationModal from './components/ConfigurationModal';
 import { DEFAULT_PRE_IRRIGATION_LEVEL } from './constants/irrigation';
-import { evaluateMoisture, getSensorModel } from './utils/moistureModel';
+import {
+  evaluateMoisture,
+  DEFAULT_ENTERPRISE_STATION_CALIBRATIONS,
+  createDefaultStationCalibration,
+  extractStationId,
+} from './utils/moistureModel';
 
 const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f97316', '#ec4899', '#06b6d4'];
 const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 хвилин у мілісекундах
@@ -45,6 +50,30 @@ const loadJson = <T,>(key: string, fallback: T): T => {
   } catch {
     return fallback;
   }
+};
+
+const loadStationCalibrations = (enterpriseId: string): Record<string, SensorCalibration> => {
+  const saved = loadJson<Record<string, SensorCalibration>>(
+    getScopedKey(KEYS.CALIBRATIONS, enterpriseId),
+    {}
+  );
+  if (enterpriseId === DEFAULT_ENTERPRISE.id) {
+    const merged: Record<string, SensorCalibration> = { ...saved };
+    Object.entries(DEFAULT_ENTERPRISE_STATION_CALIBRATIONS).forEach(([sensorKey, defaultCal]) => {
+      if (!merged[sensorKey]) {
+        merged[sensorKey] = { ...defaultCal };
+      } else {
+        merged[sensorKey] = {
+          ...defaultCal,
+          ...merged[sensorKey],
+          stationId: merged[sensorKey].stationId || defaultCal.stationId,
+          model: merged[sensorKey].model || defaultCal.model,
+        };
+      }
+    });
+    return merged;
+  }
+  return saved;
 };
 
 export type TimeRange = '24h' | '7d' | 'all';
@@ -109,7 +138,7 @@ const App: React.FC = () => {
   );
 
   const [sensorCalibrations, setSensorCalibrations] = useState<Record<string, SensorCalibration>>(() =>
-    loadJson<Record<string, SensorCalibration>>(getScopedKey(KEYS.CALIBRATIONS, activeEnterpriseId), {})
+    loadStationCalibrations(activeEnterpriseId)
   );
 
   const [location, setLocation] = useState<LocationState>(() => {
@@ -309,6 +338,27 @@ const App: React.FC = () => {
         return changed ? next : prev;
       });
 
+      setSensorCalibrations((prev) => {
+        const next = { ...prev };
+        let changed = false;
+        columns.forEach((s) => {
+          if (!next[s]) {
+            next[s] = createDefaultStationCalibration(s, isDefaultSheet);
+            changed = true;
+          } else if (!next[s].stationId || !next[s].model) {
+            const fallback = createDefaultStationCalibration(s, isDefaultSheet);
+            next[s] = {
+              ...fallback,
+              ...next[s],
+              stationId: next[s].stationId || extractStationId(s),
+              model: next[s].model || fallback.model,
+            };
+            changed = true;
+          }
+        });
+        return changed ? next : prev;
+      });
+
       setLastUpdated(new Date());
     } catch (e: any) {
       console.error('Fetch error:', e);
@@ -350,7 +400,7 @@ const App: React.FC = () => {
     setSelectedSensors(loadJson<string[]>(getScopedKey(KEYS.SENSORS, id), []));
     setPreIrrigationThresholds(loadJson<Record<string, number>>(getScopedKey(KEYS.PRE_IRRIGATION, id), {}));
     setSensorLabels(loadJson<Record<string, string>>(getScopedKey(KEYS.LABELS, id), {}));
-    setSensorCalibrations(loadJson<Record<string, SensorCalibration>>(getScopedKey(KEYS.CALIBRATIONS, id), {}));
+    setSensorCalibrations(loadStationCalibrations(id));
   };
 
   const handleSaveEnterprise = (enterprise: EnterpriseConfig) => {
@@ -437,17 +487,17 @@ const App: React.FC = () => {
 
     const rawChartData = prepareMultiSensorChartData(data, dateColumn, sensorColumns);
 
-    // 1. Конвертація Raw ADC -> Moisture Evaluation (State + Normalized Moisture Index 0..100)
+    // 1. Централізована оцінка: сирий Raw ADC -> MoistureEvaluation (AW% або відносний індекс)
     const convertedData = rawChartData.map((point) => {
       const convertedPoint: MultiSensorChartDataPoint = { ...point };
       sensorColumns.forEach((sensor) => {
         const rawValue = Number(point[sensor]);
         if (!isNaN(rawValue)) {
           const calibration = sensorCalibrations[sensor];
-          const model = getSensorModel(sensor, calibration);
-          const evalResult = evaluateMoisture(rawValue, model, calibration);
+          const threshold = preIrrigationThresholds[sensor];
+          const evalResult = evaluateMoisture(rawValue, calibration, threshold);
 
-          // Store normalized index (0..100) or null if AIR / OUT_OF_RANGE
+          // Зберігаємо основну метрику (AW% без обрізання >100% або відносний індекс 0..100)
           convertedPoint[sensor] = evalResult.index;
           convertedPoint[`state_${sensor}`] = evalResult.state;
           convertedPoint[`eval_${sensor}`] = evalResult;
@@ -471,7 +521,7 @@ const App: React.FC = () => {
       return convertedPoint;
     });
 
-    // 2. Адаптивне згладжування (Moving Average)
+    // 2. Адаптивне згладжування (Moving Average) без обрізання діапазону >100% AW
     const smoothedData = convertedData.map((point, idx, arr) => {
       const smoothedPoint: MultiSensorChartDataPoint = { ...point };
       sensorColumns.forEach((sensor) => {
@@ -483,9 +533,9 @@ const App: React.FC = () => {
           return;
         }
 
-        const isSensor3 = sensor.includes('№3');
-        const threshold = isSensor3 ? 1.5 : 1.0;
-        const maxWindow = isSensor3 ? 5 : 3;
+        const isV12Model = sensorCalibrations[sensor]?.model === 'V1.2';
+        const threshold = isV12Model ? 1.5 : 1.0;
+        const maxWindow = isV12Model ? 5 : 3;
 
         const prevVal = arr[idx - 1][sensor];
         if (prevVal === null || prevVal === undefined || typeof prevVal !== 'number') {
@@ -529,7 +579,7 @@ const App: React.FC = () => {
     const now = new Date().getTime();
     const threshold = timeRange === '24h' ? now - 86400000 : now - 604800000;
     return smoothedData.filter((p) => p.timestamp >= threshold);
-  }, [data, dateColumn, sensorColumns, sensorCalibrations, timeRange]);
+  }, [data, dateColumn, sensorColumns, sensorCalibrations, preIrrigationThresholds, timeRange]);
 
   const onTimeRangeChange = (range: TimeRange) => {
     setTimeRange(range);
@@ -566,9 +616,15 @@ const App: React.FC = () => {
   const handleSensorCalibrationReset = (sensor: string) => {
     setSensorCalibrations((prev) => {
       const next = { ...prev };
-      if (next[sensor]) {
+      const current = next[sensor];
+      if (current) {
         next[sensor] = {
-          model: next[sensor].model,
+          stationId: current.stationId || extractStationId(sensor),
+          model: current.model || 'SEN0308',
+          mode: current.mode || 'relative',
+          soilTypeId: current.soilTypeId,
+          allowableDepletionPct: current.allowableDepletionPct,
+          cropName: current.cropName,
           useCustomRange: false,
         };
       }
@@ -720,7 +776,7 @@ const App: React.FC = () => {
                           : 'bg-gray-100 dark:bg-gray-800 text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                       }`}
                     >
-                      Індекс вологості
+                      Вологість
                     </button>
                     <button
                       onClick={() => setChartViewMode('temperature')}
@@ -743,6 +799,7 @@ const App: React.FC = () => {
                       colors={chartColors}
                       sensorLabels={sensorLabels}
                       preIrrigationThresholds={preIrrigationThresholds}
+                      sensorCalibrations={sensorCalibrations}
                     />
                   ) : (
                     <TemperatureChart

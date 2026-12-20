@@ -1,4 +1,17 @@
-import { MoistureState, SensorModel, MoistureEvaluation, SensorCalibration } from '../types';
+import {
+  MoistureState,
+  SensorModel,
+  MoistureEvaluation,
+  SensorCalibration,
+  AgronomicCalibrationPoints,
+  SoilThresholds,
+} from '../types';
+import {
+  getSoilTypeById,
+  calculateAvailableWaterPct,
+  calculateThresholdVwc,
+  DEFAULT_SOIL_TYPE_ID,
+} from '../constants/soilTypes';
 
 export interface SensorCharacteristic {
   model: SensorModel;
@@ -59,16 +72,20 @@ export const UNIFIED_ZONES = {
   overwet: { min: 80, max: 100, name: 'Перезволоження', label: 'ПЕРЕЗВОЛ.', color: '#93c5fd', stroke: '#2563eb' },
 };
 
-export const getSensorModel = (sensorIdOrName: string, calibration?: SensorCalibration): SensorModel => {
-  if (calibration?.model) {
-    return calibration.model;
-  }
-  const normalized = sensorIdOrName.toLowerCase();
-  if (normalized.includes('3') || normalized.includes('№3')) {
-    return 'V1.2';
-  }
-  // Sensors 1, 4 and 5 (and default) are SEN0308
-  return 'SEN0308';
+/**
+ * Extracts explicit station ID from sensor column name (e.g. "Датчик вологості №3" -> "3").
+ */
+export const extractStationId = (sensorKey: string): string => {
+  const match = sensorKey.match(/№\s*([a-zA-Z0-9_-]+)/i) || sensorKey.match(/(\d+)/);
+  return match ? match[1] : sensorKey.trim();
+};
+
+/**
+ * Returns the explicit sensor model stored for a station.
+ * Does NOT infer hardware model from digits inside the sensor name.
+ */
+export const getSensorModel = (calibration?: SensorCalibration): SensorModel => {
+  return calibration?.model || 'SEN0308';
 };
 
 export const getDefaultDryWetAdc = (model: SensorModel): { dryAdc: number; wetAdc: number } => {
@@ -80,36 +97,283 @@ export const getDefaultDryWetAdc = (model: SensorModel): { dryAdc: number; wetAd
 };
 
 /**
- * Multi-tier Moisture Evaluation:
- * 1. ADC Sensor Value
- * 2. Sensor Characteristic (V1.2, SEN0308, or custom manual Dry/Wet ADC range)
- * 3. Unified Soil Moisture State (AIR, DRY, WILTING, OPTIMAL, OVERWET, OUT_OF_RANGE)
- * 4. Normalized Moisture Index (0...100)
- * 5. Irrigation Control Logic
+ * Reference starting RAW ADC points for agronomic calibration wizard.
+ * Users should replace these with verified gravimetric / field measurements for each station.
  */
-export const evaluateMoisture = (
-  rawAdc: number,
-  model: SensorModel = 'SEN0308',
-  calibration?: SensorCalibration
-): MoistureEvaluation => {
-  const effectiveModel = calibration?.model || model;
-
-  if (rawAdc === undefined || rawAdc === null || isNaN(rawAdc)) {
+export const getSuggestedAgronomicPoints = (model: SensorModel): AgronomicCalibrationPoints => {
+  if (model === 'V1.2') {
     return {
-      state: 'OUT_OF_RANGE',
-      index: null,
-      rawAdc: 0,
-      model: effectiveModel,
-      modelName: SENSOR_CHARACTERISTICS[effectiveModel]?.displayName || effectiveModel,
-      labelUk: 'НЕМАЄ ДАНИХ',
-      colorClass: 'text-gray-400',
-      badgeBgClass: 'bg-gray-100 dark:bg-gray-800',
-      descriptionUk: 'Дані відсутні або некоректні',
-      needsWatering: false,
+      rawAir: 2500,
+      rawPwp: 1300,
+      rawFc: 900,
+      rawSat: 750,
+      verified: false,
+    };
+  }
+  return {
+    rawAir: 3000,
+    rawPwp: 1000,
+    rawFc: 600,
+    rawSat: 350,
+    verified: false,
+  };
+};
+
+/**
+ * Explicit initial station registry for the default enterprise (stored by station key/ID).
+ */
+export const DEFAULT_ENTERPRISE_STATION_CALIBRATIONS: Record<string, SensorCalibration> = {
+  'Датчик вологості №1': {
+    stationId: '1',
+    model: 'SEN0308',
+    mode: 'relative',
+    soilTypeId: DEFAULT_SOIL_TYPE_ID,
+    allowableDepletionPct: 30,
+  },
+  'Датчик вологості №3': {
+    stationId: '3',
+    model: 'V1.2',
+    mode: 'relative',
+    soilTypeId: DEFAULT_SOIL_TYPE_ID,
+    allowableDepletionPct: 30,
+  },
+  'Датчик вологості №4': {
+    stationId: '4',
+    model: 'SEN0308',
+    mode: 'relative',
+    soilTypeId: DEFAULT_SOIL_TYPE_ID,
+    allowableDepletionPct: 30,
+  },
+  'Датчик вологості №5': {
+    stationId: '5',
+    model: 'SEN0308',
+    mode: 'relative',
+    soilTypeId: DEFAULT_SOIL_TYPE_ID,
+    allowableDepletionPct: 30,
+  },
+};
+
+export const createDefaultStationCalibration = (sensorKey: string, isDefaultEnterprise = false): SensorCalibration => {
+  if (isDefaultEnterprise && DEFAULT_ENTERPRISE_STATION_CALIBRATIONS[sensorKey]) {
+    return { ...DEFAULT_ENTERPRISE_STATION_CALIBRATIONS[sensorKey] };
+  }
+  return {
+    stationId: extractStationId(sensorKey),
+    model: 'SEN0308',
+    mode: 'relative',
+    soilTypeId: DEFAULT_SOIL_TYPE_ID,
+    allowableDepletionPct: 30,
+  };
+};
+
+// ============================================================================
+// LEVEL 1: SENSOR LAYER — RAW ADC -> VWC (%)
+// ============================================================================
+
+export interface SensorVwcResult {
+  vwc: number | null;
+  isAir: boolean;
+  isOutOfRange: boolean;
+}
+
+/**
+ * Level 1: Converts station RAW ADC into estimated Volumetric Water Content (% VWC)
+ * using piecewise linear 3-point soil calibration (RAW PWP, RAW FC, RAW SAT).
+ */
+export const convertRawAdcToVwc = (
+  rawAdc: number,
+  points: AgronomicCalibrationPoints,
+  soil: Pick<SoilThresholds, 'pwp' | 'fc' | 'sat'>
+): SensorVwcResult => {
+  const { rawPwp, rawFc, rawSat, rawAir } = points;
+
+  if (
+    rawPwp === undefined ||
+    rawFc === undefined ||
+    isNaN(rawPwp) ||
+    isNaN(rawFc) ||
+    rawPwp === rawFc
+  ) {
+    return { vwc: null, isAir: false, isOutOfRange: true };
+  }
+
+  const isCapacitive = rawPwp > rawFc; // High ADC = dry, Low ADC = wet
+
+  // Check optional air threshold (lost contact with soil)
+  if (rawAir !== undefined && !isNaN(rawAir)) {
+    const inAir = isCapacitive ? rawAdc >= rawAir : rawAdc <= rawAir;
+    if (inAir) {
+      return { vwc: null, isAir: true, isOutOfRange: false };
+    }
+  }
+
+  const isWetterThanFc = isCapacitive ? rawAdc < rawFc : rawAdc > rawFc;
+  let vwc: number;
+
+  if (isWetterThanFc) {
+    const hasValidSat =
+      rawSat !== undefined &&
+      !isNaN(rawSat) &&
+      rawSat !== rawFc &&
+      (isCapacitive ? rawSat < rawFc : rawSat > rawFc);
+
+    if (hasValidSat && rawSat !== undefined) {
+      // Interpolate between Field Capacity (FC) and Saturation (SAT)
+      const ratio = (rawFc - rawAdc) / (rawFc - rawSat);
+      vwc = soil.fc + ratio * (soil.sat - soil.fc);
+    } else {
+      // Extrapolate smoothly with PWP->FC slope if RAW SAT is not set
+      const ratio = (rawPwp - rawAdc) / (rawPwp - rawFc);
+      vwc = soil.pwp + ratio * (soil.fc - soil.pwp);
+    }
+  } else {
+    // At or drier than FC: interpolate between PWP and FC (and smoothly below PWP down to 0%)
+    const ratio = (rawPwp - rawAdc) / (rawPwp - rawFc);
+    vwc = soil.pwp + ratio * (soil.fc - soil.pwp);
+  }
+
+  // Keep physical VWC within 0..100% bounds
+  const clampedVwc = parseFloat(Math.max(0, Math.min(100, vwc)).toFixed(1));
+  return { vwc: clampedVwc, isAir: false, isOutOfRange: false };
+};
+
+// ============================================================================
+// LEVEL 2: SOIL LAYER — VWC (%) + Soil (SAT/FC/PWP) -> Available Water (AW%)
+// ============================================================================
+
+export interface SoilWaterResult {
+  vwc: number;
+  awPercent: number; // Unclamped above 100% for drainage/saturation diagnostics
+  satAwPercent: number;
+  aboveFc: boolean;
+  atSaturation: boolean;
+}
+
+export const evaluateSoilWater = (
+  vwc: number,
+  soil: Pick<SoilThresholds, 'pwp' | 'fc' | 'sat'>
+): SoilWaterResult => {
+  const awPercent = calculateAvailableWaterPct(vwc, soil);
+  const satAwPercent = calculateAvailableWaterPct(soil.sat, soil);
+  const aboveFc = vwc > soil.fc;
+  const satMargin = Math.max(0.5, (soil.sat - soil.fc) * 0.15);
+  const atSaturation = vwc >= soil.sat - satMargin;
+
+  return {
+    vwc,
+    awPercent,
+    satAwPercent,
+    aboveFc,
+    atSaturation,
+  };
+};
+
+// ============================================================================
+// LEVEL 3: AGRONOMIC LAYER — Crop + MAD -> Irrigation Decision
+// ============================================================================
+
+export interface AgronomicDecision {
+  state: MoistureState;
+  labelUk: string;
+  colorClass: string;
+  badgeBgClass: string;
+  descriptionUk: string;
+  needsWatering: boolean;
+  preIrrigationAwPct: number;
+  allowableDepletionPct: number;
+  thresholdVwc: number;
+}
+
+export const evaluateAgronomicDecision = (
+  soilWater: SoilWaterResult,
+  soil: Pick<SoilThresholds, 'pwp' | 'fc' | 'sat'>,
+  preIrrigationAwPct: number
+): AgronomicDecision => {
+  const safeThreshold = Math.max(10, Math.min(95, preIrrigationAwPct));
+  const allowableDepletionPct = parseFloat((100 - safeThreshold).toFixed(1));
+  const thresholdVwc = calculateThresholdVwc(soil, safeThreshold);
+  const { awPercent, aboveFc, atSaturation } = soilWater;
+
+  if (awPercent <= 15) {
+    return {
+      state: 'DRY',
+      labelUk: 'КРИТИЧНО СУХО',
+      colorClass: 'text-red-700 dark:text-red-500',
+      badgeBgClass: 'bg-red-50 dark:bg-red-900/20',
+      descriptionUk: `Критичне виснаження біля PWP (${soil.pwp}% VWC). Необхідний негайний полив.`,
+      needsWatering: true,
+      preIrrigationAwPct: safeThreshold,
+      allowableDepletionPct,
+      thresholdVwc,
     };
   }
 
+  if (awPercent < safeThreshold) {
+    return {
+      state: 'WILTING',
+      labelUk: 'ПОТРІБЕН ПОЛИВ',
+      colorClass: 'text-amber-600 dark:text-amber-400',
+      badgeBgClass: 'bg-amber-50 dark:bg-amber-900/20',
+      descriptionUk: `Нижче передполивного порогу ${safeThreshold}% AW (${thresholdVwc}% VWC). Час запускати полив.`,
+      needsWatering: true,
+      preIrrigationAwPct: safeThreshold,
+      allowableDepletionPct,
+      thresholdVwc,
+    };
+  }
+
+  if (!aboveFc) {
+    return {
+      state: 'OPTIMAL',
+      labelUk: 'В МЕЖАХ ЦІЛІ',
+      colorClass: 'text-green-600 dark:text-green-400',
+      badgeBgClass: 'bg-green-50 dark:bg-green-900/20',
+      descriptionUk: `Доступна вода у цільовому діапазоні (${safeThreshold}–100% AW до польової вологоємності FC).`,
+      needsWatering: false,
+      preIrrigationAwPct: safeThreshold,
+      allowableDepletionPct,
+      thresholdVwc,
+    };
+  }
+
+  if (!atSaturation) {
+    return {
+      state: 'SATURATED',
+      labelUk: 'ВИЩЕ FC (ДРЕНАЖ)',
+      colorClass: 'text-sky-600 dark:text-sky-400',
+      badgeBgClass: 'bg-sky-50 dark:bg-sky-900/20',
+      descriptionUk: `Вологість вище польової вологоємності FC (${soil.fc}% VWC) — триває гравітаційний дренаж після поливу/дощу.`,
+      needsWatering: false,
+      preIrrigationAwPct: safeThreshold,
+      allowableDepletionPct,
+      thresholdVwc,
+    };
+  }
+
+  return {
+    state: 'OVERWET',
+    labelUk: 'НАСИЧЕННЯ (SAT)',
+    colorClass: 'text-blue-700 dark:text-blue-400',
+    badgeBgClass: 'bg-blue-50 dark:bg-blue-900/20',
+    descriptionUk: `Ґрунт біля повного насичення SAT (${soil.sat}% VWC). Полив призупинено.`,
+    needsWatering: false,
+    preIrrigationAwPct: safeThreshold,
+    allowableDepletionPct,
+    thresholdVwc,
+  };
+};
+
+// ============================================================================
+// RELATIVE MODE (Uncalibrated stations — 0..100 Relative Moisture Index)
+// ============================================================================
+
+export const evaluateRelativeMoisture = (
+  rawAdc: number,
+  calibration?: SensorCalibration
+): MoistureEvaluation => {
+  const effectiveModel = getSensorModel(calibration);
   const char = SENSOR_CHARACTERISTICS[effectiveModel] || SENSOR_CHARACTERISTICS['SEN0308'];
+
   let state: MoistureState = 'OUT_OF_RANGE';
   let index: number | null = null;
 
@@ -127,67 +391,51 @@ export const evaluateMoisture = (
     const ratio = (dryAdc - rawAdc) / (dryAdc - wetAdc);
     index = Math.max(0, Math.min(100, ratio * 100));
 
-    if (index < 25) {
-      state = 'DRY';
-    } else if (index < 50) {
-      state = 'WILTING';
-    } else if (index < 80) {
-      state = 'OPTIMAL';
-    } else {
-      state = 'OVERWET';
-    }
+    if (index < 25) state = 'DRY';
+    else if (index < 50) state = 'WILTING';
+    else if (index < 80) state = 'OPTIMAL';
+    else state = 'OVERWET';
   } else if (effectiveModel === 'V1.2') {
     if (rawAdc > char.outOfRangeHigh) {
       state = 'OUT_OF_RANGE';
       index = null;
     } else if (rawAdc >= char.airMin) {
-      // 2500 - 2900
       state = 'AIR';
       index = null;
     } else if (rawAdc >= char.dryMin) {
-      // 1300 - 2500 -> DRY (Index 0..25)
       state = 'DRY';
       const ratio = (char.dryMax - rawAdc) / (char.dryMax - char.dryMin);
       index = 0 + 25 * ratio;
     } else if (rawAdc >= char.wiltingMin) {
-      // 1200 - 1300 -> WILTING (Index 25..50)
       state = 'WILTING';
       const ratio = (char.wiltingMax - rawAdc) / (char.wiltingMax - char.wiltingMin);
       index = 25 + 25 * ratio;
     } else if (rawAdc >= char.optimalMin) {
-      // 900 - 1200 -> OPTIMAL (Index 50..80)
       state = 'OPTIMAL';
       const ratio = (char.optimalMax - rawAdc) / (char.optimalMax - char.optimalMin);
       index = 50 + 30 * ratio;
     } else {
-      // 900 - 0 -> OVERWET (Index 80..100)
       state = 'OVERWET';
       const ratio = (char.overwetMax - Math.max(0, rawAdc)) / (char.overwetMax - (char.overwetMin || 0));
       index = 80 + 20 * ratio;
     }
   } else {
-    // SEN0308 (Датчик №1, №4, №5)
     if (rawAdc >= char.airMin) {
-      // >= 3000 -> AIR (Повітря / втрата контакту)
       state = 'AIR';
       index = null;
     } else if (rawAdc >= char.dryMin) {
-      // 1000 - 3000 -> DRY (Index 0..25)
       state = 'DRY';
       const ratio = (char.dryMax - rawAdc) / (char.dryMax - char.dryMin);
       index = 0 + 25 * ratio;
     } else if (rawAdc >= char.wiltingMin) {
-      // 900 - 1000 -> WILTING (Index 25..50)
       state = 'WILTING';
       const ratio = (char.wiltingMax - rawAdc) / (char.wiltingMax - char.wiltingMin);
       index = 25 + 25 * ratio;
     } else if (rawAdc >= char.optimalMin) {
-      // 600 - 900 -> OPTIMAL (Index 50..80)
       state = 'OPTIMAL';
       const ratio = (char.optimalMax - rawAdc) / (char.optimalMax - char.optimalMin);
       index = 50 + 30 * ratio;
     } else {
-      // 600 - 0 -> OVERWET (Index 80..100)
       state = 'OVERWET';
       const ratio = (char.overwetMax - Math.max(0, rawAdc)) / (char.overwetMax - (char.overwetMin || 0));
       index = 80 + 20 * ratio;
@@ -195,7 +443,7 @@ export const evaluateMoisture = (
   }
 
   if (index !== null) {
-    index = Math.max(0, Math.min(100, index));
+    index = parseFloat(Math.max(0, Math.min(100, index)).toFixed(1));
   }
 
   let labelUk = '';
@@ -216,28 +464,28 @@ export const evaluateMoisture = (
       labelUk = 'СУХО';
       colorClass = 'text-red-700 dark:text-red-500';
       badgeBgClass = 'bg-red-50 dark:bg-red-900/20';
-      descriptionUk = 'Критично сухий ґрунт (терміновий полив)';
+      descriptionUk = 'Критично сухий ґрунт (відносний індекс)';
       needsWatering = true;
       break;
     case 'WILTING':
       labelUk = "В'ЯНЕННЯ";
       colorClass = 'text-amber-600 dark:text-amber-400';
       badgeBgClass = 'bg-amber-50 dark:bg-amber-900/20';
-      descriptionUk = "Зона в'янення (необхідний полив)";
+      descriptionUk = "Зона в'янення (відносний індекс)";
       needsWatering = true;
       break;
     case 'OPTIMAL':
       labelUk = 'ОПТИМУМ';
       colorClass = 'text-green-600 dark:text-green-400';
       badgeBgClass = 'bg-green-50 dark:bg-green-900/20';
-      descriptionUk = 'Оптимальний рівень вологості';
+      descriptionUk = 'Оптимальний діапазон (відносний індекс)';
       needsWatering = false;
       break;
     case 'OVERWET':
       labelUk = 'ПЕРЕЗВОЛ.';
       colorClass = 'text-blue-700 dark:text-blue-400';
       badgeBgClass = 'bg-blue-50 dark:bg-blue-900/20';
-      descriptionUk = 'Перезволоження (полив призупинено)';
+      descriptionUk = 'Висока вологість (відносний індекс)';
       needsWatering = false;
       break;
     case 'OUT_OF_RANGE':
@@ -251,15 +499,153 @@ export const evaluateMoisture = (
   }
 
   return {
+    mode: 'relative',
     state,
     index,
+    vwc: null,
+    awPercent: null,
     rawAdc,
     model: effectiveModel,
-    modelName: hasCustomRange ? 'Ручне калібрування' : char.displayName,
+    modelName: hasCustomRange ? 'Ручне (2 точки)' : char.displayName,
     labelUk,
     colorClass,
     badgeBgClass,
     descriptionUk,
     needsWatering,
   };
+};
+
+// ============================================================================
+// UNIFIED ENTRY POINT: Evaluates RAW ADC in Agronomic (AW%) or Relative mode
+// ============================================================================
+
+export const evaluateMoisture = (
+  rawAdc: number,
+  calibration?: SensorCalibration,
+  preIrrigationThreshold?: number
+): MoistureEvaluation => {
+  const effectiveModel = getSensorModel(calibration);
+  const mode = calibration?.mode || 'relative';
+  const char = SENSOR_CHARACTERISTICS[effectiveModel] || SENSOR_CHARACTERISTICS['SEN0308'];
+
+  if (rawAdc === undefined || rawAdc === null || isNaN(rawAdc)) {
+    return {
+      mode,
+      state: 'OUT_OF_RANGE',
+      index: null,
+      vwc: null,
+      awPercent: null,
+      rawAdc: 0,
+      model: effectiveModel,
+      modelName: char.displayName,
+      labelUk: 'НЕМАЄ ДАНИХ',
+      colorClass: 'text-gray-400',
+      badgeBgClass: 'bg-gray-100 dark:bg-gray-800',
+      descriptionUk: 'Дані відсутні або некоректні',
+      needsWatering: false,
+    };
+  }
+
+  if (mode === 'agronomic') {
+    const soilType = getSoilTypeById(calibration?.soilTypeId);
+    const soilThresholds = calibration?.customSoilThresholds || soilType.thresholds;
+    const points = calibration?.agronomicPoints || getSuggestedAgronomicPoints(effectiveModel);
+
+    // Pre-irrigation AW% priority: explicit allowableDepletionPct (100 - MAD) or threshold
+    const preIrrigationAwPct =
+      preIrrigationThreshold !== undefined
+        ? preIrrigationThreshold
+        : calibration?.allowableDepletionPct !== undefined
+        ? 100 - calibration.allowableDepletionPct
+        : 70;
+
+    // Level 1: RAW ADC -> VWC (%)
+    const vwcResult = convertRawAdcToVwc(rawAdc, points, soilThresholds);
+
+    if (vwcResult.isAir) {
+      return {
+        mode: 'agronomic',
+        state: 'AIR',
+        index: null,
+        vwc: null,
+        awPercent: null,
+        preIrrigationAwPct,
+        allowableDepletionPct: parseFloat((100 - preIrrigationAwPct).toFixed(1)),
+        thresholdVwc: calculateThresholdVwc(soilThresholds, preIrrigationAwPct),
+        soilId: soilType.id,
+        soilName: soilType.name.split(' (')[0],
+        soilThresholds,
+        cropName: calibration?.cropName,
+        calibrationVerified: Boolean(points.verified),
+        rawAdc,
+        model: effectiveModel,
+        modelName: char.displayName,
+        labelUk: 'ПОВІТРЯ',
+        colorClass: 'text-red-500 dark:text-red-400',
+        badgeBgClass: 'bg-red-50 dark:bg-red-900/20',
+        descriptionUk: 'Датчик у повітрі або втратив контакт із ґрунтом',
+        needsWatering: false,
+      };
+    }
+
+    if (vwcResult.isOutOfRange || vwcResult.vwc === null) {
+      return {
+        mode: 'agronomic',
+        state: 'OUT_OF_RANGE',
+        index: null,
+        vwc: null,
+        awPercent: null,
+        preIrrigationAwPct,
+        allowableDepletionPct: parseFloat((100 - preIrrigationAwPct).toFixed(1)),
+        thresholdVwc: calculateThresholdVwc(soilThresholds, preIrrigationAwPct),
+        soilId: soilType.id,
+        soilName: soilType.name.split(' (')[0],
+        soilThresholds,
+        cropName: calibration?.cropName,
+        calibrationVerified: Boolean(points.verified),
+        rawAdc,
+        model: effectiveModel,
+        modelName: char.displayName,
+        labelUk: 'ПОТРІБНА КАЛІБР.',
+        colorClass: 'text-purple-600 dark:text-purple-400',
+        badgeBgClass: 'bg-purple-50 dark:bg-purple-900/20',
+        descriptionUk: 'Задайте коректні опорні точки RAW PWP та RAW FC у конфігурації станції',
+        needsWatering: false,
+      };
+    }
+
+    // Level 2: VWC -> Available Water (AW%)
+    const soilWater = evaluateSoilWater(vwcResult.vwc, soilThresholds);
+
+    // Level 3: Agronomic irrigation decision
+    const decision = evaluateAgronomicDecision(soilWater, soilThresholds, preIrrigationAwPct);
+
+    return {
+      mode: 'agronomic',
+      state: decision.state,
+      index: soilWater.awPercent, // Unclamped >100% AW preserved for diagnostics!
+      vwc: soilWater.vwc,
+      awPercent: soilWater.awPercent,
+      preIrrigationAwPct: decision.preIrrigationAwPct,
+      allowableDepletionPct: decision.allowableDepletionPct,
+      thresholdVwc: decision.thresholdVwc,
+      satAwPercent: soilWater.satAwPercent,
+      soilId: soilType.id,
+      soilName: soilType.name.split(' (')[0],
+      soilThresholds,
+      cropName: calibration?.cropName,
+      calibrationVerified: Boolean(points.verified),
+      rawAdc,
+      model: effectiveModel,
+      modelName: char.displayName,
+      labelUk: decision.labelUk,
+      colorClass: decision.colorClass,
+      badgeBgClass: decision.badgeBgClass,
+      descriptionUk: decision.descriptionUk,
+      needsWatering: decision.needsWatering,
+    };
+  }
+
+  // Default: Relative mode for uncalibrated stations
+  return evaluateRelativeMoisture(rawAdc, calibration);
 };

@@ -1,12 +1,81 @@
 export type SheetRow = Record<string, string | number>;
 
-export type MoistureState = 'AIR' | 'DRY' | 'WILTING' | 'OPTIMAL' | 'OVERWET' | 'OUT_OF_RANGE';
+export type MoistureState =
+  | 'AIR'
+  | 'DRY'
+  | 'WILTING'
+  | 'OPTIMAL'
+  | 'SATURATED'
+  | 'OVERWET'
+  | 'OUT_OF_RANGE';
 
 export type SensorModel = 'V1.2' | 'SEN0308';
 
+export type InterpretationMode = 'relative' | 'agronomic';
+
+export interface AgronomicCalibrationPoints {
+  rawSat?: number; // RAW ADC at saturated soil (SAT)
+  rawFc?: number;  // RAW ADC after drainage to Field Capacity (FC)
+  rawPwp?: number; // RAW ADC at Permanent Wilting Point (PWP)
+  rawAir?: number; // Optional RAW ADC above which sensor is in open air
+  verified?: boolean; // Whether physical calibration was confirmed
+}
+
+export interface SoilThresholds {
+  pwp: number; // Permanent Wilting Point (% VWC)
+  fc: number;  // Field Capacity (% VWC)
+  sat: number; // Saturation (% VWC)
+  dry?: number;
+  wilting?: number;
+  optimal?: number;
+  overwet?: number;
+}
+
+export interface SoilType {
+  id: string;
+  name: string;
+  thresholds: SoilThresholds;
+}
+
+export interface SensorCalibration {
+  stationId?: string;
+  model?: SensorModel;
+  mode?: InterpretationMode; // 'relative' (uncalibrated index) | 'agronomic' (3-level AW% / VWC)
+  // Level 1 (Relative mode manual 2-point override)
+  useCustomRange?: boolean;
+  dryAdc?: number; // Raw ADC value for dry sensor (0%)
+  wetAdc?: number; // Raw ADC value for wet sensor (100%)
+  // Levels 1–3 (Agronomic mode: FAO-56)
+  soilTypeId?: string; // Key from SOIL_TYPES
+  customSoilThresholds?: { pwp: number; fc: number; sat: number };
+  agronomicPoints?: AgronomicCalibrationPoints;
+  allowableDepletionPct?: number; // MAD / p (%), e.g., 40 => pre-irrigation threshold = 60% AW
+  cropName?: string; // Optional crop + growth stage label
+}
+
 export interface MoistureEvaluation {
+  mode: InterpretationMode;
   state: MoistureState;
-  index: number | null; // 0..100 (normalized Moisture Index) or null if AIR/OUT_OF_RANGE
+  /** Primary metric: AW% (unclamped >100%) in agronomic mode, or 0..100 index in relative mode */
+  index: number | null;
+  /** Estimated volumetric water content (% VWC) in agronomic mode */
+  vwc: number | null;
+  /** Available Water (% relative to FC/PWP; can exceed 100% after rain/irrigation) */
+  awPercent: number | null;
+  /** Pre-irrigation threshold in AW% (100 - allowableDepletionPct) */
+  preIrrigationAwPct?: number;
+  /** Allowable depletion (MAD, %) */
+  allowableDepletionPct?: number;
+  /** Equivalent VWC (%) at the pre-irrigation threshold */
+  thresholdVwc?: number | null;
+  /** Equivalent AW% at saturation (SAT) for diagnostic reference */
+  satAwPercent?: number | null;
+  /** Soil metadata in agronomic mode */
+  soilId?: string;
+  soilName?: string;
+  soilThresholds?: { pwp: number; fc: number; sat: number };
+  cropName?: string;
+  calibrationVerified?: boolean;
   rawAdc: number;
   model: SensorModel;
   modelName: string;
@@ -23,22 +92,6 @@ export type MultiSensorChartDataPoint = {
   [key: string]: any;
 };
 
-export interface SoilThresholds {
-  pwp: number;
-  fc: number;
-  sat: number;
-  dry?: number;     // 0..25
-  wilting?: number; // 25..50
-  optimal?: number; // 50..80
-  overwet?: number; // 80..100
-}
-
-export interface SoilType {
-  id: string;
-  name: string;
-  thresholds: SoilThresholds;
-}
-
 export interface EnterpriseConfig {
   id: string;
   name: string;
@@ -46,11 +99,3 @@ export interface EnterpriseConfig {
   sheetName: string;
   isDefault?: boolean;
 }
-
-export interface SensorCalibration {
-  model?: SensorModel;
-  useCustomRange?: boolean;
-  dryAdc?: number; // Raw ADC value for dry sensor (0%)
-  wetAdc?: number; // Raw ADC value for wet sensor (100%)
-}
-

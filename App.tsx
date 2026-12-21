@@ -432,55 +432,47 @@ const App: React.FC = () => {
 
     if (!data.length || !dateColumn) return { error, offline };
 
+    const parseTs = (dateStr: string): number => {
+      if (!dateStr) return 0;
+      const parts = dateStr.match(/(\d{2})\.(\d{2})\.(\d{4})/);
+      if (parts) {
+        const timeParts = dateStr.match(/(\d{2}):(\d{2}):(\d{2})/);
+        return new Date(
+          parseInt(parts[3], 10),
+          parseInt(parts[2], 10) - 1,
+          parseInt(parts[1], 10),
+          timeParts ? parseInt(timeParts[1], 10) : 0,
+          timeParts ? parseInt(timeParts[2], 10) : 0,
+          timeParts ? parseInt(timeParts[3], 10) : 0
+        ).getTime();
+      }
+      const parsed = new Date(dateStr).getTime();
+      return isNaN(parsed) ? 0 : parsed;
+    };
+
+    const now = Date.now();
+    const ERROR_TIMEOUT_MS = 30 * 60 * 1000;   // 30 хвилин без нових даних — єдина умова для ERROR
+    const OFFLINE_TIMEOUT_MS = 90 * 60 * 1000; // 90 хвилин без нових даних — OFFLINE
+
+    const lastRow = data[data.length - 1];
+    if (!lastRow) return { error, offline };
+
     sensorColumns.forEach((sensor) => {
-      const lastRow = data[data.length - 1];
-      if (!lastRow) return;
-
       const lastTsStr = lastRow[`ts_${sensor}`];
-      const lastTs = lastTsStr
-        ? new Date(String(lastTsStr).replace(/(\d{2})\.(\d{2})\.(\d{4})/, '$3-$2-$1')).getTime()
-        : 0;
-      const now = new Date().getTime();
+      const lastTs = lastTsStr ? parseTs(String(lastTsStr)) : 0;
 
-      if (!lastTs || now - lastTs > 90 * 60 * 1000) {
+      if (!lastTs || now - lastTs > OFFLINE_TIMEOUT_MS) {
         offline.add(sensor);
         return;
       }
 
-      const lastValRaw = lastRow[sensor];
-      const lastValStr = String(lastValRaw);
-      if (lastValStr === '0' || lastValStr === '4095') {
+      if (now - lastTs >= ERROR_TIMEOUT_MS) {
         error.add(sensor);
-        return;
-      }
-
-      const STALE_THRESHOLD = 80;
-      if (data.length >= STALE_THRESHOLD) {
-        const lastValues = data.slice(-STALE_THRESHOLD).map((row) => {
-          const val = row[sensor];
-          return val === undefined || val === null || val === '' ? 'MISSING' : String(val);
-        });
-
-        const firstVal = lastValues[0];
-        const isStale = lastValues.every((val) => val === firstVal && val !== 'MISSING');
-        if (isStale) error.add(sensor);
       }
     });
 
-    if (offline.size === sensorColumns.length && sensorColumns.length > 0) {
-      const rawChartData = prepareMultiSensorChartData(data.slice(-1), dateColumn, sensorColumns);
-      if (rawChartData.length > 0) {
-        const latestTimestamp = rawChartData[0].timestamp;
-        const now = new Date().getTime();
-        if (now - latestTimestamp > 90 * 60 * 1000) {
-          error.clear();
-          sensorColumns.forEach((s) => offline.add(s));
-        }
-      }
-    }
-
     return { error, offline };
-  }, [data, dateColumn, sensorColumns]);
+  }, [data, dateColumn, sensorColumns, lastUpdated]);
 
   // 0. Парсинг сирих даних Google Таблиці виконується ЛИШЕ коли змінюються вхідні дані (не при зміні калібрувань!)
   const baseChartData = useMemo(() => {

@@ -88,9 +88,12 @@ export const getSensorModel = (calibration?: SensorCalibration): SensorModel => 
   return calibration?.model || 'SEN0308';
 };
 
-export const getDefaultDryWetAdc = (model: SensorModel): { dryAdc: number; wetAdc: number } => {
+export const getDefaultDryWetAdc = (
+  model: SensorModel
+): { airAdc: number; dryAdc: number; wetAdc: number } => {
   const char = SENSOR_CHARACTERISTICS[model] || SENSOR_CHARACTERISTICS['SEN0308'];
   return {
+    airAdc: char.airMin,
     dryAdc: char.dryMax,
     wetAdc: char.overwetMax,
   };
@@ -385,26 +388,38 @@ export const evaluateRelativeMoisture = (
     !isNaN(calibration.wetAdc) &&
     calibration.dryAdc !== calibration.wetAdc;
 
+  const hasCustomAir =
+    typeof calibration?.airAdc === 'number' && !isNaN(calibration.airAdc);
+  const effectiveAirMin = hasCustomAir ? calibration!.airAdc! : char.airMin;
+
   if (hasCustomRange && calibration?.dryAdc !== undefined && calibration?.wetAdc !== undefined) {
     const dryAdc = calibration.dryAdc;
     const wetAdc = calibration.wetAdc;
-    const ratio = (dryAdc - rawAdc) / (dryAdc - wetAdc);
-    index = Math.max(0, Math.min(100, ratio * 100));
+    const isCapacitive = dryAdc > wetAdc;
 
-    if (index < 25) state = 'DRY';
-    else if (index < 50) state = 'WILTING';
-    else if (index < 80) state = 'OPTIMAL';
-    else state = 'OVERWET';
+    if (hasCustomAir && (isCapacitive ? rawAdc >= effectiveAirMin : rawAdc <= effectiveAirMin)) {
+      state = 'AIR';
+      index = null;
+    } else {
+      const ratio = (dryAdc - rawAdc) / (dryAdc - wetAdc);
+      index = Math.max(0, Math.min(100, ratio * 100));
+
+      if (index < 25) state = 'DRY';
+      else if (index < 50) state = 'WILTING';
+      else if (index < 80) state = 'OPTIMAL';
+      else state = 'OVERWET';
+    }
   } else if (effectiveModel === 'V1.2') {
-    if (rawAdc > char.outOfRangeHigh) {
+    const dryTop = hasCustomAir && effectiveAirMin > char.dryMin ? effectiveAirMin : char.dryMax;
+    if (!hasCustomAir && rawAdc > char.outOfRangeHigh) {
       state = 'OUT_OF_RANGE';
       index = null;
-    } else if (rawAdc >= char.airMin) {
+    } else if (rawAdc >= effectiveAirMin) {
       state = 'AIR';
       index = null;
     } else if (rawAdc >= char.dryMin) {
       state = 'DRY';
-      const ratio = (char.dryMax - rawAdc) / (char.dryMax - char.dryMin);
+      const ratio = (dryTop - rawAdc) / (dryTop - char.dryMin);
       index = 0 + 25 * ratio;
     } else if (rawAdc >= char.wiltingMin) {
       state = 'WILTING';
@@ -420,12 +435,13 @@ export const evaluateRelativeMoisture = (
       index = 80 + 20 * ratio;
     }
   } else {
-    if (rawAdc >= char.airMin) {
+    const dryTop = hasCustomAir && effectiveAirMin > char.dryMin ? effectiveAirMin : char.dryMax;
+    if (rawAdc >= effectiveAirMin) {
       state = 'AIR';
       index = null;
     } else if (rawAdc >= char.dryMin) {
       state = 'DRY';
-      const ratio = (char.dryMax - rawAdc) / (char.dryMax - char.dryMin);
+      const ratio = (dryTop - rawAdc) / (dryTop - char.dryMin);
       index = 0 + 25 * ratio;
     } else if (rawAdc >= char.wiltingMin) {
       state = 'WILTING';

@@ -41,8 +41,9 @@ export interface SensorCalibration {
   stationId?: string;
   model?: SensorModel;
   mode?: InterpretationMode; // 'relative' (uncalibrated index) | 'agronomic' (3-level AW% / VWC)
-  // Level 1 (Relative mode manual 2-point override)
+  // Level 1 (Relative mode manual override)
   useCustomRange?: boolean;
+  airAdc?: number; // Raw ADC threshold for AIR (lost soil contact)
   dryAdc?: number; // Raw ADC value for dry sensor (0%)
   wetAdc?: number; // Raw ADC value for wet sensor (100%)
   // Levels 1–3 (Agronomic mode: FAO-56)

@@ -195,6 +195,142 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
             </div>
           </section>
 
+          {/* 2.5 Step-by-step Agronomic AW% Calibration Guide */}
+          <section className="space-y-6">
+            <div className="flex items-center gap-3 text-emerald-600">
+              <span className="w-8 h-1 bg-emerald-600 rounded-full"></span>
+              <span className="text-[10px] font-black uppercase tracking-[0.3em]">Покрокова інструкція</span>
+            </div>
+            <h3 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+              Калібрування станції для режиму «Агрономічний AW%»
+            </h3>
+
+            {/* Order Rule Banner */}
+            <div className="p-5 sm:p-6 rounded-[2rem] bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                  Головне правило порядку значень (ємнісні датчики)
+                </span>
+                <span className="text-xs font-black px-3 py-1 rounded-xl bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  RAW AIR &gt; RAW PWP &gt; RAW FC &gt; RAW SAT
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium leading-relaxed">
+                Для SEN0308 та Capacitive V1.2 чим вологіший ґрунт, тим <strong>нижчий</strong> показник RAW ADC. Калібруйте датчик у <strong>тому самому ґрунті</strong> (і бажано з тією ж водою/добривами), де він працює, оскільки структура та солоність ґрунту впливають на сигнал.
+              </p>
+            </div>
+
+            {/* Step 1: Physical 4 points */}
+            <div className="space-y-4">
+              <h4 className="text-lg font-black text-gray-900 dark:text-white">
+                Крок 1. Зняття 4 опорних точок RAW ADC
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-5 rounded-[1.75rem] bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase text-gray-600 dark:text-gray-300">
+                      1. RAW AIR (Повітря)
+                    </span>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+                      Втрата контакту
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
+                    Протріть плату датчика насухо й потримайте в повітрі (не торкаючись робочої частини). Зачекайте 1–2 хвилини до стабілізації та запишіть RAW ADC.
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-[1.75rem] bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/40 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase text-blue-700 dark:text-blue-300">
+                      2. RAW SAT (Насичення)
+                    </span>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300">
+                      Найнижчий ADC
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
+                    Наповніть контейнер (3–5 л із дренажними отворами) ґрунтом із ділянки, щільно встановіть датчик і рясно залийте водою до повного насичення. Через <strong>15–30 хв</strong> зафіксуйте найнижчий стабільний RAW ADC.
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-[1.75rem] bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/40 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase text-emerald-700 dark:text-emerald-300">
+                      3. RAW FC (100% AW — ключова точка)
+                    </span>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">
+                      Після дренажу
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
+                    <strong>У контейнері:</strong> накрийте той самий контейнер плівкою (від випаровування) і залиште на <strong>24 год</strong> (піски — 12–24 год, суглинки/глина — 24–48 год), поки стече гравітаційна вода, та зніміть RAW ADC.<br />
+                    <strong>У полі/теплиці:</strong> після рясного поливу накрийте ділянку навколо датчика плівкою на 24 год без поливу й зафіксуйте показник.
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-[1.75rem] bg-red-50/70 dark:bg-red-950/20 border border-red-200/80 dark:border-red-900/40 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase text-red-700 dark:text-red-300">
+                      4. RAW PWP (0% AW — в&apos;янення)
+                    </span>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300">
+                      RAW PWP ≠ AIR
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
+                    <strong>Найточніше:</strong> у ємності з цим ґрунтом і рослиною-індикатором (соняшник/квасоля) зафіксуйте ADC, коли рослина зів&apos;яне й не відновиться за ніч.<br />
+                    <strong>Швидкий спосіб:</strong> підсушіть зразок до стану «ледь вологий, не ліпиться в грудку», щільно обтисніть датчик і через 20–30 хв запишіть ADC. Не підставляйте значення повітря.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Step 2 & Step 3 */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="p-6 rounded-[2rem] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-3">
+                <h4 className="text-base font-black text-gray-900 dark:text-white">
+                  Крок 2. Налаштування у «Майстрі калібрування»
+                </h4>
+                <ol className="text-xs text-gray-600 dark:text-gray-400 space-y-2 font-medium list-decimal list-inside leading-relaxed">
+                  <li>Відкрийте <strong>Конфігурацію</strong> та перемкніть станцію на <strong>«Агрономічний AW%»</strong>.</li>
+                  <li>
+                    <strong>1. Датчик:</strong> оберіть модель (SEN0308 / V1.2), введіть <strong>RAW PWP</strong>, <strong>RAW FC</strong>, <strong>RAW SAT</strong>, <strong>RAW AIR</strong> (або натисніть <strong>«Зараз»</strong> для підстановки поточного ADC) і позначте <strong>«Калібрування підтверджено»</strong>.
+                  </li>
+                  <li>
+                    <strong>2. Ґрунт:</strong> оберіть тип ґрунту ділянки (табличні PWP / FC / SAT підставляться автоматично).
+                  </li>
+                  <li>
+                    <strong>3. Полив:</strong> вкажіть культуру та передполивний поріг AW%:
+                    <ul className="list-disc list-inside ml-3 mt-1 space-y-0.5 text-[11px]">
+                      <li>Тепличні овочі та ягоди (огірок, суниця, лохина): <strong>65–75% AW</strong> (MAD 25–35%)</li>
+                      <li>Овочі відкритого ґрунту: <strong>60% AW</strong> (MAD 40%)</li>
+                      <li>Більш посухостійкі культури: <strong>50% AW</strong> (MAD 50%)</li>
+                    </ul>
+                  </li>
+                  <li>Перевірте попередній перегляд (AW% та VWC%) внизу картки і натисніть <strong>«Зберегти»</strong>.</li>
+                </ol>
+              </div>
+
+              <div className="p-6 rounded-[2rem] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-3">
+                <h4 className="text-base font-black text-gray-900 dark:text-white">
+                  Крок 3. Перевірка точності після поливу
+                </h4>
+                <ul className="text-xs text-gray-600 dark:text-gray-400 space-y-2.5 font-medium list-disc list-inside leading-relaxed">
+                  <li>
+                    <strong>Одразу після рясного поливу</strong> показник має підніматися вище <strong>100% AW</strong> (синя зона <em>«Вище FC · Дренаж»</em>), а за <strong>12–24 години</strong> плавно стабілізуватися біля <strong>~100% AW</strong>.
+                  </li>
+                  <li>
+                    Якщо через добу після рясного поливу датчик стабільно показує, наприклад, 85% або 115% AW — підкоригуйте лише точку <strong>RAW FC</strong> під фактичний ADC через 24 год після поливу.
+                  </li>
+                  <li>
+                    Сирі дані <strong>RAW ADC</strong> у Google Таблиці не змінюються — після кожної правки вся історія на графіку автоматично перераховується.
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
           {/* 3. Sensor Characteristics (Relative mode baseline) */}
           <section className="bg-gradient-to-br from-blue-700 to-indigo-900 p-8 sm:p-10 rounded-[2.5rem] text-white shadow-xl relative overflow-hidden">
             <div className="relative z-10 space-y-6">
@@ -304,12 +440,12 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
               </div>
 
               <div className="p-6 bg-white dark:bg-gray-900 rounded-[2rem] border border-gray-200 dark:border-gray-800 space-y-2">
-                <span className="px-2.5 py-1 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 text-[10px] font-black rounded-lg uppercase">
-                  OFFLINE
+                <span className="px-2.5 py-1 bg-red-50 dark:bg-red-900/30 text-red-600 text-[10px] font-black rounded-lg uppercase">
+                  ERROR / OFFLINE
                 </span>
-                <h4 className="text-base font-black text-gray-900 dark:text-white">Немає оновлень</h4>
+                <h4 className="text-base font-black text-gray-900 dark:text-white">Затримка передачі даних</h4>
                 <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                  Контролер не передавав нові дані понад 90 хвилин. Перевірте живлення та зв&apos;язок станції.
+                  <strong>ERROR</strong> з&apos;являється, якщо нові дані не надходять протягом <strong>30 хвилин</strong>; понад <strong>90 хвилин</strong> стан переходить у <strong>OFFLINE</strong>.
                 </p>
               </div>
             </div>

@@ -104,6 +104,9 @@ const StationConfigCard: React.FC<StationCardProps> = React.memo(
     const dryValue = calibration.dryAdc ?? defaults.dryAdc;
     const wetValue = calibration.wetAdc ?? defaults.wetAdc;
     const isCustomRelative = Boolean(calibration.useCustomRange);
+    const hasCustomAir =
+      typeof calibration.airAdc === 'number' && !isNaN(calibration.airAdc);
+    const hasAnyCustomRelative = isCustomRelative || hasCustomAir;
 
     const soilType = getSoilTypeById(calibration.soilTypeId);
     const agroPoints = calibration.agronomicPoints || getSuggestedAgronomicPoints(effectiveModel);
@@ -144,10 +147,26 @@ const StationConfigCard: React.FC<StationCardProps> = React.memo(
           ...current,
           model: newModel,
           useCustomRange: false,
+          airAdc: undefined,
           dryAdc: modelDefaults.dryAdc,
           wetAdc: modelDefaults.wetAdc,
         };
       });
+    };
+
+    const handleAirAdcChange = (rawValue: string) => {
+      const parsed = rawValue === '' ? undefined : Number(rawValue);
+      onUpdateCalibration(sensor, (current) => ({
+        ...current,
+        airAdc: parsed,
+      }));
+    };
+
+    const handleCaptureAirAdc = (adcVal: number) => {
+      onUpdateCalibration(sensor, (current) => ({
+        ...current,
+        airAdc: Math.round(adcVal),
+      }));
     };
 
     const handleRelativeAdcChange = (field: 'dryAdc' | 'wetAdc', rawValue: string) => {
@@ -301,11 +320,17 @@ const StationConfigCard: React.FC<StationCardProps> = React.memo(
               <div className="text-[9px] font-black uppercase text-gray-400">RAW ADC</div>
               <div className="text-xs font-black text-gray-900 dark:text-white tabular-nums">
                 {liveAdc}
-                {previewEval && previewEval.index !== null && (
-                  <span className={`ml-1.5 ${previewEval.colorClass}`}>
-                    ({previewEval.index.toFixed(1)}
-                    {previewEval.mode === 'agronomic' ? '% AW' : ''})
-                  </span>
+                {previewEval && (
+                  previewEval.index !== null ? (
+                    <span className={`ml-1.5 ${previewEval.colorClass}`}>
+                      ({previewEval.index.toFixed(1)}
+                      {previewEval.mode === 'agronomic' ? '% AW' : ''})
+                    </span>
+                  ) : (
+                    <span className={`ml-1.5 ${previewEval.colorClass}`}>
+                      ({previewEval.state === 'AIR' ? 'AIR' : previewEval.labelUk})
+                    </span>
+                  )
                 )}
               </div>
             </div>
@@ -353,7 +378,7 @@ const StationConfigCard: React.FC<StationCardProps> = React.memo(
                 <span className="text-[10px] font-black uppercase text-gray-400 tracking-wider">
                   Модель датчика (явно за ID)
                 </span>
-                {isCustomRelative ? (
+                {hasAnyCustomRelative ? (
                   <button
                     type="button"
                     onClick={() => onResetCalibration(sensor)}
@@ -394,16 +419,44 @@ const StationConfigCard: React.FC<StationCardProps> = React.memo(
             <div className="p-3 rounded-2xl bg-gray-50 dark:bg-gray-900/70 border border-gray-100 dark:border-gray-700/60 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-black uppercase text-gray-500 dark:text-gray-400 tracking-wider">
-                  Ручне калібрування (Сухий / Мокрий ADC)
+                  Ручне калібрування (Повітря / Сухий / Мокрий ADC)
                 </span>
-                {isCustomRelative && (
+                {hasAnyCustomRelative && (
                   <span className="px-1.5 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-[9px] font-black uppercase">
                     Активне
                   </span>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[10px] font-black text-red-500 dark:text-red-400 uppercase">
+                      Повітря (AIR)
+                    </label>
+                    {liveAdc !== null && (
+                      <button
+                        type="button"
+                        onClick={() => handleCaptureAirAdc(liveAdc)}
+                        className="flex items-center gap-0.5 text-[9px] font-black text-blue-600 dark:text-blue-400 hover:underline"
+                      >
+                        <Crosshair className="w-2.5 h-2.5" />
+                        Зараз
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="number"
+                    min={0}
+                    max={4095}
+                    step={1}
+                    value={calibration.airAdc ?? ''}
+                    onChange={(e) => handleAirAdcChange(e.target.value)}
+                    placeholder={String(defaults.airAdc)}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-black text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-red-500 placeholder:text-gray-400"
+                  />
+                </div>
+
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-[10px] font-black text-amber-600 dark:text-amber-400 uppercase">

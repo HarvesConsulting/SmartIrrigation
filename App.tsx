@@ -10,9 +10,18 @@ import {
   getStoredActiveEnterpriseId,
   saveActiveEnterpriseId,
 } from './services/enterpriseService';
-import type { SheetRow, MultiSensorChartDataPoint, EnterpriseConfig, SensorCalibration } from './types';
+import type {
+  SheetRow,
+  MultiSensorChartDataPoint,
+  EnterpriseConfig,
+  SensorCalibration,
+  DailyWeatherForecast,
+  IrrigationForecastResult,
+  MoistureEvaluation,
+} from './types';
 import SoilMoistureChart from './components/SoilMoistureChart';
 import TemperatureChart from './components/TemperatureChart';
+import IrrigationForecastPanel from './components/IrrigationForecastPanel';
 import Loader from './components/Loader';
 import Controls from './components/Controls';
 import CurrentStatus from './components/CurrentStatus';
@@ -26,6 +35,7 @@ import {
   createDefaultStationCalibration,
   extractStationId,
 } from './utils/moistureModel';
+import { computeIrrigationForecast } from './utils/waterBalance';
 
 const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f97316', '#ec4899', '#06b6d4'];
 const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 хвилин у мілісекундах
@@ -149,13 +159,15 @@ const App: React.FC = () => {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [etData, setEtData] = useState<ETData | null>(null);
+  const [stationWeatherCache, setStationWeatherCache] = useState<Record<string, DailyWeatherForecast[]>>({});
   const [, setIsWeatherLoading] = useState(false);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
   const [isEnterpriseModalOpen, setIsEnterpriseModalOpen] = useState(false);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [isWeatherExpanded, setIsWeatherExpanded] = useState(false);
   const [isChartView, setIsChartView] = useState(false);
-  const [chartViewMode, setChartViewMode] = useState<'moisture' | 'temperature'>('moisture');
+  const [chartViewMode, setChartViewMode] = useState<'moisture' | 'temperature' | 'forecast'>('moisture');
+  const [forecastFocusSensor, setForecastFocusSensor] = useState<string | null>(null);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     const saved = localStorage.getItem(KEYS.THEME);
     if (saved !== null) return saved === 'dark';
@@ -211,6 +223,39 @@ const App: React.FC = () => {
       setIsWeatherLoading(false);
     }
   }, []);
+
+  // Fetch local Open-Meteo 7-day forecasts for stations with custom field coordinates
+  const customCoordEntries = useMemo(() => {
+    const map = new Map<string, { lat: number; lon: number }>();
+    Object.values(sensorCalibrations).forEach((cal) => {
+      const coords = cal?.agronomicSettings?.fieldCoords;
+      if (coords && typeof coords.lat === 'number' && typeof coords.lon === 'number' && !isNaN(coords.lat) && !isNaN(coords.lon)) {
+        const key = `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`;
+        if (!map.has(key)) map.set(key, { lat: coords.lat, lon: coords.lon });
+      }
+    });
+    return Array.from(map.entries());
+  }, [sensorCalibrations]);
+
+  const fetchCustomStationsWeather = useCallback(async () => {
+    if (customCoordEntries.length === 0) return;
+    const results = await Promise.allSettled(
+      customCoordEntries.map(async ([key, coords]) => {
+        const weather = await fetchET0Data(coords.lat, coords.lon);
+        return [key, weather.dailyForecast] as const;
+      })
+    );
+    const updates: Record<string, DailyWeatherForecast[]> = {};
+    results.forEach((res) => {
+      if (res.status === 'fulfilled') {
+        const [key, forecast] = res.value;
+        updates[key] = forecast;
+      }
+    });
+    if (Object.keys(updates).length > 0) {
+      setStationWeatherCache((prev) => ({ ...prev, ...updates }));
+    }
+  }, [customCoordEntries]);
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
@@ -379,13 +424,18 @@ const App: React.FC = () => {
   }, [location.lat, location.lon, fetchWeatherData]);
 
   useEffect(() => {
+    fetchCustomStationsWeather();
+  }, [fetchCustomStationsWeather]);
+
+  useEffect(() => {
     const timer = setInterval(() => {
       fetchData();
       fetchWeatherData(location.lat, location.lon);
+      fetchCustomStationsWeather();
     }, REFRESH_INTERVAL);
 
     return () => clearInterval(timer);
-  }, [fetchData, fetchWeatherData, location]);
+  }, [fetchData, fetchWeatherData, fetchCustomStationsWeather, location]);
 
   // Switch enterprise handler
   const handleSelectEnterprise = (id: string) => {
@@ -642,6 +692,44 @@ const App: React.FC = () => {
     return fallback;
   }, [processedData, baseChartData, sensorColumns]);
 
+  const forecastsBySensor = useMemo(() => {
+    const latestPoint = processedData[processedData.length - 1] || null;
+    const result: Record<string, IrrigationForecastResult> = {};
+
+    sensorColumns.forEach((sensor) => {
+      const calibration = sensorCalibrations[sensor];
+      const manualThreshold = preIrrigationThresholds[sensor];
+      const evalObj = (latestPoint?.[`eval_${sensor}`] as MoistureEvaluation | undefined) ?? null;
+
+      const coords = calibration?.agronomicSettings?.fieldCoords;
+      const coordKey =
+        coords && typeof coords.lat === 'number' && typeof coords.lon === 'number'
+          ? `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`
+          : null;
+      const dailyForecast =
+        (coordKey && stationWeatherCache[coordKey]) || etData?.dailyForecast || [];
+
+      result[sensor] = computeIrrigationForecast({
+        evaluation: evalObj,
+        calibration,
+        dailyForecast,
+        manualThresholdAwPct: manualThreshold,
+        isOffline: sensorStatus.offline.has(sensor),
+        isError: sensorStatus.error.has(sensor),
+      });
+    });
+
+    return result;
+  }, [
+    processedData,
+    sensorColumns,
+    sensorCalibrations,
+    preIrrigationThresholds,
+    stationWeatherCache,
+    etData,
+    sensorStatus,
+  ]);
+
   const onTimeRangeChange = (range: TimeRange) => {
     setTimeRange(range);
     setZoomDomain(null);
@@ -650,10 +738,12 @@ const App: React.FC = () => {
   const handleManualRefresh = () => {
     fetchData();
     fetchWeatherData(location.lat, location.lon);
+    fetchCustomStationsWeather();
   };
 
   const handleFocusSensor = (sensorName: string) => {
     setSelectedSensors([sensorName]);
+    setForecastFocusSensor(sensorName);
     setIsChartView(true);
   };
 
@@ -673,6 +763,10 @@ const App: React.FC = () => {
 
   const chartSensors = selectedSensors.length > 0 ? selectedSensors : sensorColumns;
   const chartColors = chartSensors.map((s) => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
+  const activeForecastSensor =
+    forecastFocusSensor && chartSensors.includes(forecastFocusSensor)
+      ? forecastFocusSensor
+      : chartSensors[0] || sensorColumns[0] || '';
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
@@ -745,6 +839,7 @@ const App: React.FC = () => {
                   preIrrigationThresholds={preIrrigationThresholds}
                   sensorLabels={sensorLabels}
                   sensorCalibrations={sensorCalibrations}
+                  forecastsBySensor={forecastsBySensor}
                   errorSensors={sensorStatus.error}
                   offlineSensors={sensorStatus.offline}
                   onSensorFocus={handleFocusSensor}
@@ -806,17 +901,27 @@ const App: React.FC = () => {
                       className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
                         chartViewMode === 'moisture'
                           ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
-                          : 'bg-gray-100 dark:bg-gray-800 text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                          : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                       }`}
                     >
                       Вологість
+                    </button>
+                    <button
+                      onClick={() => setChartViewMode('forecast')}
+                      className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
+                        chartViewMode === 'forecast'
+                          ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/30'
+                          : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      }`}
+                    >
+                      Прогноз поливу
                     </button>
                     <button
                       onClick={() => setChartViewMode('temperature')}
                       className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
                         chartViewMode === 'temperature'
                           ? 'bg-orange-600 text-white shadow-lg shadow-orange-500/30'
-                          : 'bg-gray-100 dark:bg-gray-800 text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                          : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                       }`}
                     >
                       Температура
@@ -833,6 +938,22 @@ const App: React.FC = () => {
                       sensorLabels={sensorLabels}
                       preIrrigationThresholds={preIrrigationThresholds}
                       sensorCalibrations={sensorCalibrations}
+                      forecastsBySensor={forecastsBySensor}
+                    />
+                  ) : chartViewMode === 'forecast' && activeForecastSensor && forecastsBySensor[activeForecastSensor] ? (
+                    <IrrigationForecastPanel
+                      sensorName={activeForecastSensor}
+                      sensorTitle={
+                        sensorLabels[activeForecastSensor] ||
+                        activeForecastSensor.replace('Датчик вологості ', 'Датчик ')
+                      }
+                      forecast={forecastsBySensor[activeForecastSensor]}
+                      availableSensors={chartSensors.map((s) => ({
+                        id: s,
+                        title: sensorLabels[s] || s.replace('Датчик вологості ', 'Датчик '),
+                      }))}
+                      onSelectSensor={(sensorId) => setForecastFocusSensor(sensorId)}
+                      onOpenConfig={() => setIsConfigModalOpen(true)}
                     />
                   ) : (
                     <TemperatureChart

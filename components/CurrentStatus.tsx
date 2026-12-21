@@ -18,6 +18,7 @@ import type {
   MoistureState,
   MoistureEvaluation,
   SensorCalibration,
+  IrrigationForecastResult,
 } from '../types';
 import { evaluateMoisture } from '../utils/moistureModel';
 
@@ -31,6 +32,7 @@ interface CurrentStatusProps {
   preIrrigationThresholds?: Record<string, number>;
   sensorLabels: Record<string, string>;
   sensorCalibrations?: Record<string, SensorCalibration>;
+  forecastsBySensor?: Record<string, IrrigationForecastResult>;
   errorSensors?: Set<string>;
   offlineSensors?: Set<string>;
   onSensorFocus?: (sensorName: string) => void;
@@ -257,6 +259,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   preIrrigationThresholds,
   sensorLabels,
   sensorCalibrations,
+  forecastsBySensor,
   errorSensors,
   offlineSensors,
   onSensorFocus,
@@ -297,6 +300,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     const isActive = activeSensors.includes(sensor);
     const isCritical = evaluation.needsWatering;
     const isAgronomic = evaluation.mode === 'agronomic';
+    const forecast = forecastsBySensor?.[sensor];
 
     const tempValue = Number(latestDataPoint[`temp_${sensor}`]);
     const tempPrevValue = prevDataPoint ? Number(prevDataPoint[`temp_${sensor}`]) : undefined;
@@ -496,8 +500,13 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
               )}
 
               {!isOffline && !isError && isAgronomic && (
-                <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold mt-0.5 truncate max-w-full">
-                  Поріг: <span className="font-black text-blue-600 dark:text-blue-400">{preIrrAw}% AW</span>
+                <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold mt-0.5 truncate max-w-full tabular-nums">
+                  Поріг:{' '}
+                  <span className="font-black text-blue-600 dark:text-blue-400">
+                    {evaluation.thresholdVwc !== null && evaluation.thresholdVwc !== undefined
+                      ? `${evaluation.thresholdVwc.toFixed(1)}% VWC`
+                      : `${preIrrAw}% AW`}
+                  </span>
                   {evaluation.cropName ? ` · ${evaluation.cropName}` : ''}
                 </div>
               )}
@@ -593,7 +602,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
               </div>
 
               {/* Compact Agronomic Metrics Strip */}
-              <div className="grid grid-cols-3 gap-1.5 text-[10px]">
+              <div className="grid grid-cols-3 gap-1.5 text-[10px] tabular-nums">
                 <div className="px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
                   <div className="text-[8px] font-bold text-gray-400 uppercase">VWC / Поріг</div>
                   <div className="font-black text-gray-800 dark:text-gray-100 truncate">
@@ -605,18 +614,44 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                   </div>
                 </div>
                 <div className="px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                  <div className="text-[8px] font-bold text-gray-400 uppercase">FC / PWP</div>
+                  <div className="text-[8px] font-bold text-gray-400 uppercase">Запас / FC</div>
                   <div className="font-black text-gray-800 dark:text-gray-100 truncate">
-                    {evaluation.soilThresholds?.fc}% / {evaluation.soilThresholds?.pwp}%
+                    {evaluation.waterReserveMm !== null && evaluation.waterReserveMm !== undefined
+                      ? `${evaluation.waterReserveMm.toFixed(1)} мм`
+                      : '—'}
+                    <span className="text-gray-400 font-bold"> · {evaluation.soilThresholds?.fc}%</span>
                   </div>
                 </div>
                 <div className="px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                  <div className="text-[8px] font-bold text-gray-400 uppercase">Виснаж. / ADC</div>
+                  <div className="text-[8px] font-bold text-gray-400 uppercase">p_скор / ADC</div>
                   <div className="font-black text-gray-800 dark:text-gray-100 truncate">
-                    {evaluation.allowableDepletionPct}% · {rawAdc}
+                    {evaluation.adjustedP !== undefined ? evaluation.adjustedP.toFixed(2) : `${evaluation.allowableDepletionPct}%`} · {rawAdc}
                   </div>
                 </div>
               </div>
+
+              {/* Compact 1-line FAO-56 Forecast Summary */}
+              {forecast && forecast.status !== 'not_calibrated' && forecast.status !== 'sensor_error' && (
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-gray-100 dark:border-gray-800 text-[10px] tabular-nums">
+                  <span className="truncate text-gray-500 dark:text-gray-400 font-semibold">
+                    {evaluation.stageName || evaluation.soilName}
+                    {evaluation.cultivationType === 'greenhouse' ? ' · Теплиця' : ''}
+                  </span>
+                  <span
+                    className={`font-black shrink-0 ${
+                      forecast.status === 'irrigate_now'
+                        ? 'text-red-600 dark:text-red-400'
+                        : forecast.status === 'irrigate_soon'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : forecast.status === 'rain_expected'
+                        ? 'text-sky-600 dark:text-sky-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    Полив: {forecast.nextIrrigationLabelUk}
+                  </span>
+                </div>
+              )}
             </div>
           )}
       </motion.button>

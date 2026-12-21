@@ -13,6 +13,8 @@ export type SensorModel = 'V1.2' | 'SEN0308';
 
 export type InterpretationMode = 'relative' | 'agronomic';
 
+export type CultivationType = 'open_field' | 'greenhouse';
+
 export interface AgronomicCalibrationPoints {
   rawSat?: number; // RAW ADC at saturated soil (SAT)
   rawFc?: number;  // RAW ADC after drainage to Field Capacity (FC)
@@ -34,13 +36,48 @@ export interface SoilThresholds {
 export interface SoilType {
   id: string;
   name: string;
+  soilFactor: number; // K_ґрунту: sandy 1.10 -> clay 0.90
+  isIndividual?: boolean; // True for peat / custom substrates
   thresholds: SoilThresholds;
+}
+
+export interface CropStage {
+  id: string;
+  name: string;
+  p: number; // FAO-56 depletion fraction for this stage (0.15..0.65)
+  kc: number; // FAO-56 crop coefficient Kc
+  rootDepthCm: number; // Active root depth Zr (cm)
+}
+
+export interface CropDefinition {
+  id: string;
+  name: string;
+  baseP: number; // Base FAO-56 p coefficient
+  stages: CropStage[];
+}
+
+export interface StationFieldCoords {
+  lat: number;
+  lon: number;
+  label?: string;
+}
+
+export interface StationAgronomicSettings {
+  cropId?: string;
+  stageId?: string;
+  cultivationType?: CultivationType;
+  rootDepthCm?: number; // Override Zr (cm)
+  customP?: number; // Override stage p
+  customKc?: number; // Override stage Kc
+  customSoilFactor?: number; // Override K_ґрунту
+  autoThreshold?: boolean; // True: θ_пп = FC - p_скор*(FC - PWP); False: manual AW%
+  fieldCoords?: StationFieldCoords;
 }
 
 export interface SensorCalibration {
   stationId?: string;
   model?: SensorModel;
-  mode?: InterpretationMode; // 'relative' (uncalibrated index) | 'agronomic' (3-level AW% / VWC)
+  mode?: InterpretationMode; // 'relative' (uncalibrated index) | 'agronomic' (3-level FAO-56)
   // Level 1 (Relative mode manual override)
   useCustomRange?: boolean;
   airAdc?: number; // Raw ADC threshold for AIR (lost soil contact)
@@ -50,8 +87,9 @@ export interface SensorCalibration {
   soilTypeId?: string; // Key from SOIL_TYPES
   customSoilThresholds?: { pwp: number; fc: number; sat: number };
   agronomicPoints?: AgronomicCalibrationPoints;
+  agronomicSettings?: StationAgronomicSettings;
   allowableDepletionPct?: number; // MAD / p (%), e.g., 40 => pre-irrigation threshold = 60% AW
-  cropName?: string; // Optional crop + growth stage label
+  cropName?: string; // Optional freeform note or resolved crop label
 }
 
 export interface MoistureEvaluation {
@@ -67,15 +105,26 @@ export interface MoistureEvaluation {
   preIrrigationAwPct?: number;
   /** Allowable depletion (MAD, %) */
   allowableDepletionPct?: number;
-  /** Equivalent VWC (%) at the pre-irrigation threshold */
+  /** Equivalent VWC (%) at the pre-irrigation threshold (θ_пп) */
   thresholdVwc?: number | null;
   /** Equivalent AW% at saturation (SAT) for diagnostic reference */
   satAwPercent?: number | null;
   /** Soil metadata in agronomic mode */
   soilId?: string;
   soilName?: string;
+  soilFactor?: number;
   soilThresholds?: { pwp: number; fc: number; sat: number };
+  /** Resolved FAO-56 crop/stage parameters */
+  cropId?: string;
   cropName?: string;
+  stageId?: string;
+  stageName?: string;
+  cultivationType?: CultivationType;
+  adjustedP?: number;
+  kc?: number;
+  rootDepthCm?: number;
+  /** Current water reserve above threshold in mm (W) */
+  waterReserveMm?: number | null;
   calibrationVerified?: boolean;
   rawAdc: number;
   model: SensorModel;
@@ -85,6 +134,67 @@ export interface MoistureEvaluation {
   badgeBgClass: string;
   descriptionUk: string;
   needsWatering: boolean;
+}
+
+export interface DailyWeatherForecast {
+  date: string; // YYYY-MM-DD
+  et0: number; // mm/day
+  precipitationSum: number; // mm/day
+  precipitationProbabilityMax: number; // 0..100 %
+  tempMax: number; // °C
+  tempMin: number; // °C
+  shortwaveRadiationSum: number; // MJ/m²
+}
+
+export interface WaterBalanceDay {
+  dayIndex: number; // 0 = initial, 1..7 = forecast days
+  date: string;
+  labelUk: string;
+  et0: number;
+  etc: number; // mm
+  precipitationRaw: number; // mm
+  precipitationProb: number; // %
+  effectiveRain: number; // mm (0 for greenhouse)
+  waterRemainingMm: number; // W_i (mm above threshold; <= 0 triggers irrigation)
+  projectedVwc: number; // % VWC
+  projectedAwPct: number; // % AW
+  needsIrrigation: boolean;
+  tempMax: number;
+  tempMin: number;
+}
+
+export type ForecastStatus =
+  | 'ok'
+  | 'irrigate_soon'
+  | 'irrigate_now'
+  | 'rain_expected'
+  | 'sensor_error'
+  | 'not_calibrated';
+
+export interface IrrigationForecastResult {
+  status: ForecastStatus;
+  statusLabelUk: string;
+  nextIrrigationLabelUk: string;
+  nextIrrigationDate: string | null;
+  daysUntilIrrigation: number | null;
+  currentVwc: number | null;
+  thresholdVwc: number;
+  fcVwc: number;
+  pwpVwc: number;
+  waterReserveMm: number | null;
+  waterReserveM3Ha: number | null;
+  dailyEtcToday: number | null;
+  dailyEtcM3HaToday: number | null;
+  adjustedP: number;
+  kc: number;
+  rootDepthCm: number;
+  cultivationType: CultivationType;
+  cropName: string;
+  stageName: string;
+  soilName: string;
+  days: WaterBalanceDay[];
+  recommendationUk: string;
+  alerts: string[];
 }
 
 export type MultiSensorChartDataPoint = {

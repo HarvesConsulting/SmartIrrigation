@@ -7,11 +7,14 @@ import {
   SoilThresholds,
 } from '../types';
 import {
-  getSoilTypeById,
   calculateAvailableWaterPct,
   calculateThresholdVwc,
   DEFAULT_SOIL_TYPE_ID,
 } from '../constants/soilTypes';
+import {
+  resolveStationAgronomics,
+  calculateWaterReserveMm,
+} from './waterBalance';
 
 export interface SensorCharacteristic {
   model: SensorModel;
@@ -563,20 +566,32 @@ export const evaluateMoisture = (
   }
 
   if (mode === 'agronomic') {
-    const soilType = getSoilTypeById(calibration?.soilTypeId);
-    const soilThresholds = calibration?.customSoilThresholds || soilType.thresholds;
+    const agro = resolveStationAgronomics(calibration, preIrrigationThreshold);
+    const soilThresholds = agro.soilThresholds;
     const points = calibration?.agronomicPoints || getSuggestedAgronomicPoints(effectiveModel);
-
-    // Pre-irrigation AW% priority: explicit allowableDepletionPct (100 - MAD) or threshold
-    const preIrrigationAwPct =
-      preIrrigationThreshold !== undefined
-        ? preIrrigationThreshold
-        : calibration?.allowableDepletionPct !== undefined
-        ? 100 - calibration.allowableDepletionPct
-        : 70;
+    const preIrrigationAwPct = agro.preIrrigationAwPct;
 
     // Level 1: RAW ADC -> VWC (%)
     const vwcResult = convertRawAdcToVwc(rawAdc, points, soilThresholds);
+
+    const commonAgronomicMeta = {
+      preIrrigationAwPct,
+      allowableDepletionPct: agro.allowableDepletionPct,
+      thresholdVwc: agro.thresholdVwc,
+      soilId: agro.soilId,
+      soilName: agro.soilName,
+      soilFactor: agro.soilFactor,
+      soilThresholds,
+      cropId: agro.cropId,
+      cropName: agro.cropName,
+      stageId: agro.stageId,
+      stageName: agro.stageName,
+      cultivationType: agro.cultivationType,
+      adjustedP: agro.adjustedP,
+      kc: agro.kc,
+      rootDepthCm: agro.rootDepthCm,
+      calibrationVerified: Boolean(points.verified),
+    };
 
     if (vwcResult.isAir) {
       return {
@@ -585,14 +600,8 @@ export const evaluateMoisture = (
         index: null,
         vwc: null,
         awPercent: null,
-        preIrrigationAwPct,
-        allowableDepletionPct: parseFloat((100 - preIrrigationAwPct).toFixed(1)),
-        thresholdVwc: calculateThresholdVwc(soilThresholds, preIrrigationAwPct),
-        soilId: soilType.id,
-        soilName: soilType.name.split(' (')[0],
-        soilThresholds,
-        cropName: calibration?.cropName,
-        calibrationVerified: Boolean(points.verified),
+        waterReserveMm: null,
+        ...commonAgronomicMeta,
         rawAdc,
         model: effectiveModel,
         modelName: char.displayName,
@@ -611,14 +620,8 @@ export const evaluateMoisture = (
         index: null,
         vwc: null,
         awPercent: null,
-        preIrrigationAwPct,
-        allowableDepletionPct: parseFloat((100 - preIrrigationAwPct).toFixed(1)),
-        thresholdVwc: calculateThresholdVwc(soilThresholds, preIrrigationAwPct),
-        soilId: soilType.id,
-        soilName: soilType.name.split(' (')[0],
-        soilThresholds,
-        cropName: calibration?.cropName,
-        calibrationVerified: Boolean(points.verified),
+        waterReserveMm: null,
+        ...commonAgronomicMeta,
         rawAdc,
         model: effectiveModel,
         modelName: char.displayName,
@@ -635,6 +638,11 @@ export const evaluateMoisture = (
 
     // Level 3: Agronomic irrigation decision
     const decision = evaluateAgronomicDecision(soilWater, soilThresholds, preIrrigationAwPct);
+    const waterReserveMm = calculateWaterReserveMm(
+      soilWater.vwc,
+      agro.thresholdVwc,
+      agro.rootDepthCm
+    );
 
     return {
       mode: 'agronomic',
@@ -642,15 +650,9 @@ export const evaluateMoisture = (
       index: soilWater.awPercent, // Unclamped >100% AW preserved for diagnostics!
       vwc: soilWater.vwc,
       awPercent: soilWater.awPercent,
-      preIrrigationAwPct: decision.preIrrigationAwPct,
-      allowableDepletionPct: decision.allowableDepletionPct,
-      thresholdVwc: decision.thresholdVwc,
       satAwPercent: soilWater.satAwPercent,
-      soilId: soilType.id,
-      soilName: soilType.name.split(' (')[0],
-      soilThresholds,
-      cropName: calibration?.cropName,
-      calibrationVerified: Boolean(points.verified),
+      waterReserveMm,
+      ...commonAgronomicMeta,
       rawAdc,
       model: effectiveModel,
       modelName: char.displayName,

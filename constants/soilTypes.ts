@@ -1,25 +1,77 @@
 import { SoilType, SoilThresholds } from '../types';
 
 /**
- * Дані базуються на таблиці Soil textural classes (FAO-56 / USDA):
- * SAT (Saturation) - Вологоємність при насиченні (% VWC)
- * FC (Field Capacity) - Польова вологоємність (% VWC)
- * PWP (Permanent Wilting Point) - Точка постійного в'янення (% VWC)
+ * Довідник типів ґрунтів (FAO-56) із коефіцієнтом ґрунту K_ґрунту:
+ * - FC (Field Capacity): польова вологоємність (% VWC)
+ * - PWP (Permanent Wilting Point): точка постійного в'янення (% VWC)
+ * - SAT (Saturation): повна вологоємність при насиченні (% VWC)
+ * - soilFactor (K_ґрунту): коригуючий коефіцієнт для p_скор = p_фази × K_ґрунту
+ *
+ * Значення FC/PWP — стартові орієнтири. Індивідуальне калібрування станції має пріоритет.
  */
 export const SOIL_TYPES: SoilType[] = [
-  { id: 'peat_mix', name: 'Торфосуміш (Peat mix)', thresholds: { pwp: 35, fc: 65, sat: 85 } },
-  { id: 'sand', name: 'Пісок (Sand)', thresholds: { pwp: 6, fc: 13, sat: 36 } },
-  { id: 'loamy_sand', name: 'Супісок (Loamy sand)', thresholds: { pwp: 8, fc: 16, sat: 38 } },
-  { id: 'sandy_loam', name: 'Піщаний суглинок (Sandy loam)', thresholds: { pwp: 10, fc: 22, sat: 41 } },
-  { id: 'loam', name: 'Суглинок (Loam)', thresholds: { pwp: 15, fc: 31, sat: 46 } },
-  { id: 'silt_loam', name: 'Пилуватий суглинок (Silt loam)', thresholds: { pwp: 13, fc: 33, sat: 46 } },
-  { id: 'silt', name: 'Пил (Silt)', thresholds: { pwp: 9, fc: 33, sat: 43 } },
-  { id: 'sandy_clay_loam', name: 'Піщано-глинистий суглинок (Sandy clay loam)', thresholds: { pwp: 20, fc: 32, sat: 47 } },
-  { id: 'clay_loam', name: 'Глинистий суглинок (Clay loam)', thresholds: { pwp: 23, fc: 39, sat: 50 } },
-  { id: 'silty_clay_loam', name: 'Пилувато-глинистий суглинок (Silty clay loam)', thresholds: { pwp: 23, fc: 44, sat: 52 } },
-  { id: 'sandy_clay', name: 'Піщана глина (Sandy clay)', thresholds: { pwp: 27, fc: 39, sat: 50 } },
-  { id: 'silty_clay', name: 'Пилувата глина (Silty clay)', thresholds: { pwp: 32, fc: 50, sat: 54 } },
-  { id: 'clay', name: 'Глина (Clay)', thresholds: { pwp: 39, fc: 54, sat: 55 } },
+  {
+    id: 'sand',
+    name: 'Піщаний',
+    soilFactor: 1.1,
+    thresholds: { pwp: 6, fc: 15, sat: 36 },
+  },
+  {
+    id: 'sandy_loam',
+    name: 'Супіщаний',
+    soilFactor: 1.05,
+    thresholds: { pwp: 10, fc: 22, sat: 41 },
+  },
+  {
+    id: 'loam',
+    name: 'Суглинковий',
+    soilFactor: 1.0,
+    thresholds: { pwp: 15, fc: 30, sat: 46 },
+  },
+  {
+    id: 'clay_loam',
+    name: 'Важкосуглинковий',
+    soilFactor: 0.95,
+    thresholds: { pwp: 20, fc: 35, sat: 49 },
+  },
+  {
+    id: 'clay',
+    name: 'Глинистий',
+    soilFactor: 0.9,
+    thresholds: { pwp: 25, fc: 40, sat: 52 },
+  },
+  {
+    id: 'peat_mix',
+    name: "Торф'яний (індивідуальний)",
+    soilFactor: 1.0,
+    isIndividual: true,
+    thresholds: { pwp: 35, fc: 65, sat: 85 },
+  },
+  // Додаткові класи для зворотної сумісності зі збереженими налаштуваннями
+  {
+    id: 'loamy_sand',
+    name: 'Супісок легкий (Loamy sand)',
+    soilFactor: 1.07,
+    thresholds: { pwp: 8, fc: 18, sat: 38 },
+  },
+  {
+    id: 'silt_loam',
+    name: 'Пилуватий суглинок (Silt loam)',
+    soilFactor: 1.0,
+    thresholds: { pwp: 13, fc: 33, sat: 46 },
+  },
+  {
+    id: 'sandy_clay_loam',
+    name: 'Піщано-глинистий суглинок',
+    soilFactor: 0.97,
+    thresholds: { pwp: 20, fc: 32, sat: 47 },
+  },
+  {
+    id: 'silty_clay_loam',
+    name: 'Пилувато-глинистий суглинок',
+    soilFactor: 0.95,
+    thresholds: { pwp: 23, fc: 44, sat: 52 },
+  },
 ];
 
 export const DEFAULT_SOIL_TYPE_ID = 'loam';
@@ -57,4 +109,21 @@ export const calculateThresholdVwc = (
 ): number => {
   const vwc = thresholds.pwp + (preIrrigationAwPct / 100) * (thresholds.fc - thresholds.pwp);
   return parseFloat(vwc.toFixed(1));
+};
+
+/**
+ * FAO-56 pre-irrigation threshold calculation:
+ *   p_скор = p_фази × K_ґрунту
+ *   θ_пп = FC - p_скор × (FC - PWP)
+ */
+export const calculateAgronomicThresholdVwc = (
+  thresholds: Pick<SoilThresholds, 'pwp' | 'fc'>,
+  stageP: number,
+  soilFactor: number
+): { adjustedP: number; thresholdVwc: number; preIrrigationAwPct: number } => {
+  const adjustedP = parseFloat(Math.max(0.05, Math.min(0.85, stageP * soilFactor)).toFixed(3));
+  const span = Math.max(0, thresholds.fc - thresholds.pwp);
+  const thresholdVwc = parseFloat((thresholds.fc - adjustedP * span).toFixed(1));
+  const preIrrigationAwPct = parseFloat(((1 - adjustedP) * 100).toFixed(1));
+  return { adjustedP, thresholdVwc, preIrrigationAwPct };
 };

@@ -122,16 +122,20 @@ export const resolveStationAgronomics = (
 };
 
 /**
- * Water reserve above pre-irrigation threshold in mm:
- *   W = ((θ_current - θ_threshold) / 100) × Zr(m) × 1000
+ * Plant-available water reserve above pre-irrigation threshold in mm (FAO-56):
+ *   W = ((min(θ_current, FC) - θ_threshold) / 100) × Zr(m) × 1000
+ * Water above Field Capacity (FC) is gravitational water that drains out within 12–48 h
+ * and is not counted as storable reserve.
  */
 export const calculateWaterReserveMm = (
   currentVwc: number,
   thresholdVwc: number,
-  rootDepthCm: number
+  rootDepthCm: number,
+  fcVwc?: number
 ): number => {
+  const effectiveVwc = fcVwc !== undefined ? Math.min(currentVwc, fcVwc) : currentVwc;
   const zrMeters = rootDepthCm / 100;
-  const reserve = ((currentVwc - thresholdVwc) / 100) * zrMeters * 1000;
+  const reserve = ((effectiveVwc - thresholdVwc) / 100) * zrMeters * 1000;
   return parseFloat(reserve.toFixed(1));
 };
 
@@ -272,9 +276,21 @@ export const computeIrrigationForecast = ({
 
   const currentVwc = evaluation.vwc;
   const zrMeters = agro.rootDepthCm / 100;
-  const initialReserveMm = calculateWaterReserveMm(currentVwc, agro.thresholdVwc, agro.rootDepthCm);
-  const initialReserveM3Ha = parseFloat((initialReserveMm * 10).toFixed(0));
   const maxFcReserveMm = calculateWaterReserveMm(agro.soilThresholds.fc, agro.thresholdVwc, agro.rootDepthCm);
+  const initialReserveMm = calculateWaterReserveMm(
+    currentVwc,
+    agro.thresholdVwc,
+    agro.rootDepthCm,
+    agro.soilThresholds.fc
+  );
+  const initialReserveM3Ha = parseFloat((initialReserveMm * 10).toFixed(0));
+
+  if (currentVwc > agro.soilThresholds.fc + 0.1) {
+    const excessVwc = parseFloat((currentVwc - agro.soilThresholds.fc).toFixed(1));
+    alerts.push(
+      `Вологість вище FC (+${excessVwc}% VWC — гравітаційний дренаж): у запасі води враховано лише утримувану вологу до FC (${initialReserveMm.toFixed(1)} мм).`
+    );
+  }
 
   // Weather alerts (heavy rain or sharp heat spike)
   const heavyRainDay = dailyForecast.find(
@@ -328,9 +344,9 @@ export const computeIrrigationForecast = ({
       agro.cultivationType
     );
 
-    // Drainage cap: if soil is above FC after rain, gravity drains excess back toward FC
+    // Drainage cap: gravity drains any excess above FC down to FC (maxFcReserveMm)
     let nextReserve = runningReserveMm - etc + effectiveRain;
-    if (effectiveRain > 0 && nextReserve > maxFcReserveMm) {
+    if (nextReserve > maxFcReserveMm) {
       nextReserve = maxFcReserveMm;
     }
 

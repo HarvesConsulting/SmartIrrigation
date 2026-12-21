@@ -333,38 +333,11 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
       };
     }
 
-    // AW% mode
-    let maxVal = 100;
-    let minVal = 0;
-    chartData.forEach((point) => {
-      selectedSensors.forEach((sensor) => {
-        const v = point[sensor];
-        if (typeof v === 'number' && !isNaN(v)) {
-          if (v > maxVal) maxVal = v;
-          if (v < minVal) minVal = v;
-        }
-        const fv = point[`forecast_${sensor}`];
-        if (typeof fv === 'number' && !isNaN(fv)) {
-          if (fv > maxVal) maxVal = fv;
-          if (fv < minVal) minVal = fv;
-        }
-      });
-    });
-
-    const computedMax = Math.max(120, Math.ceil((maxVal + 5) / 20) * 20);
-    const computedMin = minVal < 0 ? Math.max(-40, Math.floor((minVal - 5) / 10) * 10) : 0;
-
-    const ticks: number[] = [];
-    if (computedMin < 0) ticks.push(computedMin);
-    for (let t = 0; t <= computedMax; t += 20) {
-      ticks.push(t);
-    }
-    if (!ticks.includes(computedMax)) ticks.push(computedMax);
-
+    // AW% mode (strictly 0..100% between PWP and FC)
     return {
-      minAxisY: computedMin,
-      maxAxisY: computedMax,
-      sortedTicks: ticks,
+      minAxisY: 0,
+      maxAxisY: 100,
+      sortedTicks: [0, 20, 40, 60, 80, 100],
     };
   }, [chartData, selectedSensors, effectiveUnit, primaryAgro]);
 
@@ -641,7 +614,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
               </>
             ) : modeSummary.allAgronomic ? (
               <>
-                <ReferenceArea y1={minAxisY} y2={15} fill="#fecaca" fillOpacity={0.22} />
+                <ReferenceArea y1={0} y2={15} fill="#fecaca" fillOpacity={0.22} />
                 <ReferenceArea
                   y1={15}
                   y2={primaryAgronomicAwThreshold}
@@ -654,16 +627,10 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                   fill="#bbf7d0"
                   fillOpacity={0.26}
                 />
-                <ReferenceArea y1={100} y2={maxAxisY} fill="#bae6fd" fillOpacity={0.28} />
 
                 <ReferenceLine y={100} stroke="#0284c7" strokeWidth={1.8} strokeDasharray="3 3" opacity={0.65} />
                 <ReferenceLine y={0} stroke="#dc2626" strokeWidth={1.5} opacity={0.45} />
 
-                <ReferenceLine
-                  y={100 + (maxAxisY - 100) / 2}
-                  stroke="none"
-                  label={{ ...labelProps('#0369a1'), value: '> FC · ДРЕНАЖ' }}
-                />
                 <ReferenceLine
                   y={primaryAgronomicAwThreshold + (100 - primaryAgronomicAwThreshold) / 2}
                   stroke="none"
@@ -682,13 +649,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
               </>
             ) : modeSummary.isMixed ? (
               <>
-                <ReferenceArea y1={100} y2={maxAxisY} fill="#bae6fd" fillOpacity={0.25} />
                 <ReferenceLine y={100} stroke="#0284c7" strokeWidth={1.5} strokeDasharray="3 3" opacity={0.6} />
-                <ReferenceLine
-                  y={100 + (maxAxisY - 100) / 2}
-                  stroke="none"
-                  label={{ ...labelProps('#0369a1'), value: '> 100% · FC' }}
-                />
               </>
             ) : (
               <>

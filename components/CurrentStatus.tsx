@@ -319,7 +319,11 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     const awPercent = evaluation.awPercent;
     const preIrrAw = evaluation.preIrrigationAwPct ?? threshold ?? 70;
     const awBarWidth = awPercent !== null ? Math.max(0, Math.min(100, awPercent)) : 0;
-    const isAboveFc = awPercent !== null && awPercent > 100;
+    const excessAboveFcVwc =
+      evaluation.vwc !== null && evaluation.soilThresholds
+        ? parseFloat((evaluation.vwc - evaluation.soilThresholds.fc).toFixed(1))
+        : 0;
+    const isAboveFc = excessAboveFcVwc > 0.05;
 
     return (
       <motion.button
@@ -586,11 +590,11 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     title={`Передполивний поріг: ${preIrrAw}% AW`}
                   />
                 </div>
-                <div className="flex items-center justify-between text-[9px] font-bold text-gray-400">
+                <div className="flex items-center justify-between text-[9px] font-bold text-gray-400 tabular-nums">
                   <span>0% · PWP</span>
                   {isAboveFc ? (
                     <span className="text-sky-600 dark:text-sky-400 font-black">
-                      +{(awPercent - 100).toFixed(1)}% вище FC
+                      +{excessAboveFcVwc.toFixed(1)}% VWC вище FC
                     </span>
                   ) : (
                     <span className="text-gray-500 dark:text-gray-400">
@@ -605,26 +609,26 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
               <div className="grid grid-cols-3 gap-1.5 text-[10px] tabular-nums">
                 <div className="px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
                   <div className="text-[8px] font-bold text-gray-400 uppercase">VWC / Поріг</div>
-                  <div className="font-black text-gray-800 dark:text-gray-100 truncate">
-                    {evaluation.vwc !== null ? `${evaluation.vwc.toFixed(1)}%` : '—'}
+                  <div className="font-black text-gray-800 dark:text-gray-100 whitespace-nowrap">
+                    {evaluation.vwc !== null ? evaluation.vwc.toFixed(1) : '—'}
                     <span className="text-gray-400 font-bold">
-                      {' '}
-                      / {evaluation.thresholdVwc !== null && evaluation.thresholdVwc !== undefined ? `${evaluation.thresholdVwc.toFixed(1)}%` : '—'}
+                      /{evaluation.thresholdVwc !== null && evaluation.thresholdVwc !== undefined ? `${evaluation.thresholdVwc.toFixed(0)}%` : '—'}
                     </span>
                   </div>
                 </div>
                 <div className="px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                  <div className="text-[8px] font-bold text-gray-400 uppercase">Запас / FC</div>
-                  <div className="font-black text-gray-800 dark:text-gray-100 truncate">
+                  <div className="text-[8px] font-bold text-gray-400 uppercase">
+                    Запас · FC {evaluation.soilThresholds?.fc ?? '—'}%
+                  </div>
+                  <div className="font-black text-gray-800 dark:text-gray-100 whitespace-nowrap">
                     {evaluation.waterReserveMm !== null && evaluation.waterReserveMm !== undefined
                       ? `${evaluation.waterReserveMm.toFixed(1)} мм`
                       : '—'}
-                    <span className="text-gray-400 font-bold"> · {evaluation.soilThresholds?.fc}%</span>
                   </div>
                 </div>
                 <div className="px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
                   <div className="text-[8px] font-bold text-gray-400 uppercase">p_скор / ADC</div>
-                  <div className="font-black text-gray-800 dark:text-gray-100 truncate">
+                  <div className="font-black text-gray-800 dark:text-gray-100 whitespace-nowrap">
                     {evaluation.adjustedP !== undefined ? evaluation.adjustedP.toFixed(2) : `${evaluation.allowableDepletionPct}%`} · {rawAdc}
                   </div>
                 </div>

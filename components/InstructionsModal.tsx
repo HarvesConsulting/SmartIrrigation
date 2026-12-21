@@ -49,13 +49,14 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
               Посібник користувача
             </h2>
             <p className="text-[10px] sm:text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-[0.2em] mt-0.5">
-              Трирівнева агрономічна модель FAO-56 (AW%) · v4.0
+              Розумний полив 2.0 · FAO-56 поріг і 7-денний прогноз
             </p>
           </div>
         </div>
         <button
           onClick={onClose}
           className="p-3 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
+          aria-label="Закрити посібник"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -84,10 +85,10 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
               <span className="text-[10px] font-black uppercase tracking-[0.3em]">Методика FAO-56</span>
             </div>
             <h3 className="text-2xl sm:text-4xl font-black text-gray-900 dark:text-white leading-tight">
-              Три незалежні рівні інтерпретації
+              Три рівні інтерпретації та два модулі
             </h3>
             <p className="text-base sm:text-lg text-gray-600 dark:text-gray-400 leading-relaxed max-w-3xl">
-              Щоб не змішувати електричну характеристику датчика з агрономічним станом ґрунту, система розділяє обробку на три рівні й підтримує <strong>два режими роботи</strong> для кожної станції.
+              Програма розділяє фізичний сигнал датчика, властивості ґрунту й потреби культури. На базі цієї моделі працюють два взаємопов&apos;язані модулі: <strong>Агрономічний модуль</strong> (автоматичний передполивний поріг) та <strong>Прогностичний модуль</strong> (7-денний прогноз дати наступного поливу).
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -97,7 +98,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                 </span>
                 <h4 className="text-base font-black text-gray-900 dark:text-white">RAW ADC → VWC (%)</h4>
                 <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
-                  Перерахунок сирого сигналу конкретної станції в об&apos;ємну вологість ґрунту (VWC, %) за трьома фізичними точками: <strong>RAW PWP</strong>, <strong>RAW FC</strong> та <strong>RAW SAT</strong>.
+                  Перерахунок сирого сигналу конкретної станції в об&apos;ємну вологість ґрунту (<strong>VWC, %</strong>) за опорними точками <strong>RAW PWP</strong>, <strong>RAW FC</strong>, <strong>RAW SAT</strong> та порогом повітря <strong>RAW AIR</strong>.
                 </p>
               </div>
 
@@ -107,95 +108,196 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                 </span>
                 <h4 className="text-base font-black text-gray-900 dark:text-white">VWC → Доступна вода (AW%)</h4>
                 <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
-                  Розрахунок частки доступної рослинам води між точкою в&apos;янення (PWP) та польовою вологоємністю (FC) для вибраного типу ґрунту.
+                  Оцінка частки доступної вологи між точкою в&apos;янення (<strong>PWP</strong>) і польовою вологоємністю (<strong>FC</strong>) з урахуванням коефіцієнта ґрунту <strong>K_ґрунту</strong>.
                 </p>
               </div>
 
               <div className="p-5 rounded-[1.75rem] bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800/40 space-y-2">
                 <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-                  Рівень 3 · Агрономія
+                  Рівень 3 · Агрономія і Прогноз
                 </span>
-                <h4 className="text-base font-black text-gray-900 dark:text-white">Культура + MAD → Полив</h4>
+                <h4 className="text-base font-black text-gray-900 dark:text-white">Поріг θ_пп + 7-денний баланс</h4>
                 <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
-                  Порівняння поточного <strong>AW%</strong> із передполивним порогом (<code>100% − MAD</code>) для культури та фази росту.
+                  Автоматичний розрахунок передполивного порогу за культурою й фазою розвитку та прогнозування дня наступного поливу за <strong>ET₀</strong> і опадами Open-Meteo.
                 </p>
               </div>
             </div>
 
-            {/* AW% Formula Box */}
+            {/* Key Formulas Box */}
             <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-[2rem] border border-gray-200 dark:border-gray-800 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-black uppercase tracking-wider text-gray-500">
-                  Основна метрика — доступна вода (AW%)
-                </span>
-                <span className="text-xs font-black px-3 py-1 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300">
-                  AW% = 100 × (VWC − PWP) / (FC − PWP)
-                </span>
+              <span className="text-xs font-black uppercase tracking-wider text-gray-500">
+                Ключові формули агрономічної моделі
+              </span>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 tabular-nums">
+                <div className="p-3.5 rounded-2xl bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 space-y-1">
+                  <div className="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-400">
+                    Доступна вода (AW%)
+                  </div>
+                  <div className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">
+                    AW% = 100 × (VWC − PWP) / (FC − PWP)
+                  </div>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                    0% = PWP, 100% = FC (обмежено 0–100%). Волога вище FC є гравітаційною — вона відображається в % VWC (до SAT) на графіку й картці, але не зараховується у довготривалий запас води.
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 space-y-1">
+                  <div className="text-[10px] font-black uppercase text-blue-700 dark:text-blue-400">
+                    Автоматичний передполивний поріг (θ_пп)
+                  </div>
+                  <div className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">
+                    p_скор = p_фази × K_ґрунту &nbsp;·&nbsp; θ_пп = FC − p_скор × (FC − PWP)
+                  </div>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                    Наприклад, томат у фазі формування плодів (p=0.30) на суглинку (FC 30%, PWP 15%, K=1.00): θ_пп = 25.5% VWC (70% AW).
+                  </p>
+                </div>
               </div>
-              <ul className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 space-y-1 font-medium list-disc list-inside">
+            </div>
+          </section>
+
+          {/* 2. Module 1: Automatic Pre-Irrigation Threshold */}
+          <section className="space-y-5">
+            <div className="flex items-center gap-3 text-blue-600">
+              <span className="w-8 h-1 bg-blue-600 rounded-full"></span>
+              <span className="text-[10px] font-black uppercase tracking-[0.3em]">Модуль 1 · Агрономія</span>
+            </div>
+            <h3 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+              Автоматичний передполивний поріг та зони графіка
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Soil table */}
+              <div className="p-5 sm:p-6 rounded-[2rem] bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-3 overflow-x-auto">
+                <h4 className="text-base font-black text-gray-900 dark:text-white">
+                  Базові типи ґрунтів і коефіцієнт K_ґрунту
+                </h4>
+                <table className="w-full text-left border-collapse text-xs tabular-nums">
+                  <thead>
+                    <tr className="border-b border-gray-200 dark:border-gray-800 text-[10px] font-black uppercase text-gray-400">
+                      <th className="py-1.5 pr-2">Тип ґрунту</th>
+                      <th className="py-1.5 px-1.5 text-right">FC, %</th>
+                      <th className="py-1.5 px-1.5 text-right">PWP, %</th>
+                      <th className="py-1.5 pl-1.5 text-right">K_ґрунту</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200/70 dark:divide-gray-800 text-gray-700 dark:text-gray-300 font-semibold">
+                    <tr><td className="py-1.5 pr-2">Піщаний</td><td className="py-1.5 px-1.5 text-right">15</td><td className="py-1.5 px-1.5 text-right">6</td><td className="py-1.5 pl-1.5 text-right">1.10</td></tr>
+                    <tr><td className="py-1.5 pr-2">Супіщаний</td><td className="py-1.5 px-1.5 text-right">22</td><td className="py-1.5 px-1.5 text-right">10</td><td className="py-1.5 pl-1.5 text-right">1.05</td></tr>
+                    <tr><td className="py-1.5 pr-2">Суглинковий</td><td className="py-1.5 px-1.5 text-right">30</td><td className="py-1.5 px-1.5 text-right">15</td><td className="py-1.5 pl-1.5 text-right">1.00</td></tr>
+                    <tr><td className="py-1.5 pr-2">Важкосуглинковий</td><td className="py-1.5 px-1.5 text-right">35</td><td className="py-1.5 px-1.5 text-right">20</td><td className="py-1.5 pl-1.5 text-right">0.95</td></tr>
+                    <tr><td className="py-1.5 pr-2">Глинистий</td><td className="py-1.5 px-1.5 text-right">40</td><td className="py-1.5 px-1.5 text-right">25</td><td className="py-1.5 pl-1.5 text-right">0.90</td></tr>
+                    <tr><td className="py-1.5 pr-2">Торф&apos;яний / субстрат</td><td className="py-1.5 px-1.5 text-right" colSpan={3}>Індивідуально</td></tr>
+                  </tbody>
+                </table>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-relaxed">
+                  Значення в таблиці є стартовими орієнтирами. Якщо для станції введено індивідуальні <strong>FC / PWP / SAT</strong> або <strong>K_ґрунту</strong>, вони мають пріоритет над довідником.
+                </p>
+              </div>
+
+              {/* Crops + Dynamic Zones */}
+              <div className="p-5 sm:p-6 rounded-[2rem] bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 space-y-4">
+                <div className="space-y-2">
+                  <h4 className="text-base font-black text-emerald-900 dark:text-emerald-300">
+                    Культури, фази розвитку та динамічні зони
+                  </h4>
+                  <p className="text-xs text-gray-700 dark:text-gray-300 font-medium leading-relaxed">
+                    У довіднику доступні <strong>11 овочевих культур</strong> (томати, перець, баклажан, капуста, броколі, огірок, кабачок, цибуля, морква, кавун, селера) по <strong>5 фаз розвитку</strong> для кожної. Вибір культури й фази автоматично підставляє <strong>p</strong>, <strong>Kc</strong> і активну глибину коренів <strong>Zr</strong> — усі коефіцієнти можна скоригувати вручну.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5 text-xs font-semibold">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                    Кольорові зони графіка (% VWC або % AW)
+                  </div>
+                  <div className="flex items-center justify-between py-1 px-2.5 rounded-xl bg-sky-100/80 dark:bg-sky-900/30 text-sky-900 dark:text-sky-200">
+                    <span>Надлишок вологи / дренаж</span>
+                    <span className="font-black">&gt; FC (&gt;100% AW)</span>
+                  </div>
+                  <div className="flex items-center justify-between py-1 px-2.5 rounded-xl bg-emerald-100/80 dark:bg-emerald-900/30 text-emerald-900 dark:text-emerald-200">
+                    <span>Оптимальна зона</span>
+                    <span className="font-black">θ_пп … FC</span>
+                  </div>
+                  <div className="flex items-center justify-between py-1 px-2.5 rounded-xl bg-amber-100/80 dark:bg-amber-900/30 text-amber-900 dark:text-amber-200">
+                    <span>Необхідність поливу</span>
+                    <span className="font-black">PWP … θ_пп</span>
+                  </div>
+                  <div className="flex items-center justify-between py-1 px-2.5 rounded-xl bg-red-100/80 dark:bg-red-900/30 text-red-900 dark:text-red-200">
+                    <span>Критично сухо</span>
+                    <span className="font-black">&lt; PWP (&lt;0% AW)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. Module 2: 7-Day Irrigation Forecast */}
+          <section className="space-y-5">
+            <div className="flex items-center gap-3 text-teal-600">
+              <span className="w-8 h-1 bg-teal-600 rounded-full"></span>
+              <span className="text-[10px] font-black uppercase tracking-[0.3em]">Модуль 2 · Прогноз поливу</span>
+            </div>
+            <h3 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">
+              7-денний прогноз дати наступного поливу
+            </h3>
+            <p className="text-sm sm:text-base text-gray-600 dark:text-gray-400 leading-relaxed max-w-3xl">
+              Прогностичний модуль поєднує фактичну вологість ґрунту зі станції з 7-денним прогнозом погоди <strong>Open-Meteo</strong> (<code>ET₀</code>, опади, ймовірність дощу, температура). Для кожної станції можна задати індивідуальні координати поля, або система використає загальну локацію.
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 tabular-nums">
+              <div className="p-5 rounded-[1.75rem] bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-1.5">
+                <div className="text-[10px] font-black uppercase text-orange-600 dark:text-orange-400">
+                  1. Добова витрата вологи
+                </div>
+                <div className="text-sm font-black text-gray-900 dark:text-white">ETc = ET₀ × Kc</div>
+                <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
+                  Показує, скільки міліметрів води культура витрачає за добу у поточній фазі розвитку (1 мм = 10 м³/га).
+                </p>
+              </div>
+
+              <div className="p-5 rounded-[1.75rem] bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-1.5">
+                <div className="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-400">
+                  2. Запас води до порогу
+                </div>
+                <div className="text-sm font-black text-gray-900 dark:text-white">
+                  W = ((θ − θ_пп) / 100) × Zr × 1000
+                </div>
+                <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
+                  Фактичний запас доступної води (мм та м³/га) в активному кореневому шарі <strong>Zr (м)</strong> понад поріг поливу.
+                </p>
+              </div>
+
+              <div className="p-5 rounded-[1.75rem] bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-1.5">
+                <div className="text-[10px] font-black uppercase text-teal-600 dark:text-teal-400">
+                  3. Водний баланс на 7 днів
+                </div>
+                <div className="text-sm font-black text-gray-900 dark:text-white">
+                  Wᵢ = Wᵢ₋₁ − ETc,ᵢ + P_еф,ᵢ
+                </div>
+                <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
+                  Перший день, коли залишок <strong>Wᵢ ≤ 0</strong>, визначає рекомендовану дату наступного поливу.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-5 rounded-[2rem] bg-teal-50/70 dark:bg-teal-950/25 border border-teal-200 dark:border-teal-900/40 space-y-2 text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium">
+              <div className="font-black text-teal-900 dark:text-teal-300 uppercase text-[11px] tracking-wider">
+                Особливості розрахунку прогнозу
+              </div>
+              <ul className="list-disc list-inside space-y-1.5">
                 <li>
-                  <strong>0% AW</strong> — точка постійного в&apos;янення (<strong>PWP</strong>).
+                  <strong>Теплиця vs Відкритий ґрунт:</strong> у режимі <em>«Теплиця»</em> зовнішні опади повністю ігноруються (<code>P_еф = 0</code>). У відкритому ґрунті враховуються лише суттєві опади (≥ 2 мм та ймовірність ≥ 35%) з коефіцієнтом ефективності, без перевищення FC.
                 </li>
                 <li>
-                  <strong>100% AW</strong> — польова вологоємність (<strong>FC</strong>).
+                  <strong>Де дивитися прогноз:</strong> короткий статус наступного поливу відображається на картці кожної агрономічної станції, пунктирна 7-денна крива прогнозу накладається на графік <strong>«Вологість»</strong> (перемикач <strong>«Прогноз 7д»</strong>), а повна таблиця водного балансу й рекомендація відкриваються у вкладці <strong>«Прогноз поливу»</strong>.
                 </li>
                 <li>
-                  <strong>&gt; 100% AW</strong> — вологість вище FC після дощу або поливу (гравітаційний дренаж / насичення <strong>SAT</strong>). Значення <strong>не обрізаються</strong>, щоб бачити швидкість дренажу на графіку.
+                  <strong>Попередження:</strong> система окремо попереджає про сильні дощі, спеку або різкий стрибок ET₀, а також призупиняє прогноз, якщо датчик у повітрі (AIR), офлайн або не переведений в агрономічний режим.
                 </li>
               </ul>
             </div>
           </section>
 
-          {/* 2. Two Modes */}
-          <section className="space-y-5">
-            <div className="flex items-center gap-3 text-blue-600">
-              <span className="w-8 h-1 bg-blue-600 rounded-full"></span>
-              <span className="text-[10px] font-black uppercase tracking-[0.3em]">Режими станцій</span>
-            </div>
-            <h3 className="text-2xl font-black text-gray-900 dark:text-white">
-              Агрономічний AW% vs Відносний індекс
-            </h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="p-6 rounded-[2rem] bg-emerald-50/70 dark:bg-emerald-900/15 border border-emerald-200 dark:border-emerald-900/40 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-lg font-black text-emerald-800 dark:text-emerald-300">
-                    Агрономічний режим (AW%)
-                  </h4>
-                  <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-emerald-600 text-white">
-                    Для каліброваних
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 leading-relaxed font-medium">
-                  Вмикається у <strong>Конфігурації</strong> через 3-кроковий майстер калібрування станції:
-                </p>
-                <ol className="text-xs text-gray-600 dark:text-gray-400 space-y-1.5 font-medium list-decimal list-inside">
-                  <li>Зніміть або введіть опорні точки <strong>RAW PWP</strong>, <strong>RAW FC</strong> (після 24–48 год дренажу) та <strong>RAW SAT</strong>.</li>
-                  <li>Оберіть тип ґрунту зі списку (13 ґрунтів із табличними SAT / FC / PWP).</li>
-                  <li>Задайте культуру та допустиме виснаження (<strong>MAD, %</strong>), наприклад 40% → поріг <strong>60% AW</strong>.</li>
-                </ol>
-              </div>
-
-              <div className="p-6 rounded-[2rem] bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-lg font-black text-gray-900 dark:text-white">
-                    Відносний індекс (0–100)
-                  </h4>
-                  <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">
-                    Без калібрування
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed font-medium">
-                  Використовується для станцій, які ще не відкалібровані під конкретний ґрунт. Працює за базовою характеристикою моделі датчика (DFRobot SEN0308 або Capacitive V1.2) або за 2 точками (Сухий / Мокрий ADC).
-                </p>
-                <p className="text-xs text-amber-700 dark:text-amber-400 font-bold">
-                  Важливо: індекс 0–100 є відносним орієнтиром і не дорівнює об&apos;ємній вологості VWC%.
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* 2.5 Step-by-step Agronomic AW% Calibration Guide */}
+          {/* 4. Step-by-step Agronomic AW% Calibration Guide */}
           <section className="space-y-6">
             <div className="flex items-center gap-3 text-emerald-600">
               <span className="w-8 h-1 bg-emerald-600 rounded-full"></span>
@@ -216,7 +318,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium leading-relaxed">
-                Для SEN0308 та Capacitive V1.2 чим вологіший ґрунт, тим <strong>нижчий</strong> показник RAW ADC. Калібруйте датчик у <strong>тому самому ґрунті</strong> (і бажано з тією ж водою/добривами), де він працює, оскільки структура та солоність ґрунту впливають на сигнал.
+                Для SEN0308 та Capacitive V1.2 чим вологіший ґрунт, тим <strong>нижчий</strong> показник RAW ADC. Калібруйте датчик у <strong>тому самому ґрунті</strong> (і бажано з тією ж водою/добривами), де він працює, оскільки гранулометричний склад і солоність ґрунту впливають на сигнал.
               </p>
             </div>
 
@@ -290,7 +392,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="p-6 rounded-[2rem] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 space-y-3">
                 <h4 className="text-base font-black text-gray-900 dark:text-white">
-                  Крок 2. Налаштування у «Майстрі калібрування»
+                  Крок 2. Налаштування у «Конфігурації станції»
                 </h4>
                 <ol className="text-xs text-gray-600 dark:text-gray-400 space-y-2 font-medium list-decimal list-inside leading-relaxed">
                   <li>Відкрийте <strong>Конфігурацію</strong> та перемкніть станцію на <strong>«Агрономічний AW%»</strong>.</li>
@@ -298,17 +400,12 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                     <strong>1. Датчик:</strong> оберіть модель (SEN0308 / V1.2), введіть <strong>RAW PWP</strong>, <strong>RAW FC</strong>, <strong>RAW SAT</strong>, <strong>RAW AIR</strong> (або натисніть <strong>«Зараз»</strong> для підстановки поточного ADC) і позначте <strong>«Калібрування підтверджено»</strong>.
                   </li>
                   <li>
-                    <strong>2. Ґрунт:</strong> оберіть тип ґрунту ділянки (табличні PWP / FC / SAT підставляться автоматично).
+                    <strong>2. Ґрунт:</strong> оберіть тип ґрунту зі списку; за потреби натисніть <strong>«Уточнити FC/PWP»</strong> для індивідуального задання FC, PWP, SAT та <strong>K_ґрунту</strong> (для торфу відкривається автоматично).
                   </li>
                   <li>
-                    <strong>3. Полив:</strong> вкажіть культуру та передполивний поріг AW%:
-                    <ul className="list-disc list-inside ml-3 mt-1 space-y-0.5 text-[11px]">
-                      <li>Тепличні овочі та ягоди (огірок, суниця, лохина): <strong>65–75% AW</strong> (MAD 25–35%)</li>
-                      <li>Овочі відкритого ґрунту: <strong>60% AW</strong> (MAD 40%)</li>
-                      <li>Більш посухостійкі культури: <strong>50% AW</strong> (MAD 50%)</li>
-                    </ul>
+                    <strong>3. Полив (Агрономія):</strong> оберіть культуру (11 культур), фазу розвитку та спосіб вирощування (<strong>Відкритий ґрунт</strong> або <strong>Теплиця</strong>). Перевірте автопідставлені <strong>Zr</strong>, <strong>p</strong>, <strong>Kc</strong>, режим порогу (<strong>Авто FAO-56</strong> або <strong>Вручну</strong>) і за бажанням вкажіть координати поля.
                   </li>
-                  <li>Перевірте попередній перегляд (AW% та VWC%) внизу картки і натисніть <strong>«Зберегти»</strong>.</li>
+                  <li>Перевірте попередній перегляд (VWC%, AW%, поріг θ_пп) і натисніть <strong>«Зберегти»</strong>.</li>
                 </ol>
               </div>
 
@@ -318,10 +415,13 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                 </h4>
                 <ul className="text-xs text-gray-600 dark:text-gray-400 space-y-2.5 font-medium list-disc list-inside leading-relaxed">
                   <li>
-                    <strong>Одразу після рясного поливу</strong> показник має підніматися вище <strong>100% AW</strong> (синя зона <em>«Вище FC · Дренаж»</em>), а за <strong>12–24 години</strong> плавно стабілізуватися біля <strong>~100% AW</strong>.
+                    <strong>Одразу після рясного поливу</strong> показник має підніматися вище <strong>FC (100% AW)</strong> у синю зону <em>«Надлишок вологи / Дренаж»</em>, а за <strong>12–24 години</strong> плавно стабілізуватися біля <strong>FC (~100% AW)</strong>.
                   </li>
                   <li>
                     Якщо через добу після рясного поливу датчик стабільно показує, наприклад, 85% або 115% AW — підкоригуйте лише точку <strong>RAW FC</strong> під фактичний ADC через 24 год після поливу.
+                  </li>
+                  <li>
+                    У міру росту рослин перемикайте <strong>фазу розвитку</strong> в Конфігурації — система автоматично оновить <strong>p</strong>, <strong>Kc</strong>, глибину коренів <strong>Zr</strong>, передполивний поріг та 7-денний прогноз.
                   </li>
                   <li>
                     Сирі дані <strong>RAW ADC</strong> у Google Таблиці не змінюються — після кожної правки вся історія на графіку автоматично перераховується.
@@ -331,16 +431,16 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
             </div>
           </section>
 
-          {/* 3. Sensor Characteristics (Relative mode baseline) */}
+          {/* 5. Sensor Characteristics (Relative mode baseline) */}
           <section className="bg-gradient-to-br from-blue-700 to-indigo-900 p-8 sm:p-10 rounded-[2.5rem] text-white shadow-xl relative overflow-hidden">
             <div className="relative z-10 space-y-6">
               <header>
                 <h5 className="text-[10px] font-black uppercase tracking-[0.4em] text-blue-200 mb-1">
-                  Базові характеристики (відносний режим)
+                  Базові характеристики (відносний режим 0–100)
                 </h5>
-                <h3 className="text-2xl sm:text-3xl font-black">Моделі датчиків за ID станції</h3>
+                <h3 className="text-2xl sm:text-3xl font-black">Моделі датчиків та ручне калібрування</h3>
                 <p className="text-sm text-blue-100 font-medium mt-1">
-                  Модель датчика зберігається явно в налаштуваннях кожної станції. Сирий RAW ADC не змінюється — перерахунок історії відбувається автоматично.
+                  Для некаліброваних станцій працює відносний індекс 0–100 (це орієнтир, а не % VWC). У Конфігурації можна увімкнути ручне калібрування з індивідуальними точками <strong>AIR (повітря)</strong>, <strong>Сухий ADC (0%)</strong> та <strong>Мокрий ADC (100%)</strong>.
                 </p>
               </header>
 
@@ -352,9 +452,9 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                       Станція №3
                     </span>
                   </div>
-                  <div className="space-y-2 text-xs font-semibold">
+                  <div className="space-y-2 text-xs font-semibold tabular-nums">
                     <div className="flex justify-between py-1 border-b border-white/10">
-                      <span className="opacity-80">2900 – 2500</span>
+                      <span className="opacity-80">≥ 2500</span>
                       <span className="font-black text-red-300">AIR (Повітря)</span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-white/10">
@@ -383,7 +483,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                       Станції №1, №4, №5
                     </span>
                   </div>
-                  <div className="space-y-2 text-xs font-semibold">
+                  <div className="space-y-2 text-xs font-semibold tabular-nums">
                     <div className="flex justify-between py-1 border-b border-white/10">
                       <span className="opacity-80">ADC ≥ 3000</span>
                       <span className="font-black text-red-300">AIR (Повітря)</span>
@@ -410,7 +510,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
             </div>
           </section>
 
-          {/* 4. Diagnostics */}
+          {/* 6. Diagnostics */}
           <section className="space-y-5">
             <div className="flex items-center gap-3 text-red-600">
               <span className="w-8 h-1 bg-red-600 rounded-full"></span>
@@ -421,11 +521,11 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div className="p-6 bg-white dark:bg-gray-900 rounded-[2rem] border border-gray-200 dark:border-gray-800 space-y-2">
                 <span className="px-2.5 py-1 bg-sky-50 dark:bg-sky-900/30 text-sky-600 text-[10px] font-black rounded-lg uppercase">
-                  &gt; 100% AW (FC)
+                  &gt; FC (&gt;100% AW)
                 </span>
                 <h4 className="text-base font-black text-gray-900 dark:text-white">Гравітаційний дренаж</h4>
                 <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                  Нормальне явище одразу після рясного поливу чи дощу. Якщо показник не спадає до 100% AW понад 24–48 год — можливе перезволоження.
+                  Нормальне явище одразу після рясного поливу чи дощу. Якщо показник не спадає до FC понад 24–48 год — можливе перезволоження.
                 </p>
               </div>
 
@@ -435,7 +535,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                 </span>
                 <h4 className="text-base font-black text-gray-900 dark:text-white">Втрата контакту</h4>
                 <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                  Повітряна порожнина навколо плати датчика. Щільно ущільніть ґрунт навколо сенсора.
+                  Повітряна порожнина навколо плати датчика. Щільно ущільніть ґрунт навколо сенсора (прогноз поливу призупиняється до відновлення контакту). Поріг AIR можна уточнити в Конфігурації.
                 </p>
               </div>
 
@@ -445,7 +545,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                 </span>
                 <h4 className="text-base font-black text-gray-900 dark:text-white">Затримка передачі даних</h4>
                 <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                  <strong>ERROR</strong> з&apos;являється, якщо нові дані не надходять протягом <strong>30 хвилин</strong>; понад <strong>90 хвилин</strong> стан переходить у <strong>OFFLINE</strong>.
+                  <strong>ERROR</strong> відображається виключно, якщо нові дані не надходять протягом <strong>30 хвилин</strong>; понад <strong>90 хвилин</strong> стан переходить у <strong>OFFLINE</strong>, і прогноз поливу тимчасово зупиняється.
                 </p>
               </div>
             </div>

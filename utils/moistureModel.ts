@@ -238,8 +238,9 @@ export const convertRawAdcToVwc = (
     vwc = soil.pwp + ratio * (soil.fc - soil.pwp);
   }
 
-  // Keep physical VWC within 0..100% bounds
-  const clampedVwc = parseFloat(Math.max(0, Math.min(100, vwc)).toFixed(1));
+  // Keep physical VWC within 0..soil.sat (soil water content cannot exceed total pore space SAT)
+  const maxVwc = soil.sat > 0 ? Math.min(100, soil.sat) : 100;
+  const clampedVwc = parseFloat(Math.max(0, Math.min(maxVwc, vwc)).toFixed(1));
   return { vwc: clampedVwc, isAir: false, isOutOfRange: false };
 };
 
@@ -641,13 +642,14 @@ export const evaluateMoisture = (
     const waterReserveMm = calculateWaterReserveMm(
       soilWater.vwc,
       agro.thresholdVwc,
-      agro.rootDepthCm
+      agro.rootDepthCm,
+      soilThresholds.fc
     );
 
     return {
       mode: 'agronomic',
       state: decision.state,
-      index: soilWater.awPercent, // Unclamped >100% AW preserved for diagnostics!
+      index: soilWater.awPercent, // Available Water 0..100% (PWP..FC); excess above FC tracked via VWC%
       vwc: soilWater.vwc,
       awPercent: soilWater.awPercent,
       satAwPercent: soilWater.satAwPercent,

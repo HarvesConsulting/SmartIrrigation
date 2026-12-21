@@ -86,8 +86,8 @@ export const getSoilTypeById = (soilId?: string): SoilType => {
 
 /**
  * FAO-56 Available Water (%) relative to FC and PWP:
- * AW% = 100 * (VWC - PWP) / (FC - PWP)
- * Note: Values above 100% are preserved for saturation/drainage diagnostics.
+ *   AW% = 100 * (VWC - PWP) / (FC - PWP), clamped to [0, 100].
+ * Water above FC is gravitational (drainable) water, tracked via VWC% up to SAT.
  */
 export const calculateAvailableWaterPct = (
   vwc: number,
@@ -96,7 +96,7 @@ export const calculateAvailableWaterPct = (
   const span = thresholds.fc - thresholds.pwp;
   if (span <= 0) return 0;
   const aw = (100 * (vwc - thresholds.pwp)) / span;
-  return parseFloat(Math.max(0, aw).toFixed(1));
+  return parseFloat(Math.max(0, Math.min(100, aw)).toFixed(1));
 };
 
 /**

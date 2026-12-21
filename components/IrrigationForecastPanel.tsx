@@ -112,9 +112,23 @@ const ForecastTooltip: React.FC<any> = ({ active, payload }) => {
         </div>
         {day.dayIndex > 0 && (
           <>
-            <div className="flex items-center justify-between gap-3 pt-1 border-t border-gray-100 dark:border-gray-800">
+            {day.effectiveEt0 !== undefined && Math.abs(day.effectiveEt0 - day.et0) > 0.005 && (
+              <div className="flex items-center justify-between gap-3 pt-1 border-t border-gray-100 dark:border-gray-800">
+                <span className="text-gray-500 dark:text-gray-400">ET₀ тепл. / зовн.:</span>
+                <span className="font-semibold text-gray-700 dark:text-gray-300">
+                  {day.effectiveEt0.toFixed(2)} / {day.et0.toFixed(2)} мм
+                </span>
+              </div>
+            )}
+            <div
+              className={`flex items-center justify-between gap-3 ${
+                day.effectiveEt0 === undefined || Math.abs(day.effectiveEt0 - day.et0) <= 0.005
+                  ? 'pt-1 border-t border-gray-100 dark:border-gray-800'
+                  : ''
+              }`}
+            >
               <span className="text-gray-500 dark:text-gray-400">Витрата ETc:</span>
-              <span className="font-bold text-orange-600 dark:text-orange-400">-{day.etc.toFixed(1)} мм</span>
+              <span className="font-bold text-orange-600 dark:text-orange-400">-{day.etc.toFixed(2)} мм</span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-gray-500 dark:text-gray-400">Ефект. опади:</span>
@@ -124,9 +138,15 @@ const ForecastTooltip: React.FC<any> = ({ active, payload }) => {
               </span>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-gray-500 dark:text-gray-400">Температура:</span>
+              <span className="text-gray-500 dark:text-gray-400">
+                {day.greenhouseTempC !== undefined && day.greenhouseTempC !== null
+                  ? 'Темп. (датчик):'
+                  : 'Температура:'}
+              </span>
               <span className="font-semibold text-gray-700 dark:text-gray-300">
-                {day.tempMin}° / {day.tempMax}°C
+                {day.greenhouseTempC !== undefined && day.greenhouseTempC !== null
+                  ? `${day.greenhouseTempC.toFixed(1)}°C (зовн. ${day.tempMin}°/${day.tempMax}°)`
+                  : `${day.tempMin}° / ${day.tempMax}°C`}
               </span>
             </div>
           </>
@@ -163,7 +183,14 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
   }, [forecast]);
 
   const isUnavailable = forecast.status === 'not_calibrated' || forecast.status === 'sensor_error';
-  const cultivationLabel = forecast.cultivationType === 'greenhouse' ? 'Теплиця' : 'Відкритий ґрунт';
+  const cultivationLabel =
+    forecast.cultivationType === 'greenhouse'
+      ? `Теплиця${
+          forecast.sensorTempC !== undefined && forecast.sensorTempC !== null
+            ? ` · T_датч ${forecast.sensorTempC.toFixed(1)}°C`
+            : ''
+        } · K_тепл ${forecast.greenhouseFactor.toFixed(2)}`
+      : 'Відкритий ґрунт';
 
   return (
     <div className="w-full h-full overflow-y-auto px-2 sm:px-3 pt-12 sm:pt-11 pb-4 space-y-4">
@@ -465,7 +492,15 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                 <h3 className="text-xs font-black uppercase tracking-wide text-gray-700 dark:text-gray-200">
                   Водний баланс по днях
                 </h3>
-                <span className="text-[11px] font-semibold text-gray-400">Wᵢ = Wᵢ₋₁ − ETc + P_еф</span>
+                <span className="text-[11px] font-semibold text-gray-400">
+                  {forecast.cultivationType === 'greenhouse'
+                    ? `ETc(T_датч${
+                        forecast.sensorTempC !== undefined && forecast.sensorTempC !== null
+                          ? ` ${forecast.sensorTempC.toFixed(1)}°C`
+                          : ''
+                      }, R_s, K_тепл ${forecast.greenhouseFactor.toFixed(2)}) · P_еф = 0`
+                    : 'Wᵢ = Wᵢ₋₁ − ETc + P_еф'}
+                </span>
               </div>
 
               {forecast.days.length > 1 ? (

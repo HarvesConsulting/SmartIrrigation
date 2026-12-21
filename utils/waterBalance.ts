@@ -19,6 +19,8 @@ import {
   getCropStageById,
 } from '../constants/crops';
 
+export const DEFAULT_GREENHOUSE_ET_FACTOR = 0.75;
+
 export interface ResolvedAgronomics {
   soilId: string;
   soilName: string;
@@ -29,6 +31,7 @@ export interface ResolvedAgronomics {
   stageId: string;
   stageName: string;
   cultivationType: CultivationType;
+  greenhouseFactor: number;
   stageP: number;
   adjustedP: number;
   kc: number;
@@ -56,6 +59,12 @@ export const resolveStationAgronomics = (
   const stage = getCropStageById(crop, settings?.stageId || DEFAULT_STAGE_ID);
 
   const cultivationType: CultivationType = settings?.cultivationType || 'open_field';
+  const greenhouseFactor =
+    cultivationType === 'greenhouse'
+      ? settings?.greenhouseFactor !== undefined && !isNaN(settings.greenhouseFactor)
+        ? parseFloat(Math.max(0.4, Math.min(1.5, settings.greenhouseFactor)).toFixed(2))
+        : DEFAULT_GREENHOUSE_ET_FACTOR
+      : 1.0;
   const soilFactor =
     settings?.customSoilFactor !== undefined && !isNaN(settings.customSoilFactor)
       ? Math.max(0.7, Math.min(1.3, settings.customSoilFactor))
@@ -110,6 +119,7 @@ export const resolveStationAgronomics = (
     stageId: stage.id,
     stageName: stage.name,
     cultivationType,
+    greenhouseFactor,
     stageP,
     adjustedP,
     kc,
@@ -119,6 +129,85 @@ export const resolveStationAgronomics = (
     preIrrigationAwPct,
     allowableDepletionPct: parseFloat((100 - preIrrigationAwPct).toFixed(1)),
   };
+};
+
+const PSYCHROMETRIC_GAMMA = 0.0665; // kPa/°C at standard atmospheric pressure (101.3 kPa)
+const LATENT_HEAT_LAMBDA = 2.45; // MJ/kg
+
+/**
+ * FAO-56 saturation vapor pressure e_s(T) [kPa] (Eq. 11) and slope Δ(T) [kPa/°C] (Eq. 13).
+ */
+const calcFao56TempTerms = (tempC: number) => {
+  const safeT = Math.max(-10, Math.min(55, tempC));
+  const es = 0.6108 * Math.exp((17.27 * safeT) / (safeT + 237.3));
+  const delta = (4098 * es) / Math.pow(safeT + 237.3, 2);
+  const weightRad = delta / (delta + PSYCHROMETRIC_GAMMA);
+  const weightAero = PSYCHROMETRIC_GAMMA / (delta + PSYCHROMETRIC_GAMMA);
+  return { safeT, es, delta, weightRad, weightAero };
+};
+
+/**
+ * Effective reference evapotranspiration ET0 (mm/day) adjusted for cultivation type.
+ * - Open field: outdoor FAO-56 ET0 directly.
+ * - Greenhouse with live sensor temperature (T_датч):
+ *   FAO-56 / Makkink-Penman-Monteith greenhouse model using actual station temperature T_датч,
+ *   transmitted solar radiation R_s,in = K_тепл × R_s,out, and low indoor wind (u2 = 0.2 m/s, RH ≈ 70%).
+ *   Falls back to temperature-scaled or K_тепл-scaled outdoor ET0 if R_s or T_датч is absent.
+ */
+export const calculateEffectiveEt0 = (
+  day: Pick<DailyWeatherForecast, 'et0' | 'shortwaveRadiationSum' | 'tempMax' | 'tempMin'>,
+  cultivationType: CultivationType,
+  greenhouseFactor: number = DEFAULT_GREENHOUSE_ET_FACTOR,
+  sensorTempC?: number | null
+): number => {
+  if (cultivationType !== 'greenhouse') {
+    return parseFloat(Math.max(0, day.et0 || 0).toFixed(2));
+  }
+
+  const safeFactor = Math.max(0.4, Math.min(1.5, greenhouseFactor));
+  const hasSensorTemp =
+    sensorTempC !== undefined && sensorTempC !== null && !isNaN(sensorTempC);
+
+  if (hasSensorTemp) {
+    const { safeT, es, weightRad, weightAero } = calcFao56TempTerms(sensorTempC);
+    const rsOut =
+      typeof day.shortwaveRadiationSum === 'number' && !isNaN(day.shortwaveRadiationSum)
+        ? Math.max(0, day.shortwaveRadiationSum)
+        : 0;
+
+    if (rsOut > 0) {
+      const rsIndoor = rsOut * safeFactor;
+      const radTerm = 0.65 * weightRad * (rsIndoor / LATENT_HEAT_LAMBDA);
+      const vpd = 0.3 * es; // Typical greenhouse microclimate ~70% RH
+      const aeroScale = safeFactor / DEFAULT_GREENHOUSE_ET_FACTOR;
+      const aeroTerm = weightAero * (900 / (safeT + 273)) * 0.2 * vpd * aeroScale;
+      return parseFloat(Math.max(0, radTerm + aeroTerm).toFixed(2));
+    }
+
+    // Fallback if shortwave radiation is missing: scale outdoor ET0 by sensor vs outdoor Δ/(Δ+γ)
+    const outdoorMeanT = (day.tempMax + day.tempMin) / 2;
+    const outTerms = calcFao56TempTerms(isNaN(outdoorMeanT) ? 15 : outdoorMeanT);
+    const tempScale = outTerms.weightRad > 0 ? weightRad / outTerms.weightRad : 1;
+    return parseFloat(Math.max(0, (day.et0 || 0) * safeFactor * tempScale).toFixed(2));
+  }
+
+  return parseFloat(Math.max(0, (day.et0 || 0) * safeFactor).toFixed(2));
+};
+
+/**
+ * Daily crop evapotranspiration ETc (mm/day):
+ * - Open field: ETc = ET0_зовн × Kc
+ * - Greenhouse: ETc = ET0_тепл(T_датч, R_s, K_тепл) × Kc
+ */
+export const calculateDailyEtc = (
+  day: Pick<DailyWeatherForecast, 'et0' | 'shortwaveRadiationSum' | 'tempMax' | 'tempMin'>,
+  kc: number,
+  cultivationType: CultivationType,
+  greenhouseFactor: number = DEFAULT_GREENHOUSE_ET_FACTOR,
+  sensorTempC?: number | null
+): number => {
+  const effectiveEt0 = calculateEffectiveEt0(day, cultivationType, greenhouseFactor, sensorTempC);
+  return parseFloat(Math.max(0, effectiveEt0 * kc).toFixed(2));
 };
 
 /**
@@ -183,13 +272,15 @@ export interface ForecastInput {
   calibration?: SensorCalibration;
   dailyForecast?: DailyWeatherForecast[];
   manualThresholdAwPct?: number;
+  sensorTempC?: number | null;
   isOffline?: boolean;
   isError?: boolean;
 }
 
 /**
  * FAO-56 7-day root-zone water balance & next irrigation date predictor.
- *   ETc,i = ET0,i × Kc
+ *   Open field: ETc,i = ET0,i × Kc
+ *   Greenhouse: ETc,i = ET0_тепл(T_датч, R_s,i, K_тепл) × Kc
  *   W_i = W_{i-1} - ETc,i + P_ef,i
  */
 export const computeIrrigationForecast = ({
@@ -197,15 +288,38 @@ export const computeIrrigationForecast = ({
   calibration,
   dailyForecast = [],
   manualThresholdAwPct,
+  sensorTempC = null,
   isOffline = false,
   isError = false,
 }: ForecastInput): IrrigationForecastResult => {
   const agro = resolveStationAgronomics(calibration, manualThresholdAwPct);
+  const validSensorTempC =
+    sensorTempC !== undefined && sensorTempC !== null && !isNaN(sensorTempC)
+      ? parseFloat(Number(sensorTempC).toFixed(1))
+      : null;
   const alerts: string[] = [];
 
   if (agro.cultivationType === 'greenhouse') {
-    alerts.push('Режим теплиці: прогнозовані опади не поповнюють запас вологи у ґрунті.');
+    if (validSensorTempC !== null) {
+      alerts.push(
+        `Режим теплиці (T_датч = ${validSensorTempC.toFixed(1)}°C, K_тепл = ${agro.greenhouseFactor.toFixed(2)}): ETc розраховано за температурою датчика та сонячною радіацією (FAO-56), зовнішні опади не враховуються (P_еф = 0).`
+      );
+    } else {
+      alerts.push(
+        `Режим теплиці (K_тепл = ${agro.greenhouseFactor.toFixed(2)}): немає показів температури з датчика — використано зовнішній ET₀ × K_тепл; опади не враховуються (P_еф = 0).`
+      );
+    }
   }
+
+  const todayEtcPreview = dailyForecast[0]
+    ? calculateDailyEtc(
+        dailyForecast[0],
+        agro.kc,
+        agro.cultivationType,
+        agro.greenhouseFactor,
+        validSensorTempC
+      )
+    : null;
 
   // Case 1: Station is in relative (uncalibrated) mode
   if ((calibration?.mode || 'relative') !== 'agronomic') {
@@ -221,10 +335,13 @@ export const computeIrrigationForecast = ({
       pwpVwc: agro.soilThresholds.pwp,
       waterReserveMm: null,
       waterReserveM3Ha: null,
-      dailyEtcToday: dailyForecast[0] ? parseFloat((dailyForecast[0].et0 * agro.kc).toFixed(2)) : null,
-      dailyEtcM3HaToday: dailyForecast[0] ? parseFloat((dailyForecast[0].et0 * agro.kc * 10).toFixed(1)) : null,
+      dailyEtcToday: todayEtcPreview,
+      dailyEtcM3HaToday:
+        todayEtcPreview !== null ? parseFloat((todayEtcPreview * 10).toFixed(1)) : null,
       adjustedP: agro.adjustedP,
       kc: agro.kc,
+      greenhouseFactor: agro.greenhouseFactor,
+      sensorTempC: validSensorTempC,
       rootDepthCm: agro.rootDepthCm,
       cultivationType: agro.cultivationType,
       cropName: agro.cropName,
@@ -259,10 +376,13 @@ export const computeIrrigationForecast = ({
       pwpVwc: agro.soilThresholds.pwp,
       waterReserveMm: null,
       waterReserveM3Ha: null,
-      dailyEtcToday: dailyForecast[0] ? parseFloat((dailyForecast[0].et0 * agro.kc).toFixed(2)) : null,
-      dailyEtcM3HaToday: dailyForecast[0] ? parseFloat((dailyForecast[0].et0 * agro.kc * 10).toFixed(1)) : null,
+      dailyEtcToday: todayEtcPreview,
+      dailyEtcM3HaToday:
+        todayEtcPreview !== null ? parseFloat((todayEtcPreview * 10).toFixed(1)) : null,
       adjustedP: agro.adjustedP,
       kc: agro.kc,
+      greenhouseFactor: agro.greenhouseFactor,
+      sensorTempC: validSensorTempC,
       rootDepthCm: agro.rootDepthCm,
       cultivationType: agro.cultivationType,
       cropName: agro.cropName,
@@ -318,6 +438,14 @@ export const computeIrrigationForecast = ({
     date: todayIso,
     labelUk: 'Зараз',
     et0: dailyForecast[0]?.et0 || 0,
+    effectiveEt0: dailyForecast[0]
+      ? calculateEffectiveEt0(
+          dailyForecast[0],
+          agro.cultivationType,
+          agro.greenhouseFactor,
+          validSensorTempC
+        )
+      : 0,
     etc: 0,
     precipitationRaw: 0,
     precipitationProb: 0,
@@ -328,6 +456,7 @@ export const computeIrrigationForecast = ({
     needsIrrigation: initialReserveMm <= 0,
     tempMax: dailyForecast[0]?.tempMax ?? 0,
     tempMin: dailyForecast[0]?.tempMin ?? 0,
+    greenhouseTempC: agro.cultivationType === 'greenhouse' ? validSensorTempC : null,
   });
 
   let runningReserveMm = initialReserveMm;
@@ -337,7 +466,19 @@ export const computeIrrigationForecast = ({
   const forecastHorizon = dailyForecast.slice(0, 7);
   forecastHorizon.forEach((day, idx) => {
     const dayNum = idx + 1;
-    const etc = parseFloat((day.et0 * agro.kc).toFixed(2));
+    const effectiveEt0 = calculateEffectiveEt0(
+      day,
+      agro.cultivationType,
+      agro.greenhouseFactor,
+      validSensorTempC
+    );
+    const etc = calculateDailyEtc(
+      day,
+      agro.kc,
+      agro.cultivationType,
+      agro.greenhouseFactor,
+      validSensorTempC
+    );
     const effectiveRain = calculateEffectiveRainMm(
       day.precipitationSum,
       day.precipitationProbabilityMax,
@@ -368,6 +509,7 @@ export const computeIrrigationForecast = ({
       date: day.date,
       labelUk: formatUkrainianDayLabel(dayNum, day.date),
       et0: parseFloat(day.et0.toFixed(2)),
+      effectiveEt0,
       etc,
       precipitationRaw: parseFloat(day.precipitationSum.toFixed(1)),
       precipitationProb: Math.round(day.precipitationProbabilityMax),
@@ -378,11 +520,18 @@ export const computeIrrigationForecast = ({
       needsIrrigation,
       tempMax: Math.round(day.tempMax),
       tempMin: Math.round(day.tempMin),
+      greenhouseTempC: agro.cultivationType === 'greenhouse' ? validSensorTempC : null,
     });
   });
 
   const dailyEtcToday = forecastHorizon[0]
-    ? parseFloat((forecastHorizon[0].et0 * agro.kc).toFixed(2))
+    ? calculateDailyEtc(
+        forecastHorizon[0],
+        agro.kc,
+        agro.cultivationType,
+        agro.greenhouseFactor,
+        validSensorTempC
+      )
     : null;
   const dailyEtcM3HaToday = dailyEtcToday !== null ? parseFloat((dailyEtcToday * 10).toFixed(1)) : null;
 
@@ -435,6 +584,8 @@ export const computeIrrigationForecast = ({
     dailyEtcM3HaToday,
     adjustedP: agro.adjustedP,
     kc: agro.kc,
+    greenhouseFactor: agro.greenhouseFactor,
+    sensorTempC: validSensorTempC,
     rootDepthCm: agro.rootDepthCm,
     cultivationType: agro.cultivationType,
     cropName: agro.cropName,

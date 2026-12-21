@@ -248,9 +248,11 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                 <div className="text-[10px] font-black uppercase text-orange-600 dark:text-orange-400">
                   1. Добова витрата вологи
                 </div>
-                <div className="text-sm font-black text-gray-900 dark:text-white">ETc = ET₀ × Kc</div>
+                <div className="text-sm font-black text-gray-900 dark:text-white">
+                  ETc = ET₀ × K_тепл × Kc
+                </div>
                 <p className="text-xs text-gray-600 dark:text-gray-400 font-medium leading-relaxed">
-                  Показує, скільки міліметрів води культура витрачає за добу у поточній фазі розвитку (1 мм = 10 м³/га).
+                  Добова витрата вологи (мм; 1 мм = 10 м³/га). У відкритому ґрунті <strong>K_тепл = 1,0</strong>, у теплиці за замовчуванням <strong>0,75</strong> (FAO-217).
                 </p>
               </div>
 
@@ -285,7 +287,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
               </div>
               <ul className="list-disc list-inside space-y-1.5">
                 <li>
-                  <strong>Теплиця vs Відкритий ґрунт:</strong> у режимі <em>«Теплиця»</em> зовнішні опади повністю ігноруються (<code>P_еф = 0</code>). У відкритому ґрунті враховуються лише суттєві опади (≥ 2 мм та ймовірність ≥ 35%) з коефіцієнтом ефективності, без перевищення FC.
+                  <strong>Теплиця vs Відкритий ґрунт:</strong> у режимі <em>«Теплиця»</em> зовнішні опади ігноруються (<code>P_еф = 0</code>), а <code>ET₀</code> і <code>ETc</code> розраховуються за <strong>фактичною температурою з датчика станції (T_датч)</strong>, сонячною радіацією <code>R_s</code> та коефіцієнтом покриття <code>K_тепл</code> (за замовчуванням <strong>0,75</strong> для плівки/полікарбонату, без вітру; можна налаштувати під притінення, скло чи опалювану теплицю).
                 </li>
                 <li>
                   <strong>Де дивитися прогноз:</strong> короткий статус наступного поливу відображається на картці кожної агрономічної станції, пунктирна 7-денна крива прогнозу накладається на графік <strong>«Вологість»</strong> (перемикач <strong>«Прогноз 7д»</strong>), а повна таблиця водного балансу й рекомендація відкриваються у вкладці <strong>«Прогноз поливу»</strong>.

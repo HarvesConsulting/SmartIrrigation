@@ -11,6 +11,7 @@ import {
   BatteryFull,
   CheckCircle2,
   FlaskConical,
+  Layers,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import type {
@@ -21,6 +22,7 @@ import type {
   IrrigationForecastResult,
 } from '../types';
 import { evaluateMoisture } from '../utils/moistureModel';
+import { getSoilTypeById } from '../constants/soilTypes';
 
 interface CurrentStatusProps {
   lastUpdated: Date | null;
@@ -300,6 +302,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     const isActive = activeSensors.includes(sensor);
     const isCritical = evaluation.needsWatering;
     const isAgronomic = evaluation.mode === 'agronomic';
+    const soilName =
+      evaluation.soilName || getSoilTypeById(calibration?.soilTypeId).name.split(' (')[0];
     const forecast = forecastsBySensor?.[sensor];
 
     const tempValue = Number(latestDataPoint[`temp_${sensor}`]);
@@ -342,65 +346,80 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
               }`
         }`}
       >
-        {/* Top Section: Sensor Name, Mode Tag and Battery */}
-        <div className="flex items-center justify-between w-full border-b border-gray-100 dark:border-gray-800 pb-2">
-          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-            {(isActive || isGrid) &&
-              (isError ? (
-                <ErrorIcon />
-              ) : isOffline ? (
-                <OfflineIcon />
-              ) : isCritical ? (
-                <AlertIcon />
-              ) : null)}
+        {/* Top Section: Sensor Name, Mode Tag, Soil Type and Battery */}
+        <div className="flex flex-col gap-1 w-full border-b border-gray-100 dark:border-gray-800 pb-2">
+          <div className="flex items-center justify-between w-full gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+              {(isActive || isGrid) &&
+                (isError ? (
+                  <ErrorIcon />
+                ) : isOffline ? (
+                  <OfflineIcon />
+                ) : isCritical ? (
+                  <AlertIcon />
+                ) : null)}
 
-            <span
-              className={`text-[13px] sm:text-[15px] font-black uppercase tracking-tight truncate ${
-                isOffline || isError ? 'text-gray-400' : 'text-gray-800 dark:text-gray-100'
-              }`}
-            >
-              {formatSensorTitle(sensor, sensorLabels[sensor])}
-            </span>
-
-            {isAgronomic ? (
               <span
-                className={`inline-flex items-center gap-1 text-[9px] font-black px-1.5 py-0.5 rounded-md uppercase tracking-tight ${
-                  evaluation.calibrationVerified
-                    ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
+                className={`text-[13px] sm:text-[15px] font-black uppercase tracking-tight truncate ${
+                  isOffline || isError ? 'text-gray-400' : 'text-gray-800 dark:text-gray-100'
                 }`}
-                title={
-                  evaluation.calibrationVerified
-                    ? 'Фізичне калібрування підтверджено (FAO-56 AW%)'
-                    : 'Агрономічний режим за табличними/попередніми точками — перевірте калібрування станції'
-                }
               >
-                {evaluation.calibrationVerified ? (
-                  <CheckCircle2 className="w-2.5 h-2.5" />
-                ) : (
-                  <FlaskConical className="w-2.5 h-2.5" />
+                {formatSensorTitle(sensor, sensorLabels[sensor])}
+              </span>
+
+              {isAgronomic ? (
+                <span
+                  className={`inline-flex items-center gap-1 text-[9px] font-black px-1.5 py-0.5 rounded-md uppercase tracking-tight ${
+                    evaluation.calibrationVerified
+                      ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
+                  }`}
+                  title={
+                    evaluation.calibrationVerified
+                      ? 'Фізичне калібрування підтверджено (FAO-56 AW%)'
+                      : 'Агрономічний режим за табличними/попередніми точками — перевірте калібрування станції'
+                  }
+                >
+                  {evaluation.calibrationVerified ? (
+                    <CheckCircle2 className="w-2.5 h-2.5" />
+                  ) : (
+                    <FlaskConical className="w-2.5 h-2.5" />
+                  )}
+                  {evaluation.calibrationVerified ? 'AW%' : 'AW% · модель'}
+                </span>
+              ) : (
+                <span
+                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md uppercase tracking-tight ${
+                    calibration?.useCustomRange
+                      ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
+                      : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
+                  }`}
+                  title="Відносний індекс (некалібрований під ґрунт)"
+                >
+                  {calibration?.useCustomRange ? 'Відн. · ручне' : `Відн. · ${evaluation.model}`}
+                </span>
+              )}
+            </div>
+
+            <div className="flex gap-1 items-center shrink-0">
+              {latestDataPoint[`batt_${sensor}`] !== undefined &&
+                latestDataPoint[`batt_${sensor}`] !== null && (
+                  <BatteryIndicator value={Number(latestDataPoint[`batt_${sensor}`])} />
                 )}
-                {evaluation.calibrationVerified ? 'AW%' : 'AW% · модель'}
-              </span>
-            ) : (
-              <span
-                className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md uppercase tracking-tight ${
-                  calibration?.useCustomRange
-                    ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
-                    : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
-                }`}
-                title="Відносний індекс (некалібрований під ґрунт)"
-              >
-                {calibration?.useCustomRange ? 'Відн. · ручне' : `Відн. · ${evaluation.model}`}
-              </span>
-            )}
+            </div>
           </div>
 
-          <div className="flex gap-1 items-center shrink-0">
-            {latestDataPoint[`batt_${sensor}`] !== undefined &&
-              latestDataPoint[`batt_${sensor}`] !== null && (
-                <BatteryIndicator value={Number(latestDataPoint[`batt_${sensor}`])} />
-              )}
+          <div
+            className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 dark:text-gray-400 min-w-0"
+            title={`Тип ґрунту: ${soilName}`}
+          >
+            <Layers className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span className="truncate">
+              Ґрунт:{' '}
+              <span className="text-gray-700 dark:text-gray-200 font-extrabold">
+                {soilName}
+              </span>
+            </span>
           </div>
         </div>
 
@@ -598,7 +617,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     </span>
                   ) : (
                     <span className="text-gray-500 dark:text-gray-400">
-                      {evaluation.soilName}
+                      Поріг: {preIrrAw}% AW
                     </span>
                   )}
                   <span>100% · FC</span>

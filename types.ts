@@ -16,6 +16,7 @@ export type InterpretationMode = 'relative' | 'agronomic';
 export type CultivationType = 'open_field' | 'greenhouse';
 
 export interface AgronomicCalibrationPoints {
+  useExperimentalCurve?: boolean; // True: built-in experimental SEN0308 RAW->VWC table; False: manual 3-point
   rawSat?: number; // RAW ADC at saturated soil (SAT)
   rawFc?: number;  // RAW ADC after drainage to Field Capacity (FC)
   rawPwp?: number; // RAW ADC at Permanent Wilting Point (PWP)
@@ -70,6 +71,7 @@ export interface StationAgronomicSettings {
   customP?: number; // Override stage p
   customKc?: number; // Override stage Kc
   customSoilFactor?: number; // Override K_ґрунту
+  greenhouseFactor?: number; // Greenhouse microclimate ET0 adjustment factor K_тепл (default 0.75)
   autoThreshold?: boolean; // True: θ_пп = FC - p_скор*(FC - PWP); False: manual AW%
   fieldCoords?: StationFieldCoords;
 }
@@ -151,6 +153,7 @@ export interface WaterBalanceDay {
   date: string;
   labelUk: string;
   et0: number;
+  effectiveEt0?: number; // ET0 adjusted by K_тепл for greenhouse (= et0 in open field)
   etc: number; // mm
   precipitationRaw: number; // mm
   precipitationProb: number; // %
@@ -161,6 +164,7 @@ export interface WaterBalanceDay {
   needsIrrigation: boolean;
   tempMax: number;
   tempMin: number;
+  greenhouseTempC?: number | null; // Live sensor temperature used for greenhouse ETc
 }
 
 export type ForecastStatus =
@@ -187,6 +191,8 @@ export interface IrrigationForecastResult {
   dailyEtcM3HaToday: number | null;
   adjustedP: number;
   kc: number;
+  greenhouseFactor: number; // 1.0 for open_field, K_тепл (default 0.75) for greenhouse
+  sensorTempC?: number | null; // Live station temperature (°C) used for greenhouse ETc
   rootDepthCm: number;
   cultivationType: CultivationType;
   cropName: string;

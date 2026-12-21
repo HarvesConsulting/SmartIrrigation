@@ -709,11 +709,21 @@ const App: React.FC = () => {
       const dailyForecast =
         (coordKey && stationWeatherCache[coordKey]) || etData?.dailyForecast || [];
 
+      let sensorTempC: number | null = null;
+      for (let idx = processedData.length - 1; idx >= Math.max(0, processedData.length - 6); idx--) {
+        const rawT = processedData[idx]?.[`temp_${sensor}`];
+        if (rawT !== undefined && rawT !== null && rawT !== '' && !isNaN(Number(rawT))) {
+          sensorTempC = Number(rawT);
+          break;
+        }
+      }
+
       result[sensor] = computeIrrigationForecast({
         evaluation: evalObj,
         calibration,
         dailyForecast,
         manualThresholdAwPct: manualThreshold,
+        sensorTempC,
         isOffline: sensorStatus.offline.has(sensor),
         isError: sensorStatus.error.has(sensor),
       });

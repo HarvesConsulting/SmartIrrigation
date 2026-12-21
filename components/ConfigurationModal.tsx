@@ -50,6 +50,14 @@ import {
   extractStationId,
 } from '../utils/moistureModel';
 import { resolveStationAgronomics } from '../utils/waterBalance';
+import {
+  SEN0308_EXPERIMENTAL_TABLE,
+  SEN0308_EXPERIMENTAL_DEFAULT_AIR,
+  getSen0308CurveLabelUk,
+  getSen0308SoilCurveKey,
+  getSen0308DerivedManualPoints,
+  shouldUseSen0308ExperimentalTable,
+} from '../constants/sen0308CalibrationTable';
 
 export interface ConfigSavePayload {
   selectedSensors: string[];
@@ -134,6 +142,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   const [activeSensor, setActiveSensor] = useState<string>(sensorColumns[0] || '');
   const [wizardStep, setWizardStep] = useState<WizardStep>(1);
   const [showAdvancedAgro, setShowAdvancedAgro] = useState(false);
+  const [showSen0308Table, setShowSen0308Table] = useState(false);
 
   const [draftSelected, setDraftSelected] = useState<string[]>(selectedSensors);
   const [draftLabels, setDraftLabels] = useState<Record<string, string>>(sensorLabels);
@@ -276,6 +285,12 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   const previewEval =
     currentSensor && liveAdc !== null ? evaluateMoisture(liveAdc, calibration, threshold) : null;
 
+  const useSen0308Experimental = shouldUseSen0308ExperimentalTable(
+    effectiveModel,
+    calibration.agronomicPoints
+  );
+  const activeSen0308CurveKey = getSen0308SoilCurveKey(soilType.id);
+
   const hasInvalidRelative =
     isCustomRelative &&
     (calibration.dryAdc === undefined ||
@@ -284,11 +299,13 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
 
   const hasInvalidAgro =
     mode === 'agronomic' &&
+    !useSen0308Experimental &&
     (agroPoints.rawPwp === undefined ||
       agroPoints.rawFc === undefined ||
       agroPoints.rawPwp === agroPoints.rawFc);
 
   const hasInvertedAgroOrder =
+    !useSen0308Experimental &&
     !hasInvalidAgro &&
     agroPoints.rawPwp !== undefined &&
     agroPoints.rawFc !== undefined &&
@@ -297,6 +314,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
     agroPoints.rawSat >= agroPoints.rawFc;
 
   const isLiveBelowSat =
+    !useSen0308Experimental &&
     !hasInvalidAgro &&
     liveAdc !== null &&
     agroPoints.rawPwp !== undefined &&
@@ -335,21 +353,22 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   };
 
   const handleModelChange = (newModel: SensorModel) => {
-    handleUpdateCalibration(currentSensor, (current) => {
-      const modelDefaults = getDefaultDryWetAdc(newModel);
-      return {
-        ...current,
-        model: newModel,
-        useCustomRange: false,
-        airAdc: undefined,
-        dryAdc: modelDefaults.dryAdc,
-        wetAdc: modelDefaults.wetAdc,
-        agronomicPoints:
-          current.agronomicPoints && current.agronomicPoints.verified
-            ? current.agronomicPoints
-            : getSuggestedAgronomicPoints(newModel),
-      };
-    });
+    handleUpdateCalibration(currentSensor, (current) => ({
+      ...current,
+      model: newModel,
+      useCustomRange: false,
+      airAdc: undefined,
+      dryAdc: undefined,
+      wetAdc: undefined,
+      agronomicPoints:
+        current.agronomicPoints && current.agronomicPoints.verified
+          ? {
+              ...current.agronomicPoints,
+              useExperimentalCurve:
+                newModel === 'SEN0308' ? current.agronomicPoints.useExperimentalCurve : false,
+            }
+          : getSuggestedAgronomicPoints(newModel),
+    }));
   };
 
   const handleAirAdcChange = (rawValue: string) => {
@@ -373,20 +392,49 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   };
 
   const handleAgronomicPointChange = (
-    field: keyof Omit<AgronomicCalibrationPoints, 'verified'>,
+    field: keyof Omit<AgronomicCalibrationPoints, 'verified' | 'useExperimentalCurve'>,
     rawValue: string
   ) => {
     const parsed = rawValue === '' ? undefined : Number(rawValue);
     handleUpdateCalibration(currentSensor, (current) => {
       const model = getSensorModel(current);
       const basePoints = current.agronomicPoints || getSuggestedAgronomicPoints(model);
+      const keepExperimental =
+        field === 'rawAir' && shouldUseSen0308ExperimentalTable(model, current.agronomicPoints);
       return {
         ...current,
         mode: 'agronomic',
         agronomicPoints: {
           ...basePoints,
+          useExperimentalCurve: keepExperimental ? true : false,
           [field]: parsed,
         },
+      };
+    });
+  };
+
+  const handleToggleSen0308Source = (useExperimental: boolean) => {
+    handleUpdateCalibration(currentSensor, (current) => {
+      if (useExperimental) {
+        return {
+          ...current,
+          mode: 'agronomic',
+          agronomicPoints: {
+            ...(current.agronomicPoints || getSuggestedAgronomicPoints('SEN0308')),
+            useExperimentalCurve: true,
+            rawAir: current.agronomicPoints?.rawAir ?? SEN0308_EXPERIMENTAL_DEFAULT_AIR,
+          },
+        };
+      }
+      const derived = getSen0308DerivedManualPoints(
+        current.soilTypeId,
+        effectiveSoilThresholds,
+        current.agronomicPoints?.rawAir
+      );
+      return {
+        ...current,
+        mode: 'agronomic',
+        agronomicPoints: derived,
       };
     });
   };
@@ -851,174 +899,386 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                         <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                         <div>
-                          <strong className="text-gray-900 dark:text-white">Крок 1. Калібрування датчика.</strong>{' '}
-                          Для ємнісних датчиків чим вологіший ґрунт, тим <strong>нижчий</strong> сигнал ADC. Орієнтир порядку:{' '}
-                          <span className="font-mono font-bold text-gray-900 dark:text-white">
-                            RAW AIR &gt; RAW PWP &gt; RAW FC &gt; RAW SAT
-                          </span>
-                          . Кнопка «Зараз» підставить поточне значення з датчика.
+                          <strong className="text-gray-900 dark:text-white">Крок 1. Датчик і калібрування.</strong>{' '}
+                          {effectiveModel === 'SEN0308'
+                            ? 'Для SEN0308 за замовчуванням працює експериментальна таблиця перерахунку RAW → % VWC залежно від типу ґрунту. За потреби ви завжди можете перейти на ручне калібрування за власними точками.'
+                            : 'Для ємнісних датчиків чим вологіший ґрунт, тим нижчий сигнал ADC (RAW AIR > RAW PWP > RAW FC > RAW SAT). Кнопка «Зараз» підставить поточне значення з датчика.'}
                         </div>
                       </div>
 
                       {/* Sensor Model Selector */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="space-y-1">
+                        <div className="space-y-0.5">
                           <span className="text-xs font-bold text-gray-700 dark:text-gray-200 block">
                             Модель фізичного датчика
                           </span>
                           <span className="text-xs text-gray-500 dark:text-gray-400">
-                            Визначає орієнтовні стартові точки ADC
+                            Оберіть тип сенсора, встановленого на станції
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <div className="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
-                            {(['SEN0308', 'V1.2'] as SensorModel[]).map((modelOpt) => (
-                              <button
-                                key={modelOpt}
-                                type="button"
-                                onClick={() => handleModelChange(modelOpt)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                                  effectiveModel === modelOpt
-                                    ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
-                                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
-                                }`}
-                              >
-                                {modelOpt === 'SEN0308' ? 'DFRobot SEN0308' : 'Capacitive V1.2'}
-                              </button>
-                            ))}
-                          </div>
+                        <div className="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-gray-800 self-start sm:self-auto">
+                          {(['SEN0308', 'V1.2'] as SensorModel[]).map((modelOpt) => (
+                            <button
+                              key={modelOpt}
+                              type="button"
+                              onClick={() => handleModelChange(modelOpt)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                                effectiveModel === modelOpt
+                                  ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
+                                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                              }`}
+                            >
+                              {modelOpt === 'SEN0308' ? 'DFRobot SEN0308' : 'Capacitive V1.2'}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Calibration Source Switcher for SEN0308 */}
+                      {effectiveModel === 'SEN0308' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <button
                             type="button"
-                            onClick={() =>
-                              handleUpdateCalibration(currentSensor, (current) => ({
-                                ...current,
-                                mode: 'agronomic',
-                                agronomicPoints: getSuggestedAgronomicPoints(getSensorModel(current)),
-                              }))
-                            }
-                            className="inline-flex items-center gap-1 px-3 py-2 text-xs font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-xl transition-colors whitespace-nowrap"
+                            onClick={() => handleToggleSen0308Source(true)}
+                            className={`text-left p-3 rounded-xl border transition-colors ${
+                              useSen0308Experimental
+                                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 dark:border-emerald-600'
+                                : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
+                            }`}
                           >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            Стартові точки
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* 4 RAW ADC Inputs with plain-language descriptions */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {[
-                          {
-                            key: 'rawPwp' as const,
-                            label: "RAW PWP · Точка в'янення (0% AW)",
-                            hint: 'Сигнал у майже сухому ґрунті (не в повітрі!). Нижня межа доступної вологи.',
-                            placeholder: effectiveModel === 'V1.2' ? '1300' : '1000',
-                            accent: 'text-red-600 dark:text-red-400',
-                          },
-                          {
-                            key: 'rawFc' as const,
-                            label: 'RAW FC · Польова вологоємність (100% AW)',
-                            hint: 'Ключова точка: сигнал через 24 год після рясного поливу, коли зайва вода стекла.',
-                            placeholder: effectiveModel === 'V1.2' ? '900' : '600',
-                            accent: 'text-emerald-600 dark:text-emerald-400',
-                          },
-                          {
-                            key: 'rawSat' as const,
-                            label: 'RAW SAT · Повне насичення',
-                            hint: 'Найнижчий ADC одразу після повного заливання ґрунту водою (заповнені всі пори).',
-                            placeholder: effectiveModel === 'V1.2' ? '750' : '350',
-                            accent: 'text-sky-600 dark:text-sky-400',
-                          },
-                          {
-                            key: 'rawAir' as const,
-                            label: 'RAW AIR · Повітря (втрата контакту)',
-                            hint: 'Сухий датчик у повітрі. Вище цього ADC система показує статус AIR.',
-                            placeholder: effectiveModel === 'V1.2' ? '2500' : '3000',
-                            accent: 'text-gray-600 dark:text-gray-300',
-                          },
-                        ].map((field) => (
-                          <div key={field.key} className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
-                              <label className={`text-xs font-bold ${field.accent}`}>
-                                {field.label}
-                              </label>
-                              {liveAdc !== null && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleAgronomicPointChange(field.key, String(Math.round(liveAdc)))}
-                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline shrink-0"
-                                >
-                                  <Crosshair className="w-3 h-3" />
-                                  Зараз ({liveAdc})
-                                </button>
+                              <span className="text-xs font-black text-gray-900 dark:text-white">
+                                Експериментальна таблиця SEN0308
+                              </span>
+                              {useSen0308Experimental && (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                               )}
                             </div>
-                            <input
-                              type="number"
-                              min={0}
-                              max={4095}
-                              value={agroPoints[field.key] ?? ''}
-                              onChange={(e) => handleAgronomicPointChange(field.key, e.target.value)}
-                              placeholder={field.placeholder}
-                              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-bold text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
-                            />
-                            <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
-                              {field.hint}
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                              За замовчуванням · 19 точок (0–3100 RAW) під піщаний, суглинковий і глинистий ґрунти
                             </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSen0308Source(false)}
+                            className={`text-left p-3 rounded-xl border transition-colors ${
+                              !useSen0308Experimental
+                                ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-500 dark:border-blue-600'
+                                : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-black text-gray-900 dark:text-white">
+                                Ручне калібрування (PWP / FC / SAT)
+                              </span>
+                              {!useSen0308Experimental && (
+                                <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                              Власні польові точки RAW ADC для конкретної ділянки чи субстрату
+                            </p>
+                          </button>
+                        </div>
+                      )}
+
+                      {useSen0308Experimental ? (
+                        /* Experimental SEN0308 Active View */
+                        <div className="space-y-4">
+                          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 p-4 rounded-xl bg-gray-50/80 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-800">
+                            <div className="space-y-1">
+                              <div className="text-xs font-bold text-gray-900 dark:text-white">
+                                Активна крива експерименту: {getSen0308CurveLabelUk(soilType.id)}
+                              </div>
+                              <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed max-w-md">
+                                Крива автоматично підлаштовується під тип ґрунту, обраний на Кроці 2. Нижче можна уточнити поріг повітря (AIR).
+                              </p>
+                            </div>
+
+                            <div className="w-full sm:w-48 space-y-1 shrink-0 tabular-nums">
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300">
+                                  Поріг повітря (RAW AIR)
+                                </label>
+                                {liveAdc !== null && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAgronomicPointChange('rawAir', String(Math.round(liveAdc)))}
+                                    className="inline-flex items-center gap-0.5 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                                  >
+                                    <Crosshair className="w-3 h-3" />
+                                    Зараз
+                                  </button>
+                                )}
+                              </div>
+                              <input
+                                type="number"
+                                min={0}
+                                max={4095}
+                                value={agroPoints.rawAir ?? SEN0308_EXPERIMENTAL_DEFAULT_AIR}
+                                onChange={(e) => handleAgronomicPointChange('rawAir', e.target.value)}
+                                placeholder={String(SEN0308_EXPERIMENTAL_DEFAULT_AIR)}
+                                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm font-bold text-gray-900 dark:text-white"
+                              />
+                            </div>
                           </div>
-                        ))}
-                      </div>
 
-                      {/* Validation & Live Diagnostic Feedback */}
-                      {hasInvalidAgro && (
-                        <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-xs font-semibold text-red-700 dark:text-red-300">
-                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                          Задайте різні числові значення для RAW PWP та RAW FC, інакше неможливо обчислити VWC% і AW%.
-                        </div>
-                      )}
+                          {/* Expandable Experimental Reference Table */}
+                          <div className="border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden">
+                            <button
+                              type="button"
+                              onClick={() => setShowSen0308Table((prev) => !prev)}
+                              className="w-full flex items-center justify-between px-4 py-2.5 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800/60 text-xs font-bold text-gray-700 dark:text-gray-200 transition-colors"
+                            >
+                              <span>Таблиця експерименту SEN0308 (19 точок · 0–3100 RAW)</span>
+                              <ChevronDown
+                                className={`w-4 h-4 text-gray-400 transition-transform ${
+                                  showSen0308Table ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
 
-                      {hasInvertedAgroOrder && (
-                        <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                          Перевірте порядок точок: для ємнісного датчика RAW SAT має бути нижчим за RAW FC, а RAW FC нижчим за RAW PWP.
-                        </div>
-                      )}
-
-                      {isLiveBelowSat && (
-                        <div className="flex items-start gap-2 p-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 text-xs text-sky-800 dark:text-sky-300 leading-relaxed">
-                          <Info className="w-4 h-4 shrink-0 mt-0.5" />
-                          <span>
-                            Поточний ADC (<strong>{liveAdc}</strong>) нижчий за введений RAW SAT (<strong>{agroPoints.rawSat}</strong>), тому вологість зараз обмежена на рівні повного насичення <strong>{effectiveSoilThresholds.sat}% VWC</strong>. Якщо ґрунт насправді не затоплений — уточніть RAW SAT та RAW FC.
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Verification Checkbox */}
-                      <label className="flex items-start gap-3 p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(agroPoints.verified)}
-                          onChange={() =>
-                            handleUpdateCalibration(currentSensor, (current) => {
-                              const basePoints =
-                                current.agronomicPoints || getSuggestedAgronomicPoints(getSensorModel(current));
-                              return {
-                                ...current,
-                                agronomicPoints: { ...basePoints, verified: !basePoints.verified },
-                              };
-                            })
-                          }
-                          className="mt-0.5 w-4 h-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
-                        />
-                        <div className="space-y-0.5">
-                          <div className="text-xs font-bold text-gray-900 dark:text-white">
-                            Точки підтверджено польовим вимірюванням
+                            {showSen0308Table && (
+                              <div className="max-h-56 overflow-y-auto border-t border-gray-200 dark:border-gray-800 custom-scrollbar">
+                                <table className="w-full text-left border-collapse text-xs tabular-nums">
+                                  <thead className="sticky top-0 bg-gray-50 dark:bg-gray-800 text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                                    <tr>
+                                      <th className="py-2 px-3">RAW</th>
+                                      <th className="py-2 px-2 text-right">Напруга, В</th>
+                                      <th
+                                        className={`py-2 px-2 text-right ${
+                                          activeSen0308CurveKey === 'sand'
+                                            ? 'text-emerald-700 dark:text-emerald-400'
+                                            : ''
+                                        }`}
+                                      >
+                                        Піщаний, %
+                                      </th>
+                                      <th
+                                        className={`py-2 px-2 text-right ${
+                                          activeSen0308CurveKey === 'loam' ||
+                                          activeSen0308CurveKey === 'sandy_loam' ||
+                                          activeSen0308CurveKey === 'clay_loam'
+                                            ? 'text-emerald-700 dark:text-emerald-400'
+                                            : ''
+                                        }`}
+                                      >
+                                        Суглинковий, %
+                                      </th>
+                                      <th
+                                        className={`py-2 px-3 text-right ${
+                                          activeSen0308CurveKey === 'clay'
+                                            ? 'text-emerald-700 dark:text-emerald-400'
+                                            : ''
+                                        }`}
+                                      >
+                                        Глинистий, %
+                                      </th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800 text-gray-700 dark:text-gray-300">
+                                    {SEN0308_EXPERIMENTAL_TABLE.map((row, idx) => {
+                                      const nextRow = SEN0308_EXPERIMENTAL_TABLE[idx + 1];
+                                      const isNearLive =
+                                        liveAdc !== null &&
+                                        ((liveAdc >= row.raw && nextRow && liveAdc < nextRow.raw) ||
+                                          (idx === SEN0308_EXPERIMENTAL_TABLE.length - 1 && liveAdc >= row.raw));
+                                      return (
+                                        <tr
+                                          key={row.raw}
+                                          className={
+                                            isNearLive
+                                              ? 'bg-emerald-50/80 dark:bg-emerald-950/30 font-bold'
+                                              : 'hover:bg-gray-50 dark:hover:bg-gray-800/40'
+                                          }
+                                        >
+                                          <td className="py-1.5 px-3 font-bold text-gray-900 dark:text-white">
+                                            {row.raw}
+                                          </td>
+                                          <td className="py-1.5 px-2 text-right text-gray-500 dark:text-gray-400">
+                                            {row.voltage.toFixed(3)}
+                                          </td>
+                                          <td
+                                            className={`py-1.5 px-2 text-right ${
+                                              activeSen0308CurveKey === 'sand'
+                                                ? 'font-black text-emerald-700 dark:text-emerald-400'
+                                                : ''
+                                            }`}
+                                          >
+                                            {row.sandVwc.toFixed(2)}
+                                          </td>
+                                          <td
+                                            className={`py-1.5 px-2 text-right ${
+                                              activeSen0308CurveKey === 'loam'
+                                                ? 'font-black text-emerald-700 dark:text-emerald-400'
+                                                : ''
+                                            }`}
+                                          >
+                                            {row.loamVwc.toFixed(2)}
+                                          </td>
+                                          <td
+                                            className={`py-1.5 px-3 text-right ${
+                                              activeSen0308CurveKey === 'clay'
+                                                ? 'font-black text-emerald-700 dark:text-emerald-400'
+                                                : ''
+                                            }`}
+                                          >
+                                            {row.clayVwc.toFixed(2)}
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
                           </div>
-                          <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                            Якщо ви залишили орієнтовні значення, зніміть позначку — на картці залишиться нагадування «AW% · модель».
-                          </p>
                         </div>
-                      </label>
+                      ) : (
+                        /* Manual 3-Point Calibration Inputs */
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-gray-700 dark:text-gray-200">
+                              Опорні точки станції (RAW ADC)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleUpdateCalibration(currentSensor, (current) => ({
+                                  ...current,
+                                  mode: 'agronomic',
+                                  agronomicPoints:
+                                    effectiveModel === 'SEN0308'
+                                      ? getSen0308DerivedManualPoints(
+                                          current.soilTypeId,
+                                          effectiveSoilThresholds,
+                                          current.agronomicPoints?.rawAir
+                                        )
+                                      : getSuggestedAgronomicPoints('V1.2'),
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                            >
+                              <Sparkles className="w-3.5 h-3.5" />
+                              Підставити стартові точки
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {[
+                              {
+                                key: 'rawPwp' as const,
+                                label: "RAW PWP · Точка в'янення (0% AW)",
+                                hint: 'Сигнал у майже сухому ґрунті (не в повітрі!). Нижня межа доступної вологи.',
+                                placeholder: effectiveModel === 'V1.2' ? '1300' : '1890',
+                                accent: 'text-red-600 dark:text-red-400',
+                              },
+                              {
+                                key: 'rawFc' as const,
+                                label: 'RAW FC · Польова вологоємність (100% AW)',
+                                hint: 'Ключова точка: сигнал через 24 год після рясного поливу, коли зайва вода стекла.',
+                                placeholder: effectiveModel === 'V1.2' ? '900' : '790',
+                                accent: 'text-emerald-600 dark:text-emerald-400',
+                              },
+                              {
+                                key: 'rawSat' as const,
+                                label: 'RAW SAT · Повне насичення',
+                                hint: 'Найнижчий ADC одразу після повного заливання ґрунту водою (заповнені всі пори).',
+                                placeholder: effectiveModel === 'V1.2' ? '750' : '0',
+                                accent: 'text-sky-600 dark:text-sky-400',
+                              },
+                              {
+                                key: 'rawAir' as const,
+                                label: 'RAW AIR · Повітря (втрата контакту)',
+                                hint: 'Сухий датчик у повітрі. Вище цього ADC система показує статус AIR.',
+                                placeholder: effectiveModel === 'V1.2' ? '2500' : '3150',
+                                accent: 'text-gray-600 dark:text-gray-300',
+                              },
+                            ].map((field) => (
+                              <div key={field.key} className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <label className={`text-xs font-bold ${field.accent}`}>
+                                    {field.label}
+                                  </label>
+                                  {liveAdc !== null && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAgronomicPointChange(field.key, String(Math.round(liveAdc)))}
+                                      className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline shrink-0"
+                                    >
+                                      <Crosshair className="w-3 h-3" />
+                                      Зараз ({liveAdc})
+                                    </button>
+                                  )}
+                                </div>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={4095}
+                                  value={agroPoints[field.key] ?? ''}
+                                  onChange={(e) => handleAgronomicPointChange(field.key, e.target.value)}
+                                  placeholder={field.placeholder}
+                                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-bold text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
+                                />
+                                <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                                  {field.hint}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+
+                          {hasInvalidAgro && (
+                            <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-xs font-semibold text-red-700 dark:text-red-300">
+                              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                              Задайте різні числові значення для RAW PWP та RAW FC, інакше неможливо обчислити VWC% і AW%.
+                            </div>
+                          )}
+
+                          {hasInvertedAgroOrder && (
+                            <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                              Перевірте порядок точок: для ємнісного датчика RAW SAT має бути нижчим за RAW FC, а RAW FC нижчим за RAW PWP.
+                            </div>
+                          )}
+
+                          {isLiveBelowSat && (
+                            <div className="flex items-start gap-2 p-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 text-xs text-sky-800 dark:text-sky-300 leading-relaxed">
+                              <Info className="w-4 h-4 shrink-0 mt-0.5" />
+                              <span>
+                                Поточний ADC (<strong>{liveAdc}</strong>) нижчий за введений RAW SAT (<strong>{agroPoints.rawSat}</strong>), тому вологість зараз обмежена на рівні повного насичення <strong>{effectiveSoilThresholds.sat}% VWC</strong>. Якщо ґрунт насправді не затоплений — уточніть RAW SAT та RAW FC.
+                              </span>
+                            </div>
+                          )}
+
+                          <label className="flex items-start gap-3 p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(agroPoints.verified)}
+                              onChange={() =>
+                                handleUpdateCalibration(currentSensor, (current) => {
+                                  const basePoints =
+                                    current.agronomicPoints || getSuggestedAgronomicPoints(getSensorModel(current));
+                                  return {
+                                    ...current,
+                                    agronomicPoints: { ...basePoints, verified: !basePoints.verified },
+                                  };
+                                })
+                              }
+                              className="mt-0.5 w-4 h-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                            />
+                            <div className="space-y-0.5">
+                              <div className="text-xs font-bold text-gray-900 dark:text-white">
+                                Точки підтверджено польовим вимірюванням
+                              </div>
+                              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                Якщо ви залишили орієнтовні значення, зніміть позначку — на картці залишиться нагадування «AW% · модель».
+                              </p>
+                            </div>
+                          </label>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1307,7 +1567,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               {
                                 value: 'greenhouse' as CultivationType,
                                 title: 'Теплиця / плівка',
-                                desc: 'Опади ігноруються (P_еф = 0), враховується лише випаровування',
+                                desc: 'Опади ігноруються (P_еф = 0), ET₀ коригується на коефіцієнт теплиці K_тепл',
                               },
                             ] as const
                           ).map((opt) => {
@@ -1333,6 +1593,72 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             );
                           })}
                         </div>
+
+                        {resolvedAgro.cultivationType === 'greenhouse' && (
+                          <div className="mt-2.5 p-3.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/50 space-y-2.5 tabular-nums">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
+                                  Коефіцієнт мікроклімату теплиці (K_тепл)
+                                </span>
+                                <HelpTip text="Поправка до зовнішнього ET₀ (FAO-217): у теплиці немає вітру, а покриття поглинає 20–35% сонячної радіації. Формула: ETc = ET₀ × K_тепл × Kc." />
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="number"
+                                  min={0.4}
+                                  max={1.5}
+                                  step={0.05}
+                                  value={agroSettings.greenhouseFactor ?? resolvedAgro.greenhouseFactor}
+                                  onChange={(e) => {
+                                    const raw = e.target.value;
+                                    updateAgroSettings({
+                                      greenhouseFactor: raw === '' ? undefined : Number(raw),
+                                    });
+                                  }}
+                                  className="w-20 px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-gray-900 text-xs font-black text-emerald-700 dark:text-emerald-300 text-right focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                              {[
+                                { val: 0.65, label: 'Притінення', sub: '0.65' },
+                                { val: 0.75, label: 'Плівка / ПК', sub: '0.75 · баз.' },
+                                { val: 0.8, label: 'Скло', sub: '0.80' },
+                                { val: 0.95, label: 'Опалювана', sub: '0.95' },
+                              ].map((preset) => {
+                                const isPresetActive =
+                                  Math.abs(resolvedAgro.greenhouseFactor - preset.val) < 0.005;
+                                return (
+                                  <button
+                                    key={preset.val}
+                                    type="button"
+                                    onClick={() => updateAgroSettings({ greenhouseFactor: preset.val })}
+                                    className={`px-2.5 py-1.5 rounded-lg border text-left transition-colors ${
+                                      isPresetActive
+                                        ? 'bg-emerald-600 text-white border-emerald-600'
+                                        : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-800 hover:border-emerald-400'
+                                    }`}
+                                  >
+                                    <div className="text-[11px] font-black leading-tight">{preset.label}</div>
+                                    <div
+                                      className={`text-[10px] font-semibold ${
+                                        isPresetActive ? 'text-emerald-100' : 'text-gray-400'
+                                      }`}
+                                    >
+                                      {preset.sub}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <p className="text-[11px] text-gray-600 dark:text-gray-400 leading-snug">
+                              У теплиці <strong>ETc</strong> розраховується за <strong>фактичною температурою з датчика (T_датч)</strong>, сонячною радіацією R_s, коефіцієнтом покриття <strong>K_тепл = {resolvedAgro.greenhouseFactor.toFixed(2)}</strong> та <strong>Kc = {resolvedAgro.kc.toFixed(2)}</strong>.
+                            </p>
+                          </div>
+                        )}
                       </div>
 
                       {/* Pre-Irrigation Threshold Mode */}
@@ -1538,7 +1864,13 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           <div>
                             <div className="text-gray-500 dark:text-gray-400">1. Датчик і калібрування</div>
                             <div className="font-bold text-gray-900 dark:text-white mt-0.5">
-                              {effectiveModel} · PWP {agroPoints.rawPwp ?? '—'} · FC {agroPoints.rawFc ?? '—'} · SAT {agroPoints.rawSat ?? '—'} · AIR {agroPoints.rawAir ?? '—'}
+                              {useSen0308Experimental
+                                ? `SEN0308 · Експериментальна таблиця (${getSen0308CurveLabelUk(soilType.id)}) · AIR ${
+                                    agroPoints.rawAir ?? SEN0308_EXPERIMENTAL_DEFAULT_AIR
+                                  }`
+                                : `${effectiveModel} · PWP ${agroPoints.rawPwp ?? '—'} · FC ${agroPoints.rawFc ?? '—'} · SAT ${
+                                    agroPoints.rawSat ?? '—'
+                                  } · AIR ${agroPoints.rawAir ?? '—'}`}
                             </div>
                           </div>
                           <button
@@ -1571,7 +1903,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             <div className="text-gray-500 dark:text-gray-400">3. Культура, фаза і поріг</div>
                             <div className="font-bold text-gray-900 dark:text-white mt-0.5">
                               {resolvedAgro.cropName} · {resolvedAgro.stageName} ·{' '}
-                              {resolvedAgro.cultivationType === 'greenhouse' ? 'Теплиця' : 'Відкритий ґрунт'} · Zr {resolvedAgro.rootDepthCm} см · Kc {resolvedAgro.kc.toFixed(2)}
+                              {resolvedAgro.cultivationType === 'greenhouse'
+                                ? `Теплиця (K_тепл ${resolvedAgro.greenhouseFactor.toFixed(2)})`
+                                : 'Відкритий ґрунт'}{' '}
+                              · Zr {resolvedAgro.rootDepthCm} см · Kc {resolvedAgro.kc.toFixed(2)}
                             </div>
                             <div className="font-bold text-blue-600 dark:text-blue-400 mt-0.5">
                               Передполивний поріг: {resolvedAgro.thresholdVwc.toFixed(1)}% VWC ({resolvedAgro.preIrrigationAwPct.toFixed(0)}% AW)

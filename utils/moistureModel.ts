@@ -15,6 +15,11 @@ import {
   resolveStationAgronomics,
   calculateWaterReserveMm,
 } from './waterBalance';
+import {
+  SEN0308_EXPERIMENTAL_DEFAULT_AIR,
+  interpolateSen0308ExperimentalVwc,
+  shouldUseSen0308ExperimentalTable,
+} from '../constants/sen0308CalibrationTable';
 
 export interface SensorCharacteristic {
   model: SensorModel;
@@ -37,8 +42,8 @@ export const SENSOR_CHARACTERISTICS: Record<SensorModel, SensorCharacteristic> =
   'V1.2': {
     model: 'V1.2',
     displayName: 'Capacitive V1.2',
-    outOfRangeHigh: 2900,
-    airMax: 2900,
+    outOfRangeHigh: 4096,
+    airMax: 4096,
     airMin: 2500,
     dryMax: 2500,
     dryMin: 1300,
@@ -109,6 +114,7 @@ export const getDefaultDryWetAdc = (
 export const getSuggestedAgronomicPoints = (model: SensorModel): AgronomicCalibrationPoints => {
   if (model === 'V1.2') {
     return {
+      useExperimentalCurve: false,
       rawAir: 2500,
       rawPwp: 1300,
       rawFc: 900,
@@ -117,10 +123,11 @@ export const getSuggestedAgronomicPoints = (model: SensorModel): AgronomicCalibr
     };
   }
   return {
-    rawAir: 3000,
-    rawPwp: 1000,
-    rawFc: 600,
-    rawSat: 350,
+    useExperimentalCurve: true,
+    rawAir: SEN0308_EXPERIMENTAL_DEFAULT_AIR,
+    rawPwp: 1891,
+    rawFc: 792,
+    rawSat: 0,
     verified: false,
   };
 };
@@ -194,6 +201,8 @@ export const convertRawAdcToVwc = (
   const { rawPwp, rawFc, rawSat, rawAir } = points;
 
   if (
+    rawAdc < 0 ||
+    rawAdc > 4096 ||
     rawPwp === undefined ||
     rawFc === undefined ||
     isNaN(rawPwp) ||
@@ -396,12 +405,21 @@ export const evaluateRelativeMoisture = (
     typeof calibration?.airAdc === 'number' && !isNaN(calibration.airAdc);
   const effectiveAirMin = hasCustomAir ? calibration!.airAdc! : char.airMin;
 
-  if (hasCustomRange && calibration?.dryAdc !== undefined && calibration?.wetAdc !== undefined) {
+  if (rawAdc < 0 || rawAdc > 4096) {
+    state = 'OUT_OF_RANGE';
+    index = null;
+  } else if (hasCustomRange && calibration?.dryAdc !== undefined && calibration?.wetAdc !== undefined) {
     const dryAdc = calibration.dryAdc;
     const wetAdc = calibration.wetAdc;
     const isCapacitive = dryAdc > wetAdc;
 
-    if (hasCustomAir && (isCapacitive ? rawAdc >= effectiveAirMin : rawAdc <= effectiveAirMin)) {
+    const isAirCustom = hasCustomAir
+      ? isCapacitive
+        ? rawAdc >= effectiveAirMin
+        : rawAdc <= effectiveAirMin
+      : isCapacitive && char.airMin >= dryAdc && rawAdc >= char.airMin && rawAdc > dryAdc;
+
+    if (isAirCustom) {
       state = 'AIR';
       index = null;
     } else {
@@ -412,31 +430,6 @@ export const evaluateRelativeMoisture = (
       else if (index < 50) state = 'WILTING';
       else if (index < 80) state = 'OPTIMAL';
       else state = 'OVERWET';
-    }
-  } else if (effectiveModel === 'V1.2') {
-    const dryTop = hasCustomAir && effectiveAirMin > char.dryMin ? effectiveAirMin : char.dryMax;
-    if (!hasCustomAir && rawAdc > char.outOfRangeHigh) {
-      state = 'OUT_OF_RANGE';
-      index = null;
-    } else if (rawAdc >= effectiveAirMin) {
-      state = 'AIR';
-      index = null;
-    } else if (rawAdc >= char.dryMin) {
-      state = 'DRY';
-      const ratio = (dryTop - rawAdc) / (dryTop - char.dryMin);
-      index = 0 + 25 * ratio;
-    } else if (rawAdc >= char.wiltingMin) {
-      state = 'WILTING';
-      const ratio = (char.wiltingMax - rawAdc) / (char.wiltingMax - char.wiltingMin);
-      index = 25 + 25 * ratio;
-    } else if (rawAdc >= char.optimalMin) {
-      state = 'OPTIMAL';
-      const ratio = (char.optimalMax - rawAdc) / (char.optimalMax - char.optimalMin);
-      index = 50 + 30 * ratio;
-    } else {
-      state = 'OVERWET';
-      const ratio = (char.overwetMax - Math.max(0, rawAdc)) / (char.overwetMax - (char.overwetMin || 0));
-      index = 80 + 20 * ratio;
     }
   } else {
     const dryTop = hasCustomAir && effectiveAirMin > char.dryMin ? effectiveAirMin : char.dryMax;
@@ -571,9 +564,28 @@ export const evaluateMoisture = (
     const soilThresholds = agro.soilThresholds;
     const points = calibration?.agronomicPoints || getSuggestedAgronomicPoints(effectiveModel);
     const preIrrigationAwPct = agro.preIrrigationAwPct;
+    const useSen0308Experimental = shouldUseSen0308ExperimentalTable(
+      effectiveModel,
+      calibration?.agronomicPoints
+    );
 
     // Level 1: RAW ADC -> VWC (%)
-    const vwcResult = convertRawAdcToVwc(rawAdc, points, soilThresholds);
+    // Default for SEN0308 uses the 19-point experimental calibration table; manual 3-point overrides it
+    let vwcResult: SensorVwcResult;
+    if (useSen0308Experimental) {
+      const effectiveAir =
+        points.rawAir !== undefined && !isNaN(points.rawAir)
+          ? points.rawAir
+          : SEN0308_EXPERIMENTAL_DEFAULT_AIR;
+      if (rawAdc >= effectiveAir) {
+        vwcResult = { vwc: null, isAir: true, isOutOfRange: false };
+      } else {
+        const expVwc = interpolateSen0308ExperimentalVwc(rawAdc, agro.soilId, soilThresholds.sat);
+        vwcResult = { vwc: expVwc, isAir: false, isOutOfRange: false };
+      }
+    } else {
+      vwcResult = convertRawAdcToVwc(rawAdc, points, soilThresholds);
+    }
 
     const commonAgronomicMeta = {
       preIrrigationAwPct,

@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   Info,
   MapPin,
+  BatteryCharging,
 } from 'lucide-react';
 import type {
   SensorCalibration,
@@ -58,6 +59,11 @@ import {
   getSen0308DerivedManualPoints,
   shouldUseSen0308ExperimentalTable,
 } from '../constants/sen0308CalibrationTable';
+import {
+  BATTERY_CORRECTION,
+  BATTERY_VOLTAGE_TABLE,
+  evaluateStationBattery,
+} from '../utils/batteryUtils';
 
 export interface ConfigSavePayload {
   selectedSensors: string[];
@@ -143,6 +149,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   const [wizardStep, setWizardStep] = useState<WizardStep>(1);
   const [showAdvancedAgro, setShowAdvancedAgro] = useState(false);
   const [showSen0308Table, setShowSen0308Table] = useState(false);
+  const [showBatteryTable, setShowBatteryTable] = useState(false);
+  const [batteryPreviewVoltageBySensor, setBatteryPreviewVoltageBySensor] = useState<Record<string, string>>({});
 
   const [draftSelected, setDraftSelected] = useState<string[]>(selectedSensors);
   const [draftLabels, setDraftLabels] = useState<Record<string, string>>(sensorLabels);
@@ -163,6 +171,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       );
       setWizardStep(1);
       setShowAdvancedAgro(false);
+      setShowBatteryTable(false);
+      setBatteryPreviewVoltageBySensor({});
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = 'unset';
@@ -182,6 +192,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
     setActiveSensor(sensor);
     setWizardStep(1);
     setShowAdvancedAgro(false);
+    setShowBatteryTable(false);
   }, []);
 
   const handleToggleSelected = useCallback((sensor: string) => {
@@ -272,6 +283,45 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
     rawAdcRaw !== undefined && rawAdcRaw !== null && !isNaN(Number(rawAdcRaw))
       ? Number(rawAdcRaw)
       : null;
+
+  const liveVoltageRaw =
+    latestData && currentSensor ? latestData[`voltage_${currentSensor}`] : undefined;
+  const liveVoltageNum =
+    liveVoltageRaw !== undefined &&
+    liveVoltageRaw !== null &&
+    String(liveVoltageRaw).trim() !== '' &&
+    !isNaN(Number(String(liveVoltageRaw).replace(',', '.')))
+      ? Number(String(liveVoltageRaw).replace(',', '.'))
+      : null;
+  const liveLegacyBatteryRaw =
+    latestData && currentSensor
+      ? latestData[`batt_legacy_${currentSensor}`] ?? latestData[`batt_${currentSensor}`]
+      : undefined;
+
+  const effectiveBatteryCorrection =
+    typeof calibration.batteryCorrection === 'number' &&
+    Number.isFinite(calibration.batteryCorrection) &&
+    calibration.batteryCorrection > 0
+      ? calibration.batteryCorrection
+      : BATTERY_CORRECTION;
+
+  const isCustomBatteryCorrection =
+    typeof calibration.batteryCorrection === 'number' &&
+    Math.abs(calibration.batteryCorrection - BATTERY_CORRECTION) > 0.0001;
+
+  const batteryVoltageInputValue =
+    batteryPreviewVoltageBySensor[currentSensor] !== undefined
+      ? batteryPreviewVoltageBySensor[currentSensor]
+      : liveVoltageNum !== null
+      ? liveVoltageNum.toFixed(2)
+      : '';
+
+  const batteryPreviewEval = evaluateStationBattery({
+    voltage: batteryVoltageInputValue !== '' ? batteryVoltageInputValue : liveVoltageRaw,
+    legacyBattery: liveLegacyBatteryRaw,
+    correction: effectiveBatteryCorrection,
+    isDisconnected: false,
+  });
 
   const soilType = getSoilTypeById(calibration.soilTypeId);
   const agroPoints = calibration.agronomicPoints || getSuggestedAgronomicPoints(effectiveModel);
@@ -2144,6 +2194,226 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                   </div>
                 </section>
               )}
+
+              {/* Battery Calibration Section (applies to every station regardless of moisture mode) */}
+              <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50 p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <BatteryCharging className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <div>
+                      <h3 className="text-sm font-black text-gray-900 dark:text-white leading-tight">
+                        Калібрування акумулятора
+                      </h3>
+                      <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                        Розрахунок заряду за напругою з колонки Voltage (F) із коефіцієнтом корекції дільника
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUpdateCalibration(currentSensor, (current) => ({
+                        ...current,
+                        batteryCorrection: undefined,
+                      }))
+                    }
+                    disabled={!isCustomBatteryCorrection}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-[11px] font-bold text-gray-700 dark:text-gray-200 hover:border-blue-400 disabled:opacity-45 disabled:pointer-events-none transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Відновити стандартний коефіцієнт
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 tabular-nums">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-gray-700 dark:text-gray-200">
+                        Отримана напруга, В
+                      </label>
+                      {liveVoltageNum !== null &&
+                        batteryPreviewVoltageBySensor[currentSensor] !== undefined && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBatteryPreviewVoltageBySensor((prev) => {
+                                const next = { ...prev };
+                                delete next[currentSensor];
+                                return next;
+                              })
+                            }
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                          >
+                            <Crosshair className="w-3 h-3" />
+                            Зі станції ({liveVoltageNum.toFixed(2)} В)
+                          </button>
+                        )}
+                    </div>
+                    <input
+                      type="number"
+                      min={2.0}
+                      max={4.8}
+                      step={0.01}
+                      value={batteryVoltageInputValue}
+                      onChange={(e) =>
+                        setBatteryPreviewVoltageBySensor((prev) => ({
+                          ...prev,
+                          [currentSensor]: e.target.value,
+                        }))
+                      }
+                      placeholder="Напр. 3.80"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
+                    />
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                      {liveVoltageNum !== null
+                        ? `Сире значення з колонки F станції: ${liveVoltageNum.toFixed(2)} В (можна ввести тестове для перевірки).`
+                        : 'Станція ще не передала напругу в колонку F — введіть тестове значення (2.0–4.8 В) для перевірки формули.'}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-gray-700 dark:text-gray-200">
+                        Коефіцієнт корекції
+                      </label>
+                      <span className="text-[11px] font-semibold text-gray-400">
+                        Стандарт: {BATTERY_CORRECTION.toFixed(6)} (2.0 / 2.2)
+                      </span>
+                    </div>
+                    <input
+                      type="number"
+                      min={0.5}
+                      max={1.5}
+                      step={0.001}
+                      value={
+                        calibration.batteryCorrection !== undefined
+                          ? calibration.batteryCorrection
+                          : Number(BATTERY_CORRECTION.toFixed(6))
+                      }
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const parsed = raw === '' ? undefined : Number(raw);
+                        handleUpdateCalibration(currentSensor, (current) => ({
+                          ...current,
+                          batteryCorrection:
+                            parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined,
+                        }));
+                      }}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
+                    />
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                      Формула: V_скор = V_отрим × коефіцієнт. Для TX v6.0 (дільник 1:2) стандартно 2.0 / 2.2.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Live Calculation Preview Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums">
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+                        Скоригована напруга
+                      </div>
+                      <div className="text-2xl font-black text-gray-900 dark:text-white mt-0.5 tracking-tight">
+                        {batteryPreviewEval.correctedVoltage !== null
+                          ? `${batteryPreviewEval.correctedVoltage.toFixed(2)} В`
+                          : '—'}
+                      </div>
+                    </div>
+                    {batteryPreviewEval.receivedVoltage !== null && (
+                      <div className="text-right text-[11px] text-gray-400 font-semibold">
+                        <div>{batteryPreviewEval.receivedVoltage.toFixed(2)} В</div>
+                        <div>× {effectiveBatteryCorrection.toFixed(4)}</div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+                        Розрахунковий заряд
+                      </div>
+                      <div className="flex items-baseline gap-2 mt-0.5">
+                        <span
+                          className={`text-2xl font-black tracking-tight ${
+                            batteryPreviewEval.status === 'normal'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : batteryPreviewEval.status === 'sufficient'
+                              ? 'text-lime-600 dark:text-lime-400'
+                              : batteryPreviewEval.status === 'low'
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : batteryPreviewEval.status === 'critical'
+                              ? 'text-red-600 dark:text-red-400'
+                              : 'text-gray-400'
+                          }`}
+                        >
+                          {batteryPreviewEval.percent !== null
+                            ? `${batteryPreviewEval.percent}%`
+                            : '—'}
+                        </span>
+                        <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+                          {batteryPreviewEval.isUncalibrated
+                            ? 'Некалібрований (кол. E)'
+                            : batteryPreviewEval.statusLabelUk}
+                        </span>
+                      </div>
+                    </div>
+                    <span
+                      className={`w-3 h-3 rounded-full shrink-0 ${
+                        batteryPreviewEval.status === 'normal'
+                          ? 'bg-emerald-500'
+                          : batteryPreviewEval.status === 'sufficient'
+                          ? 'bg-lime-500'
+                          : batteryPreviewEval.status === 'low'
+                          ? 'bg-yellow-400'
+                          : batteryPreviewEval.status === 'critical'
+                          ? 'bg-red-500'
+                          : 'bg-gray-400'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {/* Collapsible Discharge Curve Reference */}
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowBatteryTable((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors"
+                  >
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform ${
+                        showBatteryTable ? 'rotate-180' : ''
+                      }`}
+                    />
+                    Шкала розряду акумулятора (3.30–4.20 В)
+                    {batteryPreviewEval.legacyBattery !== null && (
+                      <span className="text-gray-400 font-semibold">
+                        · Колонка E: {batteryPreviewEval.legacyBattery}%
+                      </span>
+                    )}
+                  </button>
+
+                  {showBatteryTable && (
+                    <div className="mt-2 grid grid-cols-5 sm:grid-cols-10 gap-1 text-center tabular-nums">
+                      {BATTERY_VOLTAGE_TABLE.map((row) => (
+                        <div
+                          key={row.volts}
+                          className="px-1.5 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+                        >
+                          <div className="text-[10px] font-bold text-gray-500 dark:text-gray-400">
+                            {row.volts.toFixed(2)} В
+                          </div>
+                          <div className="text-[11px] font-black text-gray-900 dark:text-white">
+                            {row.percent}%
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
             </div>
           </div>
         )}

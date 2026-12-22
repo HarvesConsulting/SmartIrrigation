@@ -20,9 +20,11 @@ import type {
   MoistureEvaluation,
   SensorCalibration,
   IrrigationForecastResult,
+  BatteryEvaluation,
 } from '../types';
 import { evaluateMoisture } from '../utils/moistureModel';
 import { getSoilTypeById } from '../constants/soilTypes';
+import { BATTERY_CORRECTION, evaluateStationBattery } from '../utils/batteryUtils';
 
 interface CurrentStatusProps {
   lastUpdated: Date | null;
@@ -37,6 +39,7 @@ interface CurrentStatusProps {
   forecastsBySensor?: Record<string, IrrigationForecastResult>;
   errorSensors?: Set<string>;
   offlineSensors?: Set<string>;
+  batteryDisconnectedSensors?: Set<string>;
   onSensorFocus?: (sensorName: string) => void;
   onResetView?: () => void;
   isGrid?: boolean;
@@ -75,25 +78,98 @@ const OfflineIcon = () => (
   </div>
 );
 
-const BatteryIndicator: React.FC<{ value: number }> = ({ value }) => {
-  const getBatteryIcon = () => {
-    if (value > 75) return <BatteryFull className="w-3 h-3 text-emerald-500" />;
-    if (value > 40) return <BatteryMedium className="w-3 h-3 text-amber-500" />;
-    if (value > 15) return <BatteryLow className="w-3 h-3 text-orange-500" />;
-    return <Battery className="w-3 h-3 text-red-500 animate-pulse" />;
+const BatteryIndicator: React.FC<{ info: BatteryEvaluation }> = ({ info }) => {
+  const { percent, status, statusLabelUk, correctedVoltage, receivedVoltage, legacyBattery, isUncalibrated } = info;
+
+  const getDotClass = () => {
+    switch (status) {
+      case 'normal':
+        return 'bg-emerald-500';
+      case 'sufficient':
+        return 'bg-lime-500';
+      case 'low':
+        return 'bg-yellow-400';
+      case 'critical':
+        return 'bg-red-500 animate-pulse';
+      case 'disconnected':
+      case 'unknown':
+      default:
+        return 'bg-gray-400';
+    }
   };
 
-  const getBatteryColor = () => {
-    if (value > 75) return 'text-emerald-600 dark:text-emerald-400';
-    if (value > 40) return 'text-amber-600 dark:text-amber-400';
-    if (value > 15) return 'text-orange-600 dark:text-orange-400';
-    return 'text-red-600 dark:text-red-400';
+  const getTextClass = () => {
+    switch (status) {
+      case 'normal':
+        return 'text-emerald-600 dark:text-emerald-400';
+      case 'sufficient':
+        return 'text-lime-600 dark:text-lime-400';
+      case 'low':
+        return 'text-amber-600 dark:text-amber-400';
+      case 'critical':
+        return 'text-red-600 dark:text-red-400';
+      case 'disconnected':
+      case 'unknown':
+      default:
+        return 'text-gray-500 dark:text-gray-400';
+    }
   };
+
+  const getBatteryIcon = () => {
+    if (status === 'disconnected' || status === 'unknown' || percent === null) {
+      return <Battery className="w-3 h-3 text-gray-400 shrink-0" />;
+    }
+    if (status === 'normal') return <BatteryFull className="w-3 h-3 text-emerald-500 shrink-0" />;
+    if (status === 'sufficient') return <BatteryMedium className="w-3 h-3 text-lime-500 shrink-0" />;
+    if (status === 'low') return <BatteryLow className="w-3 h-3 text-amber-500 shrink-0" />;
+    return <Battery className="w-3 h-3 text-red-500 animate-pulse shrink-0" />;
+  };
+
+  const tooltipLines: string[] = [];
+  if (status === 'disconnected') {
+    tooltipLines.push("Акумулятор: Немає зв'язку (> 15 хв без даних)");
+    if (percent !== null) {
+      tooltipLines.push(`Останній відомий заряд: ${percent}%`);
+    }
+  } else if (status === 'unknown') {
+    tooltipLines.push('Акумулятор: Невідомий (немає даних напруги)');
+  } else {
+    tooltipLines.push(
+      `Акумулятор: ${percent}% — ${statusLabelUk}${isUncalibrated ? ' (Некалібрований, кол. Battery)' : ''}`
+    );
+  }
+  if (correctedVoltage !== null && receivedVoltage !== null) {
+    tooltipLines.push(
+      `Напруга: ${correctedVoltage.toFixed(2)} В (отрим. ${receivedVoltage.toFixed(2)} В × ${info.correction.toFixed(3)})`
+    );
+  }
+  if (legacyBattery !== null && !isUncalibrated) {
+    tooltipLines.push(`Стара колонка Battery (E): ${legacyBattery}%`);
+  }
 
   return (
-    <div className="flex items-center gap-1 bg-gray-50 dark:bg-gray-800/50 px-1.5 py-0.5 rounded-md border border-gray-100 dark:border-gray-700/50">
+    <div
+      className="flex items-center gap-1 bg-gray-50 dark:bg-gray-800/50 px-1.5 py-0.5 rounded-md border border-gray-100 dark:border-gray-700/50 tabular-nums"
+      title={tooltipLines.join('\n')}
+    >
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${getDotClass()}`} />
       {getBatteryIcon()}
-      <span className={`text-[10px] font-black ${getBatteryColor()}`}>{Math.round(value)}%</span>
+      {status === 'disconnected' ? (
+        <span className="text-[9px] font-black text-gray-500 dark:text-gray-400 whitespace-nowrap">
+          Немає зв'язку
+        </span>
+      ) : status === 'unknown' || percent === null ? (
+        <span className="text-[9px] font-black text-gray-400 whitespace-nowrap">
+          Невідомий
+        </span>
+      ) : (
+        <span className={`text-[10px] font-black whitespace-nowrap ${getTextClass()}`}>
+          {percent}%
+          {isUncalibrated && (
+            <span className="ml-1 text-[8px] font-bold text-gray-400 uppercase">Некалібр.</span>
+          )}
+        </span>
+      )}
     </div>
   );
 };
@@ -264,6 +340,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   forecastsBySensor,
   errorSensors,
   offlineSensors,
+  batteryDisconnectedSensors,
   onSensorFocus,
   onResetView,
   isGrid = false,
@@ -284,9 +361,17 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     const isMissing = isNaN(rawAdc);
     const isOffline = isMissing || offlineSensors?.has(sensor);
     const isError = errorSensors?.has(sensor);
+    const isBatteryDisconnected = Boolean(batteryDisconnectedSensors?.has(sensor));
 
     const calibration = sensorCalibrations?.[sensor];
     const threshold = preIrrigationThresholds?.[sensor];
+
+    const batteryInfo = evaluateStationBattery({
+      voltage: latestDataPoint[`voltage_${sensor}`],
+      legacyBattery: latestDataPoint[`batt_legacy_${sensor}`] ?? latestDataPoint[`batt_${sensor}`],
+      correction: calibration?.batteryCorrection ?? BATTERY_CORRECTION,
+      isDisconnected: isBatteryDisconnected,
+    });
 
     const evaluation: MoistureEvaluation =
       (latestDataPoint[`eval_${sensor}`] as MoistureEvaluation | undefined) ??
@@ -402,10 +487,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             </div>
 
             <div className="flex gap-1 items-center shrink-0">
-              {latestDataPoint[`batt_${sensor}`] !== undefined &&
-                latestDataPoint[`batt_${sensor}`] !== null && (
-                  <BatteryIndicator value={Number(latestDataPoint[`batt_${sensor}`])} />
-                )}
+              <BatteryIndicator info={batteryInfo} />
             </div>
           </div>
 

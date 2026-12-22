@@ -92,6 +92,34 @@ export interface SensorCalibration {
   agronomicSettings?: StationAgronomicSettings;
   allowableDepletionPct?: number; // MAD / p (%), e.g., 40 => pre-irrigation threshold = 60% AW
   cropName?: string; // Optional freeform note or resolved crop label
+  // Battery voltage calibration (Column F -> corrected voltage -> Li-ion % curve)
+  batteryCorrection?: number; // Default 2.0 / 2.2 (~0.909091) for TX v6.0 divider 1:2
+}
+
+export type BatteryStatus =
+  | 'normal'       // 51–100% (Зелений — Нормальний)
+  | 'sufficient'   // 21–50%  (Салатовий — Достатній)
+  | 'low'          // 11–20%  (Жовтий — Низький)
+  | 'critical'     // 0–10%   (Червоний — Критичний)
+  | 'unknown'      // Немає даних (Сірий — Невідомий)
+  | 'disconnected'; // > 15 хв без зв'язку (Сірий — Немає зв'язку)
+
+export interface BatteryCalculationResult {
+  receivedVoltage: number;
+  correctedVoltage: number;
+  battery: number;
+}
+
+export interface BatteryEvaluation {
+  percent: number | null;
+  receivedVoltage: number | null;
+  correctedVoltage: number | null;
+  legacyBattery: number | null;
+  correction: number;
+  status: BatteryStatus;
+  statusLabelUk: string;
+  isUncalibrated: boolean;
+  isDisconnected: boolean;
 }
 
 export interface MoistureEvaluation {

@@ -8,16 +8,20 @@ const parseGoogleSheetsData = (data: any): SheetRow[] => {
   const headers = data.table.cols.map((col: any) => col.label || col.id);
   return data.table.rows.map((row: any) => {
     const rowObject: SheetRow = {};
-    row.c.forEach((cell: any, i: number) => {
-      if (headers[i]) {
-        rowObject[headers[i]] = cell ? (cell.f || cell.v) : '';
+    headers.forEach((header: string, i: number) => {
+      if (!header) return;
+      const cell = row.c?.[i];
+      if (!cell) {
+        rowObject[header] = '';
+      } else {
+        rowObject[header] = cell.f ?? cell.v ?? '';
       }
     });
     return rowObject;
   });
 };
 
-export const getSheetData = async (sheetId: string, sheetName?: string, range = 'A:Z', query?: string): Promise<SheetRow[]> => {
+export const getSheetData = async (sheetId: string, sheetName?: string, range = 'A:F', query?: string): Promise<SheetRow[]> => {
   const cleanId = sheetId.trim();
   if (!cleanId) {
     throw new Error('Не вказано ID Google Таблиці.');

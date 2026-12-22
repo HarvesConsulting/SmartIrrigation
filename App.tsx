@@ -36,6 +36,11 @@ import {
   extractStationId,
 } from './utils/moistureModel';
 import { computeIrrigationForecast } from './utils/waterBalance';
+import {
+  BATTERY_CORRECTION,
+  BATTERY_DISCONNECT_TIMEOUT_MS,
+  evaluateStationBattery,
+} from './utils/batteryUtils';
 
 const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f97316', '#ec4899', '#06b6d4'];
 const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 хвилин у мілісекундах
@@ -265,7 +270,7 @@ const App: React.FC = () => {
       const rawData = await getSheetData(
         activeEnterprise.sheetId,
         activeEnterprise.sheetName,
-        'A:Z',
+        'A:F',
         `ORDER BY A DESC LIMIT ${rowLimit}`
       );
 
@@ -279,11 +284,12 @@ const App: React.FC = () => {
 
       const firstRow = rawData[0];
       const cols = Object.keys(firstRow);
-      const dateCol = cols.find((c) => c.toLowerCase().includes('дата') || c === 'A') || cols[0];
+      const dateCol = cols.find((c) => c.toLowerCase().includes('дата') || c.toLowerCase().includes('date') || c === 'A') || cols[0];
       const idCol = cols.find((c) => c.toLowerCase().includes('id') || c.toLowerCase().includes('датчик') || c === 'B') || cols[1];
       const valCol = cols.find((c) => c.toLowerCase().includes('волог') || c.toLowerCase().includes('raw') || c === 'C') || cols[2];
-      const tempCol = cols.find((c) => c.toLowerCase().includes('темпер') || c === 'D') || cols[3];
+      const tempCol = cols.find((c) => c.toLowerCase().includes('темпер') || c.toLowerCase().includes('temp') || c === 'D') || cols[3];
       const battCol = cols.find((c) => c.toLowerCase().includes('батарея') || c.toLowerCase().includes('batt') || c === 'E') || cols[4];
+      const voltageCol = cols.find((c) => c.toLowerCase().includes('напруг') || c.toLowerCase().includes('volt') || c === 'F') || cols[5];
 
       const parseDate = (dateStr: string) => {
         if (!dateStr) return 0;
@@ -320,8 +326,9 @@ const App: React.FC = () => {
         const sensorId = String(row[idCol] ?? '').trim();
         if (!sensorId) return;
         const moisture = row[valCol];
-        const temperature = row[tempCol];
-        const battery = row[battCol];
+        const temperature = tempCol ? row[tempCol] : undefined;
+        const battery = battCol ? row[battCol] : undefined;
+        const voltage = voltageCol ? row[voltageCol] : undefined;
 
         discoveredIds.add(sensorId);
         const sensorName = `Датчик вологості №${sensorId}`;
@@ -340,8 +347,12 @@ const App: React.FC = () => {
         if (temperature !== undefined && temperature !== null && temperature !== '') {
           currentPoint[`temp_${sensorName}`] = temperature;
         }
-        if (battery !== undefined && battery !== null && battery !== '') {
+        if (battery !== undefined && battery !== null && String(battery).trim() !== '') {
+          currentPoint[`batt_legacy_${sensorName}`] = battery;
           currentPoint[`batt_${sensorName}`] = battery;
+        }
+        if (voltage !== undefined && voltage !== null && String(voltage).trim() !== '') {
+          currentPoint[`voltage_${sensorName}`] = voltage;
         }
       });
       if (Object.keys(currentPoint).length > 0) {
@@ -479,8 +490,9 @@ const App: React.FC = () => {
   const sensorStatus = useMemo(() => {
     const error: Set<string> = new Set();
     const offline: Set<string> = new Set();
+    const batteryDisconnected: Set<string> = new Set();
 
-    if (!data.length || !dateColumn) return { error, offline };
+    if (!data.length || !dateColumn) return { error, offline, batteryDisconnected };
 
     const parseTs = (dateStr: string): number => {
       if (!dateStr) return 0;
@@ -505,11 +517,15 @@ const App: React.FC = () => {
     const OFFLINE_TIMEOUT_MS = 90 * 60 * 1000; // 90 хвилин без нових даних — OFFLINE
 
     const lastRow = data[data.length - 1];
-    if (!lastRow) return { error, offline };
+    if (!lastRow) return { error, offline, batteryDisconnected };
 
     sensorColumns.forEach((sensor) => {
       const lastTsStr = lastRow[`ts_${sensor}`];
       const lastTs = lastTsStr ? parseTs(String(lastTsStr)) : 0;
+
+      if (!lastTs || now - lastTs > BATTERY_DISCONNECT_TIMEOUT_MS) {
+        batteryDisconnected.add(sensor);
+      }
 
       if (!lastTs || now - lastTs > OFFLINE_TIMEOUT_MS) {
         offline.add(sensor);
@@ -521,7 +537,7 @@ const App: React.FC = () => {
       }
     });
 
-    return { error, offline };
+    return { error, offline, batteryDisconnected };
   }, [data, dateColumn, sensorColumns, lastUpdated]);
 
   // 0. Парсинг сирих даних Google Таблиці виконується ЛИШЕ коли змінюються вхідні дані (не при зміні калібрувань!)
@@ -605,14 +621,14 @@ const App: React.FC = () => {
       workingData = baseChartData.slice(sliceStart);
     }
 
-    // 2. Централізована оцінка: сирий Raw ADC -> MoistureEvaluation (AW% або відносний індекс)
+    // 2. Централізована оцінка: сирий Raw ADC -> MoistureEvaluation + розрахунок заряду батареї з напруги (колонка F)
     const convertedData = workingData.map((point) => {
       const convertedPoint: MultiSensorChartDataPoint = { ...point };
       for (let i = 0; i < sensorColumns.length; i++) {
         const sensor = sensorColumns[i];
+        const calibration = sensorCalibrations[sensor];
         const rawValue = Number(point[sensor]);
         if (!isNaN(rawValue)) {
-          const calibration = sensorCalibrations[sensor];
           const threshold = preIrrigationThresholds[sensor];
           const evalResult = evaluateMoisture(rawValue, calibration, threshold);
 
@@ -621,6 +637,19 @@ const App: React.FC = () => {
           convertedPoint[`state_${sensor}`] = evalResult.state;
           convertedPoint[`eval_${sensor}`] = evalResult;
           convertedPoint[`raw_${sensor}`] = rawValue;
+        }
+
+        const rawVoltage = point[`voltage_${sensor}`];
+        const legacyBattery = point[`batt_legacy_${sensor}`] ?? point[`batt_${sensor}`];
+        const batteryEval = evaluateStationBattery({
+          voltage: rawVoltage,
+          legacyBattery,
+          correction: calibration?.batteryCorrection ?? BATTERY_CORRECTION,
+          isDisconnected: false,
+        });
+        convertedPoint[`batt_eval_${sensor}`] = batteryEval;
+        if (batteryEval.percent !== null) {
+          convertedPoint[`batt_${sensor}`] = batteryEval.percent;
         }
       }
       return convertedPoint;
@@ -852,6 +881,7 @@ const App: React.FC = () => {
                   forecastsBySensor={forecastsBySensor}
                   errorSensors={sensorStatus.error}
                   offlineSensors={sensorStatus.offline}
+                  batteryDisconnectedSensors={sensorStatus.batteryDisconnected}
                   onSensorFocus={handleFocusSensor}
                   onResetView={() => setSelectedSensors([...sensorColumns])}
                   isGrid={true}

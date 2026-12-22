@@ -212,13 +212,13 @@ const App: React.FC = () => {
   useEffect(() => localStorage.setItem(KEYS.TIME, timeRange), [timeRange]);
   useEffect(() => localStorage.setItem(KEYS.LOCATION, JSON.stringify(location)), [location]);
 
-  const fetchWeatherData = useCallback(async (lat: number, lon: number) => {
+  const fetchWeatherData = useCallback(async (lat: number, lon: number, forceRefresh = false) => {
     setIsWeatherLoading(true);
     try {
-      const weather = await fetchET0Data(lat, lon);
-      setEtData(weather);
-    } catch {
-      console.warn('Weather fetch failed');
+      const weather = await fetchET0Data(lat, lon, { forceRefresh });
+      if (weather) {
+        setEtData(weather);
+      }
     } finally {
       setIsWeatherLoading(false);
     }
@@ -237,17 +237,17 @@ const App: React.FC = () => {
     return Array.from(map.entries());
   }, [sensorCalibrations]);
 
-  const fetchCustomStationsWeather = useCallback(async () => {
+  const fetchCustomStationsWeather = useCallback(async (forceRefresh = false) => {
     if (customCoordEntries.length === 0) return;
     const results = await Promise.allSettled(
       customCoordEntries.map(async ([key, coords]) => {
-        const weather = await fetchET0Data(coords.lat, coords.lon);
-        return [key, weather.dailyForecast] as const;
+        const weather = await fetchET0Data(coords.lat, coords.lon, { forceRefresh });
+        return weather ? ([key, weather.dailyForecast] as const) : null;
       })
     );
     const updates: Record<string, DailyWeatherForecast[]> = {};
     results.forEach((res) => {
-      if (res.status === 'fulfilled') {
+      if (res.status === 'fulfilled' && res.value) {
         const [key, forecast] = res.value;
         updates[key] = forecast;
       }
@@ -747,8 +747,8 @@ const App: React.FC = () => {
 
   const handleManualRefresh = () => {
     fetchData();
-    fetchWeatherData(location.lat, location.lon);
-    fetchCustomStationsWeather();
+    fetchWeatherData(location.lat, location.lon, true);
+    fetchCustomStationsWeather(true);
   };
 
   const handleFocusSensor = (sensorName: string) => {

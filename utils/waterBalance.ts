@@ -18,6 +18,12 @@ import {
   getCropById,
   getCropStageById,
 } from '../constants/crops';
+import type { Language } from '../contexts/LanguageContext';
+import {
+  getLocalizedCropName,
+  getLocalizedSoilName,
+  getLocalizedStageName,
+} from './i18nHelpers';
 
 export const DEFAULT_GREENHOUSE_ET_FACTOR = 0.75;
 
@@ -244,7 +250,19 @@ export const calculateEffectiveRainMm = (
   return parseFloat((precipitationSum * 0.8 * probWeight).toFixed(1));
 };
 
-const formatUkrainianDayLabel = (dayOffset: number, isoDate: string): string => {
+const formatLocalizedDayLabel = (dayOffset: number, isoDate: string, lang: Language): string => {
+  if (lang === 'en') {
+    if (dayOffset === 0) return 'Today';
+    if (dayOffset === 1) return 'Tomorrow';
+    try {
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const dt = new Date(y, (m || 1) - 1, d || 1);
+      const shortDate = dt.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+      return `Day ${dayOffset} (${shortDate})`;
+    } catch {
+      return `Day ${dayOffset}`;
+    }
+  }
   if (dayOffset === 0) return 'Сьогодні';
   if (dayOffset === 1) return 'Завтра';
   try {
@@ -257,7 +275,13 @@ const formatUkrainianDayLabel = (dayOffset: number, isoDate: string): string => 
   }
 };
 
-const formatNextIrrigationPhrase = (daysUntil: number | null): string => {
+const formatNextIrrigationPhrase = (daysUntil: number | null, lang: Language): string => {
+  if (lang === 'en') {
+    if (daysUntil === null) return 'Over 7 days';
+    if (daysUntil <= 0) return 'Today';
+    if (daysUntil === 1) return 'Tomorrow';
+    return `In ${daysUntil} days`;
+  }
   if (daysUntil === null) return 'Понад 7 днів';
   if (daysUntil <= 0) return 'Сьогодні';
   if (daysUntil === 1) return 'Завтра';
@@ -275,6 +299,7 @@ export interface ForecastInput {
   sensorTempC?: number | null;
   isOffline?: boolean;
   isError?: boolean;
+  lang?: Language;
 }
 
 /**
@@ -291,8 +316,13 @@ export const computeIrrigationForecast = ({
   sensorTempC = null,
   isOffline = false,
   isError = false,
+  lang = 'ua',
 }: ForecastInput): IrrigationForecastResult => {
+  const isEn = lang === 'en';
   const agro = resolveStationAgronomics(calibration, manualThresholdAwPct);
+  const localizedCropName = getLocalizedCropName(agro.cropId, lang, calibration?.cropName);
+  const localizedStageName = getLocalizedStageName(agro.cropId, agro.stageId, lang);
+  const localizedSoilName = getLocalizedSoilName(agro.soilId, lang);
   const validSensorTempC =
     sensorTempC !== undefined && sensorTempC !== null && !isNaN(sensorTempC)
       ? parseFloat(Number(sensorTempC).toFixed(1))
@@ -302,11 +332,15 @@ export const computeIrrigationForecast = ({
   if (agro.cultivationType === 'greenhouse') {
     if (validSensorTempC !== null) {
       alerts.push(
-        `Режим теплиці (T_датч = ${validSensorTempC.toFixed(1)}°C, K_тепл = ${agro.greenhouseFactor.toFixed(2)}): ETc розраховано за температурою датчика та сонячною радіацією (FAO-56), зовнішні опади не враховуються (P_еф = 0).`
+        isEn
+          ? `Greenhouse mode (T_sensor = ${validSensorTempC.toFixed(1)}°C, K_gh = ${agro.greenhouseFactor.toFixed(2)}): ETc is computed from live sensor temperature and solar radiation (FAO-56); outdoor rainfall is excluded (P_eff = 0).`
+          : `Режим теплиці (T_датч = ${validSensorTempC.toFixed(1)}°C, K_тепл = ${agro.greenhouseFactor.toFixed(2)}): ETc розраховано за температурою датчика та сонячною радіацією (FAO-56), зовнішні опади не враховуються (P_еф = 0).`
       );
     } else {
       alerts.push(
-        `Режим теплиці (K_тепл = ${agro.greenhouseFactor.toFixed(2)}): немає показів температури з датчика — використано зовнішній ET₀ × K_тепл; опади не враховуються (P_еф = 0).`
+        isEn
+          ? `Greenhouse mode (K_gh = ${agro.greenhouseFactor.toFixed(2)}): no live sensor temperature available — using outdoor ET₀ × K_gh; outdoor rainfall is excluded (P_eff = 0).`
+          : `Режим теплиці (K_тепл = ${agro.greenhouseFactor.toFixed(2)}): немає показів температури з датчика — використано зовнішній ET₀ × K_тепл; опади не враховуються (P_еф = 0).`
       );
     }
   }
@@ -325,8 +359,8 @@ export const computeIrrigationForecast = ({
   if ((calibration?.mode || 'relative') !== 'agronomic') {
     return {
       status: 'not_calibrated',
-      statusLabelUk: 'Потрібен агрономічний режим',
-      nextIrrigationLabelUk: 'Не налаштовано',
+      statusLabelUk: isEn ? 'Agronomic mode required' : 'Потрібен агрономічний режим',
+      nextIrrigationLabelUk: isEn ? 'Not configured' : 'Не налаштовано',
       nextIrrigationDate: null,
       daysUntilIrrigation: null,
       currentVwc: null,
@@ -344,12 +378,13 @@ export const computeIrrigationForecast = ({
       sensorTempC: validSensorTempC,
       rootDepthCm: agro.rootDepthCm,
       cultivationType: agro.cultivationType,
-      cropName: agro.cropName,
-      stageName: agro.stageName,
-      soilName: agro.soilName,
+      cropName: localizedCropName,
+      stageName: localizedStageName,
+      soilName: localizedSoilName,
       days: [],
-      recommendationUk:
-        'Увімкніть режим «Агрономічний AW%» у Конфігурації та задайте опорні точки датчика, ґрунт і культуру для точного прогнозу дати поливу.',
+      recommendationUk: isEn
+        ? 'Enable "Agronomic AW%" mode in Configuration and set sensor calibration points, soil type, and crop for an accurate irrigation forecast.'
+        : 'Увімкніть режим «Агрономічний AW%» у Конфігурації та задайте опорні точки датчика, ґрунт і культуру для точного прогнозу дати поливу.',
       alerts,
     };
   }
@@ -357,17 +392,25 @@ export const computeIrrigationForecast = ({
   // Case 2: Sensor offline, error, AIR, or missing VWC
   if (isOffline || isError || !evaluation || evaluation.state === 'AIR' || evaluation.vwc === null) {
     const reason = isOffline
-      ? 'Датчик офлайн (немає даних понад 90 хв).'
+      ? isEn
+        ? 'Sensor is offline (no data for over 90 min).'
+        : 'Датчик офлайн (немає даних понад 90 хв).'
       : isError
-      ? 'Немає свіжих даних датчика протягом 30 хв.'
+      ? isEn
+        ? 'No fresh sensor readings for over 30 min.'
+        : 'Немає свіжих даних датчика протягом 30 хв.'
       : evaluation?.state === 'AIR'
-      ? 'Датчик у повітрі — втрачено контакт із ґрунтом.'
+      ? isEn
+        ? 'Sensor is in air — lost contact with soil.'
+        : 'Датчик у повітрі — втрачено контакт із ґрунтом.'
+      : isEn
+      ? 'Insufficient calibration data to compute VWC.'
       : 'Недостатньо даних калібрування для обчислення VWC.';
 
     return {
       status: 'sensor_error',
-      statusLabelUk: 'Немає достовірних даних',
-      nextIrrigationLabelUk: 'Невизначено',
+      statusLabelUk: isEn ? 'No reliable data' : 'Немає достовірних даних',
+      nextIrrigationLabelUk: isEn ? 'Unavailable' : 'Невизначено',
       nextIrrigationDate: null,
       daysUntilIrrigation: null,
       currentVwc: null,
@@ -385,11 +428,13 @@ export const computeIrrigationForecast = ({
       sensorTempC: validSensorTempC,
       rootDepthCm: agro.rootDepthCm,
       cultivationType: agro.cultivationType,
-      cropName: agro.cropName,
-      stageName: agro.stageName,
-      soilName: agro.soilName,
+      cropName: localizedCropName,
+      stageName: localizedStageName,
+      soilName: localizedSoilName,
       days: [],
-      recommendationUk: `${reason} Прогноз поливу відновиться автоматично після надходження коректних даних.`,
+      recommendationUk: isEn
+        ? `${reason} Irrigation forecast will resume automatically once valid readings arrive.`
+        : `${reason} Прогноз поливу відновиться автоматично після надходження коректних даних.`,
       alerts: [reason, ...alerts],
     };
   }
@@ -408,7 +453,9 @@ export const computeIrrigationForecast = ({
   if (currentVwc > agro.soilThresholds.fc + 0.1) {
     const excessVwc = parseFloat((currentVwc - agro.soilThresholds.fc).toFixed(1));
     alerts.push(
-      `Вологість вище FC (+${excessVwc}% VWC — гравітаційний дренаж): у запасі води враховано лише утримувану вологу до FC (${initialReserveMm.toFixed(1)} мм).`
+      isEn
+        ? `Moisture above FC (+${excessVwc}% VWC — gravitational drainage): only water retained up to FC (${initialReserveMm.toFixed(1)} mm) is counted as reserve.`
+        : `Вологість вище FC (+${excessVwc}% VWC — гравітаційний дренаж): у запасі води враховано лише утримувану вологу до FC (${initialReserveMm.toFixed(1)} мм).`
     );
   }
 
@@ -417,15 +464,21 @@ export const computeIrrigationForecast = ({
     (d) => agro.cultivationType === 'open_field' && d.precipitationSum >= 12 && d.precipitationProbabilityMax >= 55
   );
   if (heavyRainDay) {
+    const shortDate = heavyRainDay.date.slice(5).split('-').reverse().join('.');
     alerts.push(
-      `Очікується сильний дощ ${heavyRainDay.date.slice(5).split('-').reverse().join('.')} (${heavyRainDay.precipitationSum.toFixed(1)} мм, ${heavyRainDay.precipitationProbabilityMax}%).`
+      isEn
+        ? `Heavy rain expected on ${shortDate} (${heavyRainDay.precipitationSum.toFixed(1)} mm, ${heavyRainDay.precipitationProbabilityMax}%).`
+        : `Очікується сильний дощ ${shortDate} (${heavyRainDay.precipitationSum.toFixed(1)} мм, ${heavyRainDay.precipitationProbabilityMax}%).`
     );
   }
 
   const hotDay = dailyForecast.find((d) => d.tempMax >= 32 || d.et0 >= 6.0);
   if (hotDay) {
+    const shortDate = hotDay.date.slice(5).split('-').reverse().join('.');
     alerts.push(
-      `Підвищене випаровування ${hotDay.date.slice(5).split('-').reverse().join('.')} (до +${Math.round(hotDay.tempMax)}°C, ET₀ ${hotDay.et0.toFixed(1)} мм).`
+      isEn
+        ? `High evapotranspiration expected on ${shortDate} (up to +${Math.round(hotDay.tempMax)}°C, ET₀ ${hotDay.et0.toFixed(1)} mm).`
+        : `Підвищене випаровування ${shortDate} (до +${Math.round(hotDay.tempMax)}°C, ET₀ ${hotDay.et0.toFixed(1)} мм).`
     );
   }
 
@@ -436,7 +489,7 @@ export const computeIrrigationForecast = ({
   days.push({
     dayIndex: 0,
     date: todayIso,
-    labelUk: 'Зараз',
+    labelUk: isEn ? 'Now' : 'Зараз',
     et0: dailyForecast[0]?.et0 || 0,
     effectiveEt0: dailyForecast[0]
       ? calculateEffectiveEt0(
@@ -507,7 +560,7 @@ export const computeIrrigationForecast = ({
     days.push({
       dayIndex: dayNum,
       date: day.date,
-      labelUk: formatUkrainianDayLabel(dayNum, day.date),
+      labelUk: formatLocalizedDayLabel(dayNum, day.date, lang),
       et0: parseFloat(day.et0.toFixed(2)),
       effectiveEt0,
       etc,
@@ -536,42 +589,55 @@ export const computeIrrigationForecast = ({
   const dailyEtcM3HaToday = dailyEtcToday !== null ? parseFloat((dailyEtcToday * 10).toFixed(1)) : null;
 
   let status: IrrigationForecastResult['status'] = 'ok';
-  let statusLabelUk = 'Волога в нормі';
+  let statusLabelUk = isEn ? 'Moisture OK' : 'Волога в нормі';
   let recommendationUk = '';
 
   if (initialReserveMm <= 0) {
     status = 'irrigate_now';
-    statusLabelUk = 'Потрібен полив';
+    statusLabelUk = isEn ? 'Irrigation needed' : 'Потрібен полив';
     const deficitMm = Math.abs(initialReserveMm);
     const refillToFcMm = Math.max(
       deficitMm,
       calculateWaterReserveMm(agro.soilThresholds.fc, currentVwc, agro.rootDepthCm)
     );
-    recommendationUk = `Вологість (${currentVwc.toFixed(1)}%) уже нижча за передполивний поріг (${agro.thresholdVwc.toFixed(1)}%). Рекомендується провести полив сьогодні (орієнтовне поповнення до FC: ~${refillToFcMm.toFixed(0)} мм / ${(refillToFcMm * 10).toFixed(0)} м³/га).`;
+    recommendationUk = isEn
+      ? `Soil moisture (${currentVwc.toFixed(1)}%) is already below the pre-irrigation threshold (${agro.thresholdVwc.toFixed(1)}%). Irrigate today (estimated refill to FC: ~${refillToFcMm.toFixed(0)} mm / ${(refillToFcMm * 10).toFixed(0)} m³/ha).`
+      : `Вологість (${currentVwc.toFixed(1)}%) уже нижча за передполивний поріг (${agro.thresholdVwc.toFixed(1)}%). Рекомендується провести полив сьогодні (орієнтовне поповнення до FC: ~${refillToFcMm.toFixed(0)} мм / ${(refillToFcMm * 10).toFixed(0)} м³/га).`;
   } else if (firstIrrigationDayIndex !== null && firstIrrigationDayIndex <= 2) {
     status = 'irrigate_soon';
-    statusLabelUk = 'Скоро полив';
-    recommendationUk = `Запас вологи до порогу — ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га). Заплануйте полив ${
-      firstIrrigationDayIndex === 1 ? 'на завтра' : 'на 2-й день'
-    }. Прогноз автоматично уточнюється після оновлення даних станції.`;
+    statusLabelUk = isEn ? 'Irrigate soon' : 'Скоро полив';
+    recommendationUk = isEn
+      ? `Water reserve above threshold is ${initialReserveMm.toFixed(1)} mm (${initialReserveM3Ha} m³/ha). Plan irrigation ${
+          firstIrrigationDayIndex === 1 ? 'for tomorrow' : 'in 2 days'
+        }. Forecast updates automatically with new sensor readings.`
+      : `Запас вологи до порогу — ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га). Заплануйте полив ${
+          firstIrrigationDayIndex === 1 ? 'на завтра' : 'на 2-й день'
+        }. Прогноз автоматично уточнюється після оновлення даних станції.`;
   } else if (heavyRainDay && (firstIrrigationDayIndex === null || firstIrrigationDayIndex > 3)) {
     status = 'rain_expected';
-    statusLabelUk = 'Очікується дощ';
-    recommendationUk = `Запас вологи становить ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га), а найближчими днями прогнозуються ефективні опади. Полив можна відкласти й перевірити фактичну вологість після дощу.`;
+    statusLabelUk = isEn ? 'Rain expected' : 'Очікується дощ';
+    recommendationUk = isEn
+      ? `Water reserve is ${initialReserveMm.toFixed(1)} mm (${initialReserveM3Ha} m³/ha) and effective rainfall is forecast in the coming days. You may defer irrigation and re-check soil moisture after rain.`
+      : `Запас вологи становить ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га), а найближчими днями прогнозуються ефективні опади. Полив можна відкласти й перевірити фактичну вологість після дощу.`;
   } else if (firstIrrigationDayIndex !== null) {
     status = 'ok';
-    statusLabelUk = 'Волога в нормі';
-    recommendationUk = `Запланувати полив ${formatNextIrrigationPhrase(firstIrrigationDayIndex).toLowerCase()}. Запас води до порогу — ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га). Прогноз уточнюється після кожного оновлення станції та погоди.`;
+    statusLabelUk = isEn ? 'Moisture OK' : 'Волога в нормі';
+    const nextPhrase = formatNextIrrigationPhrase(firstIrrigationDayIndex, lang).toLowerCase();
+    recommendationUk = isEn
+      ? `Schedule irrigation ${nextPhrase}. Water reserve above threshold is ${initialReserveMm.toFixed(1)} mm (${initialReserveM3Ha} m³/ha). Forecast updates automatically as sensor and weather data refresh.`
+      : `Запланувати полив ${nextPhrase}. Запас води до порогу — ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га). Прогноз уточнюється після кожного оновлення станції та погоди.`;
   } else {
     status = 'ok';
-    statusLabelUk = 'Волога в нормі';
-    recommendationUk = `Запасу доступної вологи (${initialReserveMm.toFixed(1)} мм / ${initialReserveM3Ha} м³/га) достатньо на найближчі 7 днів без поливу за поточного прогнозу погоди.`;
+    statusLabelUk = isEn ? 'Moisture OK' : 'Волога в нормі';
+    recommendationUk = isEn
+      ? `Available water reserve (${initialReserveMm.toFixed(1)} mm / ${initialReserveM3Ha} m³/ha) is sufficient for the next 7 days without irrigation under the current weather forecast.`
+      : `Запасу доступної вологи (${initialReserveMm.toFixed(1)} мм / ${initialReserveM3Ha} м³/га) достатньо на найближчі 7 днів без поливу за поточного прогнозу погоди.`;
   }
 
   return {
     status,
     statusLabelUk,
-    nextIrrigationLabelUk: formatNextIrrigationPhrase(firstIrrigationDayIndex),
+    nextIrrigationLabelUk: formatNextIrrigationPhrase(firstIrrigationDayIndex, lang),
     nextIrrigationDate: firstIrrigationDate,
     daysUntilIrrigation: firstIrrigationDayIndex,
     currentVwc,
@@ -588,9 +654,9 @@ export const computeIrrigationForecast = ({
     sensorTempC: validSensorTempC,
     rootDepthCm: agro.rootDepthCm,
     cultivationType: agro.cultivationType,
-    cropName: agro.cropName,
-    stageName: agro.stageName,
-    soilName: agro.soilName,
+    cropName: localizedCropName,
+    stageName: localizedStageName,
+    soilName: localizedSoilName,
     days,
     recommendationUk,
     alerts,

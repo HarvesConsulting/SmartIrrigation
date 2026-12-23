@@ -237,6 +237,11 @@ export type MultiSensorChartDataPoint = {
   [key: string]: any;
 };
 
+export interface SparklinePoint {
+  timestamp: number;
+  value: number;
+}
+
 export interface EnterpriseConfig {
   id: string;
   name: string;

@@ -18,6 +18,7 @@ import type {
   DailyWeatherForecast,
   IrrigationForecastResult,
   MoistureEvaluation,
+  SparklinePoint,
 } from './types';
 import SoilMoistureChart from './components/SoilMoistureChart';
 import TemperatureChart from './components/TemperatureChart';
@@ -41,6 +42,13 @@ import {
   BATTERY_DISCONNECT_TIMEOUT_MS,
   evaluateStationBattery,
 } from './utils/batteryUtils';
+import { useLanguage, LanguageSwitcher } from './contexts/LanguageContext';
+import {
+  formatLocalizedSensorTitle,
+  formatLocalizedSensorShort,
+  getLocalizedEnterpriseName,
+  translateAppError,
+} from './utils/i18nHelpers';
 
 const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f97316', '#ec4899', '#06b6d4'];
 const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 хвилин у мілісекундах
@@ -103,6 +111,7 @@ export interface LocationState {
 const DEFAULT_LOCATION: LocationState = { lat: 51.6578, lon: 24.5264, label: 'Ратне' };
 
 const App: React.FC = () => {
+  const { lang, t } = useLanguage();
   const [enterprises, setEnterprises] = useState<EnterpriseConfig[]>(() => getStoredEnterprises());
   const [activeEnterpriseId, setActiveEnterpriseId] = useState<string>(() =>
     getStoredActiveEnterpriseId(getStoredEnterprises())
@@ -708,6 +717,75 @@ const App: React.FC = () => {
     return warmupCount > 0 ? smoothedData.slice(warmupCount) : smoothedData;
   }, [baseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds, timeRange]);
 
+  const sparkline24hBySensor = useMemo(() => {
+    const result: Record<string, SparklinePoint[]> = {};
+    if (!baseChartData.length || !sensorColumns.length) return result;
+
+    const now = Date.now();
+    const cutoff24h = now - 86400000;
+    const startIdx = baseChartData.findIndex((p) => p.timestamp >= cutoff24h);
+    if (startIdx === -1) return result;
+
+    const slice24h = baseChartData.slice(startIdx);
+    const MAX_POINTS = 96;
+
+    sensorColumns.forEach((sensor) => {
+      const calibration = sensorCalibrations[sensor];
+      const threshold = preIrrigationThresholds[sensor];
+      const isAgronomic = (calibration?.mode || 'relative') === 'agronomic';
+      const points: SparklinePoint[] = [];
+
+      for (let i = 0; i < slice24h.length; i++) {
+        const pt = slice24h[i];
+        const rawValue = Number(pt[sensor]);
+        if (isNaN(rawValue)) continue;
+
+        const evalRes = evaluateMoisture(rawValue, calibration, threshold);
+        if (evalRes.state === 'AIR' || evalRes.state === 'OUT_OF_RANGE') continue;
+
+        const metricValue = isAgronomic ? evalRes.vwc : evalRes.index;
+        if (metricValue === null || metricValue === undefined || isNaN(metricValue)) continue;
+
+        points.push({ timestamp: pt.timestamp, value: metricValue });
+      }
+
+      if (points.length <= MAX_POINTS) {
+        result[sensor] = points;
+      } else {
+        // Min/max-preserving bucket downsampling so irrigation peaks and drying troughs stay intact
+        const bucketCount = Math.floor((MAX_POINTS - 2) / 2);
+        const sampled: SparklinePoint[] = [points[0]];
+        const innerCount = points.length - 2;
+
+        for (let b = 0; b < bucketCount; b++) {
+          const from = 1 + Math.floor((b * innerCount) / bucketCount);
+          const to = 1 + Math.floor(((b + 1) * innerCount) / bucketCount);
+          if (from >= to) continue;
+
+          let minPt = points[from];
+          let maxPt = points[from];
+          for (let j = from + 1; j < to; j++) {
+            if (points[j].value < minPt.value) minPt = points[j];
+            if (points[j].value > maxPt.value) maxPt = points[j];
+          }
+
+          if (minPt === maxPt) {
+            sampled.push(minPt);
+          } else if (minPt.timestamp <= maxPt.timestamp) {
+            sampled.push(minPt, maxPt);
+          } else {
+            sampled.push(maxPt, minPt);
+          }
+        }
+
+        sampled.push(points[points.length - 1]);
+        result[sensor] = sampled;
+      }
+    });
+
+    return result;
+  }, [baseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds]);
+
   const latestRawPointForConfig = useMemo(() => {
     const latestProcessed = processedData[processedData.length - 1];
     if (latestProcessed) return latestProcessed;
@@ -755,6 +833,7 @@ const App: React.FC = () => {
         sensorTempC,
         isOffline: sensorStatus.offline.has(sensor),
         isError: sensorStatus.error.has(sensor),
+        lang,
       });
     });
 
@@ -767,6 +846,7 @@ const App: React.FC = () => {
     stationWeatherCache,
     etData,
     sensorStatus,
+    lang,
   ]);
 
   const onTimeRangeChange = (range: TimeRange) => {
@@ -811,26 +891,31 @@ const App: React.FC = () => {
     <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
       {!isChartView ? (
         <>
-          {/* Clean Top Bar: Brand + Enterprise Selector */}
-          <header className="w-full max-w-7xl px-4 pt-5 sm:pt-7 pb-2 flex items-center justify-between gap-3">
+          {/* Clean Top Bar: Brand + Language Switcher + Enterprise Selector */}
+          <header className="w-full max-w-7xl px-4 pt-5 sm:pt-7 pb-2 flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/25 shrink-0">
                 <Droplets className="w-5 h-5" strokeWidth={2.5} />
               </div>
-              <h1 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate">
-                Розумний полив
+              <h1 className="text-base sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate">
+                {t('Розумний полив', 'Smart Irrigation')}
               </h1>
             </div>
 
-            <button
-              onClick={() => setIsEnterpriseModalOpen(true)}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 hover:border-blue-400 dark:hover:border-blue-600 text-gray-800 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[60%] sm:max-w-xs"
-              title="Обрати або додати підприємство (Google Таблицю)"
-            >
-              <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span className="text-xs font-black truncate">{activeEnterprise.name}</span>
-              <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
-            </button>
+            <div className="flex items-center gap-2 min-w-0 shrink-0">
+              <LanguageSwitcher />
+              <button
+                onClick={() => setIsEnterpriseModalOpen(true)}
+                className="flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-2xl bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 hover:border-blue-400 dark:hover:border-blue-600 text-gray-800 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[165px] sm:max-w-xs"
+                title={t('Обрати або додати підприємство (Google Таблицю)', 'Select or add a farm (Google Sheet)')}
+              >
+                <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="text-xs font-black truncate">
+                  {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
+                </span>
+                <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
+              </button>
+            </div>
           </header>
 
           <div className="w-full max-w-7xl px-4 pt-4 pb-24 sm:pt-6 sm:pb-32 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col items-center">
@@ -844,9 +929,11 @@ const App: React.FC = () => {
                   <AlertTriangle className="w-6 h-6" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-black text-gray-900 dark:text-white">Не вдалося завантажити таблицю</h2>
+                  <h2 className="text-lg font-black text-gray-900 dark:text-white">
+                    {t('Не вдалося завантажити таблицю', 'Failed to load spreadsheet')}
+                  </h2>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5 font-medium leading-relaxed">
-                    {fetchError}
+                    {translateAppError(fetchError, lang)}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
@@ -855,14 +942,14 @@ const App: React.FC = () => {
                     className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-2"
                   >
                     <Building2 className="w-4 h-4" />
-                    Налаштувати підприємство
+                    {t('Налаштувати підприємство', 'Configure farm')}
                   </button>
                   <button
                     onClick={handleManualRefresh}
                     className="px-4 py-2.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-black uppercase tracking-wider active:scale-95 transition-all flex items-center gap-2"
                   >
                     <RefreshCw className="w-4 h-4" />
-                    Повторити
+                    {t('Повторити', 'Retry')}
                   </button>
                 </div>
               </div>
@@ -879,6 +966,7 @@ const App: React.FC = () => {
                   sensorLabels={sensorLabels}
                   sensorCalibrations={sensorCalibrations}
                   forecastsBySensor={forecastsBySensor}
+                  sparkline24hBySensor={sparkline24hBySensor}
                   errorSensors={sensorStatus.error}
                   offlineSensors={sensorStatus.offline}
                   batteryDisconnectedSensors={sensorStatus.batteryDisconnected}
@@ -896,10 +984,10 @@ const App: React.FC = () => {
             <div className="w-full max-w-7xl flex items-center justify-between gap-2">
               <button
                 onClick={handleBackToCards}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-black uppercase text-xs hover:bg-gray-50 dark:hover:bg-gray-700 transition-all shadow-sm active:scale-95"
+                className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-black uppercase text-xs hover:bg-gray-50 dark:hover:bg-gray-700 transition-all shadow-sm active:scale-95"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
-                Назад до датчиків
+                {t('Назад до датчиків', 'Back to sensors')}
               </button>
 
               <div className="flex items-center gap-2 sm:gap-3">
@@ -908,20 +996,28 @@ const App: React.FC = () => {
                   className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-black text-gray-700 dark:text-gray-200 hover:border-blue-400 transition-all"
                 >
                   <Building2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  <span className="truncate max-w-[160px]">{activeEnterprise.name}</span>
+                  <span className="truncate max-w-[160px]">
+                    {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
+                  </span>
                 </button>
 
                 <div className="hidden sm:flex flex-col items-end">
-                  <span className="text-[10px] font-black text-gray-400 uppercase leading-none">Зараз перегляд</span>
+                  <span className="text-[10px] font-black text-gray-400 uppercase leading-none">
+                    {t('Зараз перегляд', 'Now viewing')}
+                  </span>
                   <span className="text-sm font-black text-gray-500 dark:text-gray-400 uppercase tracking-tighter">
                     {selectedSensors.length === 1
-                      ? sensorLabels[selectedSensors[0]] || selectedSensors[0].replace('Датчик вологості ', '')
-                      : 'Всі датчики'}
+                      ? formatLocalizedSensorShort(selectedSensors[0], sensorLabels[selectedSensors[0]], lang)
+                      : t('Всі датчики', 'All sensors')}
                   </span>
                 </div>
+
+                <LanguageSwitcher compact />
+
                 <button
                   onClick={() => setIsInstructionsOpen(true)}
                   className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center border border-blue-100 dark:border-blue-800/50 hover:bg-blue-600 hover:text-white transition-all shadow-sm"
+                  title={t('Інструкція', 'Guide')}
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>
                 </button>
@@ -944,7 +1040,7 @@ const App: React.FC = () => {
                           : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                       }`}
                     >
-                      Вологість
+                      {t('Вологість', 'Moisture')}
                     </button>
                     <button
                       onClick={() => setChartViewMode('forecast')}
@@ -954,7 +1050,7 @@ const App: React.FC = () => {
                           : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                       }`}
                     >
-                      Прогноз поливу
+                      {t('Прогноз поливу', 'Irrigation Forecast')}
                     </button>
                     <button
                       onClick={() => setChartViewMode('temperature')}
@@ -964,7 +1060,7 @@ const App: React.FC = () => {
                           : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                       }`}
                     >
-                      Температура
+                      {t('Температура', 'Temperature')}
                     </button>
                   </div>
 
@@ -983,14 +1079,15 @@ const App: React.FC = () => {
                   ) : chartViewMode === 'forecast' && activeForecastSensor && forecastsBySensor[activeForecastSensor] ? (
                     <IrrigationForecastPanel
                       sensorName={activeForecastSensor}
-                      sensorTitle={
-                        sensorLabels[activeForecastSensor] ||
-                        activeForecastSensor.replace('Датчик вологості ', 'Датчик ')
-                      }
+                      sensorTitle={formatLocalizedSensorTitle(
+                        activeForecastSensor,
+                        sensorLabels[activeForecastSensor],
+                        lang
+                      )}
                       forecast={forecastsBySensor[activeForecastSensor]}
                       availableSensors={chartSensors.map((s) => ({
                         id: s,
-                        title: sensorLabels[s] || s.replace('Датчик вологості ', 'Датчик '),
+                        title: formatLocalizedSensorTitle(s, sensorLabels[s], lang),
                       }))}
                       onSelectSensor={(sensorId) => setForecastFocusSensor(sensorId)}
                       onOpenConfig={() => setIsConfigModalOpen(true)}
@@ -1028,7 +1125,7 @@ const App: React.FC = () => {
         onOpenInstructions={() => setIsInstructionsOpen(true)}
         onOpenConfig={() => setIsConfigModalOpen(true)}
         onOpenEnterprises={() => setIsEnterpriseModalOpen(true)}
-        activeEnterpriseName={activeEnterprise.name}
+        activeEnterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
         lastUpdated={lastUpdated}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode((prev) => !prev)}
@@ -1051,7 +1148,7 @@ const App: React.FC = () => {
       <ConfigurationModal
         isOpen={isConfigModalOpen}
         onClose={() => setIsConfigModalOpen(false)}
-        enterpriseName={activeEnterprise.name}
+        enterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
         onOpenEnterprises={() => setIsEnterpriseModalOpen(true)}
         sensorColumns={sensorColumns}
         selectedSensors={selectedSensors}

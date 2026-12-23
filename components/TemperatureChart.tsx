@@ -4,6 +4,8 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { Sun, Moon, Thermometer } from 'lucide-react';
 import { MultiSensorChartDataPoint } from '../types';
 import { ETData } from '../services/weatherService';
+import { useLanguage } from '../contexts/LanguageContext';
+import { formatLocalizedSensorShort } from '../utils/i18nHelpers';
 
 interface TemperatureChartProps {
   data: MultiSensorChartDataPoint[];
@@ -22,20 +24,10 @@ interface Stats {
     count: number;
 }
 
-const formatSensorTooltipLabel = (sensorId: string, customLabel?: string) => {
-    if (customLabel && !customLabel.toLowerCase().includes('тепляк') && !customLabel.toLowerCase().includes('четверта')) {
-        return customLabel;
-    }
-    const match = sensorId.match(/№\s*(\d+)/i) || sensorId.match(/(\d+)/);
-    if (match) {
-        return `№${match[1]}`;
-    }
-    return sensorId.replace('Датчик вологості ', '');
-};
-
 const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels }) => {
+    const { lang, locale } = useLanguage();
     if (active && payload && payload.length) {
-        const formattedDate = new Date(label).toLocaleString('uk-UA', {
+        const formattedDate = new Date(label).toLocaleString(locale, {
             year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
         });
         return (
@@ -44,11 +36,11 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels }) 
                 <div className="space-y-0.5">
                     {payload.map((pld: any, index: number) => {
                        const sensorId = pld.dataKey.replace('temp_', '');
-                       const label = formatSensorTooltipLabel(sensorId, sensorLabels?.[sensorId]);
+                       const sensorLabel = formatLocalizedSensorShort(sensorId, sensorLabels?.[sensorId], lang);
                        return (
                         <div key={`tooltip-${index}`} className="flex items-center gap-2 text-[11px]">
                              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: pld.stroke }}></span>
-                             <span className="text-gray-500 dark:text-gray-400 font-bold">{label}:</span>
+                             <span className="text-gray-500 dark:text-gray-400 font-bold">{sensorLabel}:</span>
                              <span className="font-black text-gray-900 dark:text-gray-100">{`${Number(pld.value).toFixed(1)}°C`}</span>
                         </div>
                        );
@@ -68,6 +60,7 @@ const TARGET_TEMPS: Record<string, { day: string, night: string }> = {
 };
 
 const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors, etData, sensorLabels }) => {
+  const { lang, locale, t } = useLanguage();
   const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
 
@@ -170,7 +163,7 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
       <div className="absolute top-2 left-2 z-10 pointer-events-none flex flex-col gap-2">
           <div className="px-2.5 py-1 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl border border-orange-100 dark:border-orange-900/30 shadow-md w-fit">
             <p className="text-[10px] font-black uppercase tracking-[0.1em] text-orange-600 dark:text-orange-400">
-              Температура ґрунту (°C)
+              {t('Температура ґрунту (°C)', 'Soil Temperature (°C)')}
             </p>
           </div>
 
@@ -180,14 +173,14 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
                 <div className="px-2 py-1.5 bg-orange-50/90 dark:bg-orange-900/20 backdrop-blur-sm rounded-xl border border-orange-100 dark:border-orange-900/30 shadow-sm flex flex-col gap-1">
                     <div className="flex items-center gap-1.5 text-orange-600 dark:text-orange-400">
                         <Sun size={10} strokeWidth={3} />
-                        <span className="text-[9px] font-black uppercase tracking-wider">Задана (День)</span>
+                        <span className="text-[9px] font-black uppercase tracking-wider">{t('Задана (День)', 'Target (Day)')}</span>
                     </div>
                     <div className="flex flex-col gap-0.5">
                         {tempKeys.map((key) => {
                             const sensorId = key.replace('temp_', '');
                             const target = TARGET_TEMPS[sensorId];
                             if (!target) return null;
-                            const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '');
+                            const label = formatLocalizedSensorShort(sensorId, sensorLabels?.[sensorId], lang);
                             return (
                                 <div key={`day-${key}`} className="flex items-center gap-2">
                                     <span className="text-[8px] font-bold text-orange-500/70 uppercase w-6">{label}:</span>
@@ -202,14 +195,14 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
                 <div className="px-2 py-1.5 bg-blue-50/90 dark:bg-blue-900/20 backdrop-blur-sm rounded-xl border border-blue-100 dark:border-blue-900/30 shadow-sm flex flex-col gap-1">
                     <div className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
                         <Moon size={10} strokeWidth={3} />
-                        <span className="text-[9px] font-black uppercase tracking-wider">Задана (Ніч)</span>
+                        <span className="text-[9px] font-black uppercase tracking-wider">{t('Задана (Ніч)', 'Target (Night)')}</span>
                     </div>
                     <div className="flex flex-col gap-0.5">
                         {tempKeys.map((key) => {
                             const sensorId = key.replace('temp_', '');
                             const target = TARGET_TEMPS[sensorId];
                             if (!target) return null;
-                            const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '');
+                            const label = formatLocalizedSensorShort(sensorId, sensorLabels?.[sensorId], lang);
                             return (
                                 <div key={`night-${key}`} className="flex items-center gap-2">
                                     <span className="text-[8px] font-bold text-blue-500/70 uppercase w-6">{label}:</span>
@@ -225,14 +218,14 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
                     <div className="px-2 py-1.5 bg-gray-50/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm flex flex-col gap-1">
                         <div className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
                             <Thermometer size={10} strokeWidth={3} />
-                            <span className="text-[9px] font-black uppercase tracking-wider">Динаміка (1г)</span>
+                            <span className="text-[9px] font-black uppercase tracking-wider">{t('Динаміка (1г)', 'Trend (1h)')}</span>
                         </div>
                         <div className="flex flex-wrap gap-x-3 gap-y-1 items-center max-w-[200px]">
                             {tempKeys.map((key, idx) => {
                                 const val = analytics.dynamics[key];
                                 if (val === undefined) return null;
                                 const sensorId = key.replace('temp_', '');
-                                const label = sensorLabels?.[sensorId] || sensorId.replace('Датчик вологості ', '');
+                                const label = formatLocalizedSensorShort(sensorId, sensorLabels?.[sensorId], lang);
                                 const isRising = val > 0;
                                 const isFalling = val < 0;
                                 
@@ -266,10 +259,10 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
             <XAxis 
                 allowDataOverflow dataKey="timestamp" type="number" scale="time"
                 domain={zoomDomain ? [zoomDomain.x1, zoomDomain.x2] : ['auto', 'auto']}
-                tickFormatter={(t) => {
-                    if (!t || isNaN(t)) return '';
+                tickFormatter={(ts) => {
+                    if (!ts || isNaN(ts)) return '';
                     try {
-                        return new Date(t).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit' });
+                        return new Date(ts).toLocaleString(locale, { day: '2-digit', month: '2-digit', hour: '2-digit' });
                     } catch (e) {
                         return '';
                     }

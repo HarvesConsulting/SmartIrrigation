@@ -9,6 +9,8 @@ import { Menu, X, Bell, BellOff, Volume2, VolumeX, Building2 } from 'lucide-reac
 import WeatherStatus from './WeatherStatus';
 import { ETData } from '../services/weatherService';
 import { NotificationManager } from './NotificationManager';
+import { useLanguage } from '../contexts/LanguageContext';
+import { getLocalizedCityName } from '../utils/i18nHelpers';
 
 interface ControlsProps {
     sensorColumns: string[];
@@ -76,9 +78,16 @@ const Controls: React.FC<ControlsProps> = ({
     onToggleWeather,
     latestData
 }) => {
+    const { lang, locale, t } = useLanguage();
     const [isTimeMenuOpen, setIsTimeMenuOpen] = useState(false);
     const [isSandwichMenuOpen, setIsSandwichMenuOpen] = useState(false);
     const [isManuallyVisible, setIsManuallyVisible] = useState(false);
+
+    const localizedTimeRangeLabels: Record<TimeRange, string> = {
+        '24h': t('24 год', '24h'),
+        '7d': t('7 днів', '7 days'),
+        'all': t('Весь час', 'All time'),
+    };
     
     const timeMenuRef = useRef<HTMLDivElement>(null);
     const sandwichMenuRef = useRef<HTMLDivElement>(null);
@@ -100,7 +109,7 @@ const Controls: React.FC<ControlsProps> = ({
                 className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 bg-blue-600/90 text-white rounded-full shadow-lg backdrop-blur-md border border-white/20 font-black text-[10px] uppercase tracking-widest transition-all hover:bg-blue-700 active:scale-95 hidden [@media(orientation:landscape)_and_(max-height:500px)]:flex items-center gap-2 ${isManuallyVisible ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
             >
                 <ChartIcon className="w-4 h-4" />
-                Панель керування
+                {t('Панель керування', 'Control panel')}
             </button>
 
             <div className={`fixed bottom-0 left-0 right-0 z-40 w-full bg-white dark:bg-black backdrop-blur-xl border-t border-gray-300 dark:border-gray-800 px-4 py-3 sm:py-4 shadow-[0_-20px_50px_-15px_rgba(0,0,0,0.3)] transition-transform duration-300 ${isManuallyVisible ? 'translate-y-0' : '[@media(orientation:landscape)_and_(max-height:500px)]:translate-y-full'}`}>
@@ -119,7 +128,7 @@ const Controls: React.FC<ControlsProps> = ({
                         <button 
                             onClick={() => setIsSandwichMenuOpen(!isSandwichMenuOpen)}
                             className={`p-2.5 rounded-xl transition-all duration-200 ${isSandwichMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
-                            title="Меню"
+                            title={t('Меню', 'Menu')}
                         >
                             {isSandwichMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                         </button>
@@ -136,7 +145,7 @@ const Controls: React.FC<ControlsProps> = ({
                                             <Building2 className="w-4 h-4" />
                                         </div>
                                         <div className="text-left min-w-0">
-                                            <span className="text-xs font-black uppercase tracking-tight block">Підприємство</span>
+                                            <span className="text-xs font-black uppercase tracking-tight block">{t('Підприємство', 'Farm')}</span>
                                             <span className="text-[10px] font-bold text-gray-400 truncate block">{activeEnterpriseName}</span>
                                         </div>
                                     </button>
@@ -144,7 +153,7 @@ const Controls: React.FC<ControlsProps> = ({
 
                                 {/* Notifications Section */}
                                 <div className="px-4 py-2 border-b border-gray-50 dark:border-gray-700">
-                                    <p className="text-[9px] font-black uppercase text-gray-400 mb-2 tracking-widest">Сповіщення</p>
+                                    <p className="text-[9px] font-black uppercase text-gray-400 mb-2 tracking-widest">{t('Сповіщення', 'Notifications')}</p>
                                     <NotificationManager 
                                         latestData={latestData} 
                                         sensorLabels={sensorLabels} 
@@ -157,7 +166,7 @@ const Controls: React.FC<ControlsProps> = ({
                                                 >
                                                     <div className="flex items-center gap-2">
                                                         {isEnabled ? <Bell size={16} strokeWidth={3} /> : <BellOff size={16} strokeWidth={3} />}
-                                                        <span className="text-[11px] font-black uppercase">Пуш-сповіщення</span>
+                                                        <span className="text-[11px] font-black uppercase">{t('Пуш-сповіщення', 'Push alerts')}</span>
                                                     </div>
                                                     <div className={`w-8 h-4 rounded-full relative transition-colors ${isEnabled ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-700'}`}>
                                                         <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${isEnabled ? 'left-4.5' : 'left-0.5'}`}></div>
@@ -170,7 +179,7 @@ const Controls: React.FC<ControlsProps> = ({
                                                     >
                                                         <div className="flex items-center gap-2">
                                                             {isSoundEnabled ? <Volume2 size={16} strokeWidth={3} /> : <VolumeX size={16} strokeWidth={3} />}
-                                                            <span className="text-[11px] font-black uppercase">Звук</span>
+                                                            <span className="text-[11px] font-black uppercase">{t('Звук', 'Sound')}</span>
                                                         </div>
                                                         <div className={`w-8 h-4 rounded-full relative transition-colors ${isSoundEnabled ? 'bg-orange-500' : 'bg-gray-300 dark:bg-gray-700'}`}>
                                                             <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${isSoundEnabled ? 'left-4.5' : 'left-0.5'}`}></div>
@@ -184,7 +193,7 @@ const Controls: React.FC<ControlsProps> = ({
 
                                 {/* Location Section */}
                                 <div className="px-4 py-2 border-b border-gray-50 dark:border-gray-700">
-                                    <p className="text-[9px] font-black uppercase text-gray-400 mb-2 tracking-widest">Локація</p>
+                                    <p className="text-[9px] font-black uppercase text-gray-400 mb-2 tracking-widest">{t('Локація', 'Location')}</p>
                                     <div className="grid grid-cols-2 gap-1">
                                         {UKRAINE_CITIES.map(city => (
                                             <button
@@ -192,7 +201,7 @@ const Controls: React.FC<ControlsProps> = ({
                                                 onClick={() => { onLocationChange(city); }}
                                                 className={`px-2 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all ${location.label === city.label ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-50 dark:bg-gray-900 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'}`}
                                             >
-                                                {city.label}
+                                                {getLocalizedCityName(city.label, lang)}
                                             </button>
                                         ))}
                                     </div>
@@ -207,7 +216,7 @@ const Controls: React.FC<ControlsProps> = ({
                                         <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all">
                                             <BookOpenIcon className="w-4 h-4" />
                                         </div>
-                                        <span className="text-xs font-black uppercase tracking-tight">Інструкція</span>
+                                        <span className="text-xs font-black uppercase tracking-tight">{t('Інструкція', 'Guide')}</span>
                                     </button>
                                 </div>
                             </div>
@@ -218,10 +227,10 @@ const Controls: React.FC<ControlsProps> = ({
                     <button 
                         onClick={onOpenConfig}
                         className="px-3 py-2 rounded-xl flex items-center gap-2 transition-all duration-200 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
-                        title="Конфігурація та калібрування датчиків"
+                        title={t('Конфігурація та калібрування датчиків', 'Sensor configuration & calibration')}
                     >
                         <ChartIcon className="w-5 h-5" />
-                        <span className="text-xs font-black hidden sm:block uppercase tracking-tight">Конфігурація</span>
+                        <span className="text-xs font-black hidden sm:block uppercase tracking-tight">{t('Конфігурація', 'Configuration')}</span>
                         {selectedSensors.length > 0 && (
                             <span className="text-[10px] font-black px-1.5 rounded-full bg-blue-600 text-white">
                                 {selectedSensors.length}
@@ -236,7 +245,7 @@ const Controls: React.FC<ControlsProps> = ({
                             className={`px-3 py-2 rounded-xl flex items-center gap-2 transition-all duration-200 ${isTimeMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
                         >
                             <CalendarIcon className="w-5 h-5" />
-                            <span className="text-xs font-black hidden sm:block uppercase tracking-tight">{timeRangeLabels[timeRange]}</span>
+                            <span className="text-xs font-black hidden sm:block uppercase tracking-tight">{localizedTimeRangeLabels[timeRange]}</span>
                         </button>
                         {isTimeMenuOpen && (
                             <div className="absolute bottom-full left-0 mb-4 w-40 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 z-50">
@@ -246,7 +255,7 @@ const Controls: React.FC<ControlsProps> = ({
                                         onClick={() => { onTimeRangeChange(range); setIsTimeMenuOpen(false); }}
                                         className={`w-full px-4 py-2.5 text-left text-sm font-black hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${timeRange === range ? 'text-blue-600' : 'text-gray-700 dark:text-gray-200'}`}
                                     >
-                                        {timeRangeLabels[range]}
+                                        {localizedTimeRangeLabels[range]}
                                     </button>
                                 ))}
                             </div>
@@ -258,7 +267,7 @@ const Controls: React.FC<ControlsProps> = ({
                             onClick={onRefresh}
                             disabled={isRefreshing}
                             className={`p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-all ${isRefreshing ? 'animate-spin opacity-50' : ''}`}
-                            title="Оновити дані"
+                            title={t('Оновити дані', 'Refresh data')}
                         >
                             <RefreshIcon className="w-5 h-5" />
                         </button>
@@ -266,7 +275,7 @@ const Controls: React.FC<ControlsProps> = ({
                         <button 
                             onClick={onToggleDarkMode}
                             className={`p-2.5 rounded-xl transition-all ${isDarkMode ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
-                            title={isDarkMode ? "Увімкнути світлу тему" : "Увімкнути темну тему"}
+                            title={isDarkMode ? t('Увімкнути світлу тему', 'Switch to light theme') : t('Увімкнути темну тему', 'Switch to dark theme')}
                         >
                             {isDarkMode ? (
                                 <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -283,7 +292,7 @@ const Controls: React.FC<ControlsProps> = ({
                             <button 
                                 onClick={onZoomReset}
                                 className="p-2.5 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all"
-                                title="Скинути масштаб"
+                                title={t('Скинути масштаб', 'Reset zoom')}
                             >
                                 <ZoomResetIcon className="w-5 h-5" />
                             </button>
@@ -291,7 +300,7 @@ const Controls: React.FC<ControlsProps> = ({
 
                         <WeatherStatus 
                             etData={etData} 
-                            locationLabel={location.label} 
+                            locationLabel={getLocalizedCityName(location.label, lang)} 
                             isExpanded={isWeatherExpanded}
                             onToggle={onToggleWeather}
                         />
@@ -303,7 +312,7 @@ const Controls: React.FC<ControlsProps> = ({
                         <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-gray-50 dark:bg-gray-900 rounded-full border border-gray-100 dark:border-gray-800">
                             <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
                             <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                                ОНОВЛЕНО: {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                {t('ОНОВЛЕНО', 'UPDATED')}: {lastUpdated.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                             </span>
                         </div>
                     )}

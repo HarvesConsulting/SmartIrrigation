@@ -64,6 +64,15 @@ import {
   BATTERY_VOLTAGE_TABLE,
   evaluateStationBattery,
 } from '../utils/batteryUtils';
+import { useLanguage, type Language } from '../contexts/LanguageContext';
+import {
+  getLocalizedSoilName,
+  getLocalizedCropName,
+  getLocalizedStageName,
+  getLocalizedBatteryStatus,
+  getLocalizedMoistureLabel,
+  getLocalizedEnterpriseName,
+} from '../utils/i18nHelpers';
 
 export interface ConfigSavePayload {
   selectedSensors: string[];
@@ -99,10 +108,10 @@ const ensureBaseCalibration = (sensor: string, existing?: SensorCalibration): Se
   ...existing,
 });
 
-const getShortSensorName = (sensor: string, customLabel?: string) => {
+const getShortSensorName = (sensor: string, customLabel: string | undefined, lang: Language) => {
   if (customLabel?.trim()) return customLabel.trim();
   const match = sensor.match(/№\s*(\d+)/i) || sensor.match(/(\d+)/);
-  return match ? `Датчик №${match[1]}` : sensor;
+  return match ? (lang === 'en' ? `Sensor #${match[1]}` : `Датчик №${match[1]}`) : sensor;
 };
 
 interface HelpTipProps {
@@ -110,6 +119,7 @@ interface HelpTipProps {
 }
 
 const HelpTip: React.FC<HelpTipProps> = ({ text }) => {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   return (
     <div className="inline-flex items-center relative">
@@ -118,7 +128,7 @@ const HelpTip: React.FC<HelpTipProps> = ({ text }) => {
         onClick={() => setOpen((prev) => !prev)}
         onBlur={() => setOpen(false)}
         className="p-0.5 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
-        aria-label="Показати підказку"
+        aria-label={t('Показати підказку', 'Show hint')}
         title={text}
       >
         <HelpCircle className="w-3.5 h-3.5" />
@@ -145,6 +155,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   onApplyConfig,
   latestData,
 }) => {
+  const { lang, t } = useLanguage();
   const [activeSensor, setActiveSensor] = useState<string>(sensorColumns[0] || '');
   const [wizardStep, setWizardStep] = useState<WizardStep>(1);
   const [showAdvancedAgro, setShowAdvancedAgro] = useState(false);
@@ -591,11 +602,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       : null;
 
   const agroSteps: { id: WizardStep; title: string; short: string; icon: React.FC<any> }[] = [
-    { id: 1, title: '1. Датчик', short: 'Датчик', icon: FlaskConical },
-    { id: 2, title: '2. Ґрунт', short: 'Ґрунт', icon: Layers },
-    { id: 3, title: '3. Культура й поріг', short: 'Культура', icon: Sprout },
-    { id: 4, title: '4. Перевірка', short: 'Підсумок', icon: CheckCircle2 },
+    { id: 1, title: t('1. Датчик', '1. Sensor'), short: t('Датчик', 'Sensor'), icon: FlaskConical },
+    { id: 2, title: t('2. Ґрунт', '2. Soil'), short: t('Ґрунт', 'Soil'), icon: Layers },
+    { id: 3, title: t('3. Культура й поріг', '3. Crop & threshold'), short: t('Культура', 'Crop'), icon: Sprout },
+    { id: 4, title: t('4. Перевірка', '4. Review'), short: t('Підсумок', 'Summary'), icon: CheckCircle2 },
   ];
+
+  const localizedSen0308CurveLabel =
+    lang === 'en' ? getLocalizedSoilName(activeSen0308CurveKey, 'en') : getSen0308CurveLabelUk(soilType.id);
 
   return (
     <div
@@ -614,10 +628,12 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-black text-gray-900 dark:text-white tracking-tight truncate">
-                Налаштування станцій
+                {t('Налаштування станцій', 'Station Configuration')}
               </h2>
               <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                <span className="truncate max-w-[180px] sm:max-w-[260px] font-medium">{enterpriseName}</span>
+                <span className="truncate max-w-[180px] sm:max-w-[260px] font-medium">
+                  {getLocalizedEnterpriseName(enterpriseName, lang)}
+                </span>
                 <span aria-hidden="true">·</span>
                 <button
                   type="button"
@@ -636,7 +652,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                   className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 font-bold hover:underline whitespace-nowrap shrink-0"
                 >
                   <Building2 className="w-3 h-3" />
-                  Змінити таблицю
+                  {t('Змінити таблицю', 'Switch sheet')}
                 </button>
               </div>
             </div>
@@ -646,7 +662,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
             type="button"
             onClick={onClose}
             className="w-9 h-9 flex items-center justify-center text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors shrink-0"
-            aria-label="Закрити без збереження"
+            aria-label={t('Закрити без збереження', 'Close without saving')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -656,10 +672,16 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         {sensorColumns.length === 0 ? (
           <div className="flex-grow flex flex-col items-center justify-center p-8 text-center space-y-2">
             <p className="text-sm font-bold text-gray-600 dark:text-gray-300">
-              У підключеній Google Таблиці поки не знайдено станцій.
+              {t(
+                'У підключеній Google Таблиці поки не знайдено станцій.',
+                'No stations found in the connected Google Sheet yet.'
+              )}
             </p>
             <p className="text-xs text-gray-400 max-w-sm">
-              Перевірте підключене підприємство або дочекайтеся перших даних від датчиків.
+              {t(
+                'Перевірте підключене підприємство або дочекайтеся перших даних від датчиків.',
+                'Check the connected enterprise or wait for the first sensor readings.'
+              )}
             </p>
           </div>
         ) : (
@@ -668,7 +690,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
             <aside className="lg:w-[270px] shrink-0 border-b lg:border-b-0 lg:border-r border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-950/60 flex flex-col min-h-0">
               <div className="px-4 py-3 border-b border-gray-200/80 dark:border-gray-800/80 flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-gray-600 dark:text-gray-300 tabular-nums">
-                  Станції ({draftSelected.length}/{sensorColumns.length})
+                  {t('Станції', 'Stations')} ({draftSelected.length}/{sensorColumns.length})
                 </span>
                 <div className="flex items-center gap-2 text-xs">
                   <button
@@ -679,7 +701,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     }}
                     className="font-bold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
                   >
-                    Всі
+                    {t('Всі', 'All')}
                   </button>
                   <span className="text-gray-300 dark:text-gray-700" aria-hidden="true">·</span>
                   <button
@@ -690,7 +712,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     }}
                     className="font-semibold text-gray-500 dark:text-gray-400 hover:text-red-500 whitespace-nowrap"
                   >
-                    Приховати
+                    {t('Приховати', 'Hide')}
                   </button>
                 </div>
               </div>
@@ -700,9 +722,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                   const sCal = ensureBaseCalibration(sensor, draftCalibrations[sensor]);
                   const sActive = sensor === currentSensor;
                   const sChecked = draftSelected.includes(sensor);
-                  const sTitle = getShortSensorName(sensor, draftLabels[sensor]);
+                  const sTitle = getShortSensorName(sensor, draftLabels[sensor], lang);
                   const sMode = sCal.mode || 'relative';
                   const sAgro = sMode === 'agronomic' ? resolveStationAgronomics(sCal, draftThresholds[sensor]) : null;
+                  const sCropName = sAgro ? getLocalizedCropName(sAgro.cropId, lang, sCal.cropName) : '';
                   const sRaw = latestData ? latestData[`raw_${sensor}`] : undefined;
                   const sLive = sRaw !== undefined && sRaw !== null && !isNaN(Number(sRaw)) ? Number(sRaw) : null;
 
@@ -727,8 +750,12 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             ? 'bg-blue-600 border-blue-600 text-white'
                             : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800'
                         }`}
-                        title={sChecked ? 'Приховати станцію на графіку' : 'Показувати станцію на графіку'}
-                        aria-label={`Перемкнути видимість ${sTitle}`}
+                        title={
+                          sChecked
+                            ? t('Приховати станцію на графіку', 'Hide station on chart')
+                            : t('Показувати станцію на графіку', 'Show station on chart')
+                        }
+                        aria-label={`${t('Перемкнути видимість', 'Toggle visibility')} ${sTitle}`}
                       >
                         {sChecked && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
                       </button>
@@ -752,8 +779,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         </div>
                         <div className="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
                           {sMode === 'agronomic' && sAgro
-                            ? `Агро · ${sAgro.cropName}`
-                            : `Відносний · ${getSensorModel(sCal)}`}
+                            ? `${t('Агро', 'Agro')} · ${sCropName}`
+                            : `${t('Відносний', 'Relative')} · ${getSensorModel(sCal)}`}
                         </div>
                       </div>
                     </div>
@@ -772,13 +799,13 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       htmlFor="station-display-name"
                       className="block text-xs font-semibold text-gray-500 dark:text-gray-400"
                     >
-                      Назва станції · ID #{stationId}
+                      {t('Назва станції', 'Station name')} · ID #{stationId}
                     </label>
                     <input
                       id="station-display-name"
                       type="text"
                       value={label}
-                      placeholder={getShortSensorName(currentSensor)}
+                      placeholder={getShortSensorName(currentSensor, undefined, lang)}
                       onChange={(e) => handleLabelChange(currentSensor, e.target.value)}
                       className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
                     />
@@ -791,14 +818,16 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       onChange={() => handleToggleSelected(currentSensor)}
                       className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                     />
-                    Показувати на графіку
+                    {t('Показувати на графіку', 'Show on chart')}
                   </label>
                 </div>
 
                 {/* Live Calculation Preview Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-3 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/80 dark:border-gray-800 text-xs tabular-nums">
                   <div className="flex items-center gap-2 flex-wrap text-gray-600 dark:text-gray-300">
-                    <span className="font-semibold text-gray-500 dark:text-gray-400">Поточні дані:</span>
+                    <span className="font-semibold text-gray-500 dark:text-gray-400">
+                      {t('Поточні дані:', 'Live reading:')}
+                    </span>
                     <span className="font-bold text-gray-900 dark:text-white">
                       ADC {liveAdc !== null ? liveAdc : '—'}
                     </span>
@@ -816,10 +845,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                 {previewEval.awPercent.toFixed(0)}% AW
                               </span>
                               <span className="text-gray-300 dark:text-gray-600" aria-hidden="true">·</span>
-                              <span className={`font-bold ${previewEval.colorClass}`}>{previewEval.labelUk}</span>
+                              <span className={`font-bold ${previewEval.colorClass}`}>
+                                {getLocalizedMoistureLabel(previewEval, lang)}
+                              </span>
                             </>
                           ) : (
-                            <span className={`font-bold ${previewEval.colorClass}`}>{previewEval.labelUk}</span>
+                            <span className={`font-bold ${previewEval.colorClass}`}>
+                              {getLocalizedMoistureLabel(previewEval, lang)}
+                            </span>
                           )
                         ) : previewEval.index !== null ? (
                           <>
@@ -827,10 +860,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               {previewEval.index.toFixed(1)} / 100
                             </span>
                             <span className="text-gray-300 dark:text-gray-600" aria-hidden="true">·</span>
-                            <span className={`font-bold ${previewEval.colorClass}`}>{previewEval.labelUk}</span>
+                            <span className={`font-bold ${previewEval.colorClass}`}>
+                              {getLocalizedMoistureLabel(previewEval, lang)}
+                            </span>
                           </>
                         ) : (
-                          <span className={`font-bold ${previewEval.colorClass}`}>{previewEval.labelUk}</span>
+                          <span className={`font-bold ${previewEval.colorClass}`}>
+                            {getLocalizedMoistureLabel(previewEval, lang)}
+                          </span>
                         )}
                       </>
                     )}
@@ -838,15 +875,15 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
 
                   {mode === 'agronomic' && (
                     <div className="text-gray-500 dark:text-gray-400 font-semibold">
-                      Поріг:{' '}
+                      {t('Поріг:', 'Threshold:')}{' '}
                       <span className="font-black text-blue-600 dark:text-blue-400">
                         {resolvedAgro.thresholdVwc.toFixed(1)}% VWC
                       </span>
                       {previewEval?.waterReserveMm !== null && previewEval?.waterReserveMm !== undefined && (
                         <>
-                          {' '}· Запас{' '}
+                          {' '}· {t('Запас', 'Reserve')}{' '}
                           <span className="font-bold text-gray-900 dark:text-white">
-                            {previewEval.waterReserveMm.toFixed(1)} мм
+                            {previewEval.waterReserveMm.toFixed(1)} {t('мм', 'mm')}
                           </span>
                         </>
                       )}
@@ -859,9 +896,11 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
               <section className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-xs font-bold text-gray-700 dark:text-gray-200">
-                    Режим розрахунку вологості
+                    {t('Режим розрахунку вологості', 'Moisture calculation mode')}
                   </h3>
-                  <span className="text-xs text-gray-400">Оберіть підхід для цієї станції</span>
+                  <span className="text-xs text-gray-400">
+                    {t('Оберіть підхід для цієї станції', 'Choose an approach for this station')}
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -877,14 +916,17 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-sm font-black text-gray-900 dark:text-white">
                         <Sprout className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                        Агрономічний AW% (FAO-56)
+                        {t('Агрономічний AW% (FAO-56)', 'Agronomic AW% (FAO-56)')}
                       </span>
                       {mode === 'agronomic' && (
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                       )}
                     </div>
                     <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
-                      Розрахунок % VWC, доступної води (0–100% AW), автопорогу під ґрунт і культуру та 7-денного прогнозу поливу.
+                      {t(
+                        'Розрахунок % VWC, доступної води (0–100% AW), автопорогу під ґрунт і культуру та 7-денного прогнозу поливу.',
+                        'Calculates % VWC, available water (0–100% AW), auto threshold by soil & crop, and 7-day irrigation forecast.'
+                      )}
                     </p>
                   </button>
 
@@ -900,14 +942,17 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-sm font-black text-gray-900 dark:text-white">
                         <Sliders className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                        Відносний індекс (0–100)
+                        {t('Відносний індекс (0–100)', 'Relative index (0–100)')}
                       </span>
                       {mode === 'relative' && (
                         <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                       )}
                     </div>
                     <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
-                      Швидкий старт без калібрування під ґрунт: базова крива датчика або ручні точки Повітря / Сухий / Мокрий.
+                      {t(
+                        'Швидкий старт без калібрування під ґрунт: базова крива датчика або ручні точки Повітря / Сухий / Мокрий.',
+                        'Quick start without soil calibration: factory sensor curve or manual Air / Dry / Wet points.'
+                      )}
                     </p>
                   </button>
                 </div>
@@ -918,7 +963,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                 <section className="space-y-5">
                   {/* Clean 4-step Horizontal Stepper */}
                   <nav
-                    aria-label="Кроки налаштування станції"
+                    aria-label={t('Кроки налаштування станції', 'Station setup steps')}
                     className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80"
                   >
                     {agroSteps.map((st) => {
@@ -949,10 +994,18 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                         <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                         <div>
-                          <strong className="text-gray-900 dark:text-white">Крок 1. Датчик і калібрування.</strong>{' '}
+                          <strong className="text-gray-900 dark:text-white">
+                            {t('Крок 1. Датчик і калібрування.', 'Step 1. Sensor & calibration.')}
+                          </strong>{' '}
                           {effectiveModel === 'SEN0308'
-                            ? 'Для SEN0308 за замовчуванням працює експериментальна таблиця перерахунку RAW → % VWC залежно від типу ґрунту. За потреби ви завжди можете перейти на ручне калібрування за власними точками.'
-                            : 'Для ємнісних датчиків чим вологіший ґрунт, тим нижчий сигнал ADC (RAW AIR > RAW PWP > RAW FC > RAW SAT). Кнопка «Зараз» підставить поточне значення з датчика.'}
+                            ? t(
+                                'Для SEN0308 за замовчуванням працює експериментальна таблиця перерахунку RAW → % VWC залежно від типу ґрунту. За потреби ви завжди можете перейти на ручне калібрування за власними точками.',
+                                'By default, SEN0308 uses the experimental RAW → % VWC lookup table matched to soil type. You can switch to manual point calibration at any time.'
+                              )
+                            : t(
+                                'Для ємнісних датчиків чим вологіший ґрунт, тим нижчий сигнал ADC (RAW AIR > RAW PWP > RAW FC > RAW SAT). Кнопка «Зараз» підставить поточне значення з датчика.',
+                                'For capacitive sensors, wetter soil gives a lower ADC reading (RAW AIR > RAW PWP > RAW FC > RAW SAT). Click "Now" to insert the current live reading.'
+                              )}
                         </div>
                       </div>
 
@@ -960,10 +1013,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="space-y-0.5">
                           <span className="text-xs font-bold text-gray-700 dark:text-gray-200 block">
-                            Модель фізичного датчика
+                            {t('Модель фізичного датчика', 'Physical sensor model')}
                           </span>
                           <span className="text-xs text-gray-500 dark:text-gray-400">
-                            Оберіть тип сенсора, встановленого на станції
+                            {t('Оберіть тип сенсора, встановленого на станції', 'Select the sensor probe installed on this station')}
                           </span>
                         </div>
 
@@ -999,14 +1052,17 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-xs font-black text-gray-900 dark:text-white">
-                                Експериментальна таблиця SEN0308
+                                {t('Експериментальна таблиця SEN0308', 'SEN0308 experimental table')}
                               </span>
                               {useSen0308Experimental && (
                                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                               )}
                             </div>
                             <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                              За замовчуванням · 19 точок (0–3100 RAW) під піщаний, суглинковий і глинистий ґрунти
+                              {t(
+                                'За замовчуванням · 19 точок (0–3100 RAW) під піщаний, суглинковий і глинистий ґрунти',
+                                'Default · 19 points (0–3100 RAW) for sandy, loam, and clay soils'
+                              )}
                             </p>
                           </button>
 
@@ -1021,14 +1077,17 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-xs font-black text-gray-900 dark:text-white">
-                                Ручне калібрування (PWP / FC / SAT)
+                                {t('Ручне калібрування (PWP / FC / SAT)', 'Manual calibration (PWP / FC / SAT)')}
                               </span>
                               {!useSen0308Experimental && (
                                 <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                               )}
                             </div>
                             <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                              Власні польові точки RAW ADC для конкретної ділянки чи субстрату
+                              {t(
+                                'Власні польові точки RAW ADC для конкретної ділянки чи субстрату',
+                                'Custom field RAW ADC points for a specific plot or substrate'
+                              )}
                             </p>
                           </button>
                         </div>
@@ -1040,17 +1099,20 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 p-4 rounded-xl bg-gray-50/80 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-800">
                             <div className="space-y-1">
                               <div className="text-xs font-bold text-gray-900 dark:text-white">
-                                Активна крива експерименту: {getSen0308CurveLabelUk(soilType.id)}
+                                {t('Активна крива експерименту:', 'Active experimental curve:')} {localizedSen0308CurveLabel}
                               </div>
                               <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed max-w-md">
-                                Крива автоматично підлаштовується під тип ґрунту, обраний на Кроці 2. Нижче можна уточнити поріг повітря (AIR).
+                                {t(
+                                  'Крива автоматично підлаштовується під тип ґрунту, обраний на Кроці 2. Нижче можна уточнити поріг повітря (AIR).',
+                                  'The curve automatically adapts to the soil type selected in Step 2. You can fine-tune the AIR threshold below.'
+                                )}
                               </p>
                             </div>
 
                             <div className="w-full sm:w-48 space-y-1 shrink-0 tabular-nums">
                               <div className="flex items-center justify-between gap-2">
                                 <label className="text-[11px] font-bold text-gray-700 dark:text-gray-300">
-                                  Поріг повітря (RAW AIR)
+                                  {t('Поріг повітря (RAW AIR)', 'Air threshold (RAW AIR)')}
                                 </label>
                                 {liveAdc !== null && (
                                   <button
@@ -1059,7 +1121,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                     className="inline-flex items-center gap-0.5 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
                                   >
                                     <Crosshair className="w-3 h-3" />
-                                    Зараз
+                                    {t('Зараз', 'Now')}
                                   </button>
                                 )}
                               </div>
@@ -1082,7 +1144,12 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               onClick={() => setShowSen0308Table((prev) => !prev)}
                               className="w-full flex items-center justify-between px-4 py-2.5 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800/60 text-xs font-bold text-gray-700 dark:text-gray-200 transition-colors"
                             >
-                              <span>Таблиця експерименту SEN0308 (19 точок · 0–3100 RAW)</span>
+                              <span>
+                                {t(
+                                  'Таблиця експерименту SEN0308 (19 точок · 0–3100 RAW)',
+                                  'SEN0308 experimental table (19 points · 0–3100 RAW)'
+                                )}
+                              </span>
                               <ChevronDown
                                 className={`w-4 h-4 text-gray-400 transition-transform ${
                                   showSen0308Table ? 'rotate-180' : ''
@@ -1096,7 +1163,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                   <thead className="sticky top-0 bg-gray-50 dark:bg-gray-800 text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
                                     <tr>
                                       <th className="py-2 px-3">RAW</th>
-                                      <th className="py-2 px-2 text-right">Напруга, В</th>
+                                      <th className="py-2 px-2 text-right">{t('Напруга, В', 'Voltage, V')}</th>
                                       <th
                                         className={`py-2 px-2 text-right ${
                                           activeSen0308CurveKey === 'sand'
@@ -1104,7 +1171,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                             : ''
                                         }`}
                                       >
-                                        Піщаний, %
+                                        {t('Піщаний, %', 'Sandy, %')}
                                       </th>
                                       <th
                                         className={`py-2 px-2 text-right ${
@@ -1115,7 +1182,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                             : ''
                                         }`}
                                       >
-                                        Суглинковий, %
+                                        {t('Суглинковий, %', 'Loam, %')}
                                       </th>
                                       <th
                                         className={`py-2 px-3 text-right ${
@@ -1124,7 +1191,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                             : ''
                                         }`}
                                       >
-                                        Глинистий, %
+                                        {t('Глинистий, %', 'Clay, %')}
                                       </th>
                                     </tr>
                                   </thead>
@@ -1191,7 +1258,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="space-y-4">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-bold text-gray-700 dark:text-gray-200">
-                              Опорні точки станції (RAW ADC)
+                              {t('Опорні точки станції (RAW ADC)', 'Station reference points (RAW ADC)')}
                             </span>
                             <button
                               type="button"
@@ -1212,7 +1279,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
                             >
                               <Sparkles className="w-3.5 h-3.5" />
-                              Підставити стартові точки
+                              {t('Підставити стартові точки', 'Fill suggested points')}
                             </button>
                           </div>
 
@@ -1220,29 +1287,41 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             {[
                               {
                                 key: 'rawPwp' as const,
-                                label: "RAW PWP · Точка в'янення (0% AW)",
-                                hint: 'Сигнал у майже сухому ґрунті (не в повітрі!). Нижня межа доступної вологи.',
+                                label: t("RAW PWP · Точка в'янення (0% AW)", 'RAW PWP · Wilting point (0% AW)'),
+                                hint: t(
+                                  'Сигнал у майже сухому ґрунті (не в повітрі!). Нижня межа доступної вологи.',
+                                  'Reading in nearly dry soil (not air!). Lower bound of plant-available water.'
+                                ),
                                 placeholder: effectiveModel === 'V1.2' ? '1300' : '1890',
                                 accent: 'text-red-600 dark:text-red-400',
                               },
                               {
                                 key: 'rawFc' as const,
-                                label: 'RAW FC · Польова вологоємність (100% AW)',
-                                hint: 'Ключова точка: сигнал через 24 год після рясного поливу, коли зайва вода стекла.',
+                                label: t('RAW FC · Польова вологоємність (100% AW)', 'RAW FC · Field capacity (100% AW)'),
+                                hint: t(
+                                  'Ключова точка: сигнал через 24 год після рясного поливу, коли зайва вода стекла.',
+                                  'Key point: reading 24 h after heavy irrigation once excess water has drained.'
+                                ),
                                 placeholder: effectiveModel === 'V1.2' ? '900' : '790',
                                 accent: 'text-emerald-600 dark:text-emerald-400',
                               },
                               {
                                 key: 'rawSat' as const,
-                                label: 'RAW SAT · Повне насичення',
-                                hint: 'Найнижчий ADC одразу після повного заливання ґрунту водою (заповнені всі пори).',
+                                label: t('RAW SAT · Повне насичення', 'RAW SAT · Full saturation'),
+                                hint: t(
+                                  'Найнижчий ADC одразу після повного заливання ґрунту водою (заповнені всі пори).',
+                                  'Lowest ADC immediately after saturating soil with water (all pores filled).'
+                                ),
                                 placeholder: effectiveModel === 'V1.2' ? '750' : '0',
                                 accent: 'text-sky-600 dark:text-sky-400',
                               },
                               {
                                 key: 'rawAir' as const,
-                                label: 'RAW AIR · Повітря (втрата контакту)',
-                                hint: 'Сухий датчик у повітрі. Вище цього ADC система показує статус AIR.',
+                                label: t('RAW AIR · Повітря (втрата контакту)', 'RAW AIR · Air (contact lost)'),
+                                hint: t(
+                                  'Сухий датчик у повітрі. Вище цього ADC система показує статус AIR.',
+                                  'Dry probe in open air. Readings above this ADC trigger the AIR status.'
+                                ),
                                 placeholder: effectiveModel === 'V1.2' ? '2500' : '3150',
                                 accent: 'text-gray-600 dark:text-gray-300',
                               },
@@ -1259,7 +1338,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                       className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline shrink-0"
                                     >
                                       <Crosshair className="w-3 h-3" />
-                                      Зараз ({liveAdc})
+                                      {t('Зараз', 'Now')} ({liveAdc})
                                     </button>
                                   )}
                                 </div>
@@ -1282,14 +1361,20 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           {hasInvalidAgro && (
                             <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-xs font-semibold text-red-700 dark:text-red-300">
                               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                              Задайте різні числові значення для RAW PWP та RAW FC, інакше неможливо обчислити VWC% і AW%.
+                              {t(
+                                'Задайте різні числові значення для RAW PWP та RAW FC, інакше неможливо обчислити VWC% і AW%.',
+                                'Enter distinct numeric values for RAW PWP and RAW FC to compute VWC% and AW%.'
+                              )}
                             </div>
                           )}
 
                           {hasInvertedAgroOrder && (
                             <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-xs font-semibold text-amber-800 dark:text-amber-300">
                               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                              Перевірте порядок точок: для ємнісного датчика RAW SAT має бути нижчим за RAW FC, а RAW FC нижчим за RAW PWP.
+                              {t(
+                                'Перевірте порядок точок: для ємнісного датчика RAW SAT має бути нижчим за RAW FC, а RAW FC нижчим за RAW PWP.',
+                                'Check point order: for capacitive probes, RAW SAT must be lower than RAW FC, and RAW FC lower than RAW PWP.'
+                              )}
                             </div>
                           )}
 
@@ -1297,7 +1382,15 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             <div className="flex items-start gap-2 p-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/50 text-xs text-sky-800 dark:text-sky-300 leading-relaxed">
                               <Info className="w-4 h-4 shrink-0 mt-0.5" />
                               <span>
-                                Поточний ADC (<strong>{liveAdc}</strong>) нижчий за введений RAW SAT (<strong>{agroPoints.rawSat}</strong>), тому вологість зараз обмежена на рівні повного насичення <strong>{effectiveSoilThresholds.sat}% VWC</strong>. Якщо ґрунт насправді не затоплений — уточніть RAW SAT та RAW FC.
+                                {lang === 'en' ? (
+                                  <>
+                                    Live ADC (<strong>{liveAdc}</strong>) is below RAW SAT (<strong>{agroPoints.rawSat}</strong>), so moisture is clamped to full saturation <strong>{effectiveSoilThresholds.sat}% VWC</strong>. If the soil is not flooded, refine RAW SAT and RAW FC.
+                                  </>
+                                ) : (
+                                  <>
+                                    Поточний ADC (<strong>{liveAdc}</strong>) нижчий за введений RAW SAT (<strong>{agroPoints.rawSat}</strong>), тому вологість зараз обмежена на рівні повного насичення <strong>{effectiveSoilThresholds.sat}% VWC</strong>. Якщо ґрунт насправді не затоплений — уточніть RAW SAT та RAW FC.
+                                  </>
+                                )}
                               </span>
                             </div>
                           )}
@@ -1320,10 +1413,13 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             />
                             <div className="space-y-0.5">
                               <div className="text-xs font-bold text-gray-900 dark:text-white">
-                                Точки підтверджено польовим вимірюванням
+                                {t('Точки підтверджено польовим вимірюванням', 'Points confirmed by field measurement')}
                               </div>
                               <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                                Якщо ви залишили орієнтовні значення, зніміть позначку — на картці залишиться нагадування «AW% · модель».
+                                {t(
+                                  'Якщо ви залишили орієнтовні значення, зніміть позначку — на картці залишиться нагадування «AW% · модель».',
+                                  'If you kept default estimates, uncheck this — the card will display an "AW% · model" reminder.'
+                                )}
                               </p>
                             </div>
                           </label>
@@ -1338,8 +1434,18 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                         <Info className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                         <div>
-                          <strong className="text-gray-900 dark:text-white">Крок 2. Тип ґрунту ділянки.</strong>{' '}
-                          Ґрунт визначає об&apos;ємну вологість при в&apos;яненні (<strong>PWP</strong>), польову вологоємність (<strong>FC</strong>), повне насичення (<strong>SAT</strong>) та коефіцієнт ґрунту (<strong>K_ґрунту</strong>).
+                          <strong className="text-gray-900 dark:text-white">
+                            {t('Крок 2. Тип ґрунту ділянки.', 'Step 2. Plot soil type.')}
+                          </strong>{' '}
+                          {lang === 'en' ? (
+                            <>
+                              Soil texture defines Permanent Wilting Point (<strong>PWP</strong>), Field Capacity (<strong>FC</strong>), saturation (<strong>SAT</strong>), and the soil factor (<strong>K_soil</strong>).
+                            </>
+                          ) : (
+                            <>
+                              Ґрунт визначає об&apos;ємну вологість при в&apos;яненні (<strong>PWP</strong>), польову вологоємність (<strong>FC</strong>), повне насичення (<strong>SAT</strong>) та коефіцієнт ґрунту (<strong>K_ґрунту</strong>).
+                            </>
+                          )}
                         </div>
                       </div>
 
@@ -1359,15 +1465,15 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               }`}
                             >
                               <div className="text-xs font-black text-gray-900 dark:text-white">
-                                {soil.name.split(' (')[0]}
+                                {getLocalizedSoilName(soil.id, lang)}
                               </div>
                               <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
                                 {soil.isIndividual
-                                  ? 'Індивід. FC / PWP'
+                                  ? t('Індивід. FC / PWP', 'Custom FC / PWP')
                                   : `FC ${soil.thresholds.fc}% · PWP ${soil.thresholds.pwp}%`}
                               </div>
                               <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-                                K_ґрунту: {soil.soilFactor.toFixed(2)}
+                                {t('K_ґрунту', 'K_soil')}: {soil.soilFactor.toFixed(2)}
                               </div>
                             </button>
                           );
@@ -1377,7 +1483,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       {/* Extended Soil Types Selector */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
                         <label htmlFor="extra-soil-select" className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                          Інші класи ґрунтів (за потреби):
+                          {t('Інші класи ґрунтів (за потреби):', 'Other soil classes (optional):')}
                         </label>
                         <select
                           id="extra-soil-select"
@@ -1385,10 +1491,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           onChange={(e) => e.target.value && handleSoilChange(e.target.value)}
                           className="sm:w-72 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-bold text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                         >
-                          <option value="">Обрати додатковий клас…</option>
+                          <option value="">{t('Обрати додатковий клас…', 'Select extra soil class…')}</option>
                           {extraSoils.map((soil) => (
                             <option key={soil.id} value={soil.id}>
-                              {soil.name} (FC {soil.thresholds.fc}% / PWP {soil.thresholds.pwp}%)
+                              {getLocalizedSoilName(soil.id, lang, true)} (FC {soil.thresholds.fc}% / PWP {soil.thresholds.pwp}%)
                             </option>
                           ))}
                         </select>
@@ -1399,9 +1505,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5">
                             <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
-                              Фізичні межі обраного ґрунту
+                              {t('Фізичні межі обраного ґрунту', 'Physical limits of selected soil')}
                             </span>
-                            <HelpTip text="FC — скільки води ґрунт утримує після дренажу; PWP — коли рослина вже не може брати воду; SAT — усі пори заповнені водою." />
+                            <HelpTip
+                              text={t(
+                                'FC — скільки води ґрунт утримує після дренажу; PWP — коли рослина вже не може брати воду; SAT — усі пори заповнені водою.',
+                                'FC — water retained after drainage; PWP — point where plants can no longer extract water; SAT — all soil pores filled with water.'
+                              )}
+                            />
                           </div>
 
                           {isCustomSoil && !soilType.isIndividual ? (
@@ -1420,7 +1531,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline"
                             >
                               <RotateCcw className="w-3 h-3" />
-                              Повернути з довідника
+                              {t('Повернути з довідника', 'Reset to defaults')}
                             </button>
                           ) : !soilType.isIndividual ? (
                             <button
@@ -1433,11 +1544,11 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               }
                               className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
                             >
-                              Уточнити вручну
+                              {t('Уточнити вручну', 'Refine manually')}
                             </button>
                           ) : (
                             <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                              Індивідуальні значення
+                              {t('Індивідуальні значення', 'Custom values')}
                             </span>
                           )}
                         </div>
@@ -1488,7 +1599,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             </div>
                             <div>
                               <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                K_ґрунту
+                                {t('K_ґрунту', 'K_soil')}
                               </label>
                               <input
                                 type="number"
@@ -1526,7 +1637,9 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               </div>
                             </div>
                             <div className="py-2.5 px-2 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/70 dark:border-gray-800">
-                              <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">K_ґрунту</div>
+                              <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                                {t('K_ґрунту', 'K_soil')}
+                              </div>
                               <div className="text-base font-black text-gray-900 dark:text-white">
                                 {resolvedAgro.soilFactor.toFixed(2)}
                               </div>
@@ -1535,7 +1648,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         )}
 
                         <p className="text-xs text-gray-500 dark:text-gray-400 tabular-nums">
-                          Діапазон доступної води (FC − PWP):{' '}
+                          {t('Діапазон доступної води (FC − PWP):', 'Available water range (FC − PWP):')}{' '}
                           <strong className="text-gray-900 dark:text-white">
                             {(effectiveSoilThresholds.fc - effectiveSoilThresholds.pwp).toFixed(1)}% VWC
                           </strong>
@@ -1550,8 +1663,21 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                         <Info className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                         <div>
-                          <strong className="text-gray-900 dark:text-white">Крок 3. Культура, фаза та умови вирощування.</strong>{' '}
-                          Система автоматично підтягує коефіцієнт стресу <strong>p</strong>, водоспоживання <strong>Kc</strong> та глибину коренів <strong>Zr</strong> для розрахунку передполивного порогу і 7-денного прогнозу.
+                          <strong className="text-gray-900 dark:text-white">
+                            {t(
+                              'Крок 3. Культура, фаза та умови вирощування.',
+                              'Step 3. Crop, growth stage & cultivation mode.'
+                            )}
+                          </strong>{' '}
+                          {lang === 'en' ? (
+                            <>
+                              The app automatically populates depletion factor <strong>p</strong>, crop coefficient <strong>Kc</strong>, and root depth <strong>Zr</strong> to compute the threshold and 7-day forecast.
+                            </>
+                          ) : (
+                            <>
+                              Система автоматично підтягує коефіцієнт стресу <strong>p</strong>, водоспоживання <strong>Kc</strong> та глибину коренів <strong>Zr</strong> для розрахунку передполивного порогу і 7-денного прогнозу.
+                            </>
+                          )}
                         </div>
                       </div>
 
@@ -1559,7 +1685,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                           <label htmlFor="crop-select" className="block text-xs font-bold text-gray-700 dark:text-gray-200">
-                            Культура
+                            {t('Культура', 'Crop')}
                           </label>
                           <select
                             id="crop-select"
@@ -1569,7 +1695,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           >
                             {CROPS_DATABASE.map((c) => (
                               <option key={c.id} value={c.id}>
-                                {c.name} (базовий p = {c.baseP.toFixed(2)})
+                                {getLocalizedCropName(c.id, lang)} ({t('базовий', 'base')} p = {c.baseP.toFixed(2)})
                               </option>
                             ))}
                           </select>
@@ -1577,7 +1703,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
 
                         <div className="space-y-1.5">
                           <label htmlFor="stage-select" className="block text-xs font-bold text-gray-700 dark:text-gray-200">
-                            Поточна фаза розвитку
+                            {t('Поточна фаза розвитку', 'Current growth stage')}
                           </label>
                           <select
                             id="stage-select"
@@ -1594,7 +1720,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           >
                             {selectedCrop.stages.map((st) => (
                               <option key={st.id} value={st.id}>
-                                {st.name} (Zr {st.rootDepthCm} см · Kc {st.kc})
+                                {getLocalizedStageName(selectedCrop.id, st.id, lang)} (Zr {st.rootDepthCm} {t('см', 'cm')} · Kc {st.kc})
                               </option>
                             ))}
                           </select>
@@ -1604,20 +1730,26 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       {/* Cultivation Type */}
                       <div className="space-y-1.5">
                         <span className="block text-xs font-bold text-gray-700 dark:text-gray-200">
-                          Спосіб вирощування
+                          {t('Спосіб вирощування', 'Cultivation mode')}
                         </span>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           {(
                             [
                               {
                                 value: 'open_field' as CultivationType,
-                                title: 'Відкритий ґрунт',
-                                desc: 'Прогноз поливу враховує ефективні опади Open-Meteo',
+                                title: t('Відкритий ґрунт', 'Open field'),
+                                desc: t(
+                                  'Прогноз поливу враховує ефективні опади Open-Meteo',
+                                  'Irrigation forecast accounts for effective Open-Meteo rainfall'
+                                ),
                               },
                               {
                                 value: 'greenhouse' as CultivationType,
-                                title: 'Теплиця / плівка',
-                                desc: 'Опади ігноруються (P_еф = 0), ET₀ коригується на коефіцієнт теплиці K_тепл',
+                                title: t('Теплиця / плівка', 'Greenhouse / tunnel'),
+                                desc: t(
+                                  'Опади ігноруються (P_еф = 0), ET₀ коригується на коефіцієнт теплиці K_тепл',
+                                  'Rainfall is ignored (P_eff = 0), ET₀ is adjusted using greenhouse factor K_gh'
+                                ),
                               },
                             ] as const
                           ).map((opt) => {
@@ -1649,9 +1781,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5">
                                 <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
-                                  Коефіцієнт мікроклімату теплиці (K_тепл)
+                                  {t('Коефіцієнт мікроклімату теплиці (K_тепл)', 'Greenhouse microclimate factor (K_gh)')}
                                 </span>
-                                <HelpTip text="Поправка до зовнішнього ET₀ (FAO-217): у теплиці немає вітру, а покриття поглинає 20–35% сонячної радіації. Формула: ETc = ET₀ × K_тепл × Kc." />
+                                <HelpTip
+                                  text={t(
+                                    'Поправка до зовнішнього ET₀ (FAO-217): у теплиці немає вітру, а покриття поглинає 20–35% сонячної радіації. Формула: ETc = ET₀ × K_тепл × Kc.',
+                                    'Adjustment for greenhouse conditions (FAO-217): no wind inside and glazing absorbs 20–35% of solar radiation. Formula: ETc = ET₀ × K_gh × Kc.'
+                                  )}
+                                />
                               </div>
                               <div className="flex items-center gap-2">
                                 <input
@@ -1673,10 +1810,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
 
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                               {[
-                                { val: 0.65, label: 'Притінення', sub: '0.65' },
-                                { val: 0.75, label: 'Плівка / ПК', sub: '0.75 · баз.' },
-                                { val: 0.8, label: 'Скло', sub: '0.80' },
-                                { val: 0.95, label: 'Опалювана', sub: '0.95' },
+                                { val: 0.65, label: t('Притінення', 'Shaded'), sub: '0.65' },
+                                { val: 0.75, label: t('Плівка / ПК', 'Film / PC'), sub: t('0.75 · баз.', '0.75 · default') },
+                                { val: 0.8, label: t('Скло', 'Glass'), sub: '0.80' },
+                                { val: 0.95, label: t('Опалювана', 'Heated'), sub: '0.95' },
                               ].map((preset) => {
                                 const isPresetActive =
                                   Math.abs(resolvedAgro.greenhouseFactor - preset.val) < 0.005;
@@ -1705,7 +1842,15 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             </div>
 
                             <p className="text-[11px] text-gray-600 dark:text-gray-400 leading-snug">
-                              У теплиці <strong>ETc</strong> розраховується за <strong>фактичною температурою з датчика (T_датч)</strong>, сонячною радіацією R_s, коефіцієнтом покриття <strong>K_тепл = {resolvedAgro.greenhouseFactor.toFixed(2)}</strong> та <strong>Kc = {resolvedAgro.kc.toFixed(2)}</strong>.
+                              {lang === 'en' ? (
+                                <>
+                                  In greenhouse mode, <strong>ETc</strong> is calculated from the <strong>actual sensor temperature (T_sens)</strong>, solar radiation R_s, cover factor <strong>K_gh = {resolvedAgro.greenhouseFactor.toFixed(2)}</strong>, and <strong>Kc = {resolvedAgro.kc.toFixed(2)}</strong>.
+                                </>
+                              ) : (
+                                <>
+                                  У теплиці <strong>ETc</strong> розраховується за <strong>фактичною температурою з датчика (T_датч)</strong>, сонячною радіацією R_s, коефіцієнтом покриття <strong>K_тепл = {resolvedAgro.greenhouseFactor.toFixed(2)}</strong> та <strong>Kc = {resolvedAgro.kc.toFixed(2)}</strong>.
+                                </>
+                              )}
                             </p>
                           </div>
                         )}
@@ -1717,9 +1862,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           <div className="flex items-center gap-1.5">
                             <Droplets className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                             <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
-                              Передполивний поріг (θ_пп)
+                              {t('Передполивний поріг (θ_пп)', 'Pre-irrigation threshold (θ_thr)')}
                             </span>
-                            <HelpTip text="Вологість, при зниженні до якої потрібно запускати полив, щоб не допустити водного стресу." />
+                            <HelpTip
+                              text={t(
+                                'Вологість, при зниженні до якої потрібно запускати полив, щоб не допустити водного стресу.',
+                                'Moisture level at which irrigation should start to prevent crop water stress.'
+                              )}
+                            />
                           </div>
 
                           <div className="inline-flex p-0.5 rounded-xl bg-gray-100 dark:bg-gray-800">
@@ -1732,7 +1882,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                   : 'text-gray-500 dark:text-gray-400'
                               }`}
                             >
-                              Авто FAO-56
+                              {t('Авто FAO-56', 'Auto FAO-56')}
                             </button>
                             <button
                               type="button"
@@ -1743,7 +1893,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                   : 'text-gray-500 dark:text-gray-400'
                               }`}
                             >
-                              Вручну (% AW)
+                              {t('Вручну (% AW)', 'Manual (% AW)')}
                             </button>
                           </div>
                         </div>
@@ -1751,9 +1901,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         {resolvedAgro.autoThreshold ? (
                           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 tabular-nums">
                             <div className="text-xs text-gray-700 dark:text-gray-300">
-                              Авторозрахунок: <span className="font-bold">p_скор = {resolvedAgro.adjustedP.toFixed(2)}</span>{' '}
+                              {t('Авторозрахунок:', 'Auto-calculated:')}{' '}
+                              <span className="font-bold">
+                                {t('p_скор', 'p_adj')} = {resolvedAgro.adjustedP.toFixed(2)}
+                              </span>{' '}
                               <span className="text-gray-400">·</span>{' '}
-                              <span className="font-bold">Zr = {resolvedAgro.rootDepthCm} см</span>{' '}
+                              <span className="font-bold">
+                                Zr = {resolvedAgro.rootDepthCm} {t('см', 'cm')}
+                              </span>{' '}
                               <span className="text-gray-400">·</span>{' '}
                               <span className="font-bold">Kc = {resolvedAgro.kc.toFixed(2)}</span>
                             </div>
@@ -1790,9 +1945,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         >
                           <span className="inline-flex items-center gap-1.5">
                             <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                            Додаткові параметри (ручні Zr, p, Kc та координати поля)
+                            {t(
+                              'Додаткові параметри (ручні Zr, p, Kc та координати поля)',
+                              'Advanced parameters (custom Zr, p, Kc & field coordinates)'
+                            )}
                             {hasCustomAdvancedAgro && (
-                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">· змінено</span>
+                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                · {t('змінено', 'modified')}
+                              </span>
                             )}
                           </span>
                           <ChevronDown
@@ -1807,7 +1967,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
                               <div className="space-y-1">
                                 <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300">
-                                  Глибина коренів Zr (см)
+                                  {t('Глибина коренів Zr (см)', 'Root depth Zr (cm)')}
                                 </label>
                                 <input
                                   type="number"
@@ -1826,7 +1986,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               </div>
                               <div className="space-y-1">
                                 <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300">
-                                  Коеф. p фази (0.10–0.75)
+                                  {t('Коеф. p фази (0.10–0.75)', 'Stage p factor (0.10–0.75)')}
                                 </label>
                                 <input
                                   type="number"
@@ -1845,7 +2005,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               </div>
                               <div className="space-y-1">
                                 <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300">
-                                  Коеф. Kc (0.20–1.50)
+                                  {t('Коеф. Kc (0.20–1.50)', 'Crop Kc factor (0.20–1.50)')}
                                 </label>
                                 <input
                                   type="number"
@@ -1867,26 +2027,26 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums">
                               <div className="space-y-1">
                                 <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300">
-                                  Широта поля (необов&apos;язково)
+                                  {t("Широта поля (необов'язково)", 'Field latitude (optional)')}
                                 </label>
                                 <input
                                   type="number"
                                   step={0.0001}
                                   value={agroSettings.fieldCoords?.lat ?? ''}
-                                  placeholder="Використовується загальна локація"
+                                  placeholder={t('Використовується загальна локація', 'Uses shared location')}
                                   onChange={(e) => handleFieldCoordChange('lat', e.target.value)}
                                   className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-bold text-gray-900 dark:text-white placeholder:text-gray-400"
                                 />
                               </div>
                               <div className="space-y-1">
                                 <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300">
-                                  Довгота поля (необов&apos;язково)
+                                  {t("Довгота поля (необов'язково)", 'Field longitude (optional)')}
                                 </label>
                                 <input
                                   type="number"
                                   step={0.0001}
                                   value={agroSettings.fieldCoords?.lon ?? ''}
-                                  placeholder="Використовується загальна локація"
+                                  placeholder={t('Використовується загальна локація', 'Uses shared location')}
                                   onChange={(e) => handleFieldCoordChange('lon', e.target.value)}
                                   className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-bold text-gray-900 dark:text-white placeholder:text-gray-400"
                                 />
@@ -1904,18 +2064,30 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/50 text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                         <div>
-                          <strong className="text-gray-900 dark:text-white">Перевірте підсумок перед збереженням.</strong>{' '}
-                          Усі параметри готові для станції <strong>{getShortSensorName(currentSensor, label)}</strong>. Натисніть «Зберегти зміни» внизу або перейдіть до наступної станції.
+                          <strong className="text-gray-900 dark:text-white">
+                            {t('Перевірте підсумок перед збереженням.', 'Review summary before saving.')}
+                          </strong>{' '}
+                          {lang === 'en' ? (
+                            <>
+                              All parameters are ready for <strong>{getShortSensorName(currentSensor, label, lang)}</strong>. Click &quot;Save changes&quot; below or move to the next station.
+                            </>
+                          ) : (
+                            <>
+                              Усі параметри готові для станції <strong>{getShortSensorName(currentSensor, label, lang)}</strong>. Натисніть «Зберегти зміни» внизу або перейдіть до наступної станції.
+                            </>
+                          )}
                         </div>
                       </div>
 
                       <div className="divide-y divide-gray-200 dark:divide-gray-800 border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden text-xs tabular-nums">
                         <div className="flex items-center justify-between gap-4 px-4 py-3">
                           <div>
-                            <div className="text-gray-500 dark:text-gray-400">1. Датчик і калібрування</div>
+                            <div className="text-gray-500 dark:text-gray-400">
+                              {t('1. Датчик і калібрування', '1. Sensor & calibration')}
+                            </div>
                             <div className="font-bold text-gray-900 dark:text-white mt-0.5">
                               {useSen0308Experimental
-                                ? `SEN0308 · Експериментальна таблиця (${getSen0308CurveLabelUk(soilType.id)}) · AIR ${
+                                ? `SEN0308 · ${t('Експериментальна таблиця', 'Experimental table')} (${localizedSen0308CurveLabel}) · AIR ${
                                     agroPoints.rawAir ?? SEN0308_EXPERIMENTAL_DEFAULT_AIR
                                   }`
                                 : `${effectiveModel} · PWP ${agroPoints.rawPwp ?? '—'} · FC ${agroPoints.rawFc ?? '—'} · SAT ${
@@ -1928,15 +2100,15 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             onClick={() => setWizardStep(1)}
                             className="text-blue-600 dark:text-blue-400 font-bold hover:underline shrink-0"
                           >
-                            Змінити
+                            {t('Змінити', 'Edit')}
                           </button>
                         </div>
 
                         <div className="flex items-center justify-between gap-4 px-4 py-3">
                           <div>
-                            <div className="text-gray-500 dark:text-gray-400">2. Ґрунт</div>
+                            <div className="text-gray-500 dark:text-gray-400">{t('2. Ґрунт', '2. Soil')}</div>
                             <div className="font-bold text-gray-900 dark:text-white mt-0.5">
-                              {resolvedAgro.soilName} · PWP {effectiveSoilThresholds.pwp}% · FC {effectiveSoilThresholds.fc}% · SAT {effectiveSoilThresholds.sat}% · K = {resolvedAgro.soilFactor.toFixed(2)}
+                              {getLocalizedSoilName(soilType.id, lang)} · PWP {effectiveSoilThresholds.pwp}% · FC {effectiveSoilThresholds.fc}% · SAT {effectiveSoilThresholds.sat}% · K = {resolvedAgro.soilFactor.toFixed(2)}
                             </div>
                           </div>
                           <button
@@ -1944,22 +2116,26 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             onClick={() => setWizardStep(2)}
                             className="text-blue-600 dark:text-blue-400 font-bold hover:underline shrink-0"
                           >
-                            Змінити
+                            {t('Змінити', 'Edit')}
                           </button>
                         </div>
 
                         <div className="flex items-center justify-between gap-4 px-4 py-3">
                           <div>
-                            <div className="text-gray-500 dark:text-gray-400">3. Культура, фаза і поріг</div>
+                            <div className="text-gray-500 dark:text-gray-400">
+                              {t('3. Культура, фаза і поріг', '3. Crop, stage & threshold')}
+                            </div>
                             <div className="font-bold text-gray-900 dark:text-white mt-0.5">
-                              {resolvedAgro.cropName} · {resolvedAgro.stageName} ·{' '}
+                              {getLocalizedCropName(resolvedAgro.cropId, lang, calibration.cropName)} ·{' '}
+                              {getLocalizedStageName(resolvedAgro.cropId, resolvedAgro.stageId, lang)} ·{' '}
                               {resolvedAgro.cultivationType === 'greenhouse'
-                                ? `Теплиця (K_тепл ${resolvedAgro.greenhouseFactor.toFixed(2)})`
-                                : 'Відкритий ґрунт'}{' '}
-                              · Zr {resolvedAgro.rootDepthCm} см · Kc {resolvedAgro.kc.toFixed(2)}
+                                ? `${t('Теплиця', 'Greenhouse')} (${t('K_тепл', 'K_gh')} ${resolvedAgro.greenhouseFactor.toFixed(2)})`
+                                : t('Відкритий ґрунт', 'Open field')}{' '}
+                              · Zr {resolvedAgro.rootDepthCm} {t('см', 'cm')} · Kc {resolvedAgro.kc.toFixed(2)}
                             </div>
                             <div className="font-bold text-blue-600 dark:text-blue-400 mt-0.5">
-                              Передполивний поріг: {resolvedAgro.thresholdVwc.toFixed(1)}% VWC ({resolvedAgro.preIrrigationAwPct.toFixed(0)}% AW)
+                              {t('Передполивний поріг:', 'Pre-irrigation threshold:')}{' '}
+                              {resolvedAgro.thresholdVwc.toFixed(1)}% VWC ({resolvedAgro.preIrrigationAwPct.toFixed(0)}% AW)
                             </div>
                           </div>
                           <button
@@ -1967,7 +2143,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             onClick={() => setWizardStep(3)}
                             className="text-blue-600 dark:text-blue-400 font-bold hover:underline shrink-0"
                           >
-                            Змінити
+                            {t('Змінити', 'Edit')}
                           </button>
                         </div>
                       </div>
@@ -1983,7 +2159,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-35 disabled:pointer-events-none transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" />
-                      Назад
+                      {t('Назад', 'Back')}
                     </button>
 
                     <div className="flex items-center gap-2">
@@ -1993,7 +2169,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           onClick={() => setWizardStep((prev) => Math.min(4, prev + 1) as WizardStep)}
                           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:opacity-90 text-xs font-bold transition-opacity"
                         >
-                          Далі: {agroSteps[wizardStep].short}
+                          {t('Далі:', 'Next:')} {agroSteps[wizardStep].short}
                           <ChevronRight className="w-4 h-4" />
                         </button>
                       ) : nextSensor ? (
@@ -2002,7 +2178,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           onClick={() => handleSelectStation(nextSensor)}
                           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100 text-xs font-bold transition-colors"
                         >
-                          Наступна станція ({getShortSensorName(nextSensor, draftLabels[nextSensor])})
+                          {t('Наступна станція', 'Next station')} ({getShortSensorName(nextSensor, draftLabels[nextSensor], lang)})
                           <ChevronRight className="w-4 h-4" />
                         </button>
                       ) : null}
@@ -2015,7 +2191,15 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                   <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                     <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="text-gray-900 dark:text-white">Відносний індекс (0–100)</strong> зручний для швидкого запуску без калібрування під ґрунт. Оберіть модель датчика або задайте власні точки <strong>Повітря</strong>, <strong>Сухий (0)</strong> і <strong>Мокрий (100)</strong>.
+                      {lang === 'en' ? (
+                        <>
+                          <strong className="text-gray-900 dark:text-white">Relative index (0–100)</strong> is great for quick setup without soil calibration. Choose a sensor model or set custom <strong>Air</strong>, <strong>Dry (0)</strong>, and <strong>Wet (100)</strong> points.
+                        </>
+                      ) : (
+                        <>
+                          <strong className="text-gray-900 dark:text-white">Відносний індекс (0–100)</strong> зручний для швидкого запуску без калібрування під ґрунт. Оберіть модель датчика або задайте власні точки <strong>Повітря</strong>, <strong>Сухий (0)</strong> і <strong>Мокрий (100)</strong>.
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -2024,10 +2208,13 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h4 className="text-xs font-bold text-gray-800 dark:text-gray-100">
-                          1. Модель датчика та ручні межі ADC
+                          {t('1. Модель датчика та ручні межі ADC', '1. Sensor model & manual ADC bounds')}
                         </h4>
                         <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                          Якщо не вводити власні точки, працює заводська характеристика моделі
+                          {t(
+                            'Якщо не вводити власні точки, працює заводська характеристика моделі',
+                            'If custom points are left blank, the factory curve for the selected model is used'
+                          )}
                         </p>
                       </div>
                       {hasAnyCustomRelative && (
@@ -2037,7 +2224,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
-                          Скинути ручні точки
+                          {t('Скинути ручні точки', 'Reset manual points')}
                         </button>
                       )}
                     </div>
@@ -2063,7 +2250,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <label className="text-xs font-bold text-red-600 dark:text-red-400">
-                            Повітря (AIR)
+                            {t('Повітря (AIR)', 'Air (AIR)')}
                           </label>
                           {liveAdc !== null && (
                             <button
@@ -2072,7 +2259,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
                             >
                               <Crosshair className="w-3 h-3" />
-                              Зараз
+                              {t('Зараз', 'Now')}
                             </button>
                           )}
                         </div>
@@ -2086,14 +2273,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400"
                         />
                         <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                          Вище цього ADC — датчик у повітрі
+                          {t('Вище цього ADC — датчик у повітрі', 'Above this ADC — probe is in air')}
                         </p>
                       </div>
 
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <label className="text-xs font-bold text-amber-600 dark:text-amber-400">
-                            Сухий (0%)
+                            {t('Сухий (0%)', 'Dry (0%)')}
                           </label>
                           {liveAdc !== null && (
                             <button
@@ -2102,7 +2289,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
                             >
                               <Crosshair className="w-3 h-3" />
-                              Зараз
+                              {t('Зараз', 'Now')}
                             </button>
                           )}
                         </div>
@@ -2116,14 +2303,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400"
                         />
                         <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                          Показник у сухому ґрунті
+                          {t('Показник у сухому ґрунті', 'Reading in dry soil')}
                         </p>
                       </div>
 
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <label className="text-xs font-bold text-blue-600 dark:text-blue-400">
-                            Мокрий (100%)
+                            {t('Мокрий (100%)', 'Wet (100%)')}
                           </label>
                           {liveAdc !== null && (
                             <button
@@ -2132,7 +2319,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
                             >
                               <Crosshair className="w-3 h-3" />
-                              Зараз
+                              {t('Зараз', 'Now')}
                             </button>
                           )}
                         </div>
@@ -2146,7 +2333,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400"
                         />
                         <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                          Показник у вологому ґрунті
+                          {t('Показник у вологому ґрунті', 'Reading in wet soil')}
                         </p>
                       </div>
                     </div>
@@ -2154,7 +2341,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     {hasInvalidRelative && (
                       <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-xs font-semibold text-red-700 dark:text-red-300">
                         <AlertTriangle className="w-4 h-4 shrink-0" />
-                        Показники «Сухий» та «Мокрий» мають відрізнятися.
+                        {t(
+                          'Показники «Сухий» та «Мокрий» мають відрізнятися.',
+                          '"Dry" and "Wet" readings must be different.'
+                        )}
                       </div>
                     )}
                   </div>
@@ -2164,10 +2354,13 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <h4 className="text-xs font-bold text-gray-800 dark:text-gray-100">
-                          2. Лінія передполивного порогу на графіку
+                          {t('2. Лінія передполивного порогу на графіку', '2. Pre-irrigation threshold line on chart')}
                         </h4>
                         <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                          Візуальний орієнтир, нижче якого варто планувати полив
+                          {t(
+                            'Візуальний орієнтир, нижче якого варто планувати полив',
+                            'Visual guide below which irrigation should be scheduled'
+                          )}
                         </p>
                       </div>
                       <span className="text-sm font-black text-blue-600 dark:text-blue-400 tabular-nums">
@@ -2202,10 +2395,13 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     <BatteryCharging className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <div>
                       <h3 className="text-sm font-black text-gray-900 dark:text-white leading-tight">
-                        Калібрування акумулятора
+                        {t('Калібрування акумулятора', 'Battery Calibration')}
                       </h3>
                       <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                        Розрахунок заряду за напругою з колонки Voltage (F) із коефіцієнтом корекції дільника
+                        {t(
+                          'Розрахунок заряду за напругою з колонки Voltage (F) із коефіцієнтом корекції дільника',
+                          'Charge calculation from Voltage column (F) using voltage divider correction factor'
+                        )}
                       </p>
                     </div>
                   </div>
@@ -2222,7 +2418,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-[11px] font-bold text-gray-700 dark:text-gray-200 hover:border-blue-400 disabled:opacity-45 disabled:pointer-events-none transition-colors"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    Відновити стандартний коефіцієнт
+                    {t('Відновити стандартний коефіцієнт', 'Restore default factor')}
                   </button>
                 </div>
 
@@ -2230,7 +2426,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <label className="text-xs font-bold text-gray-700 dark:text-gray-200">
-                        Отримана напруга, В
+                        {t('Отримана напруга, В', 'Received voltage, V')}
                       </label>
                       {liveVoltageNum !== null &&
                         batteryPreviewVoltageBySensor[currentSensor] !== undefined && (
@@ -2246,7 +2442,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
                           >
                             <Crosshair className="w-3 h-3" />
-                            Зі станції ({liveVoltageNum.toFixed(2)} В)
+                            {t('Зі станції', 'From station')} ({liveVoltageNum.toFixed(2)} {t('В', 'V')})
                           </button>
                         )}
                     </div>
@@ -2262,23 +2458,28 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           [currentSensor]: e.target.value,
                         }))
                       }
-                      placeholder="Напр. 3.80"
+                      placeholder={t('Напр. 3.80', 'e.g. 3.80')}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
                     />
                     <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
                       {liveVoltageNum !== null
-                        ? `Сире значення з колонки F станції: ${liveVoltageNum.toFixed(2)} В (можна ввести тестове для перевірки).`
-                        : 'Станція ще не передала напругу в колонку F — введіть тестове значення (2.0–4.8 В) для перевірки формули.'}
+                        ? lang === 'en'
+                          ? `Raw value from station column F: ${liveVoltageNum.toFixed(2)} V (you can type a test value to preview).`
+                          : `Сире значення з колонки F станції: ${liveVoltageNum.toFixed(2)} В (можна ввести тестове для перевірки).`
+                        : t(
+                            'Станція ще не передала напругу в колонку F — введіть тестове значення (2.0–4.8 В) для перевірки формули.',
+                            'Station has not reported Voltage in column F yet — enter a test value (2.0–4.8 V) to preview the formula.'
+                          )}
                     </p>
                   </div>
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <label className="text-xs font-bold text-gray-700 dark:text-gray-200">
-                        Коефіцієнт корекції
+                        {t('Коефіцієнт корекції', 'Correction factor')}
                       </label>
                       <span className="text-[11px] font-semibold text-gray-400">
-                        Стандарт: {BATTERY_CORRECTION.toFixed(6)} (2.0 / 2.2)
+                        {t('Стандарт:', 'Default:')} {BATTERY_CORRECTION.toFixed(6)} (2.0 / 2.2)
                       </span>
                     </div>
                     <input
@@ -2303,7 +2504,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
                     />
                     <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
-                      Формула: V_скор = V_отрим × коефіцієнт. Для TX v6.0 (дільник 1:2) стандартно 2.0 / 2.2.
+                      {t(
+                        'Формула: V_скор = V_отрим × коефіцієнт. Для TX v6.0 (дільник 1:2) стандартно 2.0 / 2.2.',
+                        'Formula: V_corr = V_raw × factor. For TX v6.0 (1:2 divider), default is 2.0 / 2.2.'
+                      )}
                     </p>
                   </div>
                 </div>
@@ -2313,17 +2517,19 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                   <div className="p-3.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex items-center justify-between gap-3">
                     <div>
                       <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
-                        Скоригована напруга
+                        {t('Скоригована напруга', 'Corrected voltage')}
                       </div>
                       <div className="text-2xl font-black text-gray-900 dark:text-white mt-0.5 tracking-tight">
                         {batteryPreviewEval.correctedVoltage !== null
-                          ? `${batteryPreviewEval.correctedVoltage.toFixed(2)} В`
+                          ? `${batteryPreviewEval.correctedVoltage.toFixed(2)} ${t('В', 'V')}`
                           : '—'}
                       </div>
                     </div>
                     {batteryPreviewEval.receivedVoltage !== null && (
                       <div className="text-right text-[11px] text-gray-400 font-semibold">
-                        <div>{batteryPreviewEval.receivedVoltage.toFixed(2)} В</div>
+                        <div>
+                          {batteryPreviewEval.receivedVoltage.toFixed(2)} {t('В', 'V')}
+                        </div>
                         <div>× {effectiveBatteryCorrection.toFixed(4)}</div>
                       </div>
                     )}
@@ -2332,7 +2538,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                   <div className="p-3.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex items-center justify-between gap-3">
                     <div>
                       <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
-                        Розрахунковий заряд
+                        {t('Розрахунковий заряд', 'Estimated charge')}
                       </div>
                       <div className="flex items-baseline gap-2 mt-0.5">
                         <span
@@ -2354,8 +2560,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         </span>
                         <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
                           {batteryPreviewEval.isUncalibrated
-                            ? 'Некалібрований (кол. E)'
-                            : batteryPreviewEval.statusLabelUk}
+                            ? t('Некалібрований (кол. E)', 'Uncalibrated (col. E)')
+                            : getLocalizedBatteryStatus(batteryPreviewEval.status, lang)}
                         </span>
                       </div>
                     </div>
@@ -2387,10 +2593,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         showBatteryTable ? 'rotate-180' : ''
                       }`}
                     />
-                    Шкала розряду акумулятора (3.30–4.20 В)
+                    {t('Шкала розряду акумулятора (3.30–4.20 В)', 'Battery discharge scale (3.30–4.20 V)')}
                     {batteryPreviewEval.legacyBattery !== null && (
                       <span className="text-gray-400 font-semibold">
-                        · Колонка E: {batteryPreviewEval.legacyBattery}%
+                        · {t('Колонка E:', 'Column E:')} {batteryPreviewEval.legacyBattery}%
                       </span>
                     )}
                   </button>
@@ -2403,7 +2609,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           className="px-1.5 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
                         >
                           <div className="text-[10px] font-bold text-gray-500 dark:text-gray-400">
-                            {row.volts.toFixed(2)} В
+                            {row.volts.toFixed(2)} {t('В', 'V')}
                           </div>
                           <div className="text-[11px] font-black text-gray-900 dark:text-white">
                             {row.percent}%
@@ -2422,8 +2628,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         <footer className="px-5 sm:px-6 py-3.5 border-t border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950/70 flex items-center justify-between gap-3 shrink-0">
           <p className="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">
             {isDirty
-              ? 'Є незбережені зміни — графік та прогноз оновляться одразу після збереження.'
-              : 'Сирі значення RAW ADC у Google Таблиці зберігаються без змін.'}
+              ? t(
+                  'Є незбережені зміни — графік та прогноз оновляться одразу після збереження.',
+                  'Unsaved changes — charts and forecasts will update immediately after saving.'
+                )
+              : t(
+                  'Сирі значення RAW ADC у Google Таблиці зберігаються без змін.',
+                  'Raw ADC values in Google Sheets remain unchanged.'
+                )}
           </p>
 
           <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
@@ -2433,7 +2645,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                 onClick={onClose}
                 className="px-4 py-2.5 bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 text-xs font-bold rounded-xl transition-colors whitespace-nowrap"
               >
-                Скасувати
+                {t('Скасувати', 'Cancel')}
               </button>
             )}
             <button
@@ -2442,7 +2654,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl transition-colors whitespace-nowrap"
             >
               <Check className="w-4 h-4" strokeWidth={2.5} />
-              {isDirty ? 'Зберегти зміни' : 'Готово'}
+              {isDirty ? t('Зберегти зміни', 'Save changes') : t('Готово', 'Done')}
             </button>
           </div>
         </footer>

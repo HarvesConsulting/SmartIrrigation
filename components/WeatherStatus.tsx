@@ -1,6 +1,6 @@
-
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { ETData } from '../services/weatherService';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface WeatherStatusProps {
   etData: ETData | null;
@@ -10,6 +10,7 @@ interface WeatherStatusProps {
 }
 
 const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, isExpanded, onToggle }) => {
+  const { locale, t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -26,18 +27,20 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
 
   if (!etData) return null;
 
+  const mmUnit = t('мм', 'mm');
+
   const getEtLevel = (val: number) => {
-    if (val < 2) return { label: 'Низька', color: 'text-blue-500', bg: 'bg-blue-500' };
-    if (val < 4) return { label: 'Помірна', color: 'text-green-500', bg: 'bg-green-500' };
-    if (val < 6) return { label: 'Висока', color: 'text-orange-500', bg: 'bg-orange-500' };
-    return { label: 'Екстремальна', color: 'text-red-500', bg: 'bg-red-500' };
+    if (val < 2) return { label: t('Низька', 'Low'), color: 'text-blue-500', bg: 'bg-blue-500' };
+    if (val < 4) return { label: t('Помірна', 'Moderate'), color: 'text-green-500', bg: 'bg-green-500' };
+    if (val < 6) return { label: t('Висока', 'High'), color: 'text-orange-500', bg: 'bg-orange-500' };
+    return { label: t('Екстремальна', 'Extreme'), color: 'text-red-500', bg: 'bg-red-500' };
   };
 
   const formatDay = (dateStr: string) => {
     try {
       const date = new Date(dateStr);
-      return date.toLocaleDateString('uk-UA', { weekday: 'short' });
-    } catch (e) {
+      return date.toLocaleDateString(locale, { weekday: 'short' });
+    } catch {
       return '';
     }
   };
@@ -47,7 +50,7 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
       ref={containerRef}
       className="relative flex flex-col items-end"
     >
-      {/* Кнопка-хмаринка (Collapsed) */}
+      {/* Collapsed cloud button */}
       <button 
         onClick={(e) => {
           e.stopPropagation();
@@ -64,11 +67,11 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
         </div>
         <div className="flex flex-col items-start leading-none pr-1">
           <span className="text-[8px] font-black uppercase text-gray-400 tracking-tighter">ET0</span>
-          <span className="text-xs font-black text-gray-900 dark:text-white">{etData.current.toFixed(2)} <span className="text-[9px] text-gray-400 font-bold">мм</span></span>
+          <span className="text-xs font-black text-gray-900 dark:text-white">{etData.current.toFixed(2)} <span className="text-[9px] text-gray-400 font-bold">{mmUnit}</span></span>
         </div>
       </button>
 
-      {/* Розгорнутий прогноз (Expanded) */}
+      {/* Expanded weekly forecast */}
       <div 
         className={`absolute bottom-full right-0 mb-4 w-[300px] sm:w-[360px] bg-white/95 dark:bg-gray-900/95 backdrop-blur-2xl p-6 rounded-[2.5rem] shadow-[0_-20px_60px_rgba(0,0,0,0.25)] border border-gray-100 dark:border-gray-800 transition-all duration-500 origin-bottom-right pointer-events-auto z-50 ${isExpanded ? 'scale-100 opacity-100 translate-y-0' : 'scale-0 opacity-0 translate-y-[40px] pointer-events-none'}`}
       >
@@ -80,8 +83,8 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
               </svg>
             </div>
             <div>
-              <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest leading-none mb-1">Прогноз на тиждень</p>
-              <h3 className="text-2xl font-black text-gray-900 dark:text-white leading-none">ET0: {etData.current.toFixed(2)} мм</h3>
+              <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest leading-none mb-1">{t('Прогноз на тиждень', '7-day forecast')}</p>
+              <h3 className="text-2xl font-black text-gray-900 dark:text-white leading-none">ET0: {etData.current.toFixed(2)} {mmUnit}</h3>
             </div>
           </div>
           <button 
@@ -98,7 +101,7 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
             <p className="text-[12px] font-black uppercase text-gray-500 tracking-wide">{locationLabel}</p>
           </div>
           <div className="px-3 py-1.5 bg-blue-50 dark:bg-blue-900/30 rounded-xl">
-            <p className="text-[11px] font-bold text-blue-700 dark:text-blue-400">Завтра: <span className="font-black underline">{etData.tomorrow.toFixed(2)} мм</span></p>
+            <p className="text-[11px] font-bold text-blue-700 dark:text-blue-400">{t('Завтра', 'Tomorrow')}: <span className="font-black underline">{etData.tomorrow.toFixed(2)} {mmUnit}</span></p>
           </div>
         </div>
 
@@ -121,19 +124,19 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
                   {day.value.toFixed(1)}
                 </span>
                 <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase mt-1 tracking-tighter">
-                  {idx === 0 ? 'Сьог' : formatDay(day.date)}
+                  {idx === 0 ? t('Сьог', 'Today') : formatDay(day.date)}
                 </span>
               </div>
             );
           }) : (
             <div className="w-full flex justify-center items-center h-full">
-              <p className="text-sm text-gray-400 font-black italic">Дані прогнозу відсутні</p>
+              <p className="text-sm text-gray-400 font-black italic">{t('Дані прогнозу відсутні', 'No forecast data available')}</p>
             </div>
           )}
         </div>
         
         <div className="mt-5 pt-4 border-t border-gray-50 dark:border-gray-800 flex justify-center">
-            <p className="text-[9px] text-gray-300 dark:text-gray-600 font-black uppercase tracking-widest">Дані: Open-Meteo FAO ET0</p>
+            <p className="text-[9px] text-gray-300 dark:text-gray-600 font-black uppercase tracking-widest">{t('Дані: Open-Meteo FAO ET0', 'Data: Open-Meteo FAO ET0')}</p>
         </div>
       </div>
     </div>

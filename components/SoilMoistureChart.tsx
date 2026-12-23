@@ -19,6 +19,13 @@ import type {
 } from '../types';
 import { UNIFIED_ZONES } from '../utils/moistureModel';
 import { resolveStationAgronomics } from '../utils/waterBalance';
+import { useLanguage } from '../contexts/LanguageContext';
+import {
+  formatLocalizedSensorShort,
+  getLocalizedCropName,
+  getLocalizedMoistureLabel,
+  getLocalizedSoilName,
+} from '../utils/i18nHelpers';
 
 interface SoilMoistureChartProps {
   data: MultiSensorChartDataPoint[];
@@ -32,36 +39,30 @@ interface SoilMoistureChartProps {
   forecastsBySensor?: Record<string, IrrigationForecastResult>;
 }
 
-const formatSensorTooltipLabel = (sensorId: string, customLabel?: string) => {
-  if (
-    customLabel &&
-    !customLabel.toLowerCase().includes('тепляк') &&
-    !customLabel.toLowerCase().includes('четверта')
-  ) {
-    return customLabel;
-  }
-  const match = sensorId.match(/№\s*(\d+)/i) || sensorId.match(/(\d+)/);
-  if (match) {
-    return `№${match[1]}`;
-  }
-  return sensorId.replace('Датчик вологості ', '');
-};
-
-const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels, displayUnit }) => {
+const CustomTooltip: React.FC<any> = ({
+  active,
+  payload,
+  label,
+  sensorLabels,
+  sensorCalibrations,
+  displayUnit,
+}) => {
+  const { lang, locale, t } = useLanguage();
   if (!active || !payload || !payload.length) return null;
 
   const isForecastPoint = Boolean(payload[0]?.payload?.__isForecast);
   const forecastDay = payload[0]?.payload?.__forecastDay as WaterBalanceDay | undefined;
 
-  const formattedDate = isForecastPoint && forecastDay
-    ? `${forecastDay.labelUk} · Прогноз без поливу`
-    : new Date(label).toLocaleString('uk-UA', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+  const formattedDate =
+    isForecastPoint && forecastDay
+      ? `${forecastDay.labelUk} · ${t('Прогноз без поливу', 'Forecast without irrigation')}`
+      : new Date(label).toLocaleString(locale, {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
 
   return (
     <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-md p-2.5 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl min-w-[205px] tabular-nums">
@@ -72,19 +73,21 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels, di
       {isForecastPoint && forecastDay ? (
         <div className="space-y-1 text-[11px]">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-gray-500 dark:text-gray-400 font-bold">Прогноз VWC:</span>
+            <span className="text-gray-500 dark:text-gray-400 font-bold">{t('Прогноз VWC:', 'Projected VWC:')}</span>
             <span className="font-black text-teal-700 dark:text-teal-400">
               {forecastDay.projectedVwc.toFixed(1)}%
             </span>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <span className="text-gray-500 dark:text-gray-400 font-bold">Доступна вода:</span>
+            <span className="text-gray-500 dark:text-gray-400 font-bold">{t('Доступна вода:', 'Available water:')}</span>
             <span className="font-bold text-gray-800 dark:text-gray-200">
               {forecastDay.projectedAwPct.toFixed(0)}% AW
             </span>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <span className="text-gray-500 dark:text-gray-400 font-bold">Залишок до порогу:</span>
+            <span className="text-gray-500 dark:text-gray-400 font-bold">
+              {t('Залишок до порогу:', 'Reserve to threshold:')}
+            </span>
             <span
               className={`font-black ${
                 forecastDay.waterRemainingMm <= 0
@@ -93,13 +96,17 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels, di
               }`}
             >
               {forecastDay.waterRemainingMm > 0 ? '+' : ''}
-              {forecastDay.waterRemainingMm.toFixed(1)} мм
+              {forecastDay.waterRemainingMm.toFixed(1)} {t('мм', 'mm')}
             </span>
           </div>
           {forecastDay.dayIndex > 0 && (
             <div className="flex items-center justify-between gap-3 text-[10px] pt-1 border-t border-gray-100 dark:border-gray-700 text-gray-500 dark:text-gray-400">
-              <span>ETc: -{forecastDay.etc.toFixed(1)} мм</span>
-              <span>Опади: +{forecastDay.effectiveRain.toFixed(1)} мм</span>
+              <span>
+                ETc: -{forecastDay.etc.toFixed(1)} {t('мм', 'mm')}
+              </span>
+              <span>
+                {t('Опади', 'Rain')}: +{forecastDay.effectiveRain.toFixed(1)} {t('мм', 'mm')}
+              </span>
             </div>
           )}
         </div>
@@ -110,7 +117,8 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels, di
             .map((pld: any, index: number) => {
               const rawKey = String(pld.dataKey);
               const sensorId = rawKey.startsWith('vwc_') ? rawKey.slice(4) : rawKey;
-              const labelText = formatSensorTooltipLabel(sensorId, sensorLabels?.[sensorId]);
+              const labelText = formatLocalizedSensorShort(sensorId, sensorLabels?.[sensorId], lang);
+              const cal = sensorCalibrations?.[sensorId] as SensorCalibration | undefined;
               const rawVal = pld.payload[`raw_${sensorId}`];
               const stateVal = pld.payload[`state_${sensorId}`];
               const evalObj = pld.payload[`eval_${sensorId}`] as MoistureEvaluation | undefined;
@@ -119,9 +127,9 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels, di
 
               let valueDisplay = '—';
               if (stateVal === 'AIR') {
-                valueDisplay = 'ПОВІТРЯ (AIR)';
+                valueDisplay = t('ПОВІТРЯ (AIR)', 'AIR');
               } else if (stateVal === 'OUT_OF_RANGE') {
-                valueDisplay = evalObj?.labelUk || 'OUT OF RANGE';
+                valueDisplay = evalObj ? getLocalizedMoistureLabel(evalObj, lang) : 'OUT OF RANGE';
               } else if (numVal !== null && numVal !== undefined && !isNaN(Number(numVal))) {
                 valueDisplay = isAgronomic
                   ? displayUnit === 'vwc'
@@ -129,6 +137,16 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels, di
                     : `${Number(numVal).toFixed(1)}% AW`
                   : `${Number(numVal).toFixed(1)} / 100`;
               }
+
+              const cropId = cal?.agronomicSettings?.cropId || evalObj?.cropId;
+              const localizedCrop =
+                cropId || cal?.cropName || evalObj?.cropName
+                  ? getLocalizedCropName(cropId, lang, cal?.cropName || evalObj?.cropName)
+                  : undefined;
+              const soilId = cal?.soilTypeId || evalObj?.soilId;
+              const localizedSoil = soilId
+                ? getLocalizedSoilName(soilId, lang)
+                : evalObj?.soilName;
 
               return (
                 <div
@@ -144,7 +162,7 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels, di
                   {isAgronomic && evalObj && evalObj.vwc !== null && (
                     <div className="flex items-center justify-between gap-2 text-[9px]">
                       <span className={`font-black uppercase ${evalObj.colorClass}`}>
-                        {evalObj.labelUk}
+                        {getLocalizedMoistureLabel(evalObj, lang)}
                       </span>
                       <span className="font-bold text-gray-600 dark:text-gray-300">
                         {displayUnit === 'vwc'
@@ -154,17 +172,17 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels, di
                     </div>
                   )}
 
-                  {isAgronomic && evalObj?.soilName && evalObj.soilThresholds && (
+                  {isAgronomic && localizedSoil && evalObj?.soilThresholds && (
                     <div className="text-[9px] text-gray-400 font-medium">
-                      {evalObj.cropName ? `${evalObj.cropName} · ` : ''}
-                      {evalObj.soilName} · FC {evalObj.soilThresholds.fc}% / PWP {evalObj.soilThresholds.pwp}%
+                      {localizedCrop ? `${localizedCrop} · ` : ''}
+                      {localizedSoil} · FC {evalObj.soilThresholds.fc}% / PWP {evalObj.soilThresholds.pwp}%
                     </div>
                   )}
 
                   <div className="flex items-center justify-between text-[9px] opacity-80">
                     {rawVal !== undefined && rawVal !== null && (
                       <span className="text-gray-400 font-medium">
-                        ADC: {rawVal} {!isAgronomic ? '· відн.' : ''}
+                        ADC: {rawVal} {!isAgronomic ? t('· відн.', '· rel.') : ''}
                       </span>
                     )}
                     {pld.payload[`temp_${sensorId}`] !== undefined &&
@@ -194,6 +212,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
   sensorCalibrations = {},
   forecastsBySensor = {},
 }) => {
+  const { lang, locale, t } = useLanguage();
   const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
   const [agronomicMetric, setAgronomicMetric] = useState<'vwc' | 'aw'>('vwc');
@@ -388,7 +407,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
     selectedSensors.forEach((sensor) => {
       const cal = sensorCalibrations[sensor];
       const isAgronomic = (cal?.mode || 'relative') === 'agronomic';
-      const shortName = formatSensorTooltipLabel(sensor, sensorLabels?.[sensor]);
+      const shortName = formatLocalizedSensorShort(sensor, sensorLabels?.[sensor], lang);
 
       if (isAgronomic) {
         const agro = resolveStationAgronomics(cal, preIrrigationThresholds[sensor]);
@@ -396,11 +415,11 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
         const label =
           effectiveUnit === 'vwc'
             ? selectedSensors.length === 1
-              ? `Поріг: ${agro.thresholdVwc.toFixed(1)}% VWC (p=${agro.adjustedP.toFixed(2)})`
-              : `Поріг ${agro.thresholdVwc.toFixed(1)}% (${shortName})`
+              ? `${t('Поріг', 'Threshold')}: ${agro.thresholdVwc.toFixed(1)}% VWC (p=${agro.adjustedP.toFixed(2)})`
+              : `${t('Поріг', 'Threshold')} ${agro.thresholdVwc.toFixed(1)}% (${shortName})`
             : selectedSensors.length === 1
-            ? `Поріг: ${agro.preIrrigationAwPct}% AW (${agro.thresholdVwc.toFixed(1)}% VWC)`
-            : `Поріг ${agro.preIrrigationAwPct}% AW (${shortName})`;
+            ? `${t('Поріг', 'Threshold')}: ${agro.preIrrigationAwPct}% AW (${agro.thresholdVwc.toFixed(1)}% VWC)`
+            : `${t('Поріг', 'Threshold')} ${agro.preIrrigationAwPct}% AW (${shortName})`;
 
         const key = `${value}-ag-${effectiveUnit}`;
         if (!seenKeys.has(key)) {
@@ -411,8 +430,8 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
         const thr = preIrrigationThresholds[sensor] ?? 70;
         const label =
           selectedSensors.length === 1
-            ? `Передполивний поріг (${thr})`
-            : `Поріг ${thr} (${shortName})`;
+            ? `${t('Передполивний поріг', 'Pre-irrigation threshold')} (${thr})`
+            : `${t('Поріг', 'Threshold')} ${thr} (${shortName})`;
         const key = `${thr}-rel`;
         if (!seenKeys.has(key)) {
           seenKeys.add(key);
@@ -421,7 +440,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
       }
     });
     return list;
-  }, [selectedSensors, preIrrigationThresholds, sensorCalibrations, sensorLabels, effectiveUnit]);
+  }, [selectedSensors, preIrrigationThresholds, sensorCalibrations, sensorLabels, effectiveUnit, lang, t]);
 
   const primaryAgronomicAwThreshold = useMemo(() => {
     if (!modeSummary.allAgronomic || !primaryAgro) return 60;
@@ -474,12 +493,20 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
             }`}
           >
             {effectiveUnit === 'vwc'
-              ? `Вологість (% VWC · ${primaryAgro?.cropName || 'FAO-56'})`
+              ? `${t('Вологість', 'Moisture')} (% VWC · ${
+                  primarySensor
+                    ? getLocalizedCropName(
+                        sensorCalibrations[primarySensor]?.agronomicSettings?.cropId || primaryAgro?.cropId,
+                        lang,
+                        sensorCalibrations[primarySensor]?.cropName || primaryAgro?.cropName
+                      )
+                    : primaryAgro?.cropName || 'FAO-56'
+                })`
               : modeSummary.allAgronomic
-              ? 'Доступна вода (% AW · FC/PWP)'
+              ? t('Доступна вода (% AW · FC/PWP)', 'Available water (% AW · FC/PWP)')
               : modeSummary.isMixed
-              ? 'Вологість (% AW / Відн. індекс)'
-              : 'Відносний індекс вологості (0–100)'}
+              ? t('Вологість (% AW / Відн. індекс)', 'Moisture (% AW / Rel. index)')
+              : t('Відносний індекс вологості (0–100)', 'Relative moisture index (0–100)')}
           </p>
         </div>
 
@@ -520,12 +547,19 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                   ? 'bg-teal-600 text-white shadow-sm'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
               }`}
-              title="Показати або приховати лінію прогнозу вологості без поливу"
+              title={t(
+                'Показати або приховати лінію прогнозу вологості без поливу',
+                'Show or hide the soil moisture forecast line without irrigation'
+              )}
             >
-              Прогноз
+              {t('Прогноз', 'Forecast')}
             </button>
             <div className="h-3 w-px bg-gray-300 dark:bg-gray-700 mx-0.5" />
-            <div className="flex items-center gap-0.5" role="group" aria-label="Період прогнозу в днях">
+            <div
+              className="flex items-center gap-0.5"
+              role="group"
+              aria-label={t('Період прогнозу в днях', 'Forecast horizon in days')}
+            >
               {[1, 2, 3, 4, 5, 6, 7].map((day) => {
                 const isDisabled = day > maxAvailableForecastDays;
                 const isActive = showForecastLine && effectiveForecastDays === day;
@@ -542,9 +576,14 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                         ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed'
                         : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-white/60 dark:hover:bg-gray-700/60'
                     }`}
-                    title={`Показати прогноз на ${day} ${day === 1 ? 'день' : day <= 4 ? 'дні' : 'днів'}`}
+                    title={
+                      lang === 'en'
+                        ? `Show ${day}-${day === 1 ? 'day' : 'day'} forecast`
+                        : `Показати прогноз на ${day} ${day === 1 ? 'день' : day <= 4 ? 'дні' : 'днів'}`
+                    }
                   >
-                    {day}д
+                    {day}
+                    {t('д', 'd')}
                   </button>
                 );
               })}
@@ -569,10 +608,10 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
               type="number"
               scale="time"
               domain={zoomDomain ? [zoomDomain.x1, zoomDomain.x2] : ['auto', 'auto']}
-              tickFormatter={(t) => {
-                if (!t || isNaN(t)) return '';
+              tickFormatter={(ts) => {
+                if (!ts || isNaN(ts)) return '';
                 try {
-                  return new Date(t).toLocaleString('uk-UA', {
+                  return new Date(ts).toLocaleString(locale, {
                     day: '2-digit',
                     month: '2-digit',
                     hour: '2-digit',
@@ -595,7 +634,15 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip content={<CustomTooltip sensorLabels={sensorLabels} displayUnit={effectiveUnit} />} />
+            <Tooltip
+              content={
+                <CustomTooltip
+                  sensorLabels={sensorLabels}
+                  sensorCalibrations={sensorCalibrations}
+                  displayUnit={effectiveUnit}
+                />
+              }
+            />
 
             {/* Background Zones: Dynamic FAO-56 % VWC | Agronomic % AW | Mixed | Relative */}
             {effectiveUnit === 'vwc' && primaryAgro ? (
@@ -651,7 +698,10 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                   <ReferenceLine
                     y={primaryAgro.soilThresholds.fc + (maxAxisY - primaryAgro.soilThresholds.fc) / 2}
                     stroke="none"
-                    label={{ ...labelProps('#0369a1'), value: `НАДЛИШОК (>FC ${primaryAgro.soilThresholds.fc}%)` }}
+                    label={{
+                      ...labelProps('#0369a1'),
+                      value: `${t('НАДЛИШОК', 'EXCESS')} (>FC ${primaryAgro.soilThresholds.fc}%)`,
+                    }}
                   />
                 )}
                 <ReferenceLine
@@ -660,7 +710,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                     (primaryAgro.soilThresholds.fc - primaryAgro.thresholdVwc) / 2
                   }
                   stroke="none"
-                  label={{ ...labelProps('#065f46'), value: 'ОПТИМАЛЬНА ЗОНА' }}
+                  label={{ ...labelProps('#065f46'), value: t('ОПТИМАЛЬНА ЗОНА', 'OPTIMAL ZONE') }}
                 />
                 <ReferenceLine
                   y={
@@ -668,7 +718,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                     Math.max(1, (primaryAgro.thresholdVwc - Math.max(minAxisY, primaryAgro.soilThresholds.pwp)) / 2)
                   }
                   stroke="none"
-                  label={{ ...labelProps('#92400e'), value: 'ПОТРІБЕН ПОЛИВ' }}
+                  label={{ ...labelProps('#92400e'), value: t('ПОТРІБЕН ПОЛИВ', 'NEEDS IRRIGATION') }}
                 />
                 {primaryAgro.soilThresholds.pwp > minAxisY + 1 && (
                   <ReferenceLine
@@ -700,12 +750,12 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                 <ReferenceLine
                   y={primaryAgronomicAwThreshold + (100 - primaryAgronomicAwThreshold) / 2}
                   stroke="none"
-                  label={{ ...labelProps('#065f46'), value: 'ОПТИМАЛЬНА ЗОНА' }}
+                  label={{ ...labelProps('#065f46'), value: t('ОПТИМАЛЬНА ЗОНА', 'OPTIMAL ZONE') }}
                 />
                 <ReferenceLine
                   y={15 + Math.max(5, (primaryAgronomicAwThreshold - 15) / 2)}
                   stroke="none"
-                  label={{ ...labelProps('#92400e'), value: 'ПОЛИВ' }}
+                  label={{ ...labelProps('#92400e'), value: t('ПОЛИВ', 'IRRIGATE') }}
                 />
                 <ReferenceLine
                   y={7.5}
@@ -728,14 +778,30 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                 <ReferenceLine y={50} stroke={UNIFIED_ZONES.optimal.stroke} strokeWidth={1.5} opacity={0.3} />
                 <ReferenceLine y={25} stroke={UNIFIED_ZONES.dry.stroke} strokeWidth={1.5} opacity={0.3} />
 
-                <ReferenceLine y={90} stroke="none" label={{ ...labelProps('#1e40af'), value: 'ПЕРЕЗВОЛ. (80-100)' }} />
-                <ReferenceLine y={65} stroke="none" label={{ ...labelProps('#065f46'), value: 'ОПТИМУМ (50-80)' }} />
-                <ReferenceLine y={37.5} stroke="none" label={{ ...labelProps('#92400e'), value: "В'ЯНЕННЯ (25-50)" }} />
-                <ReferenceLine y={12.5} stroke="none" label={{ ...labelProps('#991b1b'), value: 'СУХО (0-25)' }} />
+                <ReferenceLine
+                  y={90}
+                  stroke="none"
+                  label={{ ...labelProps('#1e40af'), value: t('ПЕРЕЗВОЛ. (80-100)', 'OVERWET (80-100)') }}
+                />
+                <ReferenceLine
+                  y={65}
+                  stroke="none"
+                  label={{ ...labelProps('#065f46'), value: t('ОПТИМУМ (50-80)', 'OPTIMAL (50-80)') }}
+                />
+                <ReferenceLine
+                  y={37.5}
+                  stroke="none"
+                  label={{ ...labelProps('#92400e'), value: t("В'ЯНЕННЯ (25-50)", 'WILTING (25-50)') }}
+                />
+                <ReferenceLine
+                  y={12.5}
+                  stroke="none"
+                  label={{ ...labelProps('#991b1b'), value: t('СУХО (0-25)', 'DRY (0-25)') }}
+                />
               </>
             )}
 
-            {/* Vertical "Зараз" separator when forecast trajectory is shown */}
+            {/* Vertical "Now" separator when forecast trajectory is shown */}
             {showForecastLine && singleSensorForecast && lastLiveTimestamp && (
               <ReferenceLine
                 x={lastLiveTimestamp}
@@ -743,7 +809,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                 strokeDasharray="4 4"
                 strokeWidth={1.5}
                 label={{
-                  value: `Зараз → Прогноз (${effectiveForecastDays}д)`,
+                  value: `${t('Зараз → Прогноз', 'Now → Forecast')} (${effectiveForecastDays}${t('д', 'd')})`,
                   position: 'insideTopRight',
                   fill: '#0f766e',
                   fontSize: 9,

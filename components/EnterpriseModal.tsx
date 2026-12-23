@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Building2, Plus, Trash2, Edit3, Check, X, FileSpreadsheet, ExternalLink, AlertCircle } from 'lucide-react';
 import type { EnterpriseConfig } from '../types';
 import { extractGoogleSheetId, DEFAULT_SHEET_NAME } from '../services/enterpriseService';
+import { useLanguage } from '../contexts/LanguageContext';
+import { getLocalizedEnterpriseName } from '../utils/i18nHelpers';
 
 interface EnterpriseModalProps {
   isOpen: boolean;
@@ -22,6 +24,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
   onSaveEnterprise,
   onDeleteEnterprise,
 }) => {
+  const { lang, t } = useLanguage();
   const [mode, setMode] = useState<'list' | 'form'>('list');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -78,11 +81,16 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
     const trimmedSheetName = sheetName.trim() || DEFAULT_SHEET_NAME;
 
     if (!trimmedName) {
-      setFormError('Вкажіть назву підприємства.');
+      setFormError(t('Вкажіть назву підприємства.', 'Please enter a farm/enterprise name.'));
       return;
     }
     if (!parsedId || parsedId.length < 15) {
-      setFormError('Вкажіть коректне посилання на Google Таблицю або її ID.');
+      setFormError(
+        t(
+          'Вкажіть коректне посилання на Google Таблицю або її ID.',
+          'Please enter a valid Google Sheet URL or Sheet ID.'
+        )
+      );
       return;
     }
 
@@ -117,19 +125,29 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-black text-gray-900 dark:text-white tracking-tight">
-                {mode === 'list' ? 'Підприємства (Google Таблиці)' : editingId ? 'Редагувати підприємство' : 'Додати підприємство'}
+                {mode === 'list'
+                  ? t('Підприємства (Google Таблиці)', 'Enterprises (Google Sheets)')
+                  : editingId
+                  ? t('Редагувати підприємство', 'Edit enterprise')
+                  : t('Додати підприємство', 'Add enterprise')}
               </h2>
               <p className="text-[11px] font-bold text-gray-400">
                 {mode === 'list'
-                  ? 'Оберіть господарство для завантаження даних датчиків'
-                  : 'Підключіть Google Таблицю з даними датчиків'}
+                  ? t(
+                      'Оберіть господарство для завантаження даних датчиків',
+                      'Select a farm to load sensor data'
+                    )
+                  : t(
+                      'Підключіть Google Таблицю з даними датчиків',
+                      'Connect a Google Sheet containing sensor data'
+                    )}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
             className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
-            aria-label="Закрити"
+            aria-label={t('Закрити', 'Close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -167,11 +185,11 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-black text-gray-900 dark:text-white truncate">
-                            {ent.name}
+                            {getLocalizedEnterpriseName(ent.name, lang)}
                           </span>
                           {isActive && (
                             <span className="px-2 py-0.5 text-[9px] font-black uppercase rounded-md bg-blue-600 text-white tracking-wider">
-                              Активне
+                              {t('Активне', 'Active')}
                             </span>
                           )}
                         </div>
@@ -180,7 +198,12 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
                             ID: {ent.sheetId}
                           </span>
                           <span>•</span>
-                          <span>Аркуш: <strong className="text-gray-600 dark:text-gray-300">{ent.sheetName || DEFAULT_SHEET_NAME}</strong></span>
+                          <span>
+                            {t('Аркуш:', 'Sheet:')}{' '}
+                            <strong className="text-gray-600 dark:text-gray-300">
+                              {ent.sheetName || DEFAULT_SHEET_NAME}
+                            </strong>
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -192,14 +215,14 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
                         className="p-2 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-xl transition-all"
-                        title="Відкрити Google Таблицю"
+                        title={t('Відкрити Google Таблицю', 'Open Google Sheet')}
                       >
                         <ExternalLink className="w-4 h-4" />
                       </a>
                       <button
                         onClick={(e) => openEditForm(ent, e)}
                         className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all"
-                        title="Редагувати"
+                        title={t('Редагувати', 'Edit')}
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
@@ -207,7 +230,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
                         <button
                           onClick={(e) => handleDelete(ent, e)}
                           className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
-                          title="Видалити"
+                          title={t('Видалити', 'Delete')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -222,7 +245,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
                 className="w-full py-3.5 px-4 rounded-2xl border-2 border-dashed border-gray-300 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500 text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
               >
                 <Plus className="w-4 h-4 stroke-[3]" />
-                Додати нове підприємство (Google Таблицю)
+                {t('Додати нове підприємство (Google Таблицю)', 'Add new enterprise (Google Sheet)')}
               </button>
             </div>
           ) : (
@@ -236,13 +259,13 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
 
               <div>
                 <label className="block text-[11px] font-black uppercase text-gray-500 dark:text-gray-400 mb-1.5 tracking-wider">
-                  Назва підприємства *
+                  {t('Назва підприємства *', 'Enterprise / Farm name *')}
                 </label>
                 <input
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Наприклад: ФГ Світанок або Теплиця №2"
+                  placeholder={t('Наприклад: ФГ Світанок або Теплиця №2', 'e.g., Sunrise Farm or Greenhouse #2')}
                   className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   autoFocus
                 />
@@ -250,7 +273,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
 
               <div>
                 <label className="block text-[11px] font-black uppercase text-gray-500 dark:text-gray-400 mb-1.5 tracking-wider">
-                  Посилання на Google Таблицю або Sheet ID *
+                  {t('Посилання на Google Таблицю або Sheet ID *', 'Google Sheet URL or Sheet ID *')}
                 </label>
                 <input
                   type="text"
@@ -263,7 +286,8 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
                   <p className="mt-1.5 text-[11px] font-bold text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
                     <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                     <span className="truncate">
-                      Розпізнаний ID: <strong className="text-gray-800 dark:text-gray-200 font-mono">{extractedId || '—'}</strong>
+                      {t('Розпізнаний ID:', 'Detected ID:')}{' '}
+                      <strong className="text-gray-800 dark:text-gray-200 font-mono">{extractedId || '—'}</strong>
                     </span>
                   </p>
                 )}
@@ -271,7 +295,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
 
               <div>
                 <label className="block text-[11px] font-black uppercase text-gray-500 dark:text-gray-400 mb-1.5 tracking-wider">
-                  Назва аркуша (Sheet)
+                  {t('Назва аркуша (Sheet)', 'Sheet tab name')}
                 </label>
                 <input
                   type="text"
@@ -281,7 +305,14 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
                   className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 <p className="mt-1.5 text-[11px] text-gray-400 font-medium leading-relaxed">
-                  Для коректного завантаження у Google Таблиці має бути відкритий доступ: <strong className="text-gray-600 dark:text-gray-300">«Усі, хто має посилання — Переглядач»</strong>.
+                  {t(
+                    'Для коректного завантаження у Google Таблиці має бути відкритий доступ: ',
+                    'For data loading, the Google Sheet must be shared as: '
+                  )}
+                  <strong className="text-gray-600 dark:text-gray-300">
+                    {t('«Усі, хто має посилання — Переглядач»', '"Anyone with the link — Viewer"')}
+                  </strong>
+                  .
                 </p>
               </div>
 
@@ -291,13 +322,13 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
                   onClick={() => setMode('list')}
                   className="px-4 py-2.5 rounded-xl text-xs font-black uppercase text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all"
                 >
-                  Назад
+                  {t('Назад', 'Back')}
                 </button>
                 <button
                   type="submit"
                   className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-blue-600/25 active:scale-95 transition-all"
                 >
-                  {editingId ? 'Зберегти зміни' : 'Підключити'}
+                  {editingId ? t('Зберегти зміни', 'Save changes') : t('Підключити', 'Connect')}
                 </button>
               </div>
             </form>

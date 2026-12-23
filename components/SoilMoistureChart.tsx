@@ -198,6 +198,15 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
   const [agronomicMetric, setAgronomicMetric] = useState<'vwc' | 'aw'>('vwc');
   const [showForecastLine, setShowForecastLine] = useState<boolean>(true);
+  const [forecastDays, setForecastDays] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('soil_chart_forecast_days'));
+      if (Number.isInteger(saved) && saved >= 1 && saved <= 7) return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 1;
+  });
 
   const modeSummary = useMemo(() => {
     let agronomicCount = 0;
@@ -237,7 +246,29 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
     return f;
   }, [selectedSensors, modeSummary.allAgronomic, forecastsBySensor]);
 
-  // Build chart data with VWC series keys + optional 7-day forecast points
+  const maxAvailableForecastDays = singleSensorForecast
+    ? Math.min(7, Math.max(1, singleSensorForecast.days.length - 1))
+    : 7;
+  const effectiveForecastDays = Math.min(forecastDays, maxAvailableForecastDays);
+
+  const handleToggleForecastLine = () => {
+    setShowForecastLine((prev) => !prev);
+    if (zoomDomain) setZoomDomain(null);
+  };
+
+  const handleSelectForecastDays = (days: number) => {
+    const clamped = Math.max(1, Math.min(maxAvailableForecastDays, days));
+    setForecastDays(clamped);
+    setShowForecastLine(true);
+    if (zoomDomain) setZoomDomain(null);
+    try {
+      localStorage.setItem('soil_chart_forecast_days', String(clamped));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  // Build chart data with VWC series keys + optional 1–7 day forecast points
   const chartData = useMemo(() => {
     if (!data.length) return [];
 
@@ -267,7 +298,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
 
       const extended: MultiSensorChartDataPoint[] = [...mapped.slice(0, -1), bridgedLast];
 
-      singleSensorForecast.days.slice(1).forEach((day) => {
+      singleSensorForecast.days.slice(1, 1 + effectiveForecastDays).forEach((day) => {
         const ts = lastTs + day.dayIndex * 86400000;
         extended.push({
           date: day.labelUk,
@@ -282,7 +313,15 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
     }
 
     return mapped;
-  }, [data, selectedSensors, effectiveUnit, showForecastLine, singleSensorForecast, primarySensor]);
+  }, [
+    data,
+    selectedSensors,
+    effectiveUnit,
+    showForecastLine,
+    singleSensorForecast,
+    primarySensor,
+    effectiveForecastDays,
+  ]);
 
   const lastLiveTimestamp = useMemo(() => {
     return data.length > 0 ? data[data.length - 1].timestamp : null;
@@ -414,8 +453,8 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
 
   return (
     <div className="w-full h-full relative flex flex-col" style={{ userSelect: 'none' }}>
-      {/* Top-Left Toolbar: Metric indicator + VWC/AW switcher + Forecast overlay toggle */}
-      <div className="absolute top-2 left-2 z-20 flex items-center gap-1.5 flex-wrap max-w-[60%]">
+      {/* Top-Left Toolbar: Metric indicator + VWC/AW switcher + Forecast overlay toggle & horizon selector */}
+      <div className="absolute top-2 left-2 z-20 flex items-center gap-1.5 flex-wrap max-w-[62%] sm:max-w-[calc(100%-290px)]">
         <div
           className={`px-2.5 py-1 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl border shadow-sm ${
             modeSummary.allAgronomic
@@ -472,18 +511,45 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
         )}
 
         {singleSensorForecast && (
-          <button
-            type="button"
-            onClick={() => setShowForecastLine((prev) => !prev)}
-            className={`px-2 py-1 rounded-xl text-[10px] font-black border transition-all ${
-              showForecastLine
-                ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300'
-                : 'bg-white/90 dark:bg-gray-800/90 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400'
-            }`}
-            title="Показати або приховати 7-денну лінію прогнозу вологості без поливу"
-          >
-            Прогноз 7д
-          </button>
+          <div className="flex items-center p-0.5 rounded-xl bg-gray-100/95 dark:bg-gray-800/95 border border-gray-200 dark:border-gray-700 shadow-sm">
+            <button
+              type="button"
+              onClick={handleToggleForecastLine}
+              className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition-all ${
+                showForecastLine
+                  ? 'bg-teal-600 text-white shadow-sm'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+              }`}
+              title="Показати або приховати лінію прогнозу вологості без поливу"
+            >
+              Прогноз
+            </button>
+            <div className="h-3 w-px bg-gray-300 dark:bg-gray-700 mx-0.5" />
+            <div className="flex items-center gap-0.5" role="group" aria-label="Період прогнозу в днях">
+              {[1, 2, 3, 4, 5, 6, 7].map((day) => {
+                const isDisabled = day > maxAvailableForecastDays;
+                const isActive = showForecastLine && effectiveForecastDays === day;
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    disabled={isDisabled}
+                    onClick={() => handleSelectForecastDays(day)}
+                    className={`px-1.5 py-0.5 rounded-lg text-[10px] font-black tabular-nums transition-all ${
+                      isActive
+                        ? 'bg-white dark:bg-gray-900 text-teal-700 dark:text-teal-300 shadow-sm ring-1 ring-teal-300/80 dark:ring-teal-700/80'
+                        : isDisabled
+                        ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed'
+                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-white/60 dark:hover:bg-gray-700/60'
+                    }`}
+                    title={`Показати прогноз на ${day} ${day === 1 ? 'день' : day <= 4 ? 'дні' : 'днів'}`}
+                  >
+                    {day}д
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         )}
       </div>
 
@@ -669,7 +735,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
               </>
             )}
 
-            {/* Vertical "Зараз" separator when 7-day forecast trajectory is shown */}
+            {/* Vertical "Зараз" separator when forecast trajectory is shown */}
             {showForecastLine && singleSensorForecast && lastLiveTimestamp && (
               <ReferenceLine
                 x={lastLiveTimestamp}
@@ -677,7 +743,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                 strokeDasharray="4 4"
                 strokeWidth={1.5}
                 label={{
-                  value: 'Зараз → Прогноз',
+                  value: `Зараз → Прогноз (${effectiveForecastDays}д)`,
                   position: 'insideTopRight',
                   fill: '#0f766e',
                   fontSize: 9,

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef, startTransition } from 'react';
-import { Building2, ChevronDown, Droplets, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Building2, ChevronDown, Droplets, AlertTriangle, RefreshCw, Eye, LogIn, LogOut } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { getSheetData, prepareMultiSensorChartData } from './services/googleSheetsService';
 import { fetchET0Data, ETData } from './services/weatherService';
@@ -74,18 +74,34 @@ export interface LocationState {
 
 const DEFAULT_LOCATION: LocationState = { lat: 51.6578, lon: 24.5264, label: 'Ратне' };
 
+const DEMO_PROFILE: UserProfileData = {
+  uid: 'demo',
+  email: '',
+  displayName: 'Demo',
+  activeEnterpriseId: DEFAULT_ENTERPRISE.id,
+  timeRange: '24h',
+};
+
 interface AuthenticatedDashboardProps {
-  user: User;
+  user: User | null;
   profile: UserProfileData;
+  isDemoMode?: boolean;
 }
 
-const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, profile }) => {
+const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
+  user,
+  profile,
+  isDemoMode = false,
+}) => {
   const { lang, setLang, t } = useLanguage();
+  const { signInWithGoogle, exitDemoMode, authLoading, authError } = useAuth();
 
-  const [enterprises, setEnterprises] = useState<EnterpriseConfig[]>([]);
-  const [enterprisesLoaded, setEnterprisesLoaded] = useState<boolean>(false);
+  const [enterprises, setEnterprises] = useState<EnterpriseConfig[]>(() =>
+    isDemoMode ? [DEFAULT_ENTERPRISE] : []
+  );
+  const [enterprisesLoaded, setEnterprisesLoaded] = useState<boolean>(() => isDemoMode);
   const [activeEnterpriseId, setActiveEnterpriseId] = useState<string>(
-    () => profile.activeEnterpriseId || ''
+    () => (isDemoMode ? DEFAULT_ENTERPRISE.id : profile.activeEnterpriseId || '')
   );
   const [enterpriseModalInitialMode, setEnterpriseModalInitialMode] = useState<'list' | 'form'>('list');
   const [isOnboardingBusy, setIsOnboardingBusy] = useState<boolean>(false);
@@ -159,6 +175,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
 
   // Apply stored language preference once on mount
   useEffect(() => {
+    if (isDemoMode || !user) return;
     if (!hasSyncedInitialLangRef.current) {
       hasSyncedInitialLangRef.current = true;
       if (profile.language && profile.language !== lang) {
@@ -173,10 +190,16 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
         console.error('Failed to sync language preference:', err);
       });
     }
-  }, [lang, profile.language, setLang, user.uid]);
+  }, [isDemoMode, lang, profile.language, setLang, user]);
 
-  // Subscribe to this user's private enterprises collection
+  // Subscribe to this user's private enterprises collection (skipped in demo mode)
   useEffect(() => {
+    if (isDemoMode || !user) {
+      setEnterprises((prev) => (prev.length > 0 ? prev : [DEFAULT_ENTERPRISE]));
+      setEnterprisesLoaded(true);
+      setFirestoreError(null);
+      return;
+    }
     setEnterprisesLoaded(false);
     setFirestoreError(null);
     const unsubscribe = subscribeUserEnterprises(
@@ -199,7 +222,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
       }
     );
     return unsubscribe;
-  }, [user.uid, profile.activeEnterpriseId]);
+  }, [isDemoMode, user, profile.activeEnterpriseId]);
 
   // Load station calibrations & labels from Firestore whenever active enterprise changes
   useEffect(() => {
@@ -216,9 +239,37 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
       return;
     }
 
+    const isDefaultDemo = Boolean(activeEnterprise.isDefault) || activeEnterprise.sheetId === DEFAULT_SHEET_ID;
+
+    if (isDemoMode || !user) {
+      if (isDefaultDemo) {
+        const defaultCals: Record<string, SensorCalibration> = {};
+        Object.entries(DEFAULT_ENTERPRISE_STATION_CALIBRATIONS).forEach(([sensorKey, defaultCal]) => {
+          defaultCals[sensorKey] = { ...defaultCal };
+        });
+        const defaultThresholds: Record<string, number> = {};
+        [
+          'Датчик вологості №1',
+          'Датчик вологості №2',
+          'Датчик вологості №3',
+          'Датчик вологості №4',
+          'Датчик вологості №5',
+        ].forEach((s) => {
+          defaultThresholds[s] = DEFAULT_PRE_IRRIGATION_LEVEL;
+        });
+        setSensorCalibrations(defaultCals);
+        setPreIrrigationThresholds(defaultThresholds);
+      } else {
+        setSensorCalibrations({});
+        setPreIrrigationThresholds({});
+      }
+      setSensorLabels({});
+      setSelectedSensors([]);
+      return;
+    }
+
     let cancelled = false;
     const entId = activeEnterprise.id;
-    const isDefaultDemo = Boolean(activeEnterprise.isDefault) || activeEnterprise.sheetId === DEFAULT_SHEET_ID;
 
     loadEnterpriseStations(user.uid, entId)
       .then((bundle) => {
@@ -261,7 +312,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
     return () => {
       cancelled = true;
     };
-  }, [user.uid, activeEnterprise?.id, activeEnterprise?.isDefault, activeEnterprise?.sheetId]);
+  }, [isDemoMode, user, activeEnterprise?.id, activeEnterprise?.isDefault, activeEnterprise?.sheetId]);
 
   const fetchWeatherData = useCallback(async (lat: number, lon: number, forceRefresh = false) => {
     setIsWeatherLoading(true);
@@ -510,15 +561,32 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
       setZoomDomain(null);
       setIsChartView(false);
       setFetchError(null);
-      updateUserPreferences(user.uid, { activeEnterpriseId: id }).catch((err) => {
-        console.error('Failed to save active enterprise preference:', err);
-      });
+      if (!isDemoMode && user) {
+        updateUserPreferences(user.uid, { activeEnterpriseId: id }).catch((err) => {
+          console.error('Failed to save active enterprise preference:', err);
+        });
+      }
     },
-    [activeEnterpriseId, user.uid]
+    [activeEnterpriseId, isDemoMode, user]
   );
 
   const handleSaveEnterprise = useCallback(
     async (enterprise: EnterpriseConfig) => {
+      if (isDemoMode || !user) {
+        setEnterprises((prev) => {
+          const exists = prev.some((e) => e.id === enterprise.id);
+          return exists
+            ? prev.map((e) => (e.id === enterprise.id ? enterprise : e))
+            : [...prev, enterprise];
+        });
+        setActiveEnterpriseId(enterprise.id);
+        setData([]);
+        setSensorColumns([]);
+        setZoomDomain(null);
+        setIsChartView(false);
+        setFetchError(null);
+        return;
+      }
       const saved = await saveUserEnterprise(user.uid, enterprise);
       setActiveEnterpriseId(saved.id);
       setData([]);
@@ -528,13 +596,25 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
       setFetchError(null);
       await updateUserPreferences(user.uid, { activeEnterpriseId: saved.id });
     },
-    [user.uid]
+    [isDemoMode, user]
   );
 
   const handleDeleteEnterprise = useCallback(
     async (id: string) => {
-      await deleteUserEnterprise(user.uid, id);
       const remaining = enterprises.filter((e) => e.id !== id);
+      if (isDemoMode || !user) {
+        setEnterprises(remaining);
+        if (id === activeEnterpriseId) {
+          setActiveEnterpriseId(remaining[0]?.id || '');
+          setData([]);
+          setSensorColumns([]);
+          setZoomDomain(null);
+          setIsChartView(false);
+          setFetchError(null);
+        }
+        return;
+      }
+      await deleteUserEnterprise(user.uid, id);
       if (id === activeEnterpriseId) {
         const nextId = remaining[0]?.id || '';
         setActiveEnterpriseId(nextId);
@@ -546,10 +626,15 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
         await updateUserPreferences(user.uid, { activeEnterpriseId: nextId });
       }
     },
-    [activeEnterpriseId, enterprises, user.uid]
+    [activeEnterpriseId, enterprises, isDemoMode, user]
   );
 
   const handleConnectDemoFarm = useCallback(async () => {
+    if (isDemoMode || !user) {
+      setEnterprises([DEFAULT_ENTERPRISE]);
+      setActiveEnterpriseId(DEFAULT_ENTERPRISE.id);
+      return;
+    }
     setIsOnboardingBusy(true);
     try {
       const saved = await saveUserEnterprise(user.uid, DEFAULT_ENTERPRISE);
@@ -572,9 +657,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
     } finally {
       setIsOnboardingBusy(false);
     }
-  }, [user.uid]);
+  }, [isDemoMode, user]);
 
   const handleImportLocalData = useCallback(async () => {
+    if (isDemoMode || !user) return;
     setIsOnboardingBusy(true);
     try {
       const firstImported = await importLocalLegacyDataToUser(user.uid);
@@ -586,7 +672,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
     } finally {
       setIsOnboardingBusy(false);
     }
-  }, [user.uid]);
+  }, [isDemoMode, user]);
 
   // Combined sensors analytics
   const sensorStatus = useMemo(() => {
@@ -945,20 +1031,24 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
   const onTimeRangeChange = (range: TimeRange) => {
     setTimeRange(range);
     setZoomDomain(null);
-    updateUserPreferences(user.uid, { timeRange: range }).catch((err) => {
-      console.error('Failed to save time range preference:', err);
-    });
+    if (!isDemoMode && user) {
+      updateUserPreferences(user.uid, { timeRange: range }).catch((err) => {
+        console.error('Failed to save time range preference:', err);
+      });
+    }
   };
 
   const handleLocationChange = (nextLoc: LocationState) => {
     setLocation(nextLoc);
-    updateUserPreferences(user.uid, {
-      locationLat: nextLoc.lat,
-      locationLon: nextLoc.lon,
-      locationLabel: nextLoc.label,
-    }).catch((err) => {
-      console.error('Failed to save location preference:', err);
-    });
+    if (!isDemoMode && user) {
+      updateUserPreferences(user.uid, {
+        locationLat: nextLoc.lat,
+        locationLon: nextLoc.lon,
+        locationLabel: nextLoc.label,
+      }).catch((err) => {
+        console.error('Failed to save location preference:', err);
+      });
+    }
   };
 
   const handleManualRefresh = () => {
@@ -987,7 +1077,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
         setSensorCalibrations(payload.sensorCalibrations);
       });
 
-      if (activeEnterprise) {
+      if (!isDemoMode && user && activeEnterprise) {
         saveEnterpriseStations(user.uid, activeEnterprise.id, {
           sensorColumns,
           selectedSensors: payload.selectedSensors,
@@ -1008,7 +1098,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
           });
       }
     },
-    [activeEnterprise, sensorColumns, user.uid]
+    [activeEnterprise, isDemoMode, sensorColumns, user]
   );
 
   const openEnterpriseListModal = () => {
@@ -1066,6 +1156,60 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
           </header>
 
           <div className="w-full max-w-7xl px-4 pt-4 pb-24 sm:pt-6 sm:pb-32 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col items-center">
+            {isDemoMode && (
+              <div className="w-full mb-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 px-4 py-3 space-y-2 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                      <Eye className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-amber-950 dark:text-amber-200">
+                        {t('Демонстраційний режим', 'Demo preview mode')}
+                      </p>
+                      <p className="text-[11px] font-medium text-amber-800/80 dark:text-amber-300/80">
+                        {t(
+                          'Ви переглядаєте відкрите демонстраційне господарство. Увійдіть через Google, щоб зберегти власні датчики.',
+                          'You are viewing the public demo farm. Sign in with Google to save your own sensors.'
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={authLoading}
+                      onClick={signInWithGoogle}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 text-xs font-black transition-all active:scale-95 disabled:opacity-60"
+                    >
+                      <LogIn className="w-3.5 h-3.5" />
+                      {t('Увійти через Google', 'Sign in with Google')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={exitDemoMode}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-gray-900 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 text-xs font-black transition-all active:scale-95"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      {t('Вийти', 'Exit')}
+                    </button>
+                  </div>
+                </div>
+                {authError && (
+                  <p className="text-[11px] font-bold text-red-700 dark:text-red-400">
+                    {authError === 'UNAUTHORIZED_DOMAIN'
+                      ? t(
+                          'Вхід через Google ще не дозволено для цього домену. Ви можете продовжувати роботу в демо-режимі.',
+                          'Google Sign-In is not yet authorized for this domain. You can continue using demo mode.'
+                        )
+                      : t(
+                          'Не вдалося виконати вхід через Google. Спробуйте ще раз або продовжуйте у демо-режимі.',
+                          'Google Sign-In failed. Try again or continue in demo mode.'
+                        )}
+                  </p>
+                )}
+              </div>
+            )}
             {!enterprisesLoaded ? (
               <div className="mt-20">
                 <Loader />
@@ -1365,7 +1509,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, p
 };
 
 const App: React.FC = () => {
-  const { user, profile, authReady, authError, signOutUser } = useAuth();
+  const { user, profile, authReady, authError, isDemoMode, signOutUser } = useAuth();
   const { t } = useLanguage();
 
   if (!authReady) {
@@ -1374,6 +1518,10 @@ const App: React.FC = () => {
         <Loader />
       </div>
     );
+  }
+
+  if (!user && isDemoMode) {
+    return <AuthenticatedDashboard key="demo-mode" user={null} profile={DEMO_PROFILE} isDemoMode={true} />;
   }
 
   if (!user) {
@@ -1424,7 +1572,7 @@ const App: React.FC = () => {
     );
   }
 
-  return <AuthenticatedDashboard key={user.uid} user={user} profile={profile} />;
+  return <AuthenticatedDashboard key={user.uid} user={user} profile={profile} isDemoMode={false} />;
 };
 
 export default App;

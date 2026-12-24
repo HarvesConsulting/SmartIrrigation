@@ -1,5 +1,5 @@
 import React from 'react';
-import { Droplets, ShieldCheck, Building2, Sliders, AlertCircle, Loader2 } from 'lucide-react';
+import { Droplets, ShieldCheck, Building2, Sliders, AlertCircle, Loader2, Eye } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage, LanguageSwitcher } from '../contexts/LanguageContext';
 
@@ -25,7 +25,7 @@ const GoogleIcon: React.FC = () => (
 );
 
 const LoginScreen: React.FC = () => {
-  const { signInWithGoogle, authLoading, authError } = useAuth();
+  const { signInWithGoogle, enterDemoMode, authLoading, authError } = useAuth();
   const { t } = useLanguage();
 
   const renderAuthError = (code: string) => {
@@ -42,8 +42,8 @@ const LoginScreen: React.FC = () => {
         );
       case 'UNAUTHORIZED_DOMAIN':
         return t(
-          'Домен не авторизовано для входу через Google. Зверніться до адміністратора проєкту.',
-          'This domain is not authorized for Google Sign-In.'
+          'Домен не авторизовано для входу через Google. Зверніться до адміністратора проєкту або скористайтеся демо-входом нижче.',
+          'This domain is not authorized for Google Sign-In. Contact the project administrator or use demo mode below.'
         );
       default:
         return t(
@@ -95,23 +95,50 @@ const LoginScreen: React.FC = () => {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={signInWithGoogle}
-            disabled={authLoading}
-            className="w-full flex items-center justify-center gap-3 px-5 py-3.5 rounded-2xl bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 font-black text-sm shadow-xl shadow-gray-900/15 dark:shadow-white/10 transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {authLoading ? (
-              <Loader2 className="w-5 h-5 animate-spin" />
-            ) : (
-              <GoogleIcon />
-            )}
-            <span>
-              {authLoading
-                ? t('Виконується вхід...', 'Signing in...')
-                : t('Увійти через Google', 'Sign in with Google')}
-            </span>
-          </button>
+          <div className="space-y-3">
+            <button
+              type="button"
+              onClick={signInWithGoogle}
+              disabled={authLoading}
+              className="w-full flex items-center justify-center gap-3 px-5 py-3.5 rounded-2xl bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 font-black text-sm shadow-xl shadow-gray-900/15 dark:shadow-white/10 transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {authLoading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <GoogleIcon />
+              )}
+              <span>
+                {authLoading
+                  ? t('Виконується вхід...', 'Signing in...')
+                  : t('Увійти через Google', 'Sign in with Google')}
+              </span>
+            </button>
+
+            <div className="flex items-center gap-3">
+              <div className="h-px flex-1 bg-gray-200 dark:bg-gray-800" />
+              <span className="text-[10px] font-black uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                {t('або', 'or')}
+              </span>
+              <div className="h-px flex-1 bg-gray-200 dark:bg-gray-800" />
+            </div>
+
+            <button
+              type="button"
+              onClick={enterDemoMode}
+              disabled={authLoading}
+              className="w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-2xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 font-black text-sm transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <Eye className="w-4.5 h-4.5 shrink-0" />
+              <span>{t('Демо-вхід (без акаунту)', 'Demo mode (no account)')}</span>
+            </button>
+
+            <p className="text-[11px] text-center text-gray-400 dark:text-gray-500 font-medium">
+              {t(
+                'Переглядайте демонстраційне господарство з живими графіками та датчиками без реєстрації.',
+                'Explore a live demonstration farm with sensors, charts, and forecasts without signing in.'
+              )}
+            </p>
+          </div>
 
           <div className="pt-2 border-t border-gray-100 dark:border-gray-800 grid grid-cols-1 gap-3">
             <div className="flex items-start gap-3">

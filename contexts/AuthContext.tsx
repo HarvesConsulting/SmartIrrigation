@@ -3,14 +3,19 @@ import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebas
 import { auth, googleProvider } from '../firebase';
 import { ensureUserProfile, type UserProfileData } from '../services/userFirestoreService';
 
+const DEMO_MODE_STORAGE_KEY = 'smart_irrigation_demo_mode_v1';
+
 interface AuthContextValue {
   user: User | null;
   profile: UserProfileData | null;
   authReady: boolean;
   authLoading: boolean;
   authError: string | null;
+  isDemoMode: boolean;
   signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
+  enterDemoMode: () => void;
+  exitDemoMode: () => void;
   clearAuthError: () => void;
 }
 
@@ -20,8 +25,11 @@ const AuthContext = createContext<AuthContextValue>({
   authReady: false,
   authLoading: false,
   authError: null,
+  isDemoMode: false,
   signInWithGoogle: async () => {},
   signOutUser: async () => {},
+  enterDemoMode: () => {},
+  exitDemoMode: () => {},
   clearAuthError: () => {},
 });
 
@@ -48,6 +56,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [authLoading, setAuthLoading] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(DEMO_MODE_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     let isMounted = true;
@@ -57,6 +72,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAuthError(null);
 
       if (firebaseUser) {
+        setIsDemoMode(false);
+        try {
+          sessionStorage.removeItem(DEMO_MODE_STORAGE_KEY);
+        } catch {
+          // Ignore storage access errors in restricted contexts
+        }
         try {
           const loadedProfile = await ensureUserProfile(firebaseUser);
           if (isMounted) {
@@ -83,6 +104,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
+  const enterDemoMode = useCallback(() => {
+    setAuthError(null);
+    setIsDemoMode(true);
+    try {
+      sessionStorage.setItem(DEMO_MODE_STORAGE_KEY, '1');
+    } catch {
+      // Ignore storage access errors in restricted contexts
+    }
+  }, []);
+
+  const exitDemoMode = useCallback(() => {
+    setAuthError(null);
+    setIsDemoMode(false);
+    try {
+      sessionStorage.removeItem(DEMO_MODE_STORAGE_KEY);
+    } catch {
+      // Ignore storage access errors in restricted contexts
+    }
+  }, []);
+
   const signInWithGoogle = useCallback(async () => {
     setAuthLoading(true);
     setAuthError(null);
@@ -102,14 +143,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthLoading(true);
     setAuthError(null);
     try {
-      await signOut(auth);
+      if (user) {
+        await signOut(auth);
+      }
       setProfile(null);
+      setIsDemoMode(false);
+      try {
+        sessionStorage.removeItem(DEMO_MODE_STORAGE_KEY);
+      } catch {
+        // Ignore storage access errors in restricted contexts
+      }
     } catch (err) {
       setAuthError(mapAuthErrorCode(err));
     } finally {
       setAuthLoading(false);
     }
-  }, []);
+  }, [user]);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
 
@@ -120,11 +169,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       authReady,
       authLoading,
       authError,
+      isDemoMode,
       signInWithGoogle,
       signOutUser,
+      enterDemoMode,
+      exitDemoMode,
       clearAuthError,
     }),
-    [user, profile, authReady, authLoading, authError, signInWithGoogle, signOutUser, clearAuthError]
+    [
+      user,
+      profile,
+      authReady,
+      authLoading,
+      authError,
+      isDemoMode,
+      signInWithGoogle,
+      signOutUser,
+      enterDemoMode,
+      exitDemoMode,
+      clearAuthError,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Building2, LogOut, ChevronDown, CheckCircle2 } from 'lucide-react';
+import { Building2, LogOut, ChevronDown, CheckCircle2, Eye, LogIn } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -14,7 +14,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
   onOpenEnterprises,
   compact = false,
 }) => {
-  const { user, profile, signOutUser, authLoading } = useAuth();
+  const { user, profile, isDemoMode, signInWithGoogle, signOutUser, exitDemoMode, authLoading } = useAuth();
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
@@ -38,11 +38,93 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
     };
   }, [open]);
 
-  if (!user) return null;
+  if (!user && !isDemoMode) return null;
 
-  const displayName = profile?.displayName || user.displayName || user.email?.split('@')[0] || 'User';
-  const email = profile?.email || user.email || '';
-  const photoURL = profile?.photoURL || user.photoURL || '';
+  if (!user && isDemoMode) {
+    return (
+      <div className="relative shrink-0" ref={menuRef}>
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          className={`flex items-center gap-2 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/70 hover:border-amber-400 dark:hover:border-amber-600 text-amber-900 dark:text-amber-200 shadow-sm transition-all active:scale-95 ${
+            compact ? 'p-1 pr-2' : 'p-1 sm:pl-1.5 sm:pr-2.5'
+          }`}
+          title={t('Демо-режим', 'Demo mode')}
+          aria-expanded={open}
+          aria-haspopup="menu"
+        >
+          <div className="w-7 h-7 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+            <Eye className="w-4 h-4" />
+          </div>
+          {!compact && (
+            <span className="hidden lg:inline text-xs font-black truncate max-w-[110px]">
+              {t('Демо', 'Demo')}
+            </span>
+          )}
+          <ChevronDown
+            className={`w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 transition-transform ${
+              open ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+
+        {open && (
+          <div
+            role="menu"
+            className="absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-2xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150"
+          >
+            <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                <Eye className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-black text-gray-900 dark:text-white truncate">
+                  {t('Демо-режим', 'Demo mode')}
+                </p>
+                <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400 leading-snug mt-0.5">
+                  {t(
+                    'Ознайомчий перегляд без синхронізації в хмару',
+                    'Preview mode without cloud sync'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-2 space-y-1">
+              <button
+                type="button"
+                disabled={authLoading}
+                onClick={async () => {
+                  setOpen(false);
+                  await signInWithGoogle();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors disabled:opacity-50"
+              >
+                <LogIn className="w-4 h-4" />
+                {t('Увійти через Google', 'Sign in with Google')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  exitDemoMode();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                {t('Вийти з демо-режиму', 'Exit demo mode')}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const displayName = profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'User';
+  const email = profile?.email || user?.email || '';
+  const photoURL = profile?.photoURL || user?.photoURL || '';
   const initials = displayName
     .split(/\s+/)
     .filter(Boolean)

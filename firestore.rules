@@ -35,12 +35,16 @@ service cloud.firestore {
       return isVerified() && request.auth.uid == userId;
     }
 
+    function isNumberVal(v) {
+      return v is int || v is float;
+    }
+
     function isValidOptionalString(data, key, maxLen) {
       return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
     }
 
-    function isValidOptionalPatternString(data, key, maxLen, pattern) {
-      return !(key in data) || (data[key] is string && data[key].size() <= maxLen && data[key].matches(pattern));
+    function isValidOptionalSlug(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen && data[key].matches('^[a-zA-Z0-9_\\-]*$'));
     }
 
     function isValidOptionalBool(data, key) {
@@ -48,7 +52,7 @@ service cloud.firestore {
     }
 
     function isValidOptionalNumber(data, key, minVal, maxVal) {
-      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+      return !(key in data) || (isNumberVal(data[key]) && data[key] >= minVal && data[key] <= maxVal);
     }
 
     // =========================================================================
@@ -83,7 +87,7 @@ service cloud.firestore {
         && data.displayName.size() >= 1
         && data.displayName.size() <= 120
         && isValidOptionalString(data, 'photoURL', 500)
-        && isValidOptionalPatternString(data, 'activeEnterpriseId', 128, '^[a-zA-Z0-9_\\-]*$')
+        && isValidOptionalSlug(data, 'activeEnterpriseId', 128)
         && (!('timeRange' in data) || (data.timeRange is string && data.timeRange in ['24h', '7d', 'all']))
         && (!('language' in data) || (data.language is string && data.language in ['ua', 'en']))
         && isValidOptionalNumber(data, 'locationLat', -90, 90)
@@ -197,7 +201,7 @@ service cloud.firestore {
         && data.stationId.size() <= 64
         && isValidOptionalString(data, 'label', 80)
         && data.isSelected is bool
-        && data.preIrrigationThreshold is number
+        && isNumberVal(data.preIrrigationThreshold)
         && data.preIrrigationThreshold >= 0
         && data.preIrrigationThreshold <= 100
         && data.model is string
@@ -213,7 +217,7 @@ service cloud.firestore {
         && isValidOptionalNumber(data, 'airAdc', 0, 10000)
         && isValidOptionalNumber(data, 'dryAdc', 0, 10000)
         && isValidOptionalNumber(data, 'wetAdc', 0, 10000)
-        && isValidOptionalPatternString(data, 'soilTypeId', 64, '^[a-zA-Z0-9_\\-]*$')
+        && isValidOptionalSlug(data, 'soilTypeId', 64)
         && isValidOptionalNumber(data, 'customSoilPwp', 0, 100)
         && isValidOptionalNumber(data, 'customSoilFc', 0, 100)
         && isValidOptionalNumber(data, 'customSoilSat', 0, 100)
@@ -223,8 +227,8 @@ service cloud.firestore {
         && isValidOptionalNumber(data, 'rawPwp', 0, 10000)
         && isValidOptionalNumber(data, 'rawAir', 0, 10000)
         && isValidOptionalBool(data, 'calibrationVerified')
-        && isValidOptionalPatternString(data, 'cropId', 64, '^[a-zA-Z0-9_\\-]*$')
-        && isValidOptionalPatternString(data, 'stageId', 64, '^[a-zA-Z0-9_\\-]*$')
+        && isValidOptionalSlug(data, 'cropId', 64)
+        && isValidOptionalSlug(data, 'stageId', 64)
         && (!('cultivationType' in data) || (data.cultivationType is string && data.cultivationType in ['open_field', 'greenhouse']))
         && isValidOptionalNumber(data, 'rootDepthCm', 1, 300)
         && isValidOptionalNumber(data, 'customP', 0.05, 0.95)

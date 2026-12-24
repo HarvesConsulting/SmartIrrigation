@@ -518,8 +518,9 @@ const buildStationPayload = (
   threshold: number,
   label: string | undefined,
   cal: SensorCalibration | undefined,
-  isUpdate: boolean
+  existingData: Record<string, unknown> | null
 ): Record<string, unknown | FieldValue> => {
+  const isUpdate = existingData !== null;
   const safeSensorKey = (sanitizeString(sensorKey, 100) || 'Sensor').slice(0, 100);
   const safeStationId = (
     sanitizeString(cal?.stationId || extractStationId(sensorKey), 64) || '1'
@@ -619,11 +620,11 @@ const buildStationPayload = (
   const batteryCorrection = clampNumber(cal?.batteryCorrection, 0.1, 3.0);
   if (batteryCorrection !== undefined) optionalValues.batteryCorrection = batteryCorrection;
 
-  if (isUpdate) {
+  if (isUpdate && existingData) {
     OPTIONAL_STATION_KEYS.forEach((key) => {
       if (key in optionalValues) {
         base[key] = optionalValues[key];
-      } else {
+      } else if (key in existingData) {
         base[key] = deleteField();
       }
     });
@@ -688,6 +689,17 @@ export const loadEnterpriseStations = async (
   }
 };
 
+const hashStationKey = (sensorKey: string): string => {
+  let hash = 2166136261;
+  for (let i = 0; i < sensorKey.length; i++) {
+    hash ^= sensorKey.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `st_h_${(hash >>> 0).toString(16)}`;
+};
+
+const stationSaveQueues = new Map<string, Promise<unknown>>();
+
 export const saveEnterpriseStations = async (
   uid: string,
   enterpriseId: string,
@@ -701,23 +713,41 @@ export const saveEnterpriseStations = async (
   }
 ): Promise<Set<string>> => {
   const safeEntId = sanitizeId(enterpriseId, 'ent');
-  const path = `users/${uid}/enterprises/${safeEntId}/stations`;
+  const queueKey = `${uid}::${safeEntId}`;
+  const prevTask = stationSaveQueues.get(queueKey) ?? Promise.resolve();
 
-  const allKeys = Array.from(
-    new Set([
-      ...params.sensorColumns,
-      ...Object.keys(params.sensorCalibrations),
-      ...Object.keys(params.sensorLabels),
-    ])
-  ).slice(0, 100);
+  const runTask = async (): Promise<Set<string>> => {
+    const path = `users/${uid}/enterprises/${safeEntId}/stations`;
 
-  if (allKeys.length === 0) {
-    return params.existingDocIds ?? new Set<string>();
-  }
+    const rawKeys = Array.from(
+      new Set([
+        ...params.sensorColumns,
+        ...Object.keys(params.sensorCalibrations),
+        ...Object.keys(params.sensorLabels),
+      ])
+    ).slice(0, 100);
 
-  try {
-    let knownIds = params.existingDocIds;
-    if (!knownIds) {
+    // Map each sensorKey to a unique Firestore docId so a batch never writes twice to the same document
+    const docIdToSensorKey = new Map<string, string>();
+    rawKeys.forEach((sensorKey) => {
+      const trimmed = sensorKey.trim();
+      if (!trimmed) return;
+      let docId = toStationDocId(trimmed);
+      if (docIdToSensorKey.has(docId) && docIdToSensorKey.get(docId) !== trimmed) {
+        docId = hashStationKey(trimmed);
+      }
+      if (!docIdToSensorKey.has(docId)) {
+        docIdToSensorKey.set(docId, trimmed);
+      }
+    });
+
+    const entries = Array.from(docIdToSensorKey.entries());
+    if (entries.length === 0) {
+      return params.existingDocIds ?? new Set<string>();
+    }
+
+    try {
+      // Always fetch current server docs to avoid set-vs-update mismatch on immutable createdAt
       const existingSnap = await getDocs(
         query(
           collection(db, 'users', uid, 'enterprises', safeEntId, 'stations'),
@@ -725,44 +755,63 @@ export const saveEnterpriseStations = async (
           limit(100)
         )
       );
-      knownIds = new Set(existingSnap.docs.map((d) => d.id));
-    }
+      const existingDocsMap = new Map<string, Record<string, unknown>>();
+      existingSnap.docs.forEach((d) => {
+        existingDocsMap.set(d.id, d.data() as Record<string, unknown>);
+      });
 
-    const batch = writeBatch(db);
-    const updatedIds = new Set(knownIds);
+      const updatedIds = new Set<string>(existingDocsMap.keys());
+      // Chunk batches to at most 8 docs so each batch stays well below Firestore's 20-lookup rule limit
+      const BATCH_CHUNK_SIZE = 8;
 
-    allKeys.forEach((sensorKey) => {
-      const docId = toStationDocId(sensorKey);
-      const ref = doc(db, 'users', uid, 'enterprises', safeEntId, 'stations', docId);
-      const isExisting = knownIds!.has(docId);
-      const isSelected = params.selectedSensors.includes(sensorKey);
-      const threshold = params.preIrrigationThresholds[sensorKey] ?? DEFAULT_PRE_IRRIGATION_LEVEL;
-      const label = params.sensorLabels[sensorKey];
-      const cal = params.sensorCalibrations[sensorKey];
+      for (let i = 0; i < entries.length; i += BATCH_CHUNK_SIZE) {
+        const chunk = entries.slice(i, i + BATCH_CHUNK_SIZE);
+        const batch = writeBatch(db);
 
-      const payload = buildStationPayload(
-        uid,
-        safeEntId,
-        sensorKey,
-        isSelected,
-        threshold,
-        label,
-        cal,
-        isExisting
-      );
+        chunk.forEach(([docId, sensorKey]) => {
+          const ref = doc(db, 'users', uid, 'enterprises', safeEntId, 'stations', docId);
+          const existingData = existingDocsMap.get(docId) ?? null;
+          const isSelected = params.selectedSensors.includes(sensorKey);
+          const threshold = params.preIrrigationThresholds[sensorKey] ?? DEFAULT_PRE_IRRIGATION_LEVEL;
+          const label = params.sensorLabels[sensorKey];
+          const cal = params.sensorCalibrations[sensorKey];
 
-      if (isExisting) {
-        batch.update(ref, payload);
-      } else {
-        batch.set(ref, payload);
-        updatedIds.add(docId);
+          const payload = buildStationPayload(
+            uid,
+            safeEntId,
+            sensorKey,
+            isSelected,
+            threshold,
+            label,
+            cal,
+            existingData
+          );
+
+          if (existingData !== null) {
+            batch.update(ref, payload);
+          } else {
+            batch.set(ref, payload);
+            updatedIds.add(docId);
+          }
+        });
+
+        await batch.commit();
       }
-    });
 
-    await batch.commit();
-    return updatedIds;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+      return updatedIds;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  };
+
+  const nextTask = prevTask.catch(() => undefined).then(runTask);
+  stationSaveQueues.set(queueKey, nextTask);
+  try {
+    return await nextTask;
+  } finally {
+    if (stationSaveQueues.get(queueKey) === nextTask) {
+      stationSaveQueues.delete(queueKey);
+    }
   }
 };
 

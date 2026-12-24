@@ -12,7 +12,7 @@ service cloud.firestore {
     // Phase 3: Reusable Hardened Global Primitives
     // =========================================================================
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function incoming() {
@@ -35,28 +35,13 @@ service cloud.firestore {
       return isVerified() && request.auth.uid == userId;
     }
 
-    function isValidOptionalString(data, key, maxLen) {
-      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
-    }
-
-    function isValidOptionalSlug(data, key, maxLen) {
-      return !(key in data) || (data[key] is string && data[key].size() <= maxLen && data[key].matches('^[a-zA-Z0-9_\\-]*$'));
-    }
-
-    function isValidOptionalBool(data, key) {
-      return !(key in data) || data[key] is bool;
-    }
-
-    function isValidOptionalNumber(data, key, minVal, maxVal) {
-      return !(key in data) || ((data[key] is int || data[key] is float) && data[key] >= minVal && data[key] <= maxVal);
-    }
-
     // =========================================================================
     // Entity Validation Blueprints (Pillar 2 — Anti-Update-Gap)
     // =========================================================================
     function isValidUserProfile(data, userId) {
-      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly([
+      let keys = data.keys();
+      return keys.hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && keys.hasOnly([
           'uid',
           'email',
           'displayName',
@@ -80,20 +65,21 @@ service cloud.firestore {
         && data.displayName is string
         && data.displayName.size() >= 1
         && data.displayName.size() <= 120
-        && isValidOptionalString(data, 'photoURL', 500)
-        && isValidOptionalSlug(data, 'activeEnterpriseId', 128)
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('activeEnterpriseId' in data) || (data.activeEnterpriseId is string && data.activeEnterpriseId.size() <= 128 && data.activeEnterpriseId.matches('^[a-zA-Z0-9_\\-]*$')))
         && (!('timeRange' in data) || data.timeRange in ['24h', '7d', 'all'])
         && (!('language' in data) || data.language in ['ua', 'en'])
-        && isValidOptionalNumber(data, 'locationLat', -90, 90)
-        && isValidOptionalNumber(data, 'locationLon', -180, 180)
+        && (!('locationLat' in data) || (data.locationLat is number && data.locationLat >= -90 && data.locationLat <= 90))
+        && (!('locationLon' in data) || (data.locationLon is number && data.locationLon >= -180 && data.locationLon <= 180))
         && (!('locationLabel' in data) || (data.locationLabel is string && data.locationLabel.size() >= 1 && data.locationLabel.size() <= 80))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidEnterprise(data, userId, enterpriseId) {
-      return data.keys().hasAll(['id', 'ownerId', 'name', 'sheetId', 'sheetName', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly([
+      let keys = data.keys();
+      return keys.hasAll(['id', 'ownerId', 'name', 'sheetId', 'sheetName', 'createdAt', 'updatedAt'])
+        && keys.hasOnly([
           'id',
           'ownerId',
           'name',
@@ -116,13 +102,14 @@ service cloud.firestore {
         && data.sheetName is string
         && data.sheetName.size() >= 1
         && data.sheetName.size() <= 100
-        && isValidOptionalBool(data, 'isDefault')
+        && (!('isDefault' in data) || data.isDefault is bool)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     function isValidStationConfigCore(data, userId, enterpriseId) {
-      return data.keys().hasAll([
+      let keys = data.keys();
+      return keys.hasAll([
           'ownerId',
           'enterpriseId',
           'sensorKey',
@@ -134,7 +121,7 @@ service cloud.firestore {
           'createdAt',
           'updatedAt'
         ])
-        && data.keys().hasOnly([
+        && keys.hasOnly([
           'ownerId',
           'enterpriseId',
           'sensorKey',
@@ -185,9 +172,9 @@ service cloud.firestore {
         && data.stationId is string
         && data.stationId.size() >= 1
         && data.stationId.size() <= 64
-        && isValidOptionalString(data, 'label', 80)
+        && (!('label' in data) || (data.label is string && data.label.size() <= 80))
         && data.isSelected is bool
-        && (data.preIrrigationThreshold is int || data.preIrrigationThreshold is float)
+        && data.preIrrigationThreshold is number
         && data.preIrrigationThreshold >= 0
         && data.preIrrigationThreshold <= 100
         && data.model in ['V1.2', 'SEN0308']
@@ -196,41 +183,45 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidStationConfigParams(data) {
-      return isValidOptionalBool(data, 'useCustomRange')
-        && isValidOptionalNumber(data, 'airAdc', 0, 10000)
-        && isValidOptionalNumber(data, 'dryAdc', 0, 10000)
-        && isValidOptionalNumber(data, 'wetAdc', 0, 10000)
-        && isValidOptionalSlug(data, 'soilTypeId', 64)
-        && isValidOptionalNumber(data, 'customSoilPwp', 0, 100)
-        && isValidOptionalNumber(data, 'customSoilFc', 0, 100)
-        && isValidOptionalNumber(data, 'customSoilSat', 0, 100)
-        && isValidOptionalBool(data, 'useExperimentalCurve')
-        && isValidOptionalNumber(data, 'rawSat', 0, 10000)
-        && isValidOptionalNumber(data, 'rawFc', 0, 10000)
-        && isValidOptionalNumber(data, 'rawPwp', 0, 10000)
-        && isValidOptionalNumber(data, 'rawAir', 0, 10000)
-        && isValidOptionalBool(data, 'calibrationVerified')
-        && isValidOptionalSlug(data, 'cropId', 64)
-        && isValidOptionalSlug(data, 'stageId', 64)
-        && (!('cultivationType' in data) || data.cultivationType in ['open_field', 'greenhouse'])
-        && isValidOptionalNumber(data, 'rootDepthCm', 1, 300)
-        && isValidOptionalNumber(data, 'customP', 0.05, 0.95)
-        && isValidOptionalNumber(data, 'customKc', 0.1, 2.5)
-        && isValidOptionalNumber(data, 'customSoilFactor', 0.5, 1.5)
-        && isValidOptionalNumber(data, 'greenhouseFactor', 0.2, 1.5)
-        && isValidOptionalBool(data, 'autoThreshold')
-        && isValidOptionalNumber(data, 'fieldLat', -90, 90)
-        && isValidOptionalNumber(data, 'fieldLon', -180, 180)
-        && isValidOptionalString(data, 'fieldLabel', 80)
-        && isValidOptionalNumber(data, 'allowableDepletionPct', 1, 95)
-        && isValidOptionalString(data, 'cropName', 80)
-        && isValidOptionalNumber(data, 'batteryCorrection', 0.1, 3.0);
+    function isValidStationConfigCalibration(d) {
+      return (!('useCustomRange' in d) || d.useCustomRange is bool)
+        && (!('airAdc' in d) || (d.airAdc is number && d.airAdc >= 0 && d.airAdc <= 10000))
+        && (!('dryAdc' in d) || (d.dryAdc is number && d.dryAdc >= 0 && d.dryAdc <= 10000))
+        && (!('wetAdc' in d) || (d.wetAdc is number && d.wetAdc >= 0 && d.wetAdc <= 10000))
+        && (!('soilTypeId' in d) || (d.soilTypeId is string && d.soilTypeId.size() <= 64 && d.soilTypeId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('customSoilPwp' in d) || (d.customSoilPwp is number && d.customSoilPwp >= 0 && d.customSoilPwp <= 100))
+        && (!('customSoilFc' in d) || (d.customSoilFc is number && d.customSoilFc >= 0 && d.customSoilFc <= 100))
+        && (!('customSoilSat' in d) || (d.customSoilSat is number && d.customSoilSat >= 0 && d.customSoilSat <= 100))
+        && (!('useExperimentalCurve' in d) || d.useExperimentalCurve is bool)
+        && (!('rawSat' in d) || (d.rawSat is number && d.rawSat >= 0 && d.rawSat <= 10000))
+        && (!('rawFc' in d) || (d.rawFc is number && d.rawFc >= 0 && d.rawFc <= 10000))
+        && (!('rawPwp' in d) || (d.rawPwp is number && d.rawPwp >= 0 && d.rawPwp <= 10000))
+        && (!('rawAir' in d) || (d.rawAir is number && d.rawAir >= 0 && d.rawAir <= 10000))
+        && (!('calibrationVerified' in d) || d.calibrationVerified is bool);
+    }
+
+    function isValidStationConfigAgro(d) {
+      return (!('cropId' in d) || (d.cropId is string && d.cropId.size() <= 64 && d.cropId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('stageId' in d) || (d.stageId is string && d.stageId.size() <= 64 && d.stageId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('cultivationType' in d) || d.cultivationType in ['open_field', 'greenhouse'])
+        && (!('rootDepthCm' in d) || (d.rootDepthCm is number && d.rootDepthCm >= 1 && d.rootDepthCm <= 300))
+        && (!('customP' in d) || (d.customP is number && d.customP >= 0.05 && d.customP <= 0.95))
+        && (!('customKc' in d) || (d.customKc is number && d.customKc >= 0.1 && d.customKc <= 2.5))
+        && (!('customSoilFactor' in d) || (d.customSoilFactor is number && d.customSoilFactor >= 0.5 && d.customSoilFactor <= 1.5))
+        && (!('greenhouseFactor' in d) || (d.greenhouseFactor is number && d.greenhouseFactor >= 0.2 && d.greenhouseFactor <= 1.5))
+        && (!('autoThreshold' in d) || d.autoThreshold is bool)
+        && (!('fieldLat' in d) || (d.fieldLat is number && d.fieldLat >= -90 && d.fieldLat <= 90))
+        && (!('fieldLon' in d) || (d.fieldLon is number && d.fieldLon >= -180 && d.fieldLon <= 180))
+        && (!('fieldLabel' in d) || (d.fieldLabel is string && d.fieldLabel.size() <= 80))
+        && (!('allowableDepletionPct' in d) || (d.allowableDepletionPct is number && d.allowableDepletionPct >= 1 && d.allowableDepletionPct <= 95))
+        && (!('cropName' in d) || (d.cropName is string && d.cropName.size() <= 80))
+        && (!('batteryCorrection' in d) || (d.batteryCorrection is number && d.batteryCorrection >= 0.1 && d.batteryCorrection <= 3.0));
     }
 
     function isValidStationConfig(data, userId, enterpriseId) {
       return isValidStationConfigCore(data, userId, enterpriseId)
-        && isValidStationConfigParams(data);
+        && isValidStationConfigCalibration(data)
+        && isValidStationConfigAgro(data);
     }
 
     // =========================================================================

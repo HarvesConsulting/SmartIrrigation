@@ -118,6 +118,52 @@ const getShortSensorName = (sensor: string, customLabel: string | undefined, lan
   return match ? (lang === 'en' ? `Sensor #${match[1]}` : `Датчик №${match[1]}`) : sensor;
 };
 
+const formatCloudSaveError = (
+  err: unknown,
+  t: (uk: string, en: string) => string
+): string => {
+  let rawMessage = err instanceof Error ? err.message : String(err ?? '');
+  let code = '';
+  try {
+    const parsed = JSON.parse(rawMessage) as { error?: string; errorCode?: string };
+    if (typeof parsed.error === 'string') rawMessage = parsed.error;
+    if (typeof parsed.errorCode === 'string') code = parsed.errorCode;
+  } catch {
+    // Plain error message
+  }
+  const lower = `${code} ${rawMessage}`.toLowerCase();
+
+  if (lower.includes('quota') || lower.includes('resource-exhausted')) {
+    return t(
+      'Досягнуто денний ліміт записів бази даних. Спробуйте пізніше або завтра (quota).',
+      'Daily database write quota reached. Please try again later (quota).'
+    );
+  }
+  if (lower.includes('unauthenticated') || lower.includes('auth/')) {
+    return t(
+      'Сесія входу завершилась. Оновіть сторінку та увійдіть у Google-акаунт ще раз (auth).',
+      'Your sign-in session expired. Refresh the page and sign in with Google again (auth).'
+    );
+  }
+  if (lower.includes('permission-denied') || lower.includes('insufficient permissions')) {
+    return t(
+      'Сервер відхилив збереження налаштувань (permission-denied). Оновіть сторінку та спробуйте ще раз.',
+      'The server rejected saving settings (permission-denied). Refresh the page and try again.'
+    );
+  }
+  if (lower.includes('unavailable') || lower.includes('offline') || lower.includes('network')) {
+    return t(
+      'Немає зв’язку з хмарою. Перевірте інтернет-з’єднання та спробуйте ще раз (offline).',
+      'Cannot reach the cloud. Check your internet connection and try again (offline).'
+    );
+  }
+  const tag = code ? ` (${code})` : '';
+  return t(
+    `Не вдалося зберегти налаштування у хмару${tag}. Перевірте інтернет-з’єднання та спробуйте ще раз.`,
+    `Could not save settings to the cloud${tag}. Check your connection and try again.`
+  );
+};
+
 interface HelpTipProps {
   text: string;
 }
@@ -287,12 +333,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         onClose();
       } catch (err) {
         console.error('Failed to save sensor configuration:', err);
-        setSaveError(
-          t(
-            'Не вдалося зберегти налаштування у хмару. Перевірте інтернет-з’єднання та спробуйте ще раз.',
-            'Could not save settings to the cloud. Please check your connection and try again.'
-          )
-        );
+        setSaveError(formatCloudSaveError(err, t));
       } finally {
         setIsSaving(false);
       }
@@ -678,12 +719,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         });
                       } catch (err) {
                         console.error('Failed to save sensor configuration before switching sheet:', err);
-                        setSaveError(
-                          t(
-                            'Не вдалося зберегти налаштування у хмару. Спробуйте ще раз.',
-                            'Could not save settings to the cloud. Please try again.'
-                          )
-                        );
+                        setSaveError(formatCloudSaveError(err, t));
                         setIsSaving(false);
                         return;
                       }

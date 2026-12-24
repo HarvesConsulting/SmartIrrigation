@@ -745,6 +745,54 @@ const hashStationKey = (sensorKey: string): string => {
   return `st_h_${(hash >>> 0).toString(16)}`;
 };
 
+const CORE_MUTABLE_STATION_KEYS = [
+  'sensorKey',
+  'stationId',
+  'isSelected',
+  'preIrrigationThreshold',
+  'model',
+  'mode',
+] as const;
+
+const isStationPayloadUnchanged = (
+  payload: Record<string, unknown | FieldValue>,
+  existingData: Record<string, unknown>
+): boolean => {
+  for (const key of CORE_MUTABLE_STATION_KEYS) {
+    if (existingData[key] !== payload[key]) {
+      return false;
+    }
+  }
+  for (const key of OPTIONAL_STATION_KEYS) {
+    const hasInPayload = key in payload;
+    const hasInExisting = key in existingData;
+    if (!hasInPayload && !hasInExisting) {
+      continue;
+    }
+    // If key is being deleted (deleteField() sentinel) or added, or value changed, we must write
+    if (!hasInPayload || !hasInExisting) {
+      return false;
+    }
+    const nextVal = payload[key];
+    if (typeof nextVal === 'object' && nextVal !== null) {
+      // FieldValue sentinel (e.g., deleteField()) means this field is changing
+      return false;
+    }
+    if (existingData[key] !== nextVal) {
+      return false;
+    }
+  }
+  return true;
+};
+
+const getFirebaseErrorCode = (error: unknown): string => {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string') return code;
+  }
+  return '';
+};
+
 const stationSaveQueues = new Map<string, Promise<unknown>>();
 
 export const saveEnterpriseStations = async (
@@ -764,7 +812,7 @@ export const saveEnterpriseStations = async (
   const prevTask = stationSaveQueues.get(queueKey) ?? Promise.resolve();
 
   const runTask = async (): Promise<Set<string>> => {
-    const path = `users/${uid}/enterprises/${safeEntId}/stations`;
+    const collectionPath = `users/${uid}/enterprises/${safeEntId}/stations`;
 
     const rawKeys = Array.from(
       new Set([
@@ -776,7 +824,7 @@ export const saveEnterpriseStations = async (
       ])
     ).slice(0, 100);
 
-    // Map each sensorKey to a unique Firestore docId so a batch never writes twice to the same document
+    // Map each sensorKey to a unique Firestore docId so we never write twice to the same document
     const docIdToSensorKey = new Map<string, string>();
     rawKeys.forEach((sensorKey) => {
       const trimmed = sensorKey.trim();
@@ -795,8 +843,9 @@ export const saveEnterpriseStations = async (
       return params.existingDocIds ?? new Set<string>();
     }
 
+    let existingDocsMap = new Map<string, Record<string, unknown>>();
     try {
-      // Always fetch current server docs to avoid set-vs-update mismatch on immutable createdAt
+      // Fetch current docs to detect unchanged stations and avoid set-vs-update mismatch on createdAt
       const existingSnap = await getDocs(
         query(
           collection(db, 'users', uid, 'enterprises', safeEntId, 'stations'),
@@ -804,53 +853,111 @@ export const saveEnterpriseStations = async (
           limit(100)
         )
       );
-      const existingDocsMap = new Map<string, Record<string, unknown>>();
+      existingDocsMap = new Map<string, Record<string, unknown>>();
       existingSnap.docs.forEach((d) => {
         existingDocsMap.set(d.id, d.data() as Record<string, unknown>);
       });
-
-      const updatedIds = new Set<string>(existingDocsMap.keys());
-      // Persist each station as an individual Firestore write (parallelized in chunks)
-      // so each document gets its own full 1,000-expression security-rules evaluation budget
-      const WRITE_CONCURRENCY = 6;
-
-      for (let i = 0; i < entries.length; i += WRITE_CONCURRENCY) {
-        const chunk = entries.slice(i, i + WRITE_CONCURRENCY);
-        await Promise.all(
-          chunk.map(async ([docId, sensorKey]) => {
-            const ref = doc(db, 'users', uid, 'enterprises', safeEntId, 'stations', docId);
-            const existingData = existingDocsMap.get(docId) ?? null;
-            const isSelected = params.selectedSensors.includes(sensorKey);
-            const threshold =
-              params.preIrrigationThresholds[sensorKey] ?? DEFAULT_PRE_IRRIGATION_LEVEL;
-            const label = params.sensorLabels[sensorKey];
-            const cal = params.sensorCalibrations[sensorKey];
-
-            const payload = buildStationPayload(
-              uid,
-              safeEntId,
-              sensorKey,
-              isSelected,
-              threshold,
-              label,
-              cal,
-              existingData
-            );
-
-            if (existingData !== null) {
-              await updateDoc(ref, payload);
-            } else {
-              await setDoc(ref, payload);
-              updatedIds.add(docId);
-            }
-          })
-        );
-      }
-
-      return updatedIds;
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, path);
+      handleFirestoreError(error, OperationType.LIST, collectionPath);
     }
+
+    const updatedIds = new Set<string>(existingDocsMap.keys());
+    // Persist only new or changed stations as individual writes (parallelized in chunks)
+    // so each document gets its own full 1,000-expression security-rules evaluation budget
+    const WRITE_CONCURRENCY = 6;
+
+    for (let i = 0; i < entries.length; i += WRITE_CONCURRENCY) {
+      const chunk = entries.slice(i, i + WRITE_CONCURRENCY);
+      await Promise.all(
+        chunk.map(async ([docId, sensorKey]) => {
+          const docPath = `${collectionPath}/${docId}`;
+          const ref = doc(db, 'users', uid, 'enterprises', safeEntId, 'stations', docId);
+          const existingData = existingDocsMap.get(docId) ?? null;
+          const isSelected = params.selectedSensors.includes(sensorKey);
+          const threshold =
+            params.preIrrigationThresholds[sensorKey] ?? DEFAULT_PRE_IRRIGATION_LEVEL;
+          const label = params.sensorLabels[sensorKey];
+          const cal = params.sensorCalibrations[sensorKey];
+
+          const payload = buildStationPayload(
+            uid,
+            safeEntId,
+            sensorKey,
+            isSelected,
+            threshold,
+            label,
+            cal,
+            existingData
+          );
+
+          if (existingData !== null && isStationPayloadUnchanged(payload, existingData)) {
+            return;
+          }
+
+          try {
+            if (existingData !== null) {
+              try {
+                await updateDoc(ref, payload);
+              } catch (updateErr) {
+                if (getFirebaseErrorCode(updateErr) === 'not-found') {
+                  const createPayload = buildStationPayload(
+                    uid,
+                    safeEntId,
+                    sensorKey,
+                    isSelected,
+                    threshold,
+                    label,
+                    cal,
+                    null
+                  );
+                  await setDoc(ref, createPayload);
+                  updatedIds.add(docId);
+                } else {
+                  throw updateErr;
+                }
+              }
+            } else {
+              try {
+                await setDoc(ref, payload);
+                updatedIds.add(docId);
+              } catch (createErr) {
+                if (getFirebaseErrorCode(createErr) === 'permission-denied') {
+                  // Recover cleanly if document was created concurrently on another device/tab
+                  const freshSnap = await getDoc(ref);
+                  if (freshSnap.exists()) {
+                    const freshData = freshSnap.data() as Record<string, unknown>;
+                    const updatePayload = buildStationPayload(
+                      uid,
+                      safeEntId,
+                      sensorKey,
+                      isSelected,
+                      threshold,
+                      label,
+                      cal,
+                      freshData
+                    );
+                    if (!isStationPayloadUnchanged(updatePayload, freshData)) {
+                      await updateDoc(ref, updatePayload);
+                    }
+                    updatedIds.add(docId);
+                    return;
+                  }
+                }
+                throw createErr;
+              }
+            }
+          } catch (error) {
+            handleFirestoreError(
+              error,
+              existingData !== null ? OperationType.UPDATE : OperationType.CREATE,
+              docPath
+            );
+          }
+        })
+      );
+    }
+
+    return updatedIds;
   };
 
   const nextTask = prevTask.catch(() => undefined).then(runTask);

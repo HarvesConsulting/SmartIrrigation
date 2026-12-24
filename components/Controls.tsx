@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import type { TimeRange, ZoomDomain, LocationState } from '../App';
+import type { CustomDateRange, TimeRange, ZoomDomain, LocationState } from '../App';
 import { RefreshIcon } from './icons/RefreshIcon';
 import { ZoomResetIcon } from './icons/ZoomResetIcon';
 import { ChartIcon } from './icons/ChartIcon';
-import { CalendarIcon } from './icons/CalendarIcon';
 import { BookOpenIcon } from './icons/BookOpenIcon';
 import { Menu, X, Bell, BellOff, Volume2, VolumeX, Building2 } from 'lucide-react';
 import WeatherStatus from './WeatherStatus';
@@ -11,12 +10,16 @@ import { ETData } from '../services/weatherService';
 import { NotificationManager } from './NotificationManager';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getLocalizedCityName } from '../utils/i18nHelpers';
+import TimeRangePicker, { type DateBounds } from './TimeRangePicker';
 
 interface ControlsProps {
     sensorColumns: string[];
     selectedSensors: string[];
     timeRange: TimeRange;
-    onTimeRangeChange: (range: TimeRange) => void;
+    customDateRange: CustomDateRange | null;
+    availableDateBounds: DateBounds | null;
+    onTimeRangeChange: (range: Exclude<TimeRange, 'custom'>) => void;
+    onCustomDateRangeChange: (range: CustomDateRange) => void;
     isRefreshing: boolean;
     onRefresh: () => void;
     zoomDomain: ZoomDomain;
@@ -48,17 +51,14 @@ const UKRAINE_CITIES = [
   { label: 'Харків', lat: 49.9935, lon: 36.2304 }
 ];
 
-const timeRangeLabels: Record<TimeRange, string> = {
-    '24h': '24 год',
-    '7d': '7 днів',
-    'all': 'Весь час'
-};
-
 const Controls: React.FC<ControlsProps> = ({
     sensorColumns,
     selectedSensors,
     timeRange,
+    customDateRange,
+    availableDateBounds,
     onTimeRangeChange,
+    onCustomDateRangeChange,
     isRefreshing,
     onRefresh,
     zoomDomain,
@@ -79,22 +79,13 @@ const Controls: React.FC<ControlsProps> = ({
     latestData
 }) => {
     const { lang, locale, t } = useLanguage();
-    const [isTimeMenuOpen, setIsTimeMenuOpen] = useState(false);
     const [isSandwichMenuOpen, setIsSandwichMenuOpen] = useState(false);
     const [isManuallyVisible, setIsManuallyVisible] = useState(false);
 
-    const localizedTimeRangeLabels: Record<TimeRange, string> = {
-        '24h': t('24 год', '24h'),
-        '7d': t('7 днів', '7 days'),
-        'all': t('Весь час', 'All time'),
-    };
-    
-    const timeMenuRef = useRef<HTMLDivElement>(null);
     const sandwichMenuRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
-            if (timeMenuRef.current && !timeMenuRef.current.contains(event.target as Node)) setIsTimeMenuOpen(false);
             if (sandwichMenuRef.current && !sandwichMenuRef.current.contains(event.target as Node)) setIsSandwichMenuOpen(false);
         };
         document.addEventListener('mousedown', handleClickOutside);
@@ -238,29 +229,17 @@ const Controls: React.FC<ControlsProps> = ({
                         )}
                     </button>
 
-                    {/* Time Range */}
-                    <div className="relative" ref={timeMenuRef}>
-                        <button 
-                            onClick={() => setIsTimeMenuOpen(!isTimeMenuOpen)}
-                            className={`px-3 py-2 rounded-xl flex items-center gap-2 transition-all duration-200 ${isTimeMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
-                        >
-                            <CalendarIcon className="w-5 h-5" />
-                            <span className="text-xs font-black hidden sm:block uppercase tracking-tight">{localizedTimeRangeLabels[timeRange]}</span>
-                        </button>
-                        {isTimeMenuOpen && (
-                            <div className="absolute bottom-full left-0 mb-4 w-40 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 z-50">
-                                {(Object.keys(timeRangeLabels) as TimeRange[]).map(range => (
-                                    <button
-                                        key={range}
-                                        onClick={() => { onTimeRangeChange(range); setIsTimeMenuOpen(false); }}
-                                        className={`w-full px-4 py-2.5 text-left text-sm font-black hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors ${timeRange === range ? 'text-blue-600' : 'text-gray-700 dark:text-gray-200'}`}
-                                    >
-                                        {localizedTimeRangeLabels[range]}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
+                    {/* Time Range (presets + custom manual date range) */}
+                    <TimeRangePicker
+                        timeRange={timeRange}
+                        customDateRange={customDateRange}
+                        availableDateBounds={availableDateBounds}
+                        onSelectPreset={onTimeRangeChange}
+                        onSelectCustomRange={onCustomDateRangeChange}
+                        placement="top"
+                        align="left"
+                        variant="dock"
+                    />
 
                     <div className="flex items-center gap-1">
                         <button 

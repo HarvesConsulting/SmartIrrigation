@@ -37,6 +37,10 @@ interface SoilMoistureChartProps {
   preIrrigationThresholds?: Record<string, number>;
   sensorCalibrations?: Record<string, SensorCalibration>;
   forecastsBySensor?: Record<string, IrrigationForecastResult>;
+  periodLabel?: string;
+  disableForecastLine?: boolean;
+  isLoadingPeriod?: boolean;
+  onResetTimeRange?: () => void;
 }
 
 const CustomTooltip: React.FC<any> = ({
@@ -211,6 +215,10 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
   preIrrigationThresholds = {},
   sensorCalibrations = {},
   forecastsBySensor = {},
+  periodLabel,
+  disableForecastLine = false,
+  isLoadingPeriod = false,
+  onResetTimeRange,
 }) => {
   const { lang, locale, t } = useLanguage();
   const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
@@ -257,13 +265,13 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
   }, [primarySensor, modeSummary.allAgronomic, sensorCalibrations, preIrrigationThresholds]);
 
   const singleSensorForecast = useMemo(() => {
-    if (selectedSensors.length !== 1 || !modeSummary.allAgronomic) return null;
+    if (disableForecastLine || selectedSensors.length !== 1 || !modeSummary.allAgronomic) return null;
     const f = forecastsBySensor[selectedSensors[0]];
     if (!f || f.status === 'not_calibrated' || f.status === 'sensor_error' || f.days.length <= 1) {
       return null;
     }
     return f;
-  }, [selectedSensors, modeSummary.allAgronomic, forecastsBySensor]);
+  }, [disableForecastLine, selectedSensors, modeSummary.allAgronomic, forecastsBySensor]);
 
   const maxAvailableForecastDays = singleSensorForecast
     ? Math.min(7, Math.max(1, singleSensorForecast.days.length - 1))
@@ -593,6 +601,41 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
       </div>
 
       <div className="flex-grow w-full h-full">
+        {isLoadingPeriod ? (
+          <div className="w-full h-full flex flex-col items-center justify-center text-center px-6 py-12 gap-3">
+            <div className="w-8 h-8 rounded-full border-2 border-blue-200 dark:border-blue-900 border-t-blue-600 dark:border-t-blue-400 animate-spin" />
+            <p className="text-sm font-bold text-gray-800 dark:text-gray-100">
+              {t('Завантаження даних із таблиці...', 'Loading data from spreadsheet...')}
+            </p>
+            {periodLabel && (
+              <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                {t('Обраний період:', 'Selected period:')} {periodLabel}
+              </p>
+            )}
+          </div>
+        ) : chartData.length === 0 ? (
+          <div className="w-full h-full flex flex-col items-center justify-center text-center px-6 py-12 gap-3">
+            <p className="text-sm font-bold text-gray-800 dark:text-gray-100">
+              {t('Немає даних за обраний період', 'No data for the selected period')}
+              {periodLabel ? ` (${periodLabel})` : ''}
+            </p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 max-w-sm">
+              {t(
+                'Оберіть інший діапазон дат або перегляньте всю доступну історію вимірювань.',
+                'Choose another date range or view the full available measurement history.'
+              )}
+            </p>
+            {onResetTimeRange && (
+              <button
+                type="button"
+                onClick={onResetTimeRange}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                {t('Показати весь час', 'Show all time')}
+              </button>
+            )}
+          </div>
+        ) : (
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={chartData}
@@ -874,6 +917,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
             )}
           </LineChart>
         </ResponsiveContainer>
+        )}
       </div>
     </div>
   );

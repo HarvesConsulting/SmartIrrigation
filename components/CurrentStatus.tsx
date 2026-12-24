@@ -49,6 +49,8 @@ interface CurrentStatusProps {
   sensorCalibrations?: Record<string, SensorCalibration>;
   forecastsBySensor?: Record<string, IrrigationForecastResult>;
   sparkline24hBySensor?: Record<string, SparklinePoint[]>;
+  sparklinePeriodLabel?: string;
+  sparklineWindowMs?: { startMs: number; endMs: number } | null;
   errorSensors?: Set<string>;
   offlineSensors?: Set<string>;
   batteryDisconnectedSensors?: Set<string>;
@@ -345,21 +347,33 @@ const MoistureSparkline24h: React.FC<{
   isOfflineOrError: boolean;
   isAgronomic: boolean;
   threshold?: number | null;
-}> = ({ sensorKey, points, state, isOfflineOrError, isAgronomic, threshold }) => {
+  periodLabel?: string;
+  windowMs?: { startMs: number; endMs: number } | null;
+}> = ({
+  sensorKey,
+  points,
+  state,
+  isOfflineOrError,
+  isAgronomic,
+  threshold,
+  periodLabel,
+  windowMs,
+}) => {
   const { t } = useLanguage();
   const strokeColor = getSparklineStrokeColor(state, isOfflineOrError, isAgronomic);
   const gradientId = `spark-24h-${sensorKey.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  const effectiveLabel = periodLabel || t('24 год', '24h');
 
   if (points.length < 2) {
     return (
       <div className="w-full pt-2 mt-auto border-t border-gray-100 dark:border-gray-800 space-y-1">
         <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-wider text-gray-400">
-          <span>{t('24 год', '24h')}</span>
+          <span className="tabular-nums">{effectiveLabel}</span>
           <span className="font-bold normal-case tracking-normal text-gray-400">—</span>
         </div>
         <div className="h-11 w-full rounded-xl bg-gray-50/80 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-800/80 flex items-center justify-center">
           <span className="text-[9px] font-bold text-gray-400 dark:text-gray-500">
-            {t('Недостатньо даних за 24 год', 'Not enough 24h data')}
+            {t('Недостатньо даних за обраний період', 'Not enough data for selected period')}
           </span>
         </div>
       </div>
@@ -374,9 +388,10 @@ const MoistureSparkline24h: React.FC<{
     if (v > dataMax) dataMax = v;
   }
 
+  const firstPoint = points[0];
   const lastPoint = points[points.length - 1];
-  const windowEnd = Math.max(Date.now(), lastPoint.timestamp);
-  const windowStart = windowEnd - 86400000;
+  const windowEnd = windowMs ? Math.max(windowMs.endMs, lastPoint.timestamp) : Math.max(Date.now(), lastPoint.timestamp);
+  const windowStart = windowMs ? Math.min(windowMs.startMs, firstPoint.timestamp) : windowEnd - 86400000;
   const timeSpan = Math.max(1, windowEnd - windowStart);
 
   // Include pre-irrigation threshold inside Y-range when it's reasonably close to observed data
@@ -417,8 +432,8 @@ const MoistureSparkline24h: React.FC<{
   const toY = (val: number) =>
     padY + (1 - Math.max(0, Math.min(1, (val - domainMin) / ySpan))) * plotH;
 
-  // Split curve across large offline gaps (> 2 hours) so missing periods don't draw misleading bridges
-  const GAP_MS = 2 * 60 * 60 * 1000;
+  // Split curve across large offline gaps scaled to the selected window so longer windows stay readable
+  const GAP_MS = Math.max(2 * 60 * 60 * 1000, Math.min(24 * 60 * 60 * 1000, timeSpan * 0.08));
   const segments: { x: number; y: number }[][] = [];
   let currentSeg: { x: number; y: number }[] = [];
 
@@ -463,10 +478,10 @@ const MoistureSparkline24h: React.FC<{
   const unitSuffix = isAgronomic ? '% VWC' : '';
   const rangeText = `${dataMin.toFixed(1)}–${dataMax.toFixed(1)}${unitSuffix}`;
   const tooltipText = t(
-    `Вологість за 24 год: мін ${dataMin.toFixed(1)}${unitSuffix}, макс ${dataMax.toFixed(1)}${unitSuffix}, зараз ${lastPoint.value.toFixed(1)}${unitSuffix}${
+    `Вологість (${effectiveLabel}): мін ${dataMin.toFixed(1)}${unitSuffix}, макс ${dataMax.toFixed(1)}${unitSuffix}, кінець ${lastPoint.value.toFixed(1)}${unitSuffix}${
       hasThreshold ? ` · Поріг: ${threshold!.toFixed(1)}${unitSuffix}` : ''
     }`,
-    `24h Moisture: min ${dataMin.toFixed(1)}${unitSuffix}, max ${dataMax.toFixed(1)}${unitSuffix}, now ${lastPoint.value.toFixed(1)}${unitSuffix}${
+    `Moisture (${effectiveLabel}): min ${dataMin.toFixed(1)}${unitSuffix}, max ${dataMax.toFixed(1)}${unitSuffix}, end ${lastPoint.value.toFixed(1)}${unitSuffix}${
       hasThreshold ? ` · Threshold: ${threshold!.toFixed(1)}${unitSuffix}` : ''
     }`
   );
@@ -477,8 +492,8 @@ const MoistureSparkline24h: React.FC<{
       title={tooltipText}
     >
       <div className="flex items-center justify-between gap-2 text-[9px] tabular-nums">
-        <span className="font-black uppercase tracking-wider text-gray-400">
-          {t('Вологість · 24 год', 'Moisture · 24h')}
+        <span className="font-black uppercase tracking-wider text-gray-400 truncate">
+          {t('Вологість', 'Moisture')} · {effectiveLabel}
         </span>
         <span className="font-bold text-gray-500 dark:text-gray-400 whitespace-nowrap">
           {rangeText}
@@ -572,6 +587,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   sensorCalibrations,
   forecastsBySensor,
   sparkline24hBySensor,
+  sparklinePeriodLabel,
+  sparklineWindowMs,
   errorSensors,
   offlineSensors,
   batteryDisconnectedSensors,
@@ -1124,7 +1141,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             </div>
           )}
 
-        {/* 24-Hour Moisture Mini-Chart at the Bottom of Every Card */}
+        {/* Moisture Dynamics Mini-Chart at the Bottom of Every Card */}
         <MoistureSparkline24h
           sensorKey={sensor}
           points={sparkline24hBySensor?.[sensor] || []}
@@ -1132,6 +1149,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
           isOfflineOrError={Boolean(isOffline || isError)}
           isAgronomic={isAgronomic}
           threshold={isAgronomic ? evaluation.thresholdVwc : threshold ?? 70}
+          periodLabel={sparklinePeriodLabel}
+          windowMs={sparklineWindowMs}
         />
       </motion.button>
     );

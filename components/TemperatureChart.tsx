@@ -15,6 +15,9 @@ interface TemperatureChartProps {
   colors: string[];
   etData?: ETData | null;
   sensorLabels: Record<string, string>;
+  periodLabel?: string;
+  isLoadingPeriod?: boolean;
+  onResetTimeRange?: () => void;
 }
 
 interface Stats {
@@ -59,7 +62,18 @@ const TARGET_TEMPS: Record<string, { day: string, night: string }> = {
     'Датчик вологості №4': { day: '18-30°', night: '17-19°' },
 };
 
-const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSensors, zoomDomain, setZoomDomain, colors, etData, sensorLabels }) => {
+const TemperatureChart: React.FC<TemperatureChartProps> = ({
+  data,
+  selectedSensors,
+  zoomDomain,
+  setZoomDomain,
+  colors,
+  etData,
+  sensorLabels,
+  periodLabel,
+  isLoadingPeriod = false,
+  onResetTimeRange,
+}) => {
   const { lang, locale, t } = useLanguage();
   const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
@@ -247,6 +261,41 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
       </div>
 
       <div className="flex-grow w-full h-full">
+        {isLoadingPeriod ? (
+          <div className="w-full h-full flex flex-col items-center justify-center text-center px-6 py-12 gap-3">
+            <div className="w-8 h-8 rounded-full border-2 border-orange-200 dark:border-orange-900 border-t-orange-600 dark:border-t-orange-400 animate-spin" />
+            <p className="text-sm font-bold text-gray-800 dark:text-gray-100">
+              {t('Завантаження даних із таблиці...', 'Loading data from spreadsheet...')}
+            </p>
+            {periodLabel && (
+              <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                {t('Обраний період:', 'Selected period:')} {periodLabel}
+              </p>
+            )}
+          </div>
+        ) : data.length === 0 ? (
+          <div className="w-full h-full flex flex-col items-center justify-center text-center px-6 py-12 gap-3">
+            <p className="text-sm font-bold text-gray-800 dark:text-gray-100">
+              {t('Немає даних за обраний період', 'No data for the selected period')}
+              {periodLabel ? ` (${periodLabel})` : ''}
+            </p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 max-w-sm">
+              {t(
+                'Оберіть інший діапазон дат або перегляньте всю доступну історію вимірювань.',
+                'Choose another date range or view the full available measurement history.'
+              )}
+            </p>
+            {onResetTimeRange && (
+              <button
+                type="button"
+                onClick={onResetTimeRange}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                {t('Показати весь час', 'Show all time')}
+              </button>
+            )}
+          </div>
+        ) : (
         <ResponsiveContainer width="100%" height="100%">
             <LineChart
             data={data}
@@ -298,6 +347,7 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({ data, selectedSenso
             {refAreaLeft && refAreaRight && <ReferenceArea x1={refAreaLeft} x2={refAreaRight} fill="#f97316" fillOpacity={0.1} />}
             </LineChart>
         </ResponsiveContainer>
+        )}
       </div>
     </div>
   );

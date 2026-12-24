@@ -1,7 +1,15 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef, startTransition } from 'react';
 import { Building2, ChevronDown, Droplets, AlertTriangle, RefreshCw, Eye, LogIn, LogOut } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { getSheetData, prepareMultiSensorChartData } from './services/googleSheetsService';
+import {
+  getSheetData,
+  getSheetDateBounds,
+  getSheetDataForDateRange,
+  getSheetFullHistoryData,
+  pivotRawSheetRows,
+  prepareMultiSensorChartData,
+  type SheetDateBounds,
+} from './services/googleSheetsService';
 import { fetchET0Data, ETData } from './services/weatherService';
 import { DEFAULT_ENTERPRISE, DEFAULT_SHEET_ID } from './services/enterpriseService';
 import {
@@ -34,6 +42,11 @@ import CurrentStatus from './components/CurrentStatus';
 import InstructionsModal from './components/InstructionsModal';
 import EnterpriseModal from './components/EnterpriseModal';
 import ConfigurationModal, { ConfigSavePayload } from './components/ConfigurationModal';
+import TimeRangePicker, {
+  formatCustomRangeShort,
+  toLocalDateInputValue,
+  type DateBounds,
+} from './components/TimeRangePicker';
 import LoginScreen from './components/LoginScreen';
 import UserProfileMenu from './components/UserProfileMenu';
 import EmptyFarmOnboarding from './components/EmptyFarmOnboarding';
@@ -63,8 +76,84 @@ const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f97316', '#ec4899', '#06b6d4'
 const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 хвилин у мілісекундах
 const THEME_KEY = 'theme_v1';
 
-export type TimeRange = '24h' | '7d' | 'all';
+export type TimeRange = '24h' | '7d' | 'all' | 'custom';
+export interface CustomDateRange {
+  startDate: string; // YYYY-MM-DD (local)
+  endDate: string;   // YYYY-MM-DD (local)
+}
 export type ZoomDomain = { x1: number; x2: number } | null;
+
+const parseLocalDateBoundsMs = (range: CustomDateRange): { startMs: number; endMs: number } | null => {
+  const sParts = range.startDate.split('-').map(Number);
+  const eParts = range.endDate.split('-').map(Number);
+  if (sParts.length !== 3 || eParts.length !== 3) return null;
+  const [sy, sm, sd] = sParts;
+  const [ey, em, ed] = eParts;
+  if (!sy || !sm || !sd || !ey || !em || !ed) return null;
+  const startMs = new Date(sy, sm - 1, sd, 0, 0, 0, 0).getTime();
+  const endMs = new Date(ey, em - 1, ed, 23, 59, 59, 999).getTime();
+  if (isNaN(startMs) || isNaN(endMs)) return null;
+  return startMs <= endMs
+    ? { startMs, endMs }
+    : {
+        startMs: new Date(ey, em - 1, ed, 0, 0, 0, 0).getTime(),
+        endMs: new Date(sy, sm - 1, sd, 23, 59, 59, 999).getTime(),
+      };
+};
+
+const buildNormalizedChartData = (
+  rows: SheetRow[],
+  dateCol: string,
+  sensorCols: string[]
+): MultiSensorChartDataPoint[] => {
+  if (!rows.length || !dateCol) return [];
+
+  const rawChartData = prepareMultiSensorChartData(rows, dateCol, sensorCols);
+  if (!rawChartData.length) return [];
+
+  const sampleKeys = new Set<string>();
+  const sampleStep = Math.max(1, Math.floor(rawChartData.length / 20));
+  for (let i = 0; i < rawChartData.length; i += sampleStep) {
+    Object.keys(rawChartData[i]).forEach((k) => sampleKeys.add(k));
+  }
+  Object.keys(rawChartData[rawChartData.length - 1]).forEach((k) => sampleKeys.add(k));
+  const allKeys = Array.from(sampleKeys);
+
+  const tempColBySensor: Record<string, string | undefined> = {};
+  sensorCols.forEach((sensor) => {
+    const exactKey = `temp_${sensor}`;
+    if (sampleKeys.has(exactKey)) {
+      tempColBySensor[sensor] = exactKey;
+      return;
+    }
+    const sensorNum = sensor.match(/\d+/)?.[0];
+    tempColBySensor[sensor] = allKeys.find((c) => {
+      const lower = c.toLowerCase();
+      const isTemp = lower.includes('темпер') || lower.startsWith('temp_');
+      if (!isTemp) return false;
+      if (sensorNum) return c.includes(sensorNum);
+      return true;
+    });
+  });
+
+  return rawChartData.map((point) => {
+    let enriched: MultiSensorChartDataPoint | null = null;
+    for (let i = 0; i < sensorCols.length; i++) {
+      const sensor = sensorCols[i];
+      const tempCol = tempColBySensor[sensor];
+      if (tempCol && point[tempCol] !== undefined && point[tempCol] !== null && point[tempCol] !== '') {
+        const rawTemp = point[tempCol];
+        const tempVal = typeof rawTemp === 'number' ? rawTemp : Number(String(rawTemp).replace(',', '.'));
+        const normalized = isNaN(tempVal) ? null : tempVal;
+        if (point[`temp_${sensor}`] !== normalized) {
+          if (!enriched) enriched = { ...point };
+          enriched[`temp_${sensor}`] = normalized;
+        }
+      }
+    }
+    return enriched || point;
+  });
+};
 
 export interface LocationState {
   lat: number;
@@ -123,9 +212,15 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   const [sensorColumns, setSensorColumns] = useState<string[]>([]);
   const [dateColumn, setDateColumn] = useState<string>('');
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [sheetDateBounds, setSheetDateBounds] = useState<SheetDateBounds | null>(null);
+  const [historicalWideData, setHistoricalWideData] = useState<{ rows: SheetRow[]; dateCol: string } | null>(null);
+  const [isPeriodLoading, setIsPeriodLoading] = useState<boolean>(false);
+  const historicalCacheRef = useRef<Map<string, { rows: SheetRow[]; dateCol: string }>>(new Map());
+  const rawRowCountRef = useRef<number>(0);
 
   const [selectedSensors, setSelectedSensors] = useState<string[]>([]);
   const [timeRange, setTimeRange] = useState<TimeRange>(() => profile.timeRange || '24h');
+  const [customDateRange, setCustomDateRange] = useState<CustomDateRange | null>(null);
   const [preIrrigationThresholds, setPreIrrigationThresholds] = useState<Record<string, number>>({});
   const [sensorLabels, setSensorLabels] = useState<Record<string, string>>({});
   const [sensorCalibrations, setSensorCalibrations] = useState<Record<string, SensorCalibration>>({});
@@ -287,6 +382,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       setData([]);
       setSensorColumns([]);
       setFetchError(null);
+      setSheetDateBounds(null);
+      setHistoricalWideData(null);
+      setIsPeriodLoading(false);
+      rawRowCountRef.current = 0;
       return;
     }
 
@@ -442,12 +541,18 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     setFetchError(null);
     try {
       const rowLimit = 60000;
-      const rawData = await getSheetData(
-        activeEnterprise.sheetId,
-        activeEnterprise.sheetName,
-        'A:F',
-        `ORDER BY A DESC LIMIT ${rowLimit}`
-      );
+      const [rawData, bounds] = await Promise.all([
+        getSheetData(
+          activeEnterprise.sheetId,
+          activeEnterprise.sheetName,
+          'A:F',
+          `ORDER BY A DESC LIMIT ${rowLimit}`
+        ),
+        getSheetDateBounds(activeEnterprise.sheetId, activeEnterprise.sheetName),
+      ]);
+
+      rawRowCountRef.current = rawData.length;
+      setSheetDateBounds(bounds);
 
       if (rawData.length === 0) {
         setData([]);
@@ -457,88 +562,13 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         return;
       }
 
-      const firstRow = rawData[0];
-      const cols = Object.keys(firstRow);
-      const dateCol = cols.find((c) => c.toLowerCase().includes('дата') || c.toLowerCase().includes('date') || c === 'A') || cols[0];
-      const idCol = cols.find((c) => c.toLowerCase().includes('id') || c.toLowerCase().includes('датчик') || c === 'B') || cols[1];
-      const valCol = cols.find((c) => c.toLowerCase().includes('волог') || c.toLowerCase().includes('raw') || c === 'C') || cols[2];
-      const tempCol = cols.find((c) => c.toLowerCase().includes('темпер') || c.toLowerCase().includes('temp') || c === 'D') || cols[3];
-      const battCol = cols.find((c) => c.toLowerCase().includes('батарея') || c.toLowerCase().includes('batt') || c === 'E') || cols[4];
-      const voltageCol = cols.find((c) => c.toLowerCase().includes('напруг') || c.toLowerCase().includes('volt') || c === 'F') || cols[5];
-
-      const parseDate = (dateStr: string) => {
-        if (!dateStr) return 0;
-        const parts = dateStr.match(/(\d{2})\.(\d{2})\.(\d{4})/);
-        if (parts) {
-          const timeParts = dateStr.match(/(\d{2}):(\d{2}):(\d{2})/);
-          const d = new Date(
-            parseInt(parts[3]),
-            parseInt(parts[2]) - 1,
-            parseInt(parts[1]),
-            timeParts ? parseInt(timeParts[1]) : 0,
-            timeParts ? parseInt(timeParts[2]) : 0,
-            timeParts ? parseInt(timeParts[3]) : 0
-          );
-          return d.getTime();
-        }
-        const d = new Date(dateStr);
-        return isNaN(d.getTime()) ? 0 : d.getTime();
-      };
-
-      const sortedRaw = [...rawData].sort((a, b) => {
-        const da = parseDate(String(a[dateCol]));
-        const db = parseDate(String(b[dateCol]));
-        return da - db;
+      const { wideData: fetchedData, dateCol, discoveredIds } = pivotRawSheetRows(rawData, {
+        carryForward: true,
       });
-
-      const wideData: SheetRow[] = [];
-      let currentPoint: SheetRow = {};
-      let lastTimestamp = '';
-      const discoveredIds = new Set<string>();
-
-      sortedRaw.forEach((row) => {
-        const ts = String(row[dateCol]);
-        const sensorId = String(row[idCol] ?? '').trim();
-        if (!sensorId) return;
-        const moisture = row[valCol];
-        const temperature = tempCol ? row[tempCol] : undefined;
-        const battery = battCol ? row[battCol] : undefined;
-        const voltage = voltageCol ? row[voltageCol] : undefined;
-
-        discoveredIds.add(sensorId);
-        const sensorName = `Датчик вологості №${sensorId}`;
-
-        if (ts !== lastTimestamp || currentPoint[sensorName] !== undefined) {
-          if (Object.keys(currentPoint).length > 0) {
-            wideData.push({ ...currentPoint });
-          }
-          currentPoint = wideData.length > 0 ? { ...wideData[wideData.length - 1] } : {};
-          currentPoint[dateCol] = ts;
-          lastTimestamp = ts;
-        }
-
-        currentPoint[sensorName] = moisture;
-        currentPoint[`ts_${sensorName}`] = ts;
-        if (temperature !== undefined && temperature !== null && temperature !== '') {
-          currentPoint[`temp_${sensorName}`] = temperature;
-        }
-        if (battery !== undefined && battery !== null && String(battery).trim() !== '') {
-          currentPoint[`batt_legacy_${sensorName}`] = battery;
-          currentPoint[`batt_${sensorName}`] = battery;
-        }
-        if (voltage !== undefined && voltage !== null && String(voltage).trim() !== '') {
-          currentPoint[`voltage_${sensorName}`] = voltage;
-        }
-      });
-      if (Object.keys(currentPoint).length > 0) {
-        wideData.push(currentPoint);
-      }
-
-      const fetchedData = wideData;
       const isDefaultSheet = activeEnterprise.sheetId === DEFAULT_SHEET_ID;
       const columns = isDefaultSheet
         ? ['Датчик вологості №1', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5']
-        : Array.from(discoveredIds)
+        : [...discoveredIds]
             .sort((a, b) => {
               const numA = Number(a);
               const numB = Number(b);
@@ -631,6 +661,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       setActiveEnterpriseId(id);
       setData([]);
       setSensorColumns([]);
+      setSheetDateBounds(null);
+      setHistoricalWideData(null);
+      setIsPeriodLoading(false);
+      rawRowCountRef.current = 0;
       setZoomDomain(null);
       setIsChartView(false);
       setFetchError(null);
@@ -655,6 +689,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         setActiveEnterpriseId(enterprise.id);
         setData([]);
         setSensorColumns([]);
+        setSheetDateBounds(null);
+        setHistoricalWideData(null);
+        setIsPeriodLoading(false);
+        rawRowCountRef.current = 0;
         setZoomDomain(null);
         setIsChartView(false);
         setFetchError(null);
@@ -664,6 +702,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       setActiveEnterpriseId(saved.id);
       setData([]);
       setSensorColumns([]);
+      setSheetDateBounds(null);
+      setHistoricalWideData(null);
+      setIsPeriodLoading(false);
+      rawRowCountRef.current = 0;
       setZoomDomain(null);
       setIsChartView(false);
       setFetchError(null);
@@ -681,6 +723,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           setActiveEnterpriseId(remaining[0]?.id || '');
           setData([]);
           setSensorColumns([]);
+          setSheetDateBounds(null);
+          setHistoricalWideData(null);
+          setIsPeriodLoading(false);
+          rawRowCountRef.current = 0;
           setZoomDomain(null);
           setIsChartView(false);
           setFetchError(null);
@@ -693,6 +739,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         setActiveEnterpriseId(nextId);
         setData([]);
         setSensorColumns([]);
+        setSheetDateBounds(null);
+        setHistoricalWideData(null);
+        setIsPeriodLoading(false);
+        rawRowCountRef.current = 0;
         setZoomDomain(null);
         setIsChartView(false);
         setFetchError(null);
@@ -802,84 +852,255 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   }, [data, dateColumn, sensorColumns, lastUpdated]);
 
   // 0. Парсинг сирих даних Google Таблиці виконується ЛИШЕ коли змінюються вхідні дані (не при зміні калібрувань!)
-  const baseChartData = useMemo(() => {
-    if (!data.length || !dateColumn) return [];
+  const baseChartData = useMemo(
+    () => buildNormalizedChartData(data, dateColumn, sensorColumns),
+    [data, dateColumn, sensorColumns]
+  );
 
-    const rawChartData = prepareMultiSensorChartData(data, dateColumn, sensorColumns);
-    if (!rawChartData.length) return [];
+  const availableDateBounds = useMemo<DateBounds | null>(() => {
+    const minCandidates: number[] = [];
+    const maxCandidates: number[] = [];
 
-    // Одноразово знаходимо відповідність колонок температури для кожного датчика
-    const sampleKeys = new Set<string>();
-    const sampleStep = Math.max(1, Math.floor(rawChartData.length / 20));
-    for (let i = 0; i < rawChartData.length; i += sampleStep) {
-      Object.keys(rawChartData[i]).forEach((k) => sampleKeys.add(k));
+    if (sheetDateBounds && !isNaN(sheetDateBounds.minTs) && !isNaN(sheetDateBounds.maxTs)) {
+      minCandidates.push(sheetDateBounds.minTs);
+      maxCandidates.push(sheetDateBounds.maxTs);
     }
-    Object.keys(rawChartData[rawChartData.length - 1]).forEach((k) => sampleKeys.add(k));
-    const allKeys = Array.from(sampleKeys);
+    if (baseChartData.length > 0) {
+      const firstTs = baseChartData[0].timestamp;
+      const lastTs = baseChartData[baseChartData.length - 1].timestamp;
+      if (firstTs && !isNaN(firstTs)) minCandidates.push(firstTs);
+      if (lastTs && !isNaN(lastTs)) maxCandidates.push(lastTs);
+    }
 
-    const tempColBySensor: Record<string, string | undefined> = {};
-    sensorColumns.forEach((sensor) => {
-      const exactKey = `temp_${sensor}`;
-      if (sampleKeys.has(exactKey)) {
-        tempColBySensor[sensor] = exactKey;
+    if (!minCandidates.length || !maxCandidates.length) return null;
+    const minTs = Math.min(...minCandidates);
+    const maxTs = Math.max(...maxCandidates);
+    if (!minTs || !maxTs || isNaN(minTs) || isNaN(maxTs)) return null;
+
+    return {
+      minDate: toLocalDateInputValue(minTs),
+      maxDate: toLocalDateInputValue(maxTs),
+    };
+  }, [sheetDateBounds, baseChartData]);
+
+  const customRangeBoundsMs = useMemo(() => {
+    if (timeRange !== 'custom' || !customDateRange) return null;
+    return parseLocalDateBoundsMs(customDateRange);
+  }, [timeRange, customDateRange]);
+
+  // On-demand fetch for historical custom periods and full-history "All time" beyond the recent 60k-row buffer
+  useEffect(() => {
+    if (!activeEnterprise?.sheetId) {
+      setHistoricalWideData(null);
+      setIsPeriodLoading(false);
+      return;
+    }
+
+    if (timeRange === '24h' || timeRange === '7d') {
+      setHistoricalWideData(null);
+      setIsPeriodLoading(false);
+      return;
+    }
+
+    const loadedMinTs = baseChartData.length > 0 ? baseChartData[0].timestamp : Infinity;
+    const sheetKeyPrefix = `${activeEnterprise.id}::${activeEnterprise.sheetId}::${activeEnterprise.sheetName || ''}`;
+
+    if (timeRange === 'custom') {
+      if (!customDateRange || !customRangeBoundsMs) {
+        setHistoricalWideData(null);
+        setIsPeriodLoading(false);
         return;
       }
-      const sensorNum = sensor.match(/\d+/)?.[0];
-      tempColBySensor[sensor] = allKeys.find((c) => {
-        const lower = c.toLowerCase();
-        const isTemp = lower.includes('темпер') || lower.startsWith('temp_');
-        if (!isTemp) return false;
-        if (sensorNum) return c.includes(sensorNum);
-        return true;
-      });
-    });
 
-    // Попередньо нормалізуємо числові значення температури
-    return rawChartData.map((point) => {
-      let enriched: MultiSensorChartDataPoint | null = null;
-      for (let i = 0; i < sensorColumns.length; i++) {
-        const sensor = sensorColumns[i];
-        const tempCol = tempColBySensor[sensor];
-        if (tempCol && point[tempCol] !== undefined && point[tempCol] !== null && point[tempCol] !== '') {
-          const rawTemp = point[tempCol];
-          const tempVal = typeof rawTemp === 'number' ? rawTemp : Number(String(rawTemp).replace(',', '.'));
-          const normalized = isNaN(tempVal) ? null : tempVal;
-          if (point[`temp_${sensor}`] !== normalized) {
-            if (!enriched) enriched = { ...point };
-            enriched[`temp_${sensor}`] = normalized;
-          }
-        }
+      // If the requested custom range is completely within the already-loaded recent 60k rows, use it immediately
+      if (baseChartData.length > 0 && customRangeBoundsMs.startMs >= loadedMinTs) {
+        setHistoricalWideData(null);
+        setIsPeriodLoading(false);
+        return;
       }
-      return enriched || point;
-    });
-  }, [data, dateColumn, sensorColumns]);
+
+      const cacheKey = `${sheetKeyPrefix}::custom::${customDateRange.startDate}::${customDateRange.endDate}`;
+      const cached = historicalCacheRef.current.get(cacheKey);
+      if (cached) {
+        setHistoricalWideData(cached);
+        setIsPeriodLoading(false);
+        return;
+      }
+
+      let cancelled = false;
+      setIsPeriodLoading(true);
+
+      getSheetDataForDateRange(
+        activeEnterprise.sheetId,
+        activeEnterprise.sheetName,
+        customDateRange.startDate,
+        customDateRange.endDate
+      )
+        .then(({ rows, isHourlyAggregated }) => {
+          if (cancelled) return;
+          const pivoted = pivotRawSheetRows(rows, { carryForward: !isHourlyAggregated });
+          const entry = { rows: pivoted.wideData, dateCol: pivoted.dateCol };
+          historicalCacheRef.current.set(cacheKey, entry);
+          setHistoricalWideData(entry);
+        })
+        .catch((err) => {
+          console.error('Failed to load historical date range from spreadsheet:', err);
+          if (!cancelled) {
+            setHistoricalWideData(null);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setIsPeriodLoading(false);
+          }
+        });
+
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    // timeRange === 'all'
+    const hasOlderInBounds = Boolean(
+      sheetDateBounds && baseChartData.length > 0 && sheetDateBounds.minTs < loadedMinTs - 3600_000
+    );
+    const hitRowLimit = rawRowCountRef.current >= 60000;
+
+    if (!hasOlderInBounds && !hitRowLimit) {
+      setHistoricalWideData(null);
+      setIsPeriodLoading(false);
+      return;
+    }
+
+    const cacheKey = `${sheetKeyPrefix}::all`;
+    const cached = historicalCacheRef.current.get(cacheKey);
+    if (cached) {
+      setHistoricalWideData(cached);
+      setIsPeriodLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsPeriodLoading(true);
+
+    getSheetFullHistoryData(activeEnterprise.sheetId, activeEnterprise.sheetName)
+      .then(({ rows, isHourlyAggregated }) => {
+        if (cancelled) return;
+        const pivoted = pivotRawSheetRows(rows, { carryForward: !isHourlyAggregated });
+        const entry = { rows: pivoted.wideData, dateCol: pivoted.dateCol };
+        historicalCacheRef.current.set(cacheKey, entry);
+        setHistoricalWideData(entry);
+      })
+      .catch((err) => {
+        console.error('Failed to load full spreadsheet history:', err);
+        if (!cancelled) {
+          setHistoricalWideData(null);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsPeriodLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeEnterprise?.id,
+    activeEnterprise?.sheetId,
+    activeEnterprise?.sheetName,
+    timeRange,
+    customDateRange,
+    customRangeBoundsMs,
+    sheetDateBounds,
+    baseChartData,
+  ]);
+
+  const historicalChartData = useMemo(() => {
+    if (!historicalWideData || !historicalWideData.rows.length) return null;
+    return buildNormalizedChartData(historicalWideData.rows, historicalWideData.dateCol, sensorColumns);
+  }, [historicalWideData, sensorColumns]);
+
+  const activePeriodBaseChartData = useMemo(() => {
+    if ((timeRange === 'all' || timeRange === 'custom') && historicalWideData !== null) {
+      return historicalChartData || [];
+    }
+    return baseChartData;
+  }, [timeRange, historicalWideData, historicalChartData, baseChartData]);
+
+  const activePeriodLabel = useMemo(() => {
+    if (timeRange === 'custom' && customDateRange) {
+      return formatCustomRangeShort(customDateRange);
+    }
+    if (timeRange === '24h') return t('24 год', '24h');
+    if (timeRange === '7d') return t('7 днів', '7 days');
+    return t('Весь час', 'All time');
+  }, [timeRange, customDateRange, t]);
+
+  const isHistoricalCustomRange = useMemo(() => {
+    if (timeRange !== 'custom' || !customRangeBoundsMs || !baseChartData.length) return false;
+    const latestTs = baseChartData[baseChartData.length - 1].timestamp;
+    return customRangeBoundsMs.endMs < latestTs - 12 * 3600 * 1000;
+  }, [timeRange, customRangeBoundsMs, baseChartData]);
 
   const processedData = useMemo(() => {
-    if (!baseChartData.length) return [];
+    if (!activePeriodBaseChartData.length) return [];
 
-    // 1. Відбираємо лише потрібне вікно часу (або проріджуємо для 'all') ДО розрахунку моделі — у десятки разів швидше
+    // 1. Відбираємо лише потрібне вікно часу (або проріджуємо для великих діапазонів) ДО розрахунку моделі
     let workingData: MultiSensorChartDataPoint[];
     let warmupCount = 0;
 
     if (timeRange === 'all') {
-      if (baseChartData.length > 2000) {
-        const factor = Math.ceil(baseChartData.length / 2000);
-        workingData = baseChartData.filter(
-          (_, i) => i % factor === 0 || i === baseChartData.length - 1
+      if (activePeriodBaseChartData.length > 2000) {
+        const factor = Math.ceil(activePeriodBaseChartData.length / 2000);
+        workingData = activePeriodBaseChartData.filter(
+          (_, i) => i % factor === 0 || i === activePeriodBaseChartData.length - 1
         );
       } else {
-        workingData = baseChartData;
+        workingData = activePeriodBaseChartData;
+      }
+    } else if (timeRange === 'custom' && customRangeBoundsMs) {
+      const { startMs, endMs } = customRangeBoundsMs;
+      const firstInRangeIdx = activePeriodBaseChartData.findIndex((p) => p.timestamp >= startMs);
+      if (firstInRangeIdx === -1) {
+        return [];
+      }
+      let lastInRangeIdx = -1;
+      for (let i = activePeriodBaseChartData.length - 1; i >= firstInRangeIdx; i--) {
+        if (activePeriodBaseChartData[i].timestamp <= endMs) {
+          lastInRangeIdx = i;
+          break;
+        }
+      }
+      if (lastInRangeIdx === -1) {
+        return [];
+      }
+      const inRangeCount = lastInRangeIdx - firstInRangeIdx + 1;
+      if (inRangeCount > 2000) {
+        const factor = Math.ceil(inRangeCount / 2000);
+        const sampled: MultiSensorChartDataPoint[] = [];
+        for (let i = firstInRangeIdx; i <= lastInRangeIdx; i++) {
+          if ((i - firstInRangeIdx) % factor === 0 || i === lastInRangeIdx) {
+            sampled.push(activePeriodBaseChartData[i]);
+          }
+        }
+        workingData = sampled;
+      } else {
+        const sliceStart = Math.max(0, firstInRangeIdx - 5);
+        warmupCount = firstInRangeIdx - sliceStart;
+        workingData = activePeriodBaseChartData.slice(sliceStart, lastInRangeIdx + 1);
       }
     } else {
       const now = Date.now();
       const cutoff = timeRange === '24h' ? now - 86400000 : now - 604800000;
-      const firstInRangeIdx = baseChartData.findIndex((p) => p.timestamp >= cutoff);
+      const firstInRangeIdx = activePeriodBaseChartData.findIndex((p) => p.timestamp >= cutoff);
       if (firstInRangeIdx === -1) {
         return [];
       }
       const sliceStart = Math.max(0, firstInRangeIdx - 5);
       warmupCount = firstInRangeIdx - sliceStart;
-      workingData = baseChartData.slice(sliceStart);
+      workingData = activePeriodBaseChartData.slice(sliceStart);
     }
 
     // 2. Централізована оцінка: сирий Raw ADC -> MoistureEvaluation + розрахунок заряду батареї з напруги (колонка F)
@@ -967,18 +1188,86 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     });
 
     return warmupCount > 0 ? smoothedData.slice(warmupCount) : smoothedData;
-  }, [baseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds, timeRange]);
+  }, [
+    activePeriodBaseChartData,
+    sensorColumns,
+    sensorCalibrations,
+    preIrrigationThresholds,
+    timeRange,
+    customRangeBoundsMs,
+  ]);
 
-  const sparkline24hBySensor = useMemo(() => {
+  // Always keep the latest live station readings evaluated independently of the selected historical chart window
+  const latestEvaluatedPoints = useMemo(() => {
+    if (!baseChartData.length) return [];
+    const tail = baseChartData.slice(-12);
+    return tail.map((point) => {
+      const convertedPoint: MultiSensorChartDataPoint = { ...point };
+      for (let i = 0; i < sensorColumns.length; i++) {
+        const sensor = sensorColumns[i];
+        const calibration = sensorCalibrations[sensor];
+        const rawValue = Number(point[sensor]);
+        if (!isNaN(rawValue)) {
+          const threshold = preIrrigationThresholds[sensor];
+          const evalResult = evaluateMoisture(rawValue, calibration, threshold);
+          convertedPoint[sensor] = evalResult.index;
+          convertedPoint[`state_${sensor}`] = evalResult.state;
+          convertedPoint[`eval_${sensor}`] = evalResult;
+          convertedPoint[`raw_${sensor}`] = rawValue;
+        }
+        const rawVoltage = point[`voltage_${sensor}`];
+        const legacyBattery = point[`batt_legacy_${sensor}`] ?? point[`batt_${sensor}`];
+        const batteryEval = evaluateStationBattery({
+          voltage: rawVoltage,
+          legacyBattery,
+          correction: calibration?.batteryCorrection ?? BATTERY_CORRECTION,
+          isDisconnected: false,
+        });
+        convertedPoint[`batt_eval_${sensor}`] = batteryEval;
+        if (batteryEval.percent !== null) {
+          convertedPoint[`batt_${sensor}`] = batteryEval.percent;
+        }
+      }
+      return convertedPoint;
+    });
+  }, [baseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds]);
+
+  const sparklineWindowMs = useMemo<{ startMs: number; endMs: number } | null>(() => {
+    if (!activePeriodBaseChartData.length) return null;
+    if (timeRange === 'custom' && customRangeBoundsMs) {
+      return customRangeBoundsMs;
+    }
+    if (timeRange === 'all') {
+      return {
+        startMs: activePeriodBaseChartData[0].timestamp,
+        endMs: activePeriodBaseChartData[activePeriodBaseChartData.length - 1].timestamp,
+      };
+    }
+    const now = Math.max(
+      Date.now(),
+      activePeriodBaseChartData[activePeriodBaseChartData.length - 1].timestamp
+    );
+    const span = timeRange === '24h' ? 86400000 : 604800000;
+    return { startMs: now - span, endMs: now };
+  }, [activePeriodBaseChartData, timeRange, customRangeBoundsMs]);
+
+  const sparklineBySensor = useMemo(() => {
     const result: Record<string, SparklinePoint[]> = {};
-    if (!baseChartData.length || !sensorColumns.length) return result;
+    if (!activePeriodBaseChartData.length || !sensorColumns.length || !sparklineWindowMs) return result;
 
-    const now = Date.now();
-    const cutoff24h = now - 86400000;
-    const startIdx = baseChartData.findIndex((p) => p.timestamp >= cutoff24h);
+    const { startMs, endMs } = sparklineWindowMs;
+    const startIdx = activePeriodBaseChartData.findIndex((p) => p.timestamp >= startMs);
     if (startIdx === -1) return result;
+    let endIdx = -1;
+    for (let i = activePeriodBaseChartData.length - 1; i >= startIdx; i--) {
+      if (activePeriodBaseChartData[i].timestamp <= endMs) {
+        endIdx = i;
+        break;
+      }
+    }
+    if (endIdx === -1) return result;
 
-    const slice24h = baseChartData.slice(startIdx);
+    const slice = activePeriodBaseChartData.slice(startIdx, endIdx + 1);
     const MAX_POINTS = 96;
 
     sensorColumns.forEach((sensor) => {
@@ -987,8 +1276,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       const isAgronomic = (calibration?.mode || 'relative') === 'agronomic';
       const points: SparklinePoint[] = [];
 
-      for (let i = 0; i < slice24h.length; i++) {
-        const pt = slice24h[i];
+      for (let i = 0; i < slice.length; i++) {
+        const pt = slice[i];
         const rawValue = Number(pt[sensor]);
         if (isNaN(rawValue)) continue;
 
@@ -1036,11 +1325,11 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     });
 
     return result;
-  }, [baseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds]);
+  }, [activePeriodBaseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds, sparklineWindowMs]);
 
   const latestRawPointForConfig = useMemo(() => {
-    const latestProcessed = processedData[processedData.length - 1];
-    if (latestProcessed) return latestProcessed;
+    const latestLive = latestEvaluatedPoints[latestEvaluatedPoints.length - 1];
+    if (latestLive) return latestLive;
     const lastBase = baseChartData[baseChartData.length - 1];
     if (!lastBase) return null;
     const fallback: MultiSensorChartDataPoint = { ...lastBase };
@@ -1049,10 +1338,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       if (!isNaN(rawVal)) fallback[`raw_${sensor}`] = rawVal;
     });
     return fallback;
-  }, [processedData, baseChartData, sensorColumns]);
+  }, [latestEvaluatedPoints, baseChartData, sensorColumns]);
 
   const forecastsBySensor = useMemo(() => {
-    const latestPoint = processedData[processedData.length - 1] || null;
+    const latestPoint = latestEvaluatedPoints[latestEvaluatedPoints.length - 1] || null;
     const result: Record<string, IrrigationForecastResult> = {};
 
     sensorColumns.forEach((sensor) => {
@@ -1069,8 +1358,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         (coordKey && stationWeatherCache[coordKey]) || etData?.dailyForecast || [];
 
       let sensorTempC: number | null = null;
-      for (let idx = processedData.length - 1; idx >= Math.max(0, processedData.length - 6); idx--) {
-        const rawT = processedData[idx]?.[`temp_${sensor}`];
+      for (
+        let idx = latestEvaluatedPoints.length - 1;
+        idx >= Math.max(0, latestEvaluatedPoints.length - 6);
+        idx--
+      ) {
+        const rawT = latestEvaluatedPoints[idx]?.[`temp_${sensor}`];
         if (rawT !== undefined && rawT !== null && rawT !== '' && !isNaN(Number(rawT))) {
           sensorTempC = Number(rawT);
           break;
@@ -1091,7 +1384,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
     return result;
   }, [
-    processedData,
+    latestEvaluatedPoints,
     sensorColumns,
     sensorCalibrations,
     preIrrigationThresholds,
@@ -1101,7 +1394,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     lang,
   ]);
 
-  const onTimeRangeChange = (range: TimeRange) => {
+  const onTimeRangeChange = (range: Exclude<TimeRange, 'custom'>) => {
     setTimeRange(range);
     setZoomDomain(null);
     if (!isDemoMode && user) {
@@ -1109,6 +1402,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         console.error('Failed to save time range preference:', err);
       });
     }
+  };
+
+  const onCustomDateRangeChange = (range: CustomDateRange) => {
+    setCustomDateRange(range);
+    setTimeRange('custom');
+    setZoomDomain(null);
   };
 
   const handleLocationChange = (nextLoc: LocationState) => {
@@ -1125,6 +1424,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   };
 
   const handleManualRefresh = () => {
+    historicalCacheRef.current.clear();
     fetchData();
     fetchWeatherData(location.lat, location.lon, true);
     fetchCustomStationsWeather(true);
@@ -1361,8 +1661,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
               <div className="w-full">
                 <CurrentStatus
                   lastUpdated={lastUpdated}
-                  latestDataPoint={processedData[processedData.length - 1] || null}
-                  lastPoints={processedData.slice(-12)}
+                  latestDataPoint={latestEvaluatedPoints[latestEvaluatedPoints.length - 1] || null}
+                  lastPoints={latestEvaluatedPoints}
                   displaySensors={sensorColumns}
                   activeSensors={selectedSensors}
                   colors={COLORS}
@@ -1370,7 +1670,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   sensorLabels={sensorLabels}
                   sensorCalibrations={sensorCalibrations}
                   forecastsBySensor={forecastsBySensor}
-                  sparkline24hBySensor={sparkline24hBySensor}
+                  sparkline24hBySensor={sparklineBySensor}
+                  sparklinePeriodLabel={activePeriodLabel}
+                  sparklineWindowMs={sparklineWindowMs}
                   errorSensors={sensorStatus.error}
                   offlineSensors={sensorStatus.offline}
                   batteryDisconnectedSensors={sensorStatus.batteryDisconnected}
@@ -1386,13 +1688,25 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         <>
           <header className="fixed top-0 left-0 right-0 z-30 w-full bg-gray-200/85 dark:bg-black/85 backdrop-blur-xl border-b border-gray-300 dark:border-gray-800 px-4 py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
             <div className="w-full max-w-7xl flex items-center justify-between gap-2">
-              <button
-                onClick={handleBackToCards}
-                className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-black uppercase text-xs hover:bg-gray-50 dark:hover:bg-gray-700 transition-all shadow-sm active:scale-95"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
-                {t('Назад до датчиків', 'Back to sensors')}
-              </button>
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  onClick={handleBackToCards}
+                  className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-black uppercase text-xs hover:bg-gray-50 dark:hover:bg-gray-700 transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+                  <span className="hidden xs:inline sm:inline">{t('Назад до датчиків', 'Back to sensors')}</span>
+                </button>
+                <TimeRangePicker
+                  timeRange={timeRange}
+                  customDateRange={customDateRange}
+                  availableDateBounds={availableDateBounds}
+                  onSelectPreset={onTimeRangeChange}
+                  onSelectCustomRange={onCustomDateRangeChange}
+                  placement="bottom"
+                  align="left"
+                  variant="header"
+                />
+              </div>
 
               <div className="flex items-center gap-2 sm:gap-3">
                 {activeEnterprise && (
@@ -1487,6 +1801,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                       preIrrigationThresholds={preIrrigationThresholds}
                       sensorCalibrations={sensorCalibrations}
                       forecastsBySensor={forecastsBySensor}
+                      periodLabel={activePeriodLabel}
+                      disableForecastLine={isHistoricalCustomRange}
+                      isLoadingPeriod={isPeriodLoading}
+                      onResetTimeRange={() => onTimeRangeChange('all')}
                     />
                   ) : chartViewMode === 'forecast' && activeForecastSensor && forecastsBySensor[activeForecastSensor] ? (
                     <IrrigationForecastPanel
@@ -1512,6 +1830,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                       setZoomDomain={setZoomDomain}
                       colors={chartColors}
                       sensorLabels={sensorLabels}
+                      periodLabel={activePeriodLabel}
+                      isLoadingPeriod={isPeriodLoading}
+                      onResetTimeRange={() => onTimeRangeChange('all')}
                     />
                   )}
                 </div>
@@ -1526,8 +1847,11 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           sensorColumns={sensorColumns}
           selectedSensors={selectedSensors}
           timeRange={timeRange}
+          customDateRange={customDateRange}
+          availableDateBounds={availableDateBounds}
           onTimeRangeChange={onTimeRangeChange}
-          isRefreshing={isLoading}
+          onCustomDateRangeChange={onCustomDateRangeChange}
+          isRefreshing={isLoading || isPeriodLoading}
           onRefresh={handleManualRefresh}
           zoomDomain={zoomDomain}
           onZoomReset={() => setZoomDomain(null)}
@@ -1545,7 +1869,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           etData={etData}
           isWeatherExpanded={isWeatherExpanded}
           onToggleWeather={(exp) => setIsWeatherExpanded(exp)}
-          latestData={processedData[processedData.length - 1] || null}
+          latestData={latestEvaluatedPoints[latestEvaluatedPoints.length - 1] || null}
         />
       )}
 

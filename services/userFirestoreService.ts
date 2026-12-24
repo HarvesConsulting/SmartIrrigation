@@ -12,7 +12,6 @@ import {
   setDoc,
   updateDoc,
   where,
-  writeBatch,
   type FieldValue,
   type Unsubscribe,
 } from 'firebase/firestore';
@@ -347,11 +346,11 @@ export const deleteUserEnterprise = async (uid: string, enterpriseId: string): P
     );
     const stationSnaps = await getDocs(stationsQuery);
     if (!stationSnaps.empty) {
-      const batch = writeBatch(db);
-      stationSnaps.docs.forEach((stationDoc) => {
-        batch.delete(stationDoc.ref);
-      });
-      await batch.commit();
+      const DELETE_CONCURRENCY = 8;
+      for (let i = 0; i < stationSnaps.docs.length; i += DELETE_CONCURRENCY) {
+        const chunk = stationSnaps.docs.slice(i, i + DELETE_CONCURRENCY);
+        await Promise.all(chunk.map((stationDoc) => deleteDoc(stationDoc.ref)));
+      }
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, stationsPath);
@@ -811,41 +810,41 @@ export const saveEnterpriseStations = async (
       });
 
       const updatedIds = new Set<string>(existingDocsMap.keys());
-      // Chunk batches to at most 8 docs so each batch stays well below Firestore's 20-lookup rule limit
-      const BATCH_CHUNK_SIZE = 8;
+      // Persist each station as an individual Firestore write (parallelized in chunks)
+      // so each document gets its own full 1,000-expression security-rules evaluation budget
+      const WRITE_CONCURRENCY = 6;
 
-      for (let i = 0; i < entries.length; i += BATCH_CHUNK_SIZE) {
-        const chunk = entries.slice(i, i + BATCH_CHUNK_SIZE);
-        const batch = writeBatch(db);
+      for (let i = 0; i < entries.length; i += WRITE_CONCURRENCY) {
+        const chunk = entries.slice(i, i + WRITE_CONCURRENCY);
+        await Promise.all(
+          chunk.map(async ([docId, sensorKey]) => {
+            const ref = doc(db, 'users', uid, 'enterprises', safeEntId, 'stations', docId);
+            const existingData = existingDocsMap.get(docId) ?? null;
+            const isSelected = params.selectedSensors.includes(sensorKey);
+            const threshold =
+              params.preIrrigationThresholds[sensorKey] ?? DEFAULT_PRE_IRRIGATION_LEVEL;
+            const label = params.sensorLabels[sensorKey];
+            const cal = params.sensorCalibrations[sensorKey];
 
-        chunk.forEach(([docId, sensorKey]) => {
-          const ref = doc(db, 'users', uid, 'enterprises', safeEntId, 'stations', docId);
-          const existingData = existingDocsMap.get(docId) ?? null;
-          const isSelected = params.selectedSensors.includes(sensorKey);
-          const threshold = params.preIrrigationThresholds[sensorKey] ?? DEFAULT_PRE_IRRIGATION_LEVEL;
-          const label = params.sensorLabels[sensorKey];
-          const cal = params.sensorCalibrations[sensorKey];
+            const payload = buildStationPayload(
+              uid,
+              safeEntId,
+              sensorKey,
+              isSelected,
+              threshold,
+              label,
+              cal,
+              existingData
+            );
 
-          const payload = buildStationPayload(
-            uid,
-            safeEntId,
-            sensorKey,
-            isSelected,
-            threshold,
-            label,
-            cal,
-            existingData
-          );
-
-          if (existingData !== null) {
-            batch.update(ref, payload);
-          } else {
-            batch.set(ref, payload);
-            updatedIds.add(docId);
-          }
-        });
-
-        await batch.commit();
+            if (existingData !== null) {
+              await updateDoc(ref, payload);
+            } else {
+              await setDoc(ref, payload);
+              updatedIds.add(docId);
+            }
+          })
+        );
       }
 
       return updatedIds;

@@ -35,10 +35,6 @@ service cloud.firestore {
       return isVerified() && request.auth.uid == userId;
     }
 
-    function isNumberVal(v) {
-      return v is int || v is float;
-    }
-
     function isValidOptionalString(data, key, maxLen) {
       return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
     }
@@ -52,7 +48,7 @@ service cloud.firestore {
     }
 
     function isValidOptionalNumber(data, key, minVal, maxVal) {
-      return !(key in data) || (isNumberVal(data[key]) && data[key] >= minVal && data[key] <= maxVal);
+      return !(key in data) || ((data[key] is int || data[key] is float) && data[key] >= minVal && data[key] <= maxVal);
     }
 
     // =========================================================================
@@ -74,10 +70,8 @@ service cloud.firestore {
           'createdAt',
           'updatedAt'
         ])
-        && data.uid is string
         && data.uid == userId
         && data.uid == request.auth.uid
-        && isValidId(data.uid)
         && data.email is string
         && data.email.size() >= 3
         && data.email.size() <= 254
@@ -88,8 +82,8 @@ service cloud.firestore {
         && data.displayName.size() <= 120
         && isValidOptionalString(data, 'photoURL', 500)
         && isValidOptionalSlug(data, 'activeEnterpriseId', 128)
-        && (!('timeRange' in data) || (data.timeRange is string && data.timeRange in ['24h', '7d', 'all']))
-        && (!('language' in data) || (data.language is string && data.language in ['ua', 'en']))
+        && (!('timeRange' in data) || data.timeRange in ['24h', '7d', 'all'])
+        && (!('language' in data) || data.language in ['ua', 'en'])
         && isValidOptionalNumber(data, 'locationLat', -90, 90)
         && isValidOptionalNumber(data, 'locationLon', -180, 180)
         && (!('locationLabel' in data) || (data.locationLabel is string && data.locationLabel.size() >= 1 && data.locationLabel.size() <= 80))
@@ -109,13 +103,9 @@ service cloud.firestore {
           'createdAt',
           'updatedAt'
         ])
-        && data.id is string
         && data.id == enterpriseId
-        && isValidId(data.id)
-        && data.ownerId is string
         && data.ownerId == userId
         && data.ownerId == request.auth.uid
-        && isValidId(data.ownerId)
         && data.name is string
         && data.name.size() >= 1
         && data.name.size() <= 100
@@ -186,13 +176,9 @@ service cloud.firestore {
           'createdAt',
           'updatedAt'
         ])
-        && data.ownerId is string
         && data.ownerId == userId
         && data.ownerId == request.auth.uid
-        && isValidId(data.ownerId)
-        && data.enterpriseId is string
         && data.enterpriseId == enterpriseId
-        && isValidId(data.enterpriseId)
         && data.sensorKey is string
         && data.sensorKey.size() >= 1
         && data.sensorKey.size() <= 100
@@ -201,12 +187,10 @@ service cloud.firestore {
         && data.stationId.size() <= 64
         && isValidOptionalString(data, 'label', 80)
         && data.isSelected is bool
-        && isNumberVal(data.preIrrigationThreshold)
+        && (data.preIrrigationThreshold is int || data.preIrrigationThreshold is float)
         && data.preIrrigationThreshold >= 0
         && data.preIrrigationThreshold <= 100
-        && data.model is string
         && data.model in ['V1.2', 'SEN0308']
-        && data.mode is string
         && data.mode in ['relative', 'agronomic']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -229,7 +213,7 @@ service cloud.firestore {
         && isValidOptionalBool(data, 'calibrationVerified')
         && isValidOptionalSlug(data, 'cropId', 64)
         && isValidOptionalSlug(data, 'stageId', 64)
-        && (!('cultivationType' in data) || (data.cultivationType is string && data.cultivationType in ['open_field', 'greenhouse']))
+        && (!('cultivationType' in data) || data.cultivationType in ['open_field', 'greenhouse'])
         && isValidOptionalNumber(data, 'rootDepthCm', 1, 300)
         && isValidOptionalNumber(data, 'customP', 0.05, 0.95)
         && isValidOptionalNumber(data, 'customKc', 0.1, 2.5)
@@ -270,33 +254,18 @@ service cloud.firestore {
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          // Action: Update Profile Metadata
-          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'email', 'updatedAt'])
-          // Action: Update Preferences & Active Farm
-          || incoming().diff(existing()).affectedKeys().hasOnly([
-            'activeEnterpriseId',
-            'timeRange',
-            'language',
-            'locationLat',
-            'locationLon',
-            'locationLabel',
-            'updatedAt'
-          ])
-          // Action: Sync Full Profile & Preferences
-          || incoming().diff(existing()).affectedKeys().hasOnly([
-            'displayName',
-            'photoURL',
-            'email',
-            'activeEnterpriseId',
-            'timeRange',
-            'language',
-            'locationLat',
-            'locationLon',
-            'locationLabel',
-            'updatedAt'
-          ])
-        );
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'photoURL',
+          'email',
+          'activeEnterpriseId',
+          'timeRange',
+          'language',
+          'locationLat',
+          'locationLon',
+          'locationLabel',
+          'updatedAt'
+        ]);
 
       allow delete: if isOwner(userId) && isValidId(userId);
 
@@ -379,50 +348,45 @@ service cloud.firestore {
             && incoming().enterpriseId == existing().enterpriseId
             && incoming().createdAt == existing().createdAt
             && incoming().updatedAt == request.time
-            && (
-              // Action: Toggle Station Visibility
-              incoming().diff(existing()).affectedKeys().hasOnly(['isSelected', 'updatedAt'])
-              // Action: Update Station Configuration & Calibration
-              || incoming().diff(existing()).affectedKeys().hasOnly([
-                'sensorKey',
-                'stationId',
-                'label',
-                'isSelected',
-                'preIrrigationThreshold',
-                'model',
-                'mode',
-                'useCustomRange',
-                'airAdc',
-                'dryAdc',
-                'wetAdc',
-                'soilTypeId',
-                'customSoilPwp',
-                'customSoilFc',
-                'customSoilSat',
-                'useExperimentalCurve',
-                'rawSat',
-                'rawFc',
-                'rawPwp',
-                'rawAir',
-                'calibrationVerified',
-                'cropId',
-                'stageId',
-                'cultivationType',
-                'rootDepthCm',
-                'customP',
-                'customKc',
-                'customSoilFactor',
-                'greenhouseFactor',
-                'autoThreshold',
-                'fieldLat',
-                'fieldLon',
-                'fieldLabel',
-                'allowableDepletionPct',
-                'cropName',
-                'batteryCorrection',
-                'updatedAt'
-              ])
-            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'sensorKey',
+              'stationId',
+              'label',
+              'isSelected',
+              'preIrrigationThreshold',
+              'model',
+              'mode',
+              'useCustomRange',
+              'airAdc',
+              'dryAdc',
+              'wetAdc',
+              'soilTypeId',
+              'customSoilPwp',
+              'customSoilFc',
+              'customSoilSat',
+              'useExperimentalCurve',
+              'rawSat',
+              'rawFc',
+              'rawPwp',
+              'rawAir',
+              'calibrationVerified',
+              'cropId',
+              'stageId',
+              'cultivationType',
+              'rootDepthCm',
+              'customP',
+              'customKc',
+              'customSoilFactor',
+              'greenhouseFactor',
+              'autoThreshold',
+              'fieldLat',
+              'fieldLon',
+              'fieldLabel',
+              'allowableDepletionPct',
+              'cropName',
+              'batteryCorrection',
+              'updatedAt'
+            ])
             && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
 
           allow delete: if isOwner(userId)

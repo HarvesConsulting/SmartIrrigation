@@ -1,9 +1,53 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { auth, googleProvider } from '../firebase';
+import { auth, createGoogleProvider } from '../firebase';
 import { ensureUserProfile, type UserProfileData } from '../services/userFirestoreService';
 
 const DEMO_MODE_STORAGE_KEY = 'smart_irrigation_demo_mode_v1';
+const SAVED_ACCOUNTS_STORAGE_KEY = 'smart_irrigation_saved_accounts_v1';
+
+export interface SavedBrowserAccount {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL?: string;
+  lastSignedInAt: number;
+}
+
+export interface GoogleSignInOptions {
+  loginHint?: string;
+  forceSelectAccount?: boolean;
+}
+
+const loadSavedAccounts = (): SavedBrowserAccount[] => {
+  try {
+    const raw = localStorage.getItem(SAVED_ACCOUNTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is SavedBrowserAccount =>
+          Boolean(item) &&
+          typeof item.email === 'string' &&
+          item.email.includes('@') &&
+          typeof item.displayName === 'string' &&
+          item.displayName.trim().length > 0
+      )
+      .sort((a, b) => (b.lastSignedInAt || 0) - (a.lastSignedInAt || 0))
+      .slice(0, 5);
+  } catch {
+    return [];
+  }
+};
+
+const persistSavedAccounts = (accounts: SavedBrowserAccount[]): void => {
+  try {
+    localStorage.setItem(SAVED_ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts.slice(0, 5)));
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+};
 
 interface AuthContextValue {
   user: User | null;
@@ -12,10 +56,12 @@ interface AuthContextValue {
   authLoading: boolean;
   authError: string | null;
   isDemoMode: boolean;
-  signInWithGoogle: () => Promise<void>;
+  savedAccounts: SavedBrowserAccount[];
+  signInWithGoogle: (options?: GoogleSignInOptions) => Promise<void>;
   signOutUser: () => Promise<void>;
   enterDemoMode: () => void;
   exitDemoMode: () => void;
+  removeSavedAccount: (email: string) => void;
   clearAuthError: () => void;
 }
 
@@ -26,10 +72,12 @@ const AuthContext = createContext<AuthContextValue>({
   authLoading: false,
   authError: null,
   isDemoMode: false,
+  savedAccounts: [],
   signInWithGoogle: async () => {},
   signOutUser: async () => {},
   enterDemoMode: () => {},
   exitDemoMode: () => {},
+  removeSavedAccount: () => {},
   clearAuthError: () => {},
 });
 
@@ -56,6 +104,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [authLoading, setAuthLoading] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [savedAccounts, setSavedAccounts] = useState<SavedBrowserAccount[]>(() => loadSavedAccounts());
   const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem(DEMO_MODE_STORAGE_KEY) === '1';
@@ -63,6 +112,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return false;
     }
   });
+
+  const rememberAccount = useCallback((account: Omit<SavedBrowserAccount, 'lastSignedInAt'>) => {
+    const cleanEmail = account.email.trim().toLowerCase();
+    if (!cleanEmail) return;
+    setSavedAccounts((prev) => {
+      const filtered = prev.filter((item) => item.email.toLowerCase() !== cleanEmail);
+      const next: SavedBrowserAccount[] = [
+        {
+          uid: account.uid,
+          email: account.email.trim(),
+          displayName: account.displayName.trim() || account.email.split('@')[0] || 'User',
+          photoURL: account.photoURL || undefined,
+          lastSignedInAt: Date.now(),
+        },
+        ...filtered,
+      ].slice(0, 5);
+      persistSavedAccounts(next);
+      return next;
+    });
+  }, []);
+
+  const removeSavedAccount = useCallback((email: string) => {
+    const target = email.trim().toLowerCase();
+    setSavedAccounts((prev) => {
+      const next = prev.filter((item) => item.email.toLowerCase() !== target);
+      persistSavedAccounts(next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -78,10 +156,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch {
           // Ignore storage access errors in restricted contexts
         }
+
+        if (firebaseUser.email) {
+          rememberAccount({
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            displayName: firebaseUser.displayName || firebaseUser.email.split('@')[0] || 'User',
+            photoURL: firebaseUser.photoURL || undefined,
+          });
+        }
+
         try {
           const loadedProfile = await ensureUserProfile(firebaseUser);
           if (isMounted) {
             setProfile(loadedProfile);
+            if (loadedProfile.email) {
+              rememberAccount({
+                uid: loadedProfile.uid,
+                email: loadedProfile.email,
+                displayName: loadedProfile.displayName,
+                photoURL: loadedProfile.photoURL,
+              });
+            }
           }
         } catch (err) {
           console.error('Failed to sync user profile:', err);
@@ -102,7 +198,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isMounted = false;
       unsubscribe();
     };
-  }, []);
+  }, [rememberAccount]);
 
   const enterDemoMode = useCallback(() => {
     setAuthError(null);
@@ -124,11 +220,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(async (options?: GoogleSignInOptions) => {
     setAuthLoading(true);
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const provider = createGoogleProvider(options);
+      await signInWithPopup(auth, provider);
     } catch (err) {
       const mapped = mapAuthErrorCode(err);
       if (mapped !== 'POPUP_CLOSED') {
@@ -170,10 +267,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       authLoading,
       authError,
       isDemoMode,
+      savedAccounts,
       signInWithGoogle,
       signOutUser,
       enterDemoMode,
       exitDemoMode,
+      removeSavedAccount,
       clearAuthError,
     }),
     [
@@ -183,10 +282,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       authLoading,
       authError,
       isDemoMode,
+      savedAccounts,
       signInWithGoogle,
       signOutUser,
       enterDemoMode,
       exitDemoMode,
+      removeSavedAccount,
       clearAuthError,
     ]
   );

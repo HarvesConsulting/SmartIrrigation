@@ -1,7 +1,20 @@
-import React from 'react';
-import { Droplets, ShieldCheck, Building2, Sliders, AlertCircle, Loader2, Eye } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import React, { useMemo, useState } from 'react';
+import {
+  Droplets,
+  ShieldCheck,
+  Building2,
+  Sliders,
+  AlertCircle,
+  Loader2,
+  Eye,
+  ArrowRight,
+  X,
+  CheckCircle2,
+  UserPlus,
+} from 'lucide-react';
+import { useAuth, type SavedBrowserAccount } from '../contexts/AuthContext';
 import { useLanguage, LanguageSwitcher } from '../contexts/LanguageContext';
+import { hasLocalLegacyData } from '../services/userFirestoreService';
 
 const GoogleIcon: React.FC = () => (
   <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -24,9 +37,104 @@ const GoogleIcon: React.FC = () => (
   </svg>
 );
 
-const LoginScreen: React.FC = () => {
-  const { signInWithGoogle, enterDemoMode, authLoading, authError } = useAuth();
+const SavedAccountButton: React.FC<{
+  account: SavedBrowserAccount;
+  disabled: boolean;
+  isSigningIn: boolean;
+  onSelect: () => void;
+  onRemove: () => void;
+}> = ({ account, disabled, isSigningIn, onSelect, onRemove }) => {
   const { t } = useLanguage();
+  const [imgFailed, setImgFailed] = useState(false);
+
+  const initials = account.displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('');
+
+  return (
+    <div className="relative group flex items-center">
+      <button
+        type="button"
+        onClick={onSelect}
+        disabled={disabled}
+        className="w-full flex items-center gap-3 px-4 py-3 pr-11 rounded-2xl bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 shadow-lg shadow-gray-900/15 dark:shadow-white/10 transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed text-left"
+      >
+        {account.photoURL && !imgFailed ? (
+          <img
+            src={account.photoURL}
+            alt={account.displayName}
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className="w-10 h-10 rounded-xl object-cover shrink-0 border border-white/20 dark:border-gray-300"
+          />
+        ) : (
+          <div className="w-10 h-10 rounded-xl bg-blue-600 text-white text-sm font-black flex items-center justify-center shrink-0">
+            {initials || 'U'}
+          </div>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-gray-300 dark:text-gray-500 leading-none mb-1">
+            {t('Увійти в профіль', 'Continue as')}
+          </p>
+          <p className="text-sm font-black truncate leading-tight">
+            {account.displayName}
+          </p>
+          <p className="text-[11px] font-medium text-gray-300 dark:text-gray-600 truncate leading-tight mt-0.5">
+            {account.email}
+          </p>
+        </div>
+
+        <div className="shrink-0">
+          {isSigningIn ? (
+            <Loader2 className="w-4.5 h-4.5 animate-spin" />
+          ) : (
+            <ArrowRight className="w-4.5 h-4.5 opacity-80 group-hover:translate-x-0.5 transition-transform" />
+          )}
+        </div>
+      </button>
+
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={(e) => {
+          e.stopPropagation();
+          onRemove();
+        }}
+        title={t('Забути акаунт у цьому браузері', 'Remove account from this browser')}
+        aria-label={t('Забути акаунт у цьому браузері', 'Remove account from this browser')}
+        className="absolute right-2 top-2 p-1 rounded-lg text-gray-400 hover:text-white dark:hover:text-gray-900 hover:bg-white/10 dark:hover:bg-black/10 transition-colors"
+      >
+        <X className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+};
+
+const LoginScreen: React.FC = () => {
+  const {
+    signInWithGoogle,
+    enterDemoMode,
+    savedAccounts,
+    removeSavedAccount,
+    authLoading,
+    authError,
+  } = useAuth();
+  const { t } = useLanguage();
+  const [activeEmailLogin, setActiveEmailLogin] = useState<string | null>(null);
+  const hasBrowserData = useMemo(() => hasLocalLegacyData(), []);
+
+  const handleSavedAccountSignIn = async (email: string) => {
+    setActiveEmailLogin(email);
+    try {
+      await signInWithGoogle({ loginHint: email });
+    } finally {
+      setActiveEmailLogin(null);
+    }
+  };
 
   const renderAuthError = (code: string) => {
     switch (code) {
@@ -80,13 +188,30 @@ const LoginScreen: React.FC = () => {
                 {t('Персональний кабінет', 'Personal Farm Dashboard')}
               </h1>
               <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-medium leading-relaxed">
-                {t(
-                  'Увійдіть через Google, щоб переглядати власні господарства, датчики вологості, калібрування та прогноз поливу.',
-                  'Sign in with Google to access your own farms, soil moisture sensors, calibrations, and irrigation forecasts.'
-                )}
+                {savedAccounts.length > 0
+                  ? t(
+                      'Натисніть на ваш збережений акаунт у браузері, щоб миттєво перейти у свій профіль.',
+                      'Click your saved browser account below to sign right back into your profile.'
+                    )
+                  : t(
+                      'Увійдіть через Google, щоб переглядати власні господарства, датчики вологості, калібрування та прогноз поливу.',
+                      'Sign in with Google to access your own farms, soil moisture sensors, calibrations, and irrigation forecasts.'
+                    )}
               </p>
             </div>
           </div>
+
+          {hasBrowserData && (
+            <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 text-xs font-bold leading-relaxed">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+              <span>
+                {t(
+                  'У браузері знайдено збережені налаштування господарства — при першому вході вони автоматично прив’яжуться до вашого профілю.',
+                  'Saved browser farm settings found — they will be automatically linked to your profile on first sign-in.'
+                )}
+              </span>
+            </div>
+          )}
 
           {authError && (
             <div className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/50 text-red-700 dark:text-red-400 text-xs font-bold leading-relaxed">
@@ -96,23 +221,59 @@ const LoginScreen: React.FC = () => {
           )}
 
           <div className="space-y-3">
-            <button
-              type="button"
-              onClick={signInWithGoogle}
-              disabled={authLoading}
-              className="w-full flex items-center justify-center gap-3 px-5 py-3.5 rounded-2xl bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 font-black text-sm shadow-xl shadow-gray-900/15 dark:shadow-white/10 transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {authLoading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <GoogleIcon />
-              )}
-              <span>
-                {authLoading
-                  ? t('Виконується вхід...', 'Signing in...')
-                  : t('Увійти через Google', 'Sign in with Google')}
-              </span>
-            </button>
+            {savedAccounts.length > 0 ? (
+              <>
+                <div className="space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-gray-400 dark:text-gray-500 px-1">
+                    {t('Швидкий вхід (збережені в браузері)', 'Quick sign-in (saved in browser)')}
+                  </p>
+                  {savedAccounts.map((acc) => (
+                    <SavedAccountButton
+                      key={acc.email}
+                      account={acc}
+                      disabled={authLoading}
+                      isSigningIn={authLoading && activeEmailLogin === acc.email}
+                      onSelect={() => handleSavedAccountSignIn(acc.email)}
+                      onRemove={() => removeSavedAccount(acc.email)}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => signInWithGoogle({ forceSelectAccount: true })}
+                  disabled={authLoading}
+                  className="w-full flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100 font-black text-xs sm:text-sm transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {authLoading && !activeEmailLogin ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <UserPlus className="w-4 h-4" />
+                  )}
+                  <span>
+                    {t('Увійти в інший акаунт Google', 'Sign in with another Google account')}
+                  </span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => signInWithGoogle()}
+                disabled={authLoading}
+                className="w-full flex items-center justify-center gap-3 px-5 py-3.5 rounded-2xl bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 font-black text-sm shadow-xl shadow-gray-900/15 dark:shadow-white/10 transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {authLoading ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : (
+                  <GoogleIcon />
+                )}
+                <span>
+                  {authLoading
+                    ? t('Виконується вхід...', 'Signing in...')
+                    : t('Увійти через Google', 'Sign in with Google')}
+                </span>
+              </button>
+            )}
 
             <div className="flex items-center gap-3">
               <div className="h-px flex-1 bg-gray-200 dark:bg-gray-800" />

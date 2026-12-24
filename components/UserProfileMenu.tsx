@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Building2, LogOut, ChevronDown, CheckCircle2, Eye, LogIn } from 'lucide-react';
+import { Building2, LogOut, ChevronDown, CheckCircle2, Eye, LogIn, ArrowLeftRight } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -218,6 +218,19 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
               <span className="px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-[10px] font-black">
                 {enterpriseCount}
               </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={authLoading}
+              onClick={async () => {
+                setOpen(false);
+                await signInWithGoogle({ forceSelectAccount: true });
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
+            >
+              <ArrowLeftRight className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+              {t('Змінити акаунт', 'Switch account')}
             </button>
 
             <button

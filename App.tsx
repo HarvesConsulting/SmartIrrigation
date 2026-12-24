@@ -105,10 +105,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   );
   const [enterpriseModalInitialMode, setEnterpriseModalInitialMode] = useState<'list' | 'form'>('list');
   const [isOnboardingBusy, setIsOnboardingBusy] = useState<boolean>(false);
+  const [isAutoBindingBrowserData, setIsAutoBindingBrowserData] = useState<boolean>(false);
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
   const existingStationDocIdsRef = useRef<Set<string>>(new Set());
   const stationsLoadedForRef = useRef<string | null>(null);
   const hasSyncedInitialLangRef = useRef<boolean>(false);
+  const autoBindAttemptedRef = useRef<boolean>(false);
   const prevLangRef = useRef(lang);
 
   const activeEnterprise = useMemo<EnterpriseConfig | null>(
@@ -223,6 +225,52 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     );
     return unsubscribe;
   }, [isDemoMode, user, profile.activeEnterpriseId]);
+
+  // Automatically bind browser-saved farms & calibrations to this profile on first sign-in
+  useEffect(() => {
+    if (isDemoMode || !user || !enterprisesLoaded || enterprises.length > 0 || !hasLegacyData) {
+      return;
+    }
+    if (autoBindAttemptedRef.current) return;
+
+    const boundStorageKey = `smart_irrigation_legacy_bound_${user.uid}`;
+    try {
+      if (localStorage.getItem(boundStorageKey) === '1') {
+        autoBindAttemptedRef.current = true;
+        return;
+      }
+    } catch {
+      // Proceed if storage read is unavailable
+    }
+
+    autoBindAttemptedRef.current = true;
+    let cancelled = false;
+    setIsAutoBindingBrowserData(true);
+
+    importLocalLegacyDataToUser(user.uid)
+      .then((imported) => {
+        try {
+          localStorage.setItem(boundStorageKey, '1');
+        } catch {
+          // Ignore storage write errors
+        }
+        if (!cancelled && imported) {
+          setActiveEnterpriseId(imported.id);
+        }
+      })
+      .catch((err) => {
+        console.error('Automatic binding of browser-saved farm data failed:', err);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsAutoBindingBrowserData(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [enterprises.length, enterprisesLoaded, hasLegacyData, isDemoMode, user]);
 
   // Load station calibrations & labels from Firestore whenever active enterprise changes
   useEffect(() => {
@@ -1179,7 +1227,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                     <button
                       type="button"
                       disabled={authLoading}
-                      onClick={signInWithGoogle}
+                      onClick={() => signInWithGoogle()}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 text-xs font-black transition-all active:scale-95 disabled:opacity-60"
                     >
                       <LogIn className="w-3.5 h-3.5" />
@@ -1210,9 +1258,17 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 )}
               </div>
             )}
-            {!enterprisesLoaded ? (
-              <div className="mt-20">
+            {!enterprisesLoaded || isAutoBindingBrowserData ? (
+              <div className="mt-20 flex flex-col items-center gap-3">
                 <Loader />
+                {isAutoBindingBrowserData && (
+                  <p className="text-xs font-bold text-gray-500 dark:text-gray-400 text-center">
+                    {t(
+                      'Прив’язуємо збережені дані з браузера до вашого профілю...',
+                      'Linking saved browser settings to your profile...'
+                    )}
+                  </p>
+                )}
               </div>
             ) : firestoreError ? (
               <div className="mt-10 w-full max-w-lg bg-white dark:bg-gray-900 rounded-[2rem] p-6 sm:p-8 shadow-xl border border-red-200 dark:border-red-900/50 text-center space-y-4">

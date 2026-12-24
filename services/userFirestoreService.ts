@@ -859,52 +859,68 @@ export const importLocalLegacyDataToUser = async (uid: string): Promise<Enterpri
   const localEnterprises = getStoredEnterprises();
   if (!localEnterprises.length) return null;
 
+  let preferredActiveId = '';
+  try {
+    preferredActiveId = localStorage.getItem('smart_irrigation_active_enterprise_v1') || '';
+  } catch {
+    preferredActiveId = '';
+  }
+
   let firstImported: EnterpriseConfig | null = null;
+  let preferredImported: EnterpriseConfig | null = null;
 
   for (const ent of localEnterprises.slice(0, 10)) {
-    const savedEnt = await saveUserEnterprise(uid, ent);
-    if (!firstImported) firstImported = savedEnt;
+    try {
+      const savedEnt = await saveUserEnterprise(uid, ent);
+      if (!firstImported) firstImported = savedEnt;
+      if (preferredActiveId && (ent.id === preferredActiveId || savedEnt.id === preferredActiveId)) {
+        preferredImported = savedEnt;
+      }
 
-    const selectedSensors = loadLegacyJson<string[]>(
-      getLegacyScopedKey(LEGACY_KEYS.SENSORS, ent.id),
-      []
-    );
-    const sensorLabels = loadLegacyJson<Record<string, string>>(
-      getLegacyScopedKey(LEGACY_KEYS.LABELS, ent.id),
-      {}
-    );
-    const preIrrigationThresholds = loadLegacyJson<Record<string, number>>(
-      getLegacyScopedKey(LEGACY_KEYS.PRE_IRRIGATION, ent.id),
-      {}
-    );
-    const sensorCalibrations = loadLegacyJson<Record<string, SensorCalibration>>(
-      getLegacyScopedKey(LEGACY_KEYS.CALIBRATIONS, ent.id),
-      {}
-    );
+      const selectedSensors = loadLegacyJson<string[]>(
+        getLegacyScopedKey(LEGACY_KEYS.SENSORS, ent.id),
+        []
+      );
+      const sensorLabels = loadLegacyJson<Record<string, string>>(
+        getLegacyScopedKey(LEGACY_KEYS.LABELS, ent.id),
+        {}
+      );
+      const preIrrigationThresholds = loadLegacyJson<Record<string, number>>(
+        getLegacyScopedKey(LEGACY_KEYS.PRE_IRRIGATION, ent.id),
+        {}
+      );
+      const sensorCalibrations = loadLegacyJson<Record<string, SensorCalibration>>(
+        getLegacyScopedKey(LEGACY_KEYS.CALIBRATIONS, ent.id),
+        {}
+      );
 
-    const allSensorKeys = Array.from(
-      new Set([
-        ...selectedSensors,
-        ...Object.keys(sensorLabels),
-        ...Object.keys(preIrrigationThresholds),
-        ...Object.keys(sensorCalibrations),
-      ])
-    );
+      const allSensorKeys = Array.from(
+        new Set([
+          ...selectedSensors,
+          ...Object.keys(sensorLabels),
+          ...Object.keys(preIrrigationThresholds),
+          ...Object.keys(sensorCalibrations),
+        ])
+      );
 
-    if (allSensorKeys.length > 0) {
-      await saveEnterpriseStations(uid, savedEnt.id, {
-        sensorColumns: allSensorKeys,
-        selectedSensors: selectedSensors.length > 0 ? selectedSensors : allSensorKeys,
-        sensorLabels,
-        preIrrigationThresholds,
-        sensorCalibrations,
-      });
+      if (allSensorKeys.length > 0) {
+        await saveEnterpriseStations(uid, savedEnt.id, {
+          sensorColumns: allSensorKeys,
+          selectedSensors: selectedSensors.length > 0 ? selectedSensors : allSensorKeys,
+          sensorLabels,
+          preIrrigationThresholds,
+          sensorCalibrations,
+        });
+      }
+    } catch (err) {
+      console.warn('Skipping legacy enterprise entry during auto-bind:', ent?.id, err);
     }
   }
 
-  if (firstImported) {
-    await updateUserPreferences(uid, { activeEnterpriseId: firstImported.id });
+  const chosen = preferredImported || firstImported;
+  if (chosen) {
+    await updateUserPreferences(uid, { activeEnterpriseId: chosen.id });
   }
 
-  return firstImported;
+  return chosen;
 };

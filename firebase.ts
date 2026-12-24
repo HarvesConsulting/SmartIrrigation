@@ -1,5 +1,10 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  setPersistence,
+} from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from './firebase-applet-config.json';
 
@@ -7,10 +12,29 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({
-  prompt: 'select_account',
+// Keep signed-in sessions persisted in the browser across visits
+setPersistence(auth, browserLocalPersistence).catch((err) => {
+  console.warn('Could not set browser local auth persistence:', err);
 });
+
+export const createGoogleProvider = (options?: {
+  loginHint?: string;
+  forceSelectAccount?: boolean;
+}): GoogleAuthProvider => {
+  const provider = new GoogleAuthProvider();
+  const params: Record<string, string> = {};
+  if (options?.loginHint) {
+    params.login_hint = options.loginHint;
+  } else if (options?.forceSelectAccount) {
+    params.prompt = 'select_account';
+  }
+  if (Object.keys(params).length > 0) {
+    provider.setCustomParameters(params);
+  }
+  return provider;
+};
+
+export const googleProvider = createGoogleProvider();
 
 export enum OperationType {
   CREATE = 'create',

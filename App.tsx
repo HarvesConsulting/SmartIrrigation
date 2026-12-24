@@ -1,15 +1,20 @@
-import React, { useState, useCallback, useEffect, useMemo, startTransition } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef, startTransition } from 'react';
 import { Building2, ChevronDown, Droplets, AlertTriangle, RefreshCw } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import { getSheetData, prepareMultiSensorChartData } from './services/googleSheetsService';
 import { fetchET0Data, ETData } from './services/weatherService';
+import { DEFAULT_ENTERPRISE, DEFAULT_SHEET_ID } from './services/enterpriseService';
 import {
-  DEFAULT_ENTERPRISE,
-  DEFAULT_SHEET_ID,
-  getStoredEnterprises,
-  saveEnterprises,
-  getStoredActiveEnterpriseId,
-  saveActiveEnterpriseId,
-} from './services/enterpriseService';
+  subscribeUserEnterprises,
+  saveUserEnterprise,
+  deleteUserEnterprise,
+  loadEnterpriseStations,
+  saveEnterpriseStations,
+  updateUserPreferences,
+  hasLocalLegacyData,
+  importLocalLegacyDataToUser,
+  type UserProfileData,
+} from './services/userFirestoreService';
 import type {
   SheetRow,
   MultiSensorChartDataPoint,
@@ -29,6 +34,9 @@ import CurrentStatus from './components/CurrentStatus';
 import InstructionsModal from './components/InstructionsModal';
 import EnterpriseModal from './components/EnterpriseModal';
 import ConfigurationModal, { ConfigSavePayload } from './components/ConfigurationModal';
+import LoginScreen from './components/LoginScreen';
+import UserProfileMenu from './components/UserProfileMenu';
+import EmptyFarmOnboarding from './components/EmptyFarmOnboarding';
 import { DEFAULT_PRE_IRRIGATION_LEVEL } from './constants/irrigation';
 import {
   evaluateMoisture,
@@ -43,6 +51,7 @@ import {
   evaluateStationBattery,
 } from './utils/batteryUtils';
 import { useLanguage, LanguageSwitcher } from './contexts/LanguageContext';
+import { useAuth } from './contexts/AuthContext';
 import {
   formatLocalizedSensorTitle,
   formatLocalizedSensorShort,
@@ -52,52 +61,7 @@ import {
 
 const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f97316', '#ec4899', '#06b6d4'];
 const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 хвилин у мілісекундах
-
-const KEYS = {
-  PRE_IRRIGATION: 'pre_irrigation_thresholds_v1',
-  SENSORS: 'selected_sensors_v1',
-  TIME: 'time_range_v1',
-  LOCATION: 'location_v1',
-  THEME: 'theme_v1',
-  LABELS: 'sensor_labels_v4',
-  CALIBRATIONS: 'sensor_calibrations_v1',
-};
-
-const getScopedKey = (baseKey: string, enterpriseId: string) =>
-  enterpriseId === DEFAULT_ENTERPRISE.id ? baseKey : `${baseKey}_${enterpriseId}`;
-
-const loadJson = <T,>(key: string, fallback: T): T => {
-  try {
-    const saved = localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
-const loadStationCalibrations = (enterpriseId: string): Record<string, SensorCalibration> => {
-  const saved = loadJson<Record<string, SensorCalibration>>(
-    getScopedKey(KEYS.CALIBRATIONS, enterpriseId),
-    {}
-  );
-  if (enterpriseId === DEFAULT_ENTERPRISE.id) {
-    const merged: Record<string, SensorCalibration> = { ...saved };
-    Object.entries(DEFAULT_ENTERPRISE_STATION_CALIBRATIONS).forEach(([sensorKey, defaultCal]) => {
-      if (!merged[sensorKey]) {
-        merged[sensorKey] = { ...defaultCal };
-      } else {
-        merged[sensorKey] = {
-          ...defaultCal,
-          ...merged[sensorKey],
-          stationId: merged[sensorKey].stationId || defaultCal.stationId,
-          model: merged[sensorKey].model || defaultCal.model,
-        };
-      }
-    });
-    return merged;
-  }
-  return saved;
-};
+const THEME_KEY = 'theme_v1';
 
 export type TimeRange = '24h' | '7d' | 'all';
 export type ZoomDomain = { x1: number; x2: number } | null;
@@ -110,15 +74,29 @@ export interface LocationState {
 
 const DEFAULT_LOCATION: LocationState = { lat: 51.6578, lon: 24.5264, label: 'Ратне' };
 
-const App: React.FC = () => {
-  const { lang, t } = useLanguage();
-  const [enterprises, setEnterprises] = useState<EnterpriseConfig[]>(() => getStoredEnterprises());
-  const [activeEnterpriseId, setActiveEnterpriseId] = useState<string>(() =>
-    getStoredActiveEnterpriseId(getStoredEnterprises())
-  );
+interface AuthenticatedDashboardProps {
+  user: User;
+  profile: UserProfileData;
+}
 
-  const activeEnterprise = useMemo(
-    () => enterprises.find((e) => e.id === activeEnterpriseId) || enterprises[0] || DEFAULT_ENTERPRISE,
+const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({ user, profile }) => {
+  const { lang, setLang, t } = useLanguage();
+
+  const [enterprises, setEnterprises] = useState<EnterpriseConfig[]>([]);
+  const [enterprisesLoaded, setEnterprisesLoaded] = useState<boolean>(false);
+  const [activeEnterpriseId, setActiveEnterpriseId] = useState<string>(
+    () => profile.activeEnterpriseId || ''
+  );
+  const [enterpriseModalInitialMode, setEnterpriseModalInitialMode] = useState<'list' | 'form'>('list');
+  const [isOnboardingBusy, setIsOnboardingBusy] = useState<boolean>(false);
+  const [firestoreError, setFirestoreError] = useState<string | null>(null);
+  const existingStationDocIdsRef = useRef<Set<string>>(new Set());
+  const stationsLoadedForRef = useRef<string | null>(null);
+  const hasSyncedInitialLangRef = useRef<boolean>(false);
+  const prevLangRef = useRef(lang);
+
+  const activeEnterprise = useMemo<EnterpriseConfig | null>(
+    () => enterprises.find((e) => e.id === activeEnterpriseId) || enterprises[0] || null,
     [enterprises, activeEnterpriseId]
   );
 
@@ -127,51 +105,30 @@ const App: React.FC = () => {
   const [dateColumn, setDateColumn] = useState<string>('');
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  const [selectedSensors, setSelectedSensors] = useState<string[]>(() => {
-    const parsed = loadJson<string[]>(getScopedKey(KEYS.SENSORS, activeEnterpriseId), []);
-    if (
-      activeEnterpriseId === DEFAULT_ENTERPRISE.id &&
-      Array.isArray(parsed) &&
-      parsed.length > 0 &&
-      !parsed.includes('Датчик вологості №4')
-    ) {
-      return [...parsed, 'Датчик вологості №4'];
-    }
-    return Array.isArray(parsed) ? parsed : [];
-  });
-
-  const [timeRange, setTimeRange] = useState<TimeRange>(() => {
-    return (localStorage.getItem(KEYS.TIME) as TimeRange) || '24h';
-  });
-
-  const [preIrrigationThresholds, setPreIrrigationThresholds] = useState<Record<string, number>>(() => {
-    const initial = loadJson<Record<string, number>>(
-      getScopedKey(KEYS.PRE_IRRIGATION, activeEnterpriseId),
-      {}
-    );
-    if (activeEnterpriseId === DEFAULT_ENTERPRISE.id) {
-      ['Датчик вологості №1', 'Датчик вологості №2', 'Датчик вологості №3', 'Датчик вологості №4', 'Датчик вологості №5'].forEach((s) => {
-        if (!initial[s]) initial[s] = DEFAULT_PRE_IRRIGATION_LEVEL;
-      });
-    }
-    return initial;
-  });
-
-  const [sensorLabels, setSensorLabels] = useState<Record<string, string>>(() =>
-    loadJson<Record<string, string>>(getScopedKey(KEYS.LABELS, activeEnterpriseId), {})
-  );
-
-  const [sensorCalibrations, setSensorCalibrations] = useState<Record<string, SensorCalibration>>(() =>
-    loadStationCalibrations(activeEnterpriseId)
-  );
+  const [selectedSensors, setSelectedSensors] = useState<string[]>([]);
+  const [timeRange, setTimeRange] = useState<TimeRange>(() => profile.timeRange || '24h');
+  const [preIrrigationThresholds, setPreIrrigationThresholds] = useState<Record<string, number>>({});
+  const [sensorLabels, setSensorLabels] = useState<Record<string, string>>({});
+  const [sensorCalibrations, setSensorCalibrations] = useState<Record<string, SensorCalibration>>({});
 
   const [location, setLocation] = useState<LocationState>(() => {
-    return loadJson<LocationState>(KEYS.LOCATION, DEFAULT_LOCATION);
+    if (
+      typeof profile.locationLat === 'number' &&
+      typeof profile.locationLon === 'number' &&
+      profile.locationLabel
+    ) {
+      return {
+        lat: profile.locationLat,
+        lon: profile.locationLon,
+        label: profile.locationLabel,
+      };
+    }
+    return DEFAULT_LOCATION;
   });
 
   const [zoomDomain, setZoomDomain] = useState<ZoomDomain>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [etData, setEtData] = useState<ETData | null>(null);
   const [stationWeatherCache, setStationWeatherCache] = useState<Record<string, DailyWeatherForecast[]>>({});
   const [, setIsWeatherLoading] = useState(false);
@@ -183,48 +140,128 @@ const App: React.FC = () => {
   const [chartViewMode, setChartViewMode] = useState<'moisture' | 'temperature' | 'forecast'>('moisture');
   const [forecastFocusSensor, setForecastFocusSensor] = useState<string | null>(null);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    const saved = localStorage.getItem(KEYS.THEME);
+    const saved = localStorage.getItem(THEME_KEY);
     if (saved !== null) return saved === 'dark';
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
 
+  const hasLegacyData = useMemo(() => hasLocalLegacyData(), []);
+
   useEffect(() => {
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
-      localStorage.setItem(KEYS.THEME, 'dark');
+      localStorage.setItem(THEME_KEY, 'dark');
     } else {
       document.documentElement.classList.remove('dark');
-      localStorage.setItem(KEYS.THEME, 'light');
+      localStorage.setItem(THEME_KEY, 'light');
     }
   }, [isDarkMode]);
 
-  useEffect(() => saveEnterprises(enterprises), [enterprises]);
-  useEffect(() => saveActiveEnterpriseId(activeEnterpriseId), [activeEnterpriseId]);
-
+  // Apply stored language preference once on mount
   useEffect(() => {
-    localStorage.setItem(
-      getScopedKey(KEYS.PRE_IRRIGATION, activeEnterpriseId),
-      JSON.stringify(preIrrigationThresholds)
+    if (!hasSyncedInitialLangRef.current) {
+      hasSyncedInitialLangRef.current = true;
+      if (profile.language && profile.language !== lang) {
+        prevLangRef.current = profile.language;
+        setLang(profile.language);
+      }
+      return;
+    }
+    if (prevLangRef.current !== lang) {
+      prevLangRef.current = lang;
+      updateUserPreferences(user.uid, { language: lang }).catch((err) => {
+        console.error('Failed to sync language preference:', err);
+      });
+    }
+  }, [lang, profile.language, setLang, user.uid]);
+
+  // Subscribe to this user's private enterprises collection
+  useEffect(() => {
+    setEnterprisesLoaded(false);
+    setFirestoreError(null);
+    const unsubscribe = subscribeUserEnterprises(
+      user.uid,
+      (list) => {
+        setEnterprises(list);
+        setEnterprisesLoaded(true);
+        setActiveEnterpriseId((prev) => {
+          if (prev && list.some((e) => e.id === prev)) return prev;
+          if (profile.activeEnterpriseId && list.some((e) => e.id === profile.activeEnterpriseId)) {
+            return profile.activeEnterpriseId;
+          }
+          return list[0]?.id || '';
+        });
+      },
+      (err) => {
+        console.error('Failed to subscribe to user enterprises:', err);
+        setFirestoreError(err.message);
+        setEnterprisesLoaded(true);
+      }
     );
-  }, [preIrrigationThresholds, activeEnterpriseId]);
+    return unsubscribe;
+  }, [user.uid, profile.activeEnterpriseId]);
 
+  // Load station calibrations & labels from Firestore whenever active enterprise changes
   useEffect(() => {
-    localStorage.setItem(getScopedKey(KEYS.LABELS, activeEnterpriseId), JSON.stringify(sensorLabels));
-  }, [sensorLabels, activeEnterpriseId]);
+    if (!activeEnterprise) {
+      stationsLoadedForRef.current = null;
+      existingStationDocIdsRef.current = new Set();
+      setSelectedSensors([]);
+      setPreIrrigationThresholds({});
+      setSensorLabels({});
+      setSensorCalibrations({});
+      setData([]);
+      setSensorColumns([]);
+      setFetchError(null);
+      return;
+    }
 
-  useEffect(() => {
-    localStorage.setItem(
-      getScopedKey(KEYS.CALIBRATIONS, activeEnterpriseId),
-      JSON.stringify(sensorCalibrations)
-    );
-  }, [sensorCalibrations, activeEnterpriseId]);
+    let cancelled = false;
+    const entId = activeEnterprise.id;
+    const isDefaultDemo = Boolean(activeEnterprise.isDefault) || activeEnterprise.sheetId === DEFAULT_SHEET_ID;
 
-  useEffect(() => {
-    localStorage.setItem(getScopedKey(KEYS.SENSORS, activeEnterpriseId), JSON.stringify(selectedSensors));
-  }, [selectedSensors, activeEnterpriseId]);
+    loadEnterpriseStations(user.uid, entId)
+      .then((bundle) => {
+        if (cancelled) return;
+        existingStationDocIdsRef.current = bundle.existingDocIds;
+        stationsLoadedForRef.current = entId;
 
-  useEffect(() => localStorage.setItem(KEYS.TIME, timeRange), [timeRange]);
-  useEffect(() => localStorage.setItem(KEYS.LOCATION, JSON.stringify(location)), [location]);
+        let mergedCals = { ...bundle.sensorCalibrations };
+        if (isDefaultDemo && !bundle.hasStoredStations) {
+          Object.entries(DEFAULT_ENTERPRISE_STATION_CALIBRATIONS).forEach(([sensorKey, defaultCal]) => {
+            if (!mergedCals[sensorKey]) {
+              mergedCals[sensorKey] = { ...defaultCal };
+            }
+          });
+        }
+
+        const mergedThresholds = { ...bundle.preIrrigationThresholds };
+        if (isDefaultDemo && !bundle.hasStoredStations) {
+          [
+            'Датчик вологості №1',
+            'Датчик вологості №2',
+            'Датчик вологості №3',
+            'Датчик вологості №4',
+            'Датчик вологості №5',
+          ].forEach((s) => {
+            if (!mergedThresholds[s]) mergedThresholds[s] = DEFAULT_PRE_IRRIGATION_LEVEL;
+          });
+        }
+
+        setSelectedSensors(bundle.selectedSensors);
+        setSensorLabels(bundle.sensorLabels);
+        setPreIrrigationThresholds(mergedThresholds);
+        setSensorCalibrations(mergedCals);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error('Failed to load station configs from Firestore:', err);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user.uid, activeEnterprise?.id, activeEnterprise?.isDefault, activeEnterprise?.sheetId]);
 
   const fetchWeatherData = useCallback(async (lat: number, lon: number, forceRefresh = false) => {
     setIsWeatherLoading(true);
@@ -272,6 +309,12 @@ const App: React.FC = () => {
   }, [customCoordEntries]);
 
   const fetchData = useCallback(async () => {
+    if (!activeEnterprise || !activeEnterprise.sheetId) {
+      setData([]);
+      setSensorColumns([]);
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     setFetchError(null);
     try {
@@ -433,7 +476,7 @@ const App: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [activeEnterprise.sheetId, activeEnterprise.sheetName]);
+  }, [activeEnterprise?.sheetId, activeEnterprise?.sheetName]);
 
   useEffect(() => {
     fetchData();
@@ -457,43 +500,93 @@ const App: React.FC = () => {
     return () => clearInterval(timer);
   }, [fetchData, fetchWeatherData, fetchCustomStationsWeather, location]);
 
-  // Switch enterprise handler
-  const handleSelectEnterprise = (id: string) => {
-    if (id === activeEnterpriseId) return;
-    setActiveEnterpriseId(id);
-    setData([]);
-    setSensorColumns([]);
-    setZoomDomain(null);
-    setIsChartView(false);
-    setFetchError(null);
+  // Switch enterprise handler (persists active farm to user's Firestore profile)
+  const handleSelectEnterprise = useCallback(
+    (id: string) => {
+      if (id === activeEnterpriseId) return;
+      setActiveEnterpriseId(id);
+      setData([]);
+      setSensorColumns([]);
+      setZoomDomain(null);
+      setIsChartView(false);
+      setFetchError(null);
+      updateUserPreferences(user.uid, { activeEnterpriseId: id }).catch((err) => {
+        console.error('Failed to save active enterprise preference:', err);
+      });
+    },
+    [activeEnterpriseId, user.uid]
+  );
 
-    setSelectedSensors(loadJson<string[]>(getScopedKey(KEYS.SENSORS, id), []));
-    setPreIrrigationThresholds(loadJson<Record<string, number>>(getScopedKey(KEYS.PRE_IRRIGATION, id), {}));
-    setSensorLabels(loadJson<Record<string, string>>(getScopedKey(KEYS.LABELS, id), {}));
-    setSensorCalibrations(loadStationCalibrations(id));
-  };
+  const handleSaveEnterprise = useCallback(
+    async (enterprise: EnterpriseConfig) => {
+      const saved = await saveUserEnterprise(user.uid, enterprise);
+      setActiveEnterpriseId(saved.id);
+      setData([]);
+      setSensorColumns([]);
+      setZoomDomain(null);
+      setIsChartView(false);
+      setFetchError(null);
+      await updateUserPreferences(user.uid, { activeEnterpriseId: saved.id });
+    },
+    [user.uid]
+  );
 
-  const handleSaveEnterprise = (enterprise: EnterpriseConfig) => {
-    setEnterprises((prev) => {
-      const exists = prev.some((e) => e.id === enterprise.id);
-      if (exists) {
-        return prev.map((e) => (e.id === enterprise.id ? enterprise : e));
-      }
-      return [...prev, enterprise];
-    });
-    handleSelectEnterprise(enterprise.id);
-  };
-
-  const handleDeleteEnterprise = (id: string) => {
-    setEnterprises((prev) => {
-      const next = prev.filter((e) => e.id !== id);
-      if (next.length === 0) return [DEFAULT_ENTERPRISE];
+  const handleDeleteEnterprise = useCallback(
+    async (id: string) => {
+      await deleteUserEnterprise(user.uid, id);
+      const remaining = enterprises.filter((e) => e.id !== id);
       if (id === activeEnterpriseId) {
-        handleSelectEnterprise(next[0].id);
+        const nextId = remaining[0]?.id || '';
+        setActiveEnterpriseId(nextId);
+        setData([]);
+        setSensorColumns([]);
+        setZoomDomain(null);
+        setIsChartView(false);
+        setFetchError(null);
+        await updateUserPreferences(user.uid, { activeEnterpriseId: nextId });
       }
-      return next;
-    });
-  };
+    },
+    [activeEnterpriseId, enterprises, user.uid]
+  );
+
+  const handleConnectDemoFarm = useCallback(async () => {
+    setIsOnboardingBusy(true);
+    try {
+      const saved = await saveUserEnterprise(user.uid, DEFAULT_ENTERPRISE);
+      const defaultSensors = Object.keys(DEFAULT_ENTERPRISE_STATION_CALIBRATIONS);
+      const defaultThresholds: Record<string, number> = {};
+      defaultSensors.forEach((s) => {
+        defaultThresholds[s] = DEFAULT_PRE_IRRIGATION_LEVEL;
+      });
+      await saveEnterpriseStations(user.uid, saved.id, {
+        sensorColumns: defaultSensors,
+        selectedSensors: defaultSensors,
+        sensorLabels: {},
+        preIrrigationThresholds: defaultThresholds,
+        sensorCalibrations: DEFAULT_ENTERPRISE_STATION_CALIBRATIONS,
+      });
+      setActiveEnterpriseId(saved.id);
+      await updateUserPreferences(user.uid, { activeEnterpriseId: saved.id });
+    } catch (err) {
+      console.error('Failed to connect demo farm:', err);
+    } finally {
+      setIsOnboardingBusy(false);
+    }
+  }, [user.uid]);
+
+  const handleImportLocalData = useCallback(async () => {
+    setIsOnboardingBusy(true);
+    try {
+      const firstImported = await importLocalLegacyDataToUser(user.uid);
+      if (firstImported) {
+        setActiveEnterpriseId(firstImported.id);
+      }
+    } catch (err) {
+      console.error('Failed to import local legacy data:', err);
+    } finally {
+      setIsOnboardingBusy(false);
+    }
+  }, [user.uid]);
 
   // Combined sensors analytics
   const sensorStatus = useMemo(() => {
@@ -852,6 +945,20 @@ const App: React.FC = () => {
   const onTimeRangeChange = (range: TimeRange) => {
     setTimeRange(range);
     setZoomDomain(null);
+    updateUserPreferences(user.uid, { timeRange: range }).catch((err) => {
+      console.error('Failed to save time range preference:', err);
+    });
+  };
+
+  const handleLocationChange = (nextLoc: LocationState) => {
+    setLocation(nextLoc);
+    updateUserPreferences(user.uid, {
+      locationLat: nextLoc.lat,
+      locationLon: nextLoc.lon,
+      locationLabel: nextLoc.label,
+    }).catch((err) => {
+      console.error('Failed to save location preference:', err);
+    });
   };
 
   const handleManualRefresh = () => {
@@ -871,14 +978,48 @@ const App: React.FC = () => {
     setSelectedSensors([...sensorColumns]);
   };
 
-  const handleApplyConfig = useCallback((payload: ConfigSavePayload) => {
-    startTransition(() => {
-      setSelectedSensors(payload.selectedSensors);
-      setSensorLabels(payload.sensorLabels);
-      setPreIrrigationThresholds(payload.preIrrigationThresholds);
-      setSensorCalibrations(payload.sensorCalibrations);
-    });
-  }, []);
+  const handleApplyConfig = useCallback(
+    (payload: ConfigSavePayload) => {
+      startTransition(() => {
+        setSelectedSensors(payload.selectedSensors);
+        setSensorLabels(payload.sensorLabels);
+        setPreIrrigationThresholds(payload.preIrrigationThresholds);
+        setSensorCalibrations(payload.sensorCalibrations);
+      });
+
+      if (activeEnterprise) {
+        saveEnterpriseStations(user.uid, activeEnterprise.id, {
+          sensorColumns,
+          selectedSensors: payload.selectedSensors,
+          sensorLabels: payload.sensorLabels,
+          preIrrigationThresholds: payload.preIrrigationThresholds,
+          sensorCalibrations: payload.sensorCalibrations,
+          existingDocIds:
+            stationsLoadedForRef.current === activeEnterprise.id
+              ? existingStationDocIdsRef.current
+              : undefined,
+        })
+          .then((updatedIds) => {
+            existingStationDocIdsRef.current = updatedIds;
+            stationsLoadedForRef.current = activeEnterprise.id;
+          })
+          .catch((err) => {
+            console.error('Failed to persist station config to Firestore:', err);
+          });
+      }
+    },
+    [activeEnterprise, sensorColumns, user.uid]
+  );
+
+  const openEnterpriseListModal = () => {
+    setEnterpriseModalInitialMode('list');
+    setIsEnterpriseModalOpen(true);
+  };
+
+  const openAddEnterpriseModal = () => {
+    setEnterpriseModalInitialMode('form');
+    setIsEnterpriseModalOpen(true);
+  };
 
   const chartSensors = selectedSensors.length > 0 ? selectedSensors : sensorColumns;
   const chartColors = chartSensors.map((s) => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
@@ -891,7 +1032,7 @@ const App: React.FC = () => {
     <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
       {!isChartView ? (
         <>
-          {/* Clean Top Bar: Brand + Language Switcher + Enterprise Selector */}
+          {/* Clean Top Bar: Brand + Language Switcher + Enterprise Selector + User Profile */}
           <header className="w-full max-w-7xl px-4 pt-5 sm:pt-7 pb-2 flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/25 shrink-0">
@@ -904,22 +1045,65 @@ const App: React.FC = () => {
 
             <div className="flex items-center gap-2 min-w-0 shrink-0">
               <LanguageSwitcher />
-              <button
-                onClick={() => setIsEnterpriseModalOpen(true)}
-                className="flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-2xl bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 hover:border-blue-400 dark:hover:border-blue-600 text-gray-800 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[165px] sm:max-w-xs"
-                title={t('Обрати або додати підприємство (Google Таблицю)', 'Select or add a farm (Google Sheet)')}
-              >
-                <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                <span className="text-xs font-black truncate">
-                  {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
-                </span>
-                <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
-              </button>
+              {activeEnterprise && (
+                <button
+                  onClick={openEnterpriseListModal}
+                  className="flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-2xl bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-800 hover:border-blue-400 dark:hover:border-blue-600 text-gray-800 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[140px] sm:max-w-[220px]"
+                  title={t('Обрати або додати підприємство (Google Таблицю)', 'Select or add a farm (Google Sheet)')}
+                >
+                  <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span className="text-xs font-black truncate">
+                    {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
+                  </span>
+                  <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
+                </button>
+              )}
+              <UserProfileMenu
+                enterpriseCount={enterprises.length}
+                onOpenEnterprises={openEnterpriseListModal}
+              />
             </div>
           </header>
 
           <div className="w-full max-w-7xl px-4 pt-4 pb-24 sm:pt-6 sm:pb-32 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col items-center">
-            {isLoading && data.length === 0 ? (
+            {!enterprisesLoaded ? (
+              <div className="mt-20">
+                <Loader />
+              </div>
+            ) : firestoreError ? (
+              <div className="mt-10 w-full max-w-lg bg-white dark:bg-gray-900 rounded-[2rem] p-6 sm:p-8 shadow-xl border border-red-200 dark:border-red-900/50 text-center space-y-4">
+                <div className="w-12 h-12 mx-auto rounded-2xl bg-red-50 dark:bg-red-900/30 text-red-500 flex items-center justify-center">
+                  <AlertTriangle className="w-6 h-6" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-black text-gray-900 dark:text-white">
+                    {t('Не вдалося завантажити профіль', 'Failed to load profile')}
+                  </h2>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5 font-medium leading-relaxed">
+                    {t(
+                      'Перевірте інтернет-з’єднання та спробуйте оновити сторінку.',
+                      'Please check your internet connection and reload the page.'
+                    )}
+                  </p>
+                </div>
+                <button
+                  onClick={() => window.location.reload()}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-wider shadow-md active:scale-95 transition-all"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  {t('Оновити', 'Reload')}
+                </button>
+              </div>
+            ) : !activeEnterprise ? (
+              <EmptyFarmOnboarding
+                userName={profile.displayName}
+                hasLegacyLocalData={hasLegacyData}
+                isBusy={isOnboardingBusy}
+                onAddFarm={openAddEnterpriseModal}
+                onConnectDemoFarm={handleConnectDemoFarm}
+                onImportLocalData={handleImportLocalData}
+              />
+            ) : isLoading && data.length === 0 ? (
               <div className="mt-20">
                 <Loader />
               </div>
@@ -938,7 +1122,7 @@ const App: React.FC = () => {
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                   <button
-                    onClick={() => setIsEnterpriseModalOpen(true)}
+                    onClick={openEnterpriseListModal}
                     className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-wider shadow-md active:scale-95 transition-all flex items-center gap-2"
                   >
                     <Building2 className="w-4 h-4" />
@@ -991,15 +1175,17 @@ const App: React.FC = () => {
               </button>
 
               <div className="flex items-center gap-2 sm:gap-3">
-                <button
-                  onClick={() => setIsEnterpriseModalOpen(true)}
-                  className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-black text-gray-700 dark:text-gray-200 hover:border-blue-400 transition-all"
-                >
-                  <Building2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  <span className="truncate max-w-[160px]">
-                    {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
-                  </span>
-                </button>
+                {activeEnterprise && (
+                  <button
+                    onClick={openEnterpriseListModal}
+                    className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-black text-gray-700 dark:text-gray-200 hover:border-blue-400 transition-all"
+                  >
+                    <Building2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span className="truncate max-w-[160px]">
+                      {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
+                    </span>
+                  </button>
+                )}
 
                 <div className="hidden sm:flex flex-col items-end">
                   <span className="text-[10px] font-black text-gray-400 uppercase leading-none">
@@ -1021,6 +1207,12 @@ const App: React.FC = () => {
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>
                 </button>
+
+                <UserProfileMenu
+                  enterpriseCount={enterprises.length}
+                  onOpenEnterprises={openEnterpriseListModal}
+                  compact
+                />
               </div>
             </div>
           </header>
@@ -1109,55 +1301,60 @@ const App: React.FC = () => {
         </>
       )}
 
-      <Controls
-        sensorColumns={sensorColumns}
-        selectedSensors={selectedSensors}
-        timeRange={timeRange}
-        onTimeRangeChange={onTimeRangeChange}
-        isRefreshing={isLoading}
-        onRefresh={handleManualRefresh}
-        zoomDomain={zoomDomain}
-        onZoomReset={() => setZoomDomain(null)}
-        isLoading={isLoading}
-        sensorLabels={sensorLabels}
-        location={location}
-        onLocationChange={setLocation}
-        onOpenInstructions={() => setIsInstructionsOpen(true)}
-        onOpenConfig={() => setIsConfigModalOpen(true)}
-        onOpenEnterprises={() => setIsEnterpriseModalOpen(true)}
-        activeEnterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
-        lastUpdated={lastUpdated}
-        isDarkMode={isDarkMode}
-        onToggleDarkMode={() => setIsDarkMode((prev) => !prev)}
-        etData={etData}
-        isWeatherExpanded={isWeatherExpanded}
-        onToggleWeather={(exp) => setIsWeatherExpanded(exp)}
-        latestData={processedData[processedData.length - 1] || null}
-      />
+      {activeEnterprise && (
+        <Controls
+          sensorColumns={sensorColumns}
+          selectedSensors={selectedSensors}
+          timeRange={timeRange}
+          onTimeRangeChange={onTimeRangeChange}
+          isRefreshing={isLoading}
+          onRefresh={handleManualRefresh}
+          zoomDomain={zoomDomain}
+          onZoomReset={() => setZoomDomain(null)}
+          isLoading={isLoading}
+          sensorLabels={sensorLabels}
+          location={location}
+          onLocationChange={handleLocationChange}
+          onOpenInstructions={() => setIsInstructionsOpen(true)}
+          onOpenConfig={() => setIsConfigModalOpen(true)}
+          onOpenEnterprises={openEnterpriseListModal}
+          activeEnterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
+          lastUpdated={lastUpdated}
+          isDarkMode={isDarkMode}
+          onToggleDarkMode={() => setIsDarkMode((prev) => !prev)}
+          etData={etData}
+          isWeatherExpanded={isWeatherExpanded}
+          onToggleWeather={(exp) => setIsWeatherExpanded(exp)}
+          latestData={processedData[processedData.length - 1] || null}
+        />
+      )}
 
       <EnterpriseModal
         isOpen={isEnterpriseModalOpen}
         onClose={() => setIsEnterpriseModalOpen(false)}
         enterprises={enterprises}
-        activeEnterpriseId={activeEnterprise.id}
+        activeEnterpriseId={activeEnterprise?.id || ''}
         onSelectEnterprise={handleSelectEnterprise}
         onSaveEnterprise={handleSaveEnterprise}
         onDeleteEnterprise={handleDeleteEnterprise}
+        initialMode={enterpriseModalInitialMode}
       />
 
-      <ConfigurationModal
-        isOpen={isConfigModalOpen}
-        onClose={() => setIsConfigModalOpen(false)}
-        enterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
-        onOpenEnterprises={() => setIsEnterpriseModalOpen(true)}
-        sensorColumns={sensorColumns}
-        selectedSensors={selectedSensors}
-        sensorLabels={sensorLabels}
-        preIrrigationThresholds={preIrrigationThresholds}
-        sensorCalibrations={sensorCalibrations}
-        onApplyConfig={handleApplyConfig}
-        latestData={latestRawPointForConfig}
-      />
+      {activeEnterprise && (
+        <ConfigurationModal
+          isOpen={isConfigModalOpen}
+          onClose={() => setIsConfigModalOpen(false)}
+          enterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
+          onOpenEnterprises={openEnterpriseListModal}
+          sensorColumns={sensorColumns}
+          selectedSensors={selectedSensors}
+          sensorLabels={sensorLabels}
+          preIrrigationThresholds={preIrrigationThresholds}
+          sensorCalibrations={sensorCalibrations}
+          onApplyConfig={handleApplyConfig}
+          latestData={latestRawPointForConfig}
+        />
+      )}
 
       <InstructionsModal
         isOpen={isInstructionsOpen}
@@ -1165,6 +1362,69 @@ const App: React.FC = () => {
       />
     </div>
   );
+};
+
+const App: React.FC = () => {
+  const { user, profile, authReady, authError, signOutUser } = useAuth();
+  const { t } = useLanguage();
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex items-center justify-center">
+        <Loader />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <LoginScreen />;
+  }
+
+  if (!profile) {
+    if (authError) {
+      return (
+        <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white dark:bg-gray-900 rounded-[2rem] p-7 shadow-2xl border border-red-200 dark:border-red-900/50 text-center space-y-4">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-red-50 dark:bg-red-900/30 text-red-500 flex items-center justify-center">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <h2 className="text-lg font-black text-gray-900 dark:text-white">
+              {t('Помилка ініціалізації профілю', 'Profile initialization error')}
+            </h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium leading-relaxed">
+              {t(
+                'Не вдалося синхронізувати ваш профіль. Спробуйте оновити сторінку або увійти ще раз.',
+                'Could not sync your profile. Please reload the page or sign in again.'
+              )}
+            </p>
+            <div className="flex items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-wider shadow-md active:scale-95 transition-all"
+              >
+                {t('Оновити', 'Reload')}
+              </button>
+              <button
+                type="button"
+                onClick={signOutUser}
+                className="px-4 py-2.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-black uppercase tracking-wider active:scale-95 transition-all"
+              >
+                {t('Вийти', 'Sign out')}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex items-center justify-center">
+        <Loader />
+      </div>
+    );
+  }
+
+  return <AuthenticatedDashboard key={user.uid} user={user} profile={profile} />;
 };
 
 export default App;

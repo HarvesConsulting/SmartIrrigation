@@ -11,8 +11,9 @@ interface EnterpriseModalProps {
   enterprises: EnterpriseConfig[];
   activeEnterpriseId: string;
   onSelectEnterprise: (id: string) => void;
-  onSaveEnterprise: (enterprise: EnterpriseConfig) => void;
-  onDeleteEnterprise: (id: string) => void;
+  onSaveEnterprise: (enterprise: EnterpriseConfig) => void | Promise<void>;
+  onDeleteEnterprise: (id: string) => void | Promise<void>;
+  initialMode?: 'list' | 'form';
 }
 
 const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
@@ -23,19 +24,27 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
   onSelectEnterprise,
   onSaveEnterprise,
   onDeleteEnterprise,
+  initialMode = 'list',
 }) => {
   const { lang, t } = useLanguage();
-  const [mode, setMode] = useState<'list' | 'form'>('list');
+  const [mode, setMode] = useState<'list' | 'form'>(initialMode);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [sheetInput, setSheetInput] = useState('');
   const [sheetName, setSheetName] = useState(DEFAULT_SHEET_NAME);
   const [formError, setFormError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
-      setMode('list');
+      setMode(initialMode);
+      if (initialMode === 'form') {
+        setEditingId(null);
+        setName('');
+        setSheetInput('');
+        setSheetName(DEFAULT_SHEET_NAME);
+      }
       setFormError(null);
     } else {
       document.body.style.overflow = 'unset';
@@ -43,7 +52,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [isOpen]);
+  }, [isOpen, initialMode]);
 
   if (!isOpen) return null;
 
@@ -66,19 +75,18 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
     setMode('form');
   };
 
-  const handleDelete = (ent: EnterpriseConfig, e: React.MouseEvent) => {
+  const handleDelete = async (ent: EnterpriseConfig, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (enterprises.length <= 1) return;
-    onDeleteEnterprise(ent.id);
+    await onDeleteEnterprise(ent.id);
   };
 
   const extractedId = extractGoogleSheetId(sheetInput);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedName = name.trim();
-    const parsedId = extractGoogleSheetId(sheetInput);
-    const trimmedSheetName = sheetName.trim() || DEFAULT_SHEET_NAME;
+    const trimmedName = name.trim().slice(0, 100);
+    const parsedId = extractGoogleSheetId(sheetInput).slice(0, 128);
+    const trimmedSheetName = (sheetName.trim() || DEFAULT_SHEET_NAME).slice(0, 100);
 
     if (!trimmedName) {
       setFormError(t('Вкажіть назву підприємства.', 'Please enter a farm/enterprise name.'));
@@ -94,18 +102,34 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
       return;
     }
 
-    const existing = editingId ? enterprises.find(ent => ent.id === editingId) : null;
+    const existing = editingId ? enterprises.find((ent) => ent.id === editingId) : null;
     const saved: EnterpriseConfig = {
       id: editingId || `ent-${Date.now()}`,
       name: trimmedName,
       sheetId: parsedId,
       sheetName: trimmedSheetName,
-      isDefault: existing?.isDefault,
+      ...(existing?.isDefault !== undefined ? { isDefault: existing.isDefault } : {}),
     };
 
-    onSaveEnterprise(saved);
-    setMode('list');
+    setIsSaving(true);
     setFormError(null);
+    try {
+      await onSaveEnterprise(saved);
+      if (initialMode === 'form' && enterprises.length === 0) {
+        onClose();
+      } else {
+        setMode('list');
+      }
+    } catch {
+      setFormError(
+        t(
+          'Не вдалося зберегти господарство. Спробуйте ще раз.',
+          'Failed to save farm. Please try again.'
+        )
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -226,15 +250,13 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
-                      {enterprises.length > 1 && (
-                        <button
-                          onClick={(e) => handleDelete(ent, e)}
-                          className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
-                          title={t('Видалити', 'Delete')}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
+                      <button
+                        onClick={(e) => handleDelete(ent, e)}
+                        className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all"
+                        title={t('Видалити', 'Delete')}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 );
@@ -326,9 +348,14 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-blue-600/25 active:scale-95 transition-all"
+                  disabled={isSaving}
+                  className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-blue-600/25 active:scale-95 transition-all disabled:opacity-60"
                 >
-                  {editingId ? t('Зберегти зміни', 'Save changes') : t('Підключити', 'Connect')}
+                  {isSaving
+                    ? t('Збереження...', 'Saving...')
+                    : editingId
+                    ? t('Зберегти зміни', 'Save changes')
+                    : t('Підключити', 'Connect')}
                 </button>
               </div>
             </form>

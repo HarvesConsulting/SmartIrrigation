@@ -1,0 +1,350 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile and dashboard preferences for a Google-authenticated Smart Irrigation user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address (PII, owner-only).",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google profile.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional Google profile avatar URL.",
+          "maxLength": 500
+        },
+        "activeEnterpriseId": {
+          "type": "string",
+          "description": "Currently selected enterprise document ID for this user.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "timeRange": {
+          "type": "string",
+          "description": "Preferred dashboard chart time window.",
+          "enum": ["24h", "7d", "all"]
+        },
+        "language": {
+          "type": "string",
+          "description": "Preferred UI language.",
+          "enum": ["ua", "en"]
+        },
+        "locationLat": {
+          "type": "number",
+          "description": "Weather station latitude (-90 to 90)."
+        },
+        "locationLon": {
+          "type": "number",
+          "description": "Weather station longitude (-180 to 180)."
+        },
+        "locationLabel": {
+          "type": "string",
+          "description": "Selected weather city or location name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was last updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "Enterprise": {
+      "title": "Enterprise",
+      "description": "A farm or enterprise owned by a user, linked to a Google Sheet containing sensor readings.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Enterprise document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the farm or enterprise.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "sheetId": {
+          "type": "string",
+          "description": "Google Spreadsheet ID.",
+          "minLength": 15,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sheetName": {
+          "type": "string",
+          "description": "Google Sheet tab name containing telemetry rows.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "Whether this enterprise uses the built-in sample station preset."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this enterprise was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this enterprise was last updated."
+        }
+      },
+      "required": ["id", "ownerId", "name", "sheetId", "sheetName", "createdAt", "updatedAt"]
+    },
+    "StationConfig": {
+      "title": "StationConfig",
+      "description": "Per-sensor calibration, agronomic FAO-56 parameters, battery voltage calibration, and display settings for a station within a user's enterprise.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "enterpriseId": {
+          "type": "string",
+          "description": "Parent enterprise document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sensorKey": {
+          "type": "string",
+          "description": "Original sensor column identifier (e.g., 'Датчик вологості №1').",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "stationId": {
+          "type": "string",
+          "description": "Station numeric or alphanumeric ID.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "description": "Custom display label for the station.",
+          "maxLength": 80
+        },
+        "isSelected": {
+          "type": "boolean",
+          "description": "Whether the station is active/visible in charts."
+        },
+        "preIrrigationThreshold": {
+          "type": "number",
+          "description": "Manual pre-irrigation threshold (% AW or relative index, 0-100)."
+        },
+        "model": {
+          "type": "string",
+          "description": "Physical capacitive soil moisture sensor model.",
+          "enum": ["V1.2", "SEN0308"]
+        },
+        "mode": {
+          "type": "string",
+          "description": "Moisture interpretation mode.",
+          "enum": ["relative", "agronomic"]
+        },
+        "useCustomRange": {
+          "type": "boolean",
+          "description": "Whether manual ADC dry/wet bounds are enabled in relative mode."
+        },
+        "airAdc": {
+          "type": "number",
+          "description": "ADC threshold indicating open-air contact loss."
+        },
+        "dryAdc": {
+          "type": "number",
+          "description": "ADC value corresponding to dry soil (0%)."
+        },
+        "wetAdc": {
+          "type": "number",
+          "description": "ADC value corresponding to wet soil (100%)."
+        },
+        "soilTypeId": {
+          "type": "string",
+          "description": "Soil type preset ID.",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "customSoilPwp": {
+          "type": "number",
+          "description": "Custom Permanent Wilting Point (% VWC)."
+        },
+        "customSoilFc": {
+          "type": "number",
+          "description": "Custom Field Capacity (% VWC)."
+        },
+        "customSoilSat": {
+          "type": "number",
+          "description": "Custom Saturation (% VWC)."
+        },
+        "useExperimentalCurve": {
+          "type": "boolean",
+          "description": "Whether SEN0308 built-in experimental curve is enabled."
+        },
+        "rawSat": {
+          "type": "number",
+          "description": "RAW ADC at saturation."
+        },
+        "rawFc": {
+          "type": "number",
+          "description": "RAW ADC at field capacity."
+        },
+        "rawPwp": {
+          "type": "number",
+          "description": "RAW ADC at permanent wilting point."
+        },
+        "rawAir": {
+          "type": "number",
+          "description": "RAW ADC in open air."
+        },
+        "calibrationVerified": {
+          "type": "boolean",
+          "description": "Whether physical soil calibration was verified."
+        },
+        "cropId": {
+          "type": "string",
+          "description": "FAO-56 crop preset ID.",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "stageId": {
+          "type": "string",
+          "description": "FAO-56 crop growth stage ID.",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "cultivationType": {
+          "type": "string",
+          "description": "Open field or greenhouse cultivation.",
+          "enum": ["open_field", "greenhouse"]
+        },
+        "rootDepthCm": {
+          "type": "number",
+          "description": "Active root zone depth in cm."
+        },
+        "customP": {
+          "type": "number",
+          "description": "Custom FAO-56 depletion fraction p."
+        },
+        "customKc": {
+          "type": "number",
+          "description": "Custom FAO-56 crop coefficient Kc."
+        },
+        "customSoilFactor": {
+          "type": "number",
+          "description": "Custom soil adjustment factor."
+        },
+        "greenhouseFactor": {
+          "type": "number",
+          "description": "Greenhouse ET0 microclimate adjustment factor."
+        },
+        "autoThreshold": {
+          "type": "boolean",
+          "description": "Whether automatic FAO-56 pre-irrigation threshold is enabled."
+        },
+        "fieldLat": {
+          "type": "number",
+          "description": "Optional station-specific field latitude."
+        },
+        "fieldLon": {
+          "type": "number",
+          "description": "Optional station-specific field longitude."
+        },
+        "fieldLabel": {
+          "type": "string",
+          "description": "Optional station-specific field location label.",
+          "maxLength": 80
+        },
+        "allowableDepletionPct": {
+          "type": "number",
+          "description": "Management Allowable Depletion percentage (0-100)."
+        },
+        "cropName": {
+          "type": "string",
+          "description": "Optional custom crop name note.",
+          "maxLength": 80
+        },
+        "batteryCorrection": {
+          "type": "number",
+          "description": "Battery voltage divider correction factor (e.g., 2.0/2.2)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when station config was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when station config was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "enterpriseId",
+        "sensorKey",
+        "stationId",
+        "isSelected",
+        "preIrrigationThreshold",
+        "model",
+        "mode",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and dashboard preferences, accessible only by the authenticated owner."
+    },
+    "/users/{userId}/enterprises/{enterpriseId}": {
+      "schema": { "$ref": "#/entities/Enterprise" },
+      "description": "Farms/enterprises linked to Google Sheets owned by a specific user."
+    },
+    "/users/{userId}/enterprises/{enterpriseId}/stations/{stationDocId}": {
+      "schema": { "$ref": "#/entities/StationConfig" },
+      "description": "Per-station calibration, agronomic FAO-56 settings, battery calibration, and display preferences within a user's enterprise."
+    }
+  }
+}

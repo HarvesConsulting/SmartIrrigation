@@ -1,0 +1,434 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 4.1: Global Safety Net (Default Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Phase 3: Reusable Hardened Global Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalPatternString(data, key, maxLen, pattern) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen && data[key].matches(pattern));
+    }
+
+    function isValidOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isValidOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Pillar 2 — Anti-Update-Gap)
+    // =========================================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'activeEnterpriseId',
+          'timeRange',
+          'language',
+          'locationLat',
+          'locationLon',
+          'locationLabel',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.email == request.auth.token.email
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && isValidOptionalString(data, 'photoURL', 500)
+        && isValidOptionalPatternString(data, 'activeEnterpriseId', 128, '^[a-zA-Z0-9_\\-]*$')
+        && (!('timeRange' in data) || (data.timeRange is string && data.timeRange in ['24h', '7d', 'all']))
+        && (!('language' in data) || (data.language is string && data.language in ['ua', 'en']))
+        && isValidOptionalNumber(data, 'locationLat', -90, 90)
+        && isValidOptionalNumber(data, 'locationLon', -180, 180)
+        && (!('locationLabel' in data) || (data.locationLabel is string && data.locationLabel.size() >= 1 && data.locationLabel.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnterprise(data, userId, enterpriseId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'sheetId', 'sheetName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'name',
+          'sheetId',
+          'sheetName',
+          'isDefault',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == enterpriseId
+        && isValidId(data.id)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.sheetId is string
+        && data.sheetId.size() >= 15
+        && data.sheetId.size() <= 128
+        && data.sheetId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.sheetName is string
+        && data.sheetName.size() >= 1
+        && data.sheetName.size() <= 100
+        && isValidOptionalBool(data, 'isDefault')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStationConfigCore(data, userId, enterpriseId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'enterpriseId',
+          'sensorKey',
+          'stationId',
+          'isSelected',
+          'preIrrigationThreshold',
+          'model',
+          'mode',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'enterpriseId',
+          'sensorKey',
+          'stationId',
+          'label',
+          'isSelected',
+          'preIrrigationThreshold',
+          'model',
+          'mode',
+          'useCustomRange',
+          'airAdc',
+          'dryAdc',
+          'wetAdc',
+          'soilTypeId',
+          'customSoilPwp',
+          'customSoilFc',
+          'customSoilSat',
+          'useExperimentalCurve',
+          'rawSat',
+          'rawFc',
+          'rawPwp',
+          'rawAir',
+          'calibrationVerified',
+          'cropId',
+          'stageId',
+          'cultivationType',
+          'rootDepthCm',
+          'customP',
+          'customKc',
+          'customSoilFactor',
+          'greenhouseFactor',
+          'autoThreshold',
+          'fieldLat',
+          'fieldLon',
+          'fieldLabel',
+          'allowableDepletionPct',
+          'cropName',
+          'batteryCorrection',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.enterpriseId is string
+        && data.enterpriseId == enterpriseId
+        && isValidId(data.enterpriseId)
+        && data.sensorKey is string
+        && data.sensorKey.size() >= 1
+        && data.sensorKey.size() <= 100
+        && data.stationId is string
+        && data.stationId.size() >= 1
+        && data.stationId.size() <= 64
+        && isValidOptionalString(data, 'label', 80)
+        && data.isSelected is bool
+        && data.preIrrigationThreshold is number
+        && data.preIrrigationThreshold >= 0
+        && data.preIrrigationThreshold <= 100
+        && data.model is string
+        && data.model in ['V1.2', 'SEN0308']
+        && data.mode is string
+        && data.mode in ['relative', 'agronomic']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStationConfigParams(data) {
+      return isValidOptionalBool(data, 'useCustomRange')
+        && isValidOptionalNumber(data, 'airAdc', 0, 10000)
+        && isValidOptionalNumber(data, 'dryAdc', 0, 10000)
+        && isValidOptionalNumber(data, 'wetAdc', 0, 10000)
+        && isValidOptionalPatternString(data, 'soilTypeId', 64, '^[a-zA-Z0-9_\\-]*$')
+        && isValidOptionalNumber(data, 'customSoilPwp', 0, 100)
+        && isValidOptionalNumber(data, 'customSoilFc', 0, 100)
+        && isValidOptionalNumber(data, 'customSoilSat', 0, 100)
+        && isValidOptionalBool(data, 'useExperimentalCurve')
+        && isValidOptionalNumber(data, 'rawSat', 0, 10000)
+        && isValidOptionalNumber(data, 'rawFc', 0, 10000)
+        && isValidOptionalNumber(data, 'rawPwp', 0, 10000)
+        && isValidOptionalNumber(data, 'rawAir', 0, 10000)
+        && isValidOptionalBool(data, 'calibrationVerified')
+        && isValidOptionalPatternString(data, 'cropId', 64, '^[a-zA-Z0-9_\\-]*$')
+        && isValidOptionalPatternString(data, 'stageId', 64, '^[a-zA-Z0-9_\\-]*$')
+        && (!('cultivationType' in data) || (data.cultivationType is string && data.cultivationType in ['open_field', 'greenhouse']))
+        && isValidOptionalNumber(data, 'rootDepthCm', 1, 300)
+        && isValidOptionalNumber(data, 'customP', 0.05, 0.95)
+        && isValidOptionalNumber(data, 'customKc', 0.1, 2.5)
+        && isValidOptionalNumber(data, 'customSoilFactor', 0.5, 1.5)
+        && isValidOptionalNumber(data, 'greenhouseFactor', 0.2, 1.5)
+        && isValidOptionalBool(data, 'autoThreshold')
+        && isValidOptionalNumber(data, 'fieldLat', -90, 90)
+        && isValidOptionalNumber(data, 'fieldLon', -180, 180)
+        && isValidOptionalString(data, 'fieldLabel', 80)
+        && isValidOptionalNumber(data, 'allowableDepletionPct', 1, 95)
+        && isValidOptionalString(data, 'cropName', 80)
+        && isValidOptionalNumber(data, 'batteryCorrection', 0.1, 3.0);
+    }
+
+    function isValidStationConfig(data, userId, enterpriseId) {
+      return isValidStationConfigCore(data, userId, enterpriseId)
+        && isValidStationConfigParams(data);
+    }
+
+    // =========================================================================
+    // Collection 1: /users/{userId} (PII Isolated — Strictly Owner-Only)
+    // =========================================================================
+    match /users/{userId} {
+      // No collection-wide list allowed on /users to protect PII
+      allow list: if false;
+
+      allow get: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Profile Metadata
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'email', 'updatedAt'])
+          // Action: Update Preferences & Active Farm
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'activeEnterpriseId',
+            'timeRange',
+            'language',
+            'locationLat',
+            'locationLon',
+            'locationLabel',
+            'updatedAt'
+          ])
+          // Action: Sync Full Profile & Preferences
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'email',
+            'activeEnterpriseId',
+            'timeRange',
+            'language',
+            'locationLat',
+            'locationLon',
+            'locationLabel',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // =======================================================================
+      // Collection 2: /users/{userId}/enterprises/{enterpriseId}
+      // =======================================================================
+      match /enterprises/{enterpriseId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(enterpriseId)
+          && (resource == null || existing().ownerId == request.auth.uid)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        // Pillar 8: Secure List Query + Pillar 1: Master Gate
+        allow list: if isOwner(userId)
+          && isValidId(userId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(enterpriseId)
+          && isValidEnterprise(incoming(), userId, enterpriseId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(enterpriseId)
+          && isValidEnterprise(incoming(), userId, enterpriseId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sheetId', 'sheetName', 'isDefault', 'updatedAt'])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(enterpriseId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        // =====================================================================
+        // Collection 3: /users/{userId}/enterprises/{enterpriseId}/stations/{stationDocId}
+        // =====================================================================
+        match /stations/{stationDocId} {
+          allow get: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && (resource == null || (existing().ownerId == request.auth.uid && existing().enterpriseId == enterpriseId))
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          // Pillar 8: Secure List Query + Pillar 1: Master Gate
+          allow list: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && existing().ownerId == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow create: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && isValidStationConfig(incoming(), userId, enterpriseId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow update: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && isValidStationConfig(incoming(), userId, enterpriseId)
+            && existing().ownerId == request.auth.uid
+            && incoming().ownerId == existing().ownerId
+            && incoming().enterpriseId == existing().enterpriseId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && (
+              // Action: Toggle Station Visibility
+              incoming().diff(existing()).affectedKeys().hasOnly(['isSelected', 'updatedAt'])
+              // Action: Update Station Configuration & Calibration
+              || incoming().diff(existing()).affectedKeys().hasOnly([
+                'sensorKey',
+                'stationId',
+                'label',
+                'isSelected',
+                'preIrrigationThreshold',
+                'model',
+                'mode',
+                'useCustomRange',
+                'airAdc',
+                'dryAdc',
+                'wetAdc',
+                'soilTypeId',
+                'customSoilPwp',
+                'customSoilFc',
+                'customSoilSat',
+                'useExperimentalCurve',
+                'rawSat',
+                'rawFc',
+                'rawPwp',
+                'rawAir',
+                'calibrationVerified',
+                'cropId',
+                'stageId',
+                'cultivationType',
+                'rootDepthCm',
+                'customP',
+                'customKc',
+                'customSoilFactor',
+                'greenhouseFactor',
+                'autoThreshold',
+                'fieldLat',
+                'fieldLon',
+                'fieldLabel',
+                'allowableDepletionPct',
+                'cropName',
+                'batteryCorrection',
+                'updatedAt'
+              ])
+            )
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow delete: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && existing().ownerId == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+        }
+      }
+    }
+  }
+}

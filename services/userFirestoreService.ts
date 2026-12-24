@@ -1,0 +1,861 @@
+import {
+  collection,
+  deleteDoc,
+  deleteField,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+  type FieldValue,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import type { User } from 'firebase/auth';
+import { db, handleFirestoreError, OperationType } from '../firebase';
+import type {
+  CultivationType,
+  EnterpriseConfig,
+  InterpretationMode,
+  SensorCalibration,
+  SensorModel,
+} from '../types';
+import type { Language } from '../contexts/LanguageContext';
+import {
+  DEFAULT_ENTERPRISE,
+  DEFAULT_SHEET_NAME,
+  getStoredEnterprises,
+} from './enterpriseService';
+import { DEFAULT_PRE_IRRIGATION_LEVEL } from '../constants/irrigation';
+import { extractStationId } from '../utils/moistureModel';
+
+export interface UserProfileData {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL?: string;
+  activeEnterpriseId?: string;
+  timeRange?: '24h' | '7d' | 'all';
+  language?: Language;
+  locationLat?: number;
+  locationLon?: number;
+  locationLabel?: string;
+}
+
+export interface UserPreferencesPatch {
+  activeEnterpriseId?: string;
+  timeRange?: '24h' | '7d' | 'all';
+  language?: Language;
+  locationLat?: number;
+  locationLon?: number;
+  locationLabel?: string;
+}
+
+export interface EnterpriseStationsBundle {
+  selectedSensors: string[];
+  sensorLabels: Record<string, string>;
+  preIrrigationThresholds: Record<string, number>;
+  sensorCalibrations: Record<string, SensorCalibration>;
+  existingDocIds: Set<string>;
+  hasStoredStations: boolean;
+}
+
+// ============================================================================
+// Validation Synchronicity helpers (mirroring firebase-blueprint.json & rules)
+// ============================================================================
+const ID_REGEX = /^[a-zA-Z0-9_-]+$/;
+
+const sanitizeId = (raw: string, fallbackPrefix: string): string => {
+  const cleaned = raw.trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  if (cleaned.length >= 1 && ID_REGEX.test(cleaned)) {
+    return cleaned;
+  }
+  return `${fallbackPrefix}_${Date.now()}`;
+};
+
+const clampNumber = (val: unknown, min: number, max: number): number | undefined => {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return undefined;
+  return Math.min(max, Math.max(min, val));
+};
+
+const sanitizeString = (val: unknown, maxLen: number): string | undefined => {
+  if (typeof val !== 'string') return undefined;
+  const trimmed = val.trim().slice(0, maxLen);
+  return trimmed;
+};
+
+const sanitizePatternString = (val: unknown, maxLen: number): string | undefined => {
+  if (typeof val !== 'string') return undefined;
+  const cleaned = val.trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, maxLen);
+  return cleaned;
+};
+
+export const toStationDocId = (sensorKey: string): string => {
+  const extracted = extractStationId(sensorKey);
+  const cleanPart = extracted.replace(/[^a-zA-Z0-9_-]/g, '');
+  if (cleanPart.length > 0 && cleanPart.length <= 64) {
+    return `st_${cleanPart}`;
+  }
+  // Deterministic hex hash fallback for arbitrary non-ASCII sensor keys
+  let hash = 2166136261;
+  for (let i = 0; i < sensorKey.length; i++) {
+    hash ^= sensorKey.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `st_h_${(hash >>> 0).toString(16)}`;
+};
+
+// ============================================================================
+// User Profile Operations (/users/{userId})
+// ============================================================================
+export const ensureUserProfile = async (user: User): Promise<UserProfileData> => {
+  const path = `users/${user.uid}`;
+  const ref = doc(db, 'users', user.uid);
+  const safeDisplayName =
+    sanitizeString(user.displayName, 120) ||
+    sanitizeString(user.email?.split('@')[0], 120) ||
+    'User';
+  const safeEmail = (user.email || '').trim().slice(0, 254);
+  const safePhoto = sanitizeString(user.photoURL, 500);
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      const payload: Record<string, unknown> = {
+        uid: user.uid,
+        email: safeEmail,
+        displayName: safeDisplayName,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (safePhoto) {
+        payload.photoURL = safePhoto;
+      }
+      await setDoc(ref, payload);
+      return {
+        uid: user.uid,
+        email: safeEmail,
+        displayName: safeDisplayName,
+        photoURL: safePhoto || undefined,
+      };
+    }
+
+    const existing = snap.data() as Record<string, unknown>;
+    const needsMetaSync =
+      existing.displayName !== safeDisplayName ||
+      existing.email !== safeEmail ||
+      (safePhoto && existing.photoURL !== safePhoto);
+
+    if (needsMetaSync) {
+      const patch: Record<string, unknown> = {
+        displayName: safeDisplayName,
+        email: safeEmail,
+        updatedAt: serverTimestamp(),
+      };
+      if (safePhoto) {
+        patch.photoURL = safePhoto;
+      }
+      await updateDoc(ref, patch);
+    }
+
+    return {
+      uid: user.uid,
+      email: safeEmail,
+      displayName: safeDisplayName,
+      photoURL: safePhoto || (typeof existing.photoURL === 'string' ? existing.photoURL : undefined),
+      activeEnterpriseId:
+        typeof existing.activeEnterpriseId === 'string' ? existing.activeEnterpriseId : undefined,
+      timeRange:
+        existing.timeRange === '24h' || existing.timeRange === '7d' || existing.timeRange === 'all'
+          ? existing.timeRange
+          : undefined,
+      language: existing.language === 'ua' || existing.language === 'en' ? existing.language : undefined,
+      locationLat: typeof existing.locationLat === 'number' ? existing.locationLat : undefined,
+      locationLon: typeof existing.locationLon === 'number' ? existing.locationLon : undefined,
+      locationLabel: typeof existing.locationLabel === 'string' ? existing.locationLabel : undefined,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+};
+
+export const updateUserPreferences = async (
+  uid: string,
+  prefs: UserPreferencesPatch
+): Promise<void> => {
+  const path = `users/${uid}`;
+  const ref = doc(db, 'users', uid);
+  const patch: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+
+  if (prefs.activeEnterpriseId !== undefined) {
+    patch.activeEnterpriseId = sanitizePatternString(prefs.activeEnterpriseId, 128) ?? '';
+  }
+  if (prefs.timeRange && ['24h', '7d', 'all'].includes(prefs.timeRange)) {
+    patch.timeRange = prefs.timeRange;
+  }
+  if (prefs.language && ['ua', 'en'].includes(prefs.language)) {
+    patch.language = prefs.language;
+  }
+  if (prefs.locationLat !== undefined && prefs.locationLon !== undefined && prefs.locationLabel) {
+    const lat = clampNumber(prefs.locationLat, -90, 90);
+    const lon = clampNumber(prefs.locationLon, -180, 180);
+    const label = sanitizeString(prefs.locationLabel, 80);
+    if (lat !== undefined && lon !== undefined && label && label.length >= 1) {
+      patch.locationLat = lat;
+      patch.locationLon = lon;
+      patch.locationLabel = label;
+    }
+  }
+
+  if (Object.keys(patch).length <= 1) return;
+
+  try {
+    await updateDoc(ref, patch);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+};
+
+// ============================================================================
+// Enterprise Operations (/users/{userId}/enterprises/{enterpriseId})
+// ============================================================================
+export const subscribeUserEnterprises = (
+  uid: string,
+  onUpdate: (enterprises: EnterpriseConfig[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe => {
+  const path = `users/${uid}/enterprises`;
+  const q = query(collection(db, 'users', uid, 'enterprises'), where('ownerId', '==', uid), limit(50));
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: Array<EnterpriseConfig & { _createdMs: number }> = snapshot.docs.map((d) => {
+        const data = d.data();
+        const createdMs =
+          data.createdAt && typeof data.createdAt.toMillis === 'function'
+            ? data.createdAt.toMillis()
+            : 0;
+        return {
+          id: typeof data.id === 'string' ? data.id : d.id,
+          name: typeof data.name === 'string' ? data.name : 'Farm',
+          sheetId: typeof data.sheetId === 'string' ? data.sheetId : '',
+          sheetName: typeof data.sheetName === 'string' ? data.sheetName : DEFAULT_SHEET_NAME,
+          isDefault: Boolean(data.isDefault),
+          _createdMs: createdMs,
+        };
+      });
+
+      list.sort((a, b) => a._createdMs - b._createdMs);
+      onUpdate(
+        list.map(({ _createdMs: _unused, ...rest }) => {
+          void _unused;
+          return rest;
+        })
+      );
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) {
+          onError(wrapped);
+        }
+      }
+    }
+  );
+};
+
+export const saveUserEnterprise = async (
+  uid: string,
+  enterprise: EnterpriseConfig
+): Promise<EnterpriseConfig> => {
+  const safeId = sanitizeId(enterprise.id, 'ent');
+  const safeName = (sanitizeString(enterprise.name, 100) || 'Farm').slice(0, 100);
+  const safeSheetId = sanitizePatternString(enterprise.sheetId, 128) || '';
+  const safeSheetName = (sanitizeString(enterprise.sheetName, 100) || DEFAULT_SHEET_NAME).slice(
+    0,
+    100
+  );
+
+  if (safeSheetId.length < 15) {
+    throw new Error('Invalid Google Sheet ID');
+  }
+
+  const path = `users/${uid}/enterprises/${safeId}`;
+  const ref = doc(db, 'users', uid, 'enterprises', safeId);
+
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      const payload: Record<string, unknown> = {
+        id: safeId,
+        ownerId: uid,
+        name: safeName,
+        sheetId: safeSheetId,
+        sheetName: safeSheetName,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (enterprise.isDefault !== undefined) {
+        payload.isDefault = Boolean(enterprise.isDefault);
+      }
+      await setDoc(ref, payload);
+    } else {
+      const patch: Record<string, unknown> = {
+        name: safeName,
+        sheetId: safeSheetId,
+        sheetName: safeSheetName,
+        updatedAt: serverTimestamp(),
+      };
+      if (enterprise.isDefault !== undefined) {
+        patch.isDefault = Boolean(enterprise.isDefault);
+      }
+      await updateDoc(ref, patch);
+    }
+
+    return {
+      id: safeId,
+      name: safeName,
+      sheetId: safeSheetId,
+      sheetName: safeSheetName,
+      isDefault: enterprise.isDefault,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+};
+
+export const deleteUserEnterprise = async (uid: string, enterpriseId: string): Promise<void> => {
+  const safeId = sanitizeId(enterpriseId, 'ent');
+  const stationsPath = `users/${uid}/enterprises/${safeId}/stations`;
+  const enterprisePath = `users/${uid}/enterprises/${safeId}`;
+
+  // 1. Delete child stations first while parent enterprise exists (Master Gate requirement)
+  try {
+    const stationsQuery = query(
+      collection(db, 'users', uid, 'enterprises', safeId, 'stations'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+    const stationSnaps = await getDocs(stationsQuery);
+    if (!stationSnaps.empty) {
+      const batch = writeBatch(db);
+      stationSnaps.docs.forEach((stationDoc) => {
+        batch.delete(stationDoc.ref);
+      });
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, stationsPath);
+  }
+
+  // 2. Delete the parent enterprise document
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'enterprises', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, enterprisePath);
+  }
+};
+
+// ============================================================================
+// Station Configuration Operations (/users/{userId}/enterprises/{enterpriseId}/stations/{stationDocId})
+// ============================================================================
+const stationDocToCalibration = (data: Record<string, unknown>): SensorCalibration => {
+  const cal: SensorCalibration = {
+    stationId: typeof data.stationId === 'string' ? data.stationId : undefined,
+    model: data.model === 'V1.2' || data.model === 'SEN0308' ? (data.model as SensorModel) : 'SEN0308',
+    mode:
+      data.mode === 'agronomic' || data.mode === 'relative'
+        ? (data.mode as InterpretationMode)
+        : 'relative',
+  };
+
+  if (typeof data.useCustomRange === 'boolean') cal.useCustomRange = data.useCustomRange;
+  if (typeof data.airAdc === 'number') cal.airAdc = data.airAdc;
+  if (typeof data.dryAdc === 'number') cal.dryAdc = data.dryAdc;
+  if (typeof data.wetAdc === 'number') cal.wetAdc = data.wetAdc;
+
+  if (typeof data.soilTypeId === 'string' && data.soilTypeId) {
+    cal.soilTypeId = data.soilTypeId;
+  }
+  if (
+    typeof data.customSoilPwp === 'number' &&
+    typeof data.customSoilFc === 'number' &&
+    typeof data.customSoilSat === 'number'
+  ) {
+    cal.customSoilThresholds = {
+      pwp: data.customSoilPwp,
+      fc: data.customSoilFc,
+      sat: data.customSoilSat,
+    };
+  }
+
+  const hasPoints =
+    typeof data.useExperimentalCurve === 'boolean' ||
+    typeof data.rawSat === 'number' ||
+    typeof data.rawFc === 'number' ||
+    typeof data.rawPwp === 'number' ||
+    typeof data.rawAir === 'number' ||
+    typeof data.calibrationVerified === 'boolean';
+
+  if (hasPoints) {
+    cal.agronomicPoints = {
+      ...(typeof data.useExperimentalCurve === 'boolean'
+        ? { useExperimentalCurve: data.useExperimentalCurve }
+        : {}),
+      ...(typeof data.rawSat === 'number' ? { rawSat: data.rawSat } : {}),
+      ...(typeof data.rawFc === 'number' ? { rawFc: data.rawFc } : {}),
+      ...(typeof data.rawPwp === 'number' ? { rawPwp: data.rawPwp } : {}),
+      ...(typeof data.rawAir === 'number' ? { rawAir: data.rawAir } : {}),
+      ...(typeof data.calibrationVerified === 'boolean'
+        ? { verified: data.calibrationVerified }
+        : {}),
+    };
+  }
+
+  const hasAgroSettings =
+    typeof data.cropId === 'string' ||
+    typeof data.stageId === 'string' ||
+    typeof data.cultivationType === 'string' ||
+    typeof data.rootDepthCm === 'number' ||
+    typeof data.customP === 'number' ||
+    typeof data.customKc === 'number' ||
+    typeof data.customSoilFactor === 'number' ||
+    typeof data.greenhouseFactor === 'number' ||
+    typeof data.autoThreshold === 'boolean' ||
+    (typeof data.fieldLat === 'number' && typeof data.fieldLon === 'number');
+
+  if (hasAgroSettings) {
+    cal.agronomicSettings = {
+      ...(typeof data.cropId === 'string' && data.cropId ? { cropId: data.cropId } : {}),
+      ...(typeof data.stageId === 'string' && data.stageId ? { stageId: data.stageId } : {}),
+      ...(data.cultivationType === 'open_field' || data.cultivationType === 'greenhouse'
+        ? { cultivationType: data.cultivationType as CultivationType }
+        : {}),
+      ...(typeof data.rootDepthCm === 'number' ? { rootDepthCm: data.rootDepthCm } : {}),
+      ...(typeof data.customP === 'number' ? { customP: data.customP } : {}),
+      ...(typeof data.customKc === 'number' ? { customKc: data.customKc } : {}),
+      ...(typeof data.customSoilFactor === 'number'
+        ? { customSoilFactor: data.customSoilFactor }
+        : {}),
+      ...(typeof data.greenhouseFactor === 'number'
+        ? { greenhouseFactor: data.greenhouseFactor }
+        : {}),
+      ...(typeof data.autoThreshold === 'boolean' ? { autoThreshold: data.autoThreshold } : {}),
+      ...(typeof data.fieldLat === 'number' && typeof data.fieldLon === 'number'
+        ? {
+            fieldCoords: {
+              lat: data.fieldLat,
+              lon: data.fieldLon,
+              ...(typeof data.fieldLabel === 'string' && data.fieldLabel
+                ? { label: data.fieldLabel }
+                : {}),
+            },
+          }
+        : {}),
+    };
+  }
+
+  if (typeof data.allowableDepletionPct === 'number') {
+    cal.allowableDepletionPct = data.allowableDepletionPct;
+  }
+  if (typeof data.cropName === 'string' && data.cropName) {
+    cal.cropName = data.cropName;
+  }
+  if (typeof data.batteryCorrection === 'number') {
+    cal.batteryCorrection = data.batteryCorrection;
+  }
+
+  return cal;
+};
+
+const OPTIONAL_STATION_KEYS = [
+  'label',
+  'useCustomRange',
+  'airAdc',
+  'dryAdc',
+  'wetAdc',
+  'soilTypeId',
+  'customSoilPwp',
+  'customSoilFc',
+  'customSoilSat',
+  'useExperimentalCurve',
+  'rawSat',
+  'rawFc',
+  'rawPwp',
+  'rawAir',
+  'calibrationVerified',
+  'cropId',
+  'stageId',
+  'cultivationType',
+  'rootDepthCm',
+  'customP',
+  'customKc',
+  'customSoilFactor',
+  'greenhouseFactor',
+  'autoThreshold',
+  'fieldLat',
+  'fieldLon',
+  'fieldLabel',
+  'allowableDepletionPct',
+  'cropName',
+  'batteryCorrection',
+] as const;
+
+const buildStationPayload = (
+  uid: string,
+  enterpriseId: string,
+  sensorKey: string,
+  isSelected: boolean,
+  threshold: number,
+  label: string | undefined,
+  cal: SensorCalibration | undefined,
+  isUpdate: boolean
+): Record<string, unknown | FieldValue> => {
+  const safeSensorKey = (sanitizeString(sensorKey, 100) || 'Sensor').slice(0, 100);
+  const safeStationId = (
+    sanitizeString(cal?.stationId || extractStationId(sensorKey), 64) || '1'
+  ).slice(0, 64);
+  const safeThreshold = clampNumber(threshold, 0, 100) ?? DEFAULT_PRE_IRRIGATION_LEVEL;
+  const safeModel: SensorModel = cal?.model === 'V1.2' ? 'V1.2' : 'SEN0308';
+  const safeMode: InterpretationMode = cal?.mode === 'agronomic' ? 'agronomic' : 'relative';
+
+  const base: Record<string, unknown | FieldValue> = {
+    sensorKey: safeSensorKey,
+    stationId: safeStationId,
+    isSelected: Boolean(isSelected),
+    preIrrigationThreshold: safeThreshold,
+    model: safeModel,
+    mode: safeMode,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (!isUpdate) {
+    base.ownerId = uid;
+    base.enterpriseId = enterpriseId;
+    base.createdAt = serverTimestamp();
+  }
+
+  const optionalValues: Record<string, unknown> = {};
+  const cleanLabel = sanitizeString(label, 80);
+  if (cleanLabel) optionalValues.label = cleanLabel;
+
+  if (typeof cal?.useCustomRange === 'boolean') optionalValues.useCustomRange = cal.useCustomRange;
+  const airAdc = clampNumber(cal?.airAdc, 0, 10000);
+  if (airAdc !== undefined) optionalValues.airAdc = airAdc;
+  const dryAdc = clampNumber(cal?.dryAdc, 0, 10000);
+  if (dryAdc !== undefined) optionalValues.dryAdc = dryAdc;
+  const wetAdc = clampNumber(cal?.wetAdc, 0, 10000);
+  if (wetAdc !== undefined) optionalValues.wetAdc = wetAdc;
+
+  const soilTypeId = sanitizePatternString(cal?.soilTypeId, 64);
+  if (soilTypeId) optionalValues.soilTypeId = soilTypeId;
+
+  const customPwp = clampNumber(cal?.customSoilThresholds?.pwp, 0, 100);
+  const customFc = clampNumber(cal?.customSoilThresholds?.fc, 0, 100);
+  const customSat = clampNumber(cal?.customSoilThresholds?.sat, 0, 100);
+  if (customPwp !== undefined) optionalValues.customSoilPwp = customPwp;
+  if (customFc !== undefined) optionalValues.customSoilFc = customFc;
+  if (customSat !== undefined) optionalValues.customSoilSat = customSat;
+
+  const pts = cal?.agronomicPoints;
+  if (typeof pts?.useExperimentalCurve === 'boolean') {
+    optionalValues.useExperimentalCurve = pts.useExperimentalCurve;
+  }
+  const rawSat = clampNumber(pts?.rawSat, 0, 10000);
+  if (rawSat !== undefined) optionalValues.rawSat = rawSat;
+  const rawFc = clampNumber(pts?.rawFc, 0, 10000);
+  if (rawFc !== undefined) optionalValues.rawFc = rawFc;
+  const rawPwp = clampNumber(pts?.rawPwp, 0, 10000);
+  if (rawPwp !== undefined) optionalValues.rawPwp = rawPwp;
+  const rawAir = clampNumber(pts?.rawAir, 0, 10000);
+  if (rawAir !== undefined) optionalValues.rawAir = rawAir;
+  if (typeof pts?.verified === 'boolean') {
+    optionalValues.calibrationVerified = pts.verified;
+  }
+
+  const agro = cal?.agronomicSettings;
+  const cropId = sanitizePatternString(agro?.cropId, 64);
+  if (cropId) optionalValues.cropId = cropId;
+  const stageId = sanitizePatternString(agro?.stageId, 64);
+  if (stageId) optionalValues.stageId = stageId;
+  if (agro?.cultivationType === 'open_field' || agro?.cultivationType === 'greenhouse') {
+    optionalValues.cultivationType = agro.cultivationType;
+  }
+  const rootDepthCm = clampNumber(agro?.rootDepthCm, 1, 300);
+  if (rootDepthCm !== undefined) optionalValues.rootDepthCm = rootDepthCm;
+  const customP = clampNumber(agro?.customP, 0.05, 0.95);
+  if (customP !== undefined) optionalValues.customP = customP;
+  const customKc = clampNumber(agro?.customKc, 0.1, 2.5);
+  if (customKc !== undefined) optionalValues.customKc = customKc;
+  const customSoilFactor = clampNumber(agro?.customSoilFactor, 0.5, 1.5);
+  if (customSoilFactor !== undefined) optionalValues.customSoilFactor = customSoilFactor;
+  const greenhouseFactor = clampNumber(agro?.greenhouseFactor, 0.2, 1.5);
+  if (greenhouseFactor !== undefined) optionalValues.greenhouseFactor = greenhouseFactor;
+  if (typeof agro?.autoThreshold === 'boolean') {
+    optionalValues.autoThreshold = agro.autoThreshold;
+  }
+  const fieldLat = clampNumber(agro?.fieldCoords?.lat, -90, 90);
+  const fieldLon = clampNumber(agro?.fieldCoords?.lon, -180, 180);
+  if (fieldLat !== undefined && fieldLon !== undefined) {
+    optionalValues.fieldLat = fieldLat;
+    optionalValues.fieldLon = fieldLon;
+    const fieldLabel = sanitizeString(agro?.fieldCoords?.label, 80);
+    if (fieldLabel) optionalValues.fieldLabel = fieldLabel;
+  }
+
+  const mad = clampNumber(cal?.allowableDepletionPct, 1, 95);
+  if (mad !== undefined) optionalValues.allowableDepletionPct = mad;
+  const cropName = sanitizeString(cal?.cropName, 80);
+  if (cropName) optionalValues.cropName = cropName;
+  const batteryCorrection = clampNumber(cal?.batteryCorrection, 0.1, 3.0);
+  if (batteryCorrection !== undefined) optionalValues.batteryCorrection = batteryCorrection;
+
+  if (isUpdate) {
+    OPTIONAL_STATION_KEYS.forEach((key) => {
+      if (key in optionalValues) {
+        base[key] = optionalValues[key];
+      } else {
+        base[key] = deleteField();
+      }
+    });
+  } else {
+    Object.entries(optionalValues).forEach(([key, val]) => {
+      base[key] = val;
+    });
+  }
+
+  return base;
+};
+
+export const loadEnterpriseStations = async (
+  uid: string,
+  enterpriseId: string
+): Promise<EnterpriseStationsBundle> => {
+  const safeEntId = sanitizeId(enterpriseId, 'ent');
+  const path = `users/${uid}/enterprises/${safeEntId}/stations`;
+
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'enterprises', safeEntId, 'stations'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+
+    const selectedSensors: string[] = [];
+    const sensorLabels: Record<string, string> = {};
+    const preIrrigationThresholds: Record<string, number> = {};
+    const sensorCalibrations: Record<string, SensorCalibration> = {};
+    const existingDocIds = new Set<string>();
+
+    snap.docs.forEach((d) => {
+      existingDocIds.add(d.id);
+      const data = d.data() as Record<string, unknown>;
+      const sensorKey = typeof data.sensorKey === 'string' ? data.sensorKey : '';
+      if (!sensorKey) return;
+
+      if (data.isSelected === true) {
+        selectedSensors.push(sensorKey);
+      }
+      if (typeof data.label === 'string' && data.label.trim()) {
+        sensorLabels[sensorKey] = data.label.trim();
+      }
+      if (typeof data.preIrrigationThreshold === 'number') {
+        preIrrigationThresholds[sensorKey] = data.preIrrigationThreshold;
+      }
+      sensorCalibrations[sensorKey] = stationDocToCalibration(data);
+    });
+
+    return {
+      selectedSensors,
+      sensorLabels,
+      preIrrigationThresholds,
+      sensorCalibrations,
+      existingDocIds,
+      hasStoredStations: !snap.empty,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+};
+
+export const saveEnterpriseStations = async (
+  uid: string,
+  enterpriseId: string,
+  params: {
+    sensorColumns: string[];
+    selectedSensors: string[];
+    sensorLabels: Record<string, string>;
+    preIrrigationThresholds: Record<string, number>;
+    sensorCalibrations: Record<string, SensorCalibration>;
+    existingDocIds?: Set<string>;
+  }
+): Promise<Set<string>> => {
+  const safeEntId = sanitizeId(enterpriseId, 'ent');
+  const path = `users/${uid}/enterprises/${safeEntId}/stations`;
+
+  const allKeys = Array.from(
+    new Set([
+      ...params.sensorColumns,
+      ...Object.keys(params.sensorCalibrations),
+      ...Object.keys(params.sensorLabels),
+    ])
+  ).slice(0, 100);
+
+  if (allKeys.length === 0) {
+    return params.existingDocIds ?? new Set<string>();
+  }
+
+  try {
+    let knownIds = params.existingDocIds;
+    if (!knownIds) {
+      const existingSnap = await getDocs(
+        query(
+          collection(db, 'users', uid, 'enterprises', safeEntId, 'stations'),
+          where('ownerId', '==', uid),
+          limit(100)
+        )
+      );
+      knownIds = new Set(existingSnap.docs.map((d) => d.id));
+    }
+
+    const batch = writeBatch(db);
+    const updatedIds = new Set(knownIds);
+
+    allKeys.forEach((sensorKey) => {
+      const docId = toStationDocId(sensorKey);
+      const ref = doc(db, 'users', uid, 'enterprises', safeEntId, 'stations', docId);
+      const isExisting = knownIds!.has(docId);
+      const isSelected = params.selectedSensors.includes(sensorKey);
+      const threshold = params.preIrrigationThresholds[sensorKey] ?? DEFAULT_PRE_IRRIGATION_LEVEL;
+      const label = params.sensorLabels[sensorKey];
+      const cal = params.sensorCalibrations[sensorKey];
+
+      const payload = buildStationPayload(
+        uid,
+        safeEntId,
+        sensorKey,
+        isSelected,
+        threshold,
+        label,
+        cal,
+        isExisting
+      );
+
+      if (isExisting) {
+        batch.update(ref, payload);
+      } else {
+        batch.set(ref, payload);
+        updatedIds.add(docId);
+      }
+    });
+
+    await batch.commit();
+    return updatedIds;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+};
+
+// ============================================================================
+// Optional One-Click Migration from Legacy Local Browser Storage
+// ============================================================================
+const LEGACY_KEYS = {
+  ENTERPRISES: 'smart_irrigation_enterprises_v1',
+  PRE_IRRIGATION: 'pre_irrigation_thresholds_v1',
+  SENSORS: 'selected_sensors_v1',
+  LABELS: 'sensor_labels_v4',
+  CALIBRATIONS: 'sensor_calibrations_v1',
+};
+
+const getLegacyScopedKey = (baseKey: string, enterpriseId: string) =>
+  enterpriseId === DEFAULT_ENTERPRISE.id ? baseKey : `${baseKey}_${enterpriseId}`;
+
+const loadLegacyJson = <T,>(key: string, fallback: T): T => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+export const hasLocalLegacyData = (): boolean => {
+  try {
+    const rawEnt = localStorage.getItem(LEGACY_KEYS.ENTERPRISES);
+    const rawCal = localStorage.getItem(LEGACY_KEYS.CALIBRATIONS);
+    const rawLabels = localStorage.getItem(LEGACY_KEYS.LABELS);
+    if (rawEnt) {
+      const parsed = JSON.parse(rawEnt);
+      if (Array.isArray(parsed) && parsed.length > 0) return true;
+    }
+    if (rawCal && Object.keys(JSON.parse(rawCal)).length > 0) return true;
+    if (rawLabels && Object.keys(JSON.parse(rawLabels)).length > 0) return true;
+    return false;
+  } catch {
+    return false;
+  }
+};
+
+export const importLocalLegacyDataToUser = async (uid: string): Promise<EnterpriseConfig | null> => {
+  const localEnterprises = getStoredEnterprises();
+  if (!localEnterprises.length) return null;
+
+  let firstImported: EnterpriseConfig | null = null;
+
+  for (const ent of localEnterprises.slice(0, 10)) {
+    const savedEnt = await saveUserEnterprise(uid, ent);
+    if (!firstImported) firstImported = savedEnt;
+
+    const selectedSensors = loadLegacyJson<string[]>(
+      getLegacyScopedKey(LEGACY_KEYS.SENSORS, ent.id),
+      []
+    );
+    const sensorLabels = loadLegacyJson<Record<string, string>>(
+      getLegacyScopedKey(LEGACY_KEYS.LABELS, ent.id),
+      {}
+    );
+    const preIrrigationThresholds = loadLegacyJson<Record<string, number>>(
+      getLegacyScopedKey(LEGACY_KEYS.PRE_IRRIGATION, ent.id),
+      {}
+    );
+    const sensorCalibrations = loadLegacyJson<Record<string, SensorCalibration>>(
+      getLegacyScopedKey(LEGACY_KEYS.CALIBRATIONS, ent.id),
+      {}
+    );
+
+    const allSensorKeys = Array.from(
+      new Set([
+        ...selectedSensors,
+        ...Object.keys(sensorLabels),
+        ...Object.keys(preIrrigationThresholds),
+        ...Object.keys(sensorCalibrations),
+      ])
+    );
+
+    if (allSensorKeys.length > 0) {
+      await saveEnterpriseStations(uid, savedEnt.id, {
+        sensorColumns: allSensorKeys,
+        selectedSensors: selectedSensors.length > 0 ? selectedSensors : allSensorKeys,
+        sensorLabels,
+        preIrrigationThresholds,
+        sensorCalibrations,
+      });
+    }
+  }
+
+  if (firstImported) {
+    await updateUserPreferences(uid, { activeEnterpriseId: firstImported.id });
+  }
+
+  return firstImported;
+};

@@ -223,6 +223,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   const { lang, t } = useLanguage();
   const [activeSensor, setActiveSensor] = useState<string>(sensorColumns[0] || '');
   const [wizardStep, setWizardStep] = useState<WizardStep>(1);
+  const [calibrationTab, setCalibrationTab] = useState<'sensor' | 'battery'>('sensor');
   const [showAdvancedAgro, setShowAdvancedAgro] = useState(false);
   const [showSen0308Table, setShowSen0308Table] = useState(false);
   const [showBatteryTable, setShowBatteryTable] = useState(false);
@@ -250,6 +251,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         prev && sensorColumns.includes(prev) ? prev : selectedSensors[0] || sensorColumns[0] || ''
       );
       setWizardStep(1);
+      setCalibrationTab('sensor');
       setShowAdvancedAgro(false);
       setShowBatteryTable(false);
       setBatteryPreviewVoltageBySensor({});
@@ -271,6 +273,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   const handleSelectStation = useCallback((sensor: string) => {
     setActiveSensor(sensor);
     setWizardStep(1);
+    setCalibrationTab('sensor');
     setShowAdvancedAgro(false);
     setShowBatteryTable(false);
   }, []);
@@ -512,7 +515,6 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         },
       };
     });
-    setWizardStep(1);
   };
 
   const handleModelChange = (newModel: SensorModel) => {
@@ -638,7 +640,6 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   const updateAgroSettings = (patch: Partial<StationAgronomicSettings>) => {
     handleUpdateCalibration(currentSensor, (current) => ({
       ...current,
-      mode: 'agronomic',
       agronomicSettings: {
         cropId: DEFAULT_CROP_ID,
         stageId: DEFAULT_STAGE_ID,
@@ -669,7 +670,6 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
 
       return {
         ...current,
-        mode: 'agronomic',
         cropName: nextCrop.name,
         agronomicSettings: {
           ...prevSettings,
@@ -720,7 +720,6 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
 
       return {
         ...current,
-        mode: 'agronomic',
         agronomicSettings: {
           cropId: DEFAULT_CROP_ID,
           stageId: DEFAULT_STAGE_ID,
@@ -750,7 +749,6 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
 
       return {
         ...current,
-        mode: 'agronomic',
         agronomicSettings: {
           cropId: DEFAULT_CROP_ID,
           autoThreshold: true,
@@ -831,11 +829,11 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       ? sensorColumns[currentSensorIdx + 1]
       : null;
 
-  const agroSteps: { id: WizardStep; title: string; short: string; icon: React.FC<any> }[] = [
-    { id: 1, title: t('1. Поле / Теплиця', '1. Field / Greenhouse'), short: t('Умови', 'Crop'), icon: Sprout },
+  const stationSteps: { id: WizardStep; title: string; short: string; icon: React.FC<any> }[] = [
+    { id: 1, title: t('1. Культура', '1. Crop'), short: t('Культура', 'Crop'), icon: Sprout },
     { id: 2, title: t('2. Ґрунт', '2. Soil'), short: t('Ґрунт', 'Soil'), icon: Layers },
-    { id: 3, title: t('3. Датчик', '3. Sensor'), short: t('Датчик', 'Sensor'), icon: FlaskConical },
-    { id: 4, title: t('4. Перевірка', '4. Review'), short: t('Підсумок', 'Summary'), icon: CheckCircle2 },
+    { id: 3, title: t('3. Режим розрахунку', '3. Mode'), short: t('Режим', 'Mode'), icon: Sliders },
+    { id: 4, title: t('4. Калібрування', '4. Calibration'), short: t('Калібрування', 'Calibration'), icon: FlaskConical },
   ];
 
   const localizedSen0308CurveLabel =
@@ -1139,122 +1137,117 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                 </div>
               </section>
 
-              {/* 2. Mode Choice (Clear, Plain-Language) */}
-              <section className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-bold text-gray-700 dark:text-gray-200">
-                    {t('Режим розрахунку вологості', 'Moisture calculation mode')}
-                  </h3>
-                  <span className="text-xs text-gray-400">
-                    {t('Оберіть підхід для цієї станції', 'Choose an approach for this station')}
-                  </span>
-                </div>
+              {/* 2. Structured 4-Section Station Settings */}
+              <section className="space-y-5">
+                {/* Clean 4-Section Horizontal Stepper */}
+                <nav
+                  aria-label={t('Розділи налаштування станції', 'Station settings sections')}
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80"
+                >
+                  {stationSteps.map((st) => {
+                    const Icon = st.icon;
+                    const isActiveStep = wizardStep === st.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setWizardStep(st.id)}
+                        className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                          isActiveStep
+                            ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
+                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden sm:inline">{st.title}</span>
+                        <span className="sm:hidden">{st.id}. {st.short}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleModeChange('agronomic')}
-                    className={`text-left p-3.5 rounded-xl border transition-colors ${
-                      mode === 'agronomic'
-                        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 dark:border-emerald-600'
-                        : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-black text-gray-900 dark:text-white">
-                        <Sprout className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                        {t('Агрономічний AW% (FAO-56)', 'Agronomic AW% (FAO-56)')}
-                      </span>
-                      {mode === 'agronomic' && (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      )}
-                    </div>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
-                      {t(
-                        'Розрахунок % VWC, доступної води (0–100% AW), автопорогу під ґрунт і культуру та 7-денного прогнозу поливу.',
-                        'Calculates % VWC, available water (0–100% AW), auto threshold by soil & crop, and 7-day irrigation forecast.'
-                      )}
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleModeChange('relative')}
-                    className={`text-left p-3.5 rounded-xl border transition-colors ${
-                      mode === 'relative'
-                        ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-500 dark:border-blue-600'
-                        : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-black text-gray-900 dark:text-white">
-                        <Sliders className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                        {t('Відносний індекс (0–100)', 'Relative index (0–100)')}
-                      </span>
-                      {mode === 'relative' && (
-                        <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                      )}
-                    </div>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
-                      {t(
-                        'Швидкий старт без калібрування під ґрунт: базова крива датчика або ручні точки Повітря / Сухий / Мокрий.',
-                        'Quick start without soil calibration: factory sensor curve or manual Air / Dry / Wet points.'
-                      )}
-                    </p>
-                  </button>
-                </div>
-              </section>
-
-              {/* 3. Mode-Specific Sequential Flow */}
-              {mode === 'agronomic' ? (
-                <section className="space-y-5">
-                  {/* Clean 4-step Horizontal Stepper */}
-                  <nav
-                    aria-label={t('Кроки налаштування станції', 'Station setup steps')}
-                    className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80"
-                  >
-                    {agroSteps.map((st) => {
-                      const Icon = st.icon;
-                      const isActiveStep = wizardStep === st.id;
-                      return (
+                {/* ================= STEP 4: CALIBRATION (SENSOR & BATTERY) ================= */}
+                {wizardStep === 4 && (
+                  <div className="space-y-5">
+                    {/* Sub-tabs: Sensor | Battery */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-200 dark:border-gray-800">
+                      <div
+                        role="tablist"
+                        aria-label={t('Підрозділи калібрування', 'Calibration subsections')}
+                        className="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-gray-800 self-start"
+                      >
                         <button
-                          key={st.id}
                           type="button"
-                          onClick={() => setWizardStep(st.id)}
-                          className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                            isActiveStep
-                              ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
-                              : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                          role="tab"
+                          aria-selected={calibrationTab === 'sensor'}
+                          onClick={() => setCalibrationTab('sensor')}
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                            calibrationTab === 'sensor'
+                              ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
+                              : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                           }`}
                         >
-                          <Icon className="w-3.5 h-3.5 shrink-0" />
-                          <span className="hidden sm:inline">{st.title}</span>
-                          <span className="sm:hidden">{st.id}. {st.short}</span>
+                          <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+                          {t('Датчик', 'Sensor')}
                         </button>
-                      );
-                    })}
-                  </nav>
-
-                  {/* ================= STEP 3: SENSOR & RAW POINTS ================= */}
-                  {wizardStep === 3 && (
-                    <div className="space-y-5">
-                      <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                        <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-                        <div>
-                          <strong className="text-gray-900 dark:text-white">
-                            {t('Крок 3. Датчик і калібрування.', 'Step 3. Sensor & calibration.')}
-                          </strong>{' '}
-                          {effectiveModel === 'SEN0308'
-                            ? t(
-                                'Для SEN0308 за замовчуванням зафіксовані стартові точки: верхня межа зволоження (RAW FC) = 0, точка в’янення (RAW PWP) = 850. За потреби ви можете змінити їх або увімкнути експериментальну таблицю.',
-                                'By default, SEN0308 uses fixed starting points: upper moisture limit (RAW FC) = 0, wilting point (RAW PWP) = 850. You can refine them or switch to the experimental lookup table.'
-                              )
-                            : t(
-                                'Для V1.6.1 за замовчуванням зафіксовані стартові точки: верхня межа зволоження (RAW FC) = 900, точка в’янення (RAW PWP) = 1100. Кнопка «Зараз» підставить поточне значення з датчика.',
-                                'By default, V1.6.1 uses fixed starting points: upper moisture limit (RAW FC) = 900, wilting point (RAW PWP) = 1100. Click "Now" to insert the current live reading.'
-                              )}
-                        </div>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={calibrationTab === 'battery'}
+                          onClick={() => setCalibrationTab('battery')}
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                            calibrationTab === 'battery'
+                              ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
+                              : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                          }`}
+                        >
+                          <BatteryCharging className="w-3.5 h-3.5 shrink-0" />
+                          {t('Акумулятор', 'Battery')}
+                        </button>
                       </div>
+
+                      {calibrationTab === 'sensor' && (
+                        <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                          <span>
+                            {t('Активний режим:', 'Active mode:')}{' '}
+                            <strong className="text-gray-800 dark:text-gray-100">
+                              {mode === 'agronomic'
+                                ? t('Агрономічний AW%', 'Agronomic AW%')
+                                : t('Відносний (0–100)', 'Relative (0–100)')}
+                            </strong>
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <button
+                            type="button"
+                            onClick={() => setWizardStep(3)}
+                            className="font-bold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                          >
+                            {t('Змінити режим', 'Switch mode')}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {calibrationTab === 'sensor' ? (
+                      mode === 'agronomic' ? (
+                        <div className="space-y-5">
+                          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                            <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                            <div>
+                              <strong className="text-gray-900 dark:text-white">
+                                {t('Калібрування датчика (Агрономічний режим).', 'Sensor calibration (Agronomic mode).')}
+                              </strong>{' '}
+                              {effectiveModel === 'SEN0308'
+                                ? t(
+                                    'Для SEN0308 за замовчуванням зафіксовані стартові точки: верхня межа зволоження (RAW FC) = 0, точка в’янення (RAW PWP) = 850. За потреби ви можете змінити їх або увімкнути експериментальну таблицю.',
+                                    'By default, SEN0308 uses fixed starting points: upper moisture limit (RAW FC) = 0, wilting point (RAW PWP) = 850. You can refine them or switch to the experimental lookup table.'
+                                  )
+                                : t(
+                                    'Для V1.6.1 за замовчуванням зафіксовані стартові точки: верхня межа зволоження (RAW FC) = 900, точка в’янення (RAW PWP) = 1100. Кнопка «Зараз» підставить поточне значення з датчика.',
+                                    'By default, V1.6.1 uses fixed starting points: upper moisture limit (RAW FC) = 900, wilting point (RAW PWP) = 1100. Click "Now" to insert the current live reading.'
+                                  )}
+                            </div>
+                          </div>
 
                       {/* Sensor Model Selector */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1668,8 +1661,392 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           </label>
                         </div>
                       )}
-                    </div>
-                  )}
+                        </div>
+                      ) : (
+                        /* Relative Mode Sensor Calibration */
+                        <div className="space-y-5">
+                          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                            <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                            <div>
+                              {lang === 'en' ? (
+                                <>
+                                  <strong className="text-gray-900 dark:text-white">Sensor calibration (Relative index 0–100).</strong> Choose a sensor model or set custom <strong>Air</strong>, <strong>Dry (0%)</strong>, and <strong>Wet (100%)</strong> ADC points. If left blank, the factory curve is used.
+                                </>
+                              ) : (
+                                <>
+                                  <strong className="text-gray-900 dark:text-white">Калібрування датчика (Відносний індекс 0–100).</strong> Оберіть модель датчика або задайте власні точки ADC: <strong>Повітря</strong>, <strong>Сухий (0%)</strong> і <strong>Мокрий (100%)</strong>. Якщо поля порожні, діє заводська характеристика моделі.
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="space-y-0.5">
+                              <span className="text-xs font-bold text-gray-700 dark:text-gray-200 block">
+                                {t('Модель фізичного датчика', 'Physical sensor model')}
+                              </span>
+                              <span className="text-xs text-gray-500 dark:text-gray-400">
+                                {t('Оберіть тип сенсора, встановленого на станції', 'Select the sensor probe installed on this station')}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-3 flex-wrap">
+                              <div className="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
+                                {(['SEN0308', 'V1.2'] as SensorModel[]).map((modelOpt) => (
+                                  <button
+                                    key={modelOpt}
+                                    type="button"
+                                    onClick={() => handleModelChange(modelOpt)}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                                      effectiveModel === modelOpt
+                                        ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
+                                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                                    }`}
+                                  >
+                                    {formatModelFullLabel(modelOpt)}
+                                  </button>
+                                ))}
+                              </div>
+
+                              {hasAnyCustomRelative && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleResetRelativeCalibration(currentSensor)}
+                                  className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline whitespace-nowrap"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  {t('Скинути ручні точки', 'Reset manual points')}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="text-xs font-bold text-red-600 dark:text-red-400">
+                                  {t('Повітря (AIR)', 'Air (AIR)')}
+                                </label>
+                                {liveAdc !== null && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAirAdcChange(String(Math.round(liveAdc)))}
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                                  >
+                                    <Crosshair className="w-3 h-3" />
+                                    {t('Зараз', 'Now')}
+                                  </button>
+                                )}
+                              </div>
+                              <input
+                                type="number"
+                                min={0}
+                                max={4095}
+                                value={calibration.airAdc ?? ''}
+                                onChange={(e) => handleAirAdcChange(e.target.value)}
+                                placeholder={String(defaults.airAdc)}
+                                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400"
+                              />
+                              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                {t('Вище цього ADC — датчик у повітрі', 'Above this ADC — probe is in air')}
+                              </p>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                                  {t('Сухий (0%)', 'Dry (0%)')}
+                                </label>
+                                {liveAdc !== null && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRelativeAdcChange('dryAdc', String(Math.round(liveAdc)))}
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                                  >
+                                    <Crosshair className="w-3 h-3" />
+                                    {t('Зараз', 'Now')}
+                                  </button>
+                                )}
+                              </div>
+                              <input
+                                type="number"
+                                min={0}
+                                max={4095}
+                                value={calibration.dryAdc !== undefined ? calibration.dryAdc : ''}
+                                onChange={(e) => handleRelativeAdcChange('dryAdc', e.target.value)}
+                                placeholder={String(defaults.dryAdc)}
+                                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400"
+                              />
+                              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                {t('Показник у сухому ґрунті', 'Reading in dry soil')}
+                              </p>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="text-xs font-bold text-blue-600 dark:text-blue-400">
+                                  {t('Мокрий (100%)', 'Wet (100%)')}
+                                </label>
+                                {liveAdc !== null && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRelativeAdcChange('wetAdc', String(Math.round(liveAdc)))}
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                                  >
+                                    <Crosshair className="w-3 h-3" />
+                                    {t('Зараз', 'Now')}
+                                  </button>
+                                )}
+                              </div>
+                              <input
+                                type="number"
+                                min={0}
+                                max={4095}
+                                value={calibration.wetAdc !== undefined ? calibration.wetAdc : ''}
+                                onChange={(e) => handleRelativeAdcChange('wetAdc', e.target.value)}
+                                placeholder={String(defaults.wetAdc)}
+                                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400"
+                              />
+                              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                {t('Показник у вологому ґрунті', 'Reading in wet soil')}
+                              </p>
+                            </div>
+                          </div>
+
+                          {hasInvalidRelative && (
+                            <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-xs font-semibold text-red-700 dark:text-red-300">
+                              <AlertTriangle className="w-4 h-4 shrink-0" />
+                              {t(
+                                'Показники «Сухий» та «Мокрий» мають відрізнятися.',
+                                '"Dry" and "Wet" readings must be different.'
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    ) : (
+                      /* Battery Calibration Sub-tab */
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <BatteryCharging className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <div>
+                              <h3 className="text-sm font-black text-gray-900 dark:text-white leading-tight">
+                                {t('Калібрування акумулятора', 'Battery Calibration')}
+                              </h3>
+                              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                {t(
+                                  'Розрахунок заряду за напругою з колонки Voltage (F) із коефіцієнтом корекції дільника',
+                                  'Charge calculation from Voltage column (F) using voltage divider correction factor'
+                                )}
+                              </p>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleUpdateCalibration(currentSensor, (current) => ({
+                                ...current,
+                                batteryCorrection: undefined,
+                              }))
+                            }
+                            disabled={!isCustomBatteryCorrection}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-[11px] font-bold text-gray-700 dark:text-gray-200 hover:border-blue-400 disabled:opacity-45 disabled:pointer-events-none transition-colors whitespace-nowrap"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            {t('Відновити стандартний коефіцієнт', 'Restore default factor')}
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 tabular-nums">
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <label className="text-xs font-bold text-gray-700 dark:text-gray-200">
+                                {t('Отримана напруга, В', 'Received voltage, V')}
+                              </label>
+                              {liveVoltageNum !== null &&
+                                batteryPreviewVoltageBySensor[currentSensor] !== undefined && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setBatteryPreviewVoltageBySensor((prev) => {
+                                        const next = { ...prev };
+                                        delete next[currentSensor];
+                                        return next;
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                                  >
+                                    <Crosshair className="w-3 h-3" />
+                                    {t('Зі станції', 'From station')} ({liveVoltageNum.toFixed(2)} {t('В', 'V')})
+                                  </button>
+                                )}
+                            </div>
+                            <input
+                              type="number"
+                              min={2.0}
+                              max={4.8}
+                              step={0.01}
+                              value={batteryVoltageInputValue}
+                              onChange={(e) =>
+                                setBatteryPreviewVoltageBySensor((prev) => ({
+                                  ...prev,
+                                  [currentSensor]: e.target.value,
+                                }))
+                              }
+                              placeholder={t('Напр. 3.80', 'e.g. 3.80')}
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
+                            />
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                              {liveVoltageNum !== null
+                                ? lang === 'en'
+                                  ? `Raw value from station column F: ${liveVoltageNum.toFixed(2)} V (you can type a test value to preview).`
+                                  : `Сире значення з колонки F станції: ${liveVoltageNum.toFixed(2)} В (можна ввести тестове для перевірки).`
+                                : t(
+                                    'Станція ще не передала напругу в колонку F — введіть тестове значення (2.0–4.8 В) для перевірки формули.',
+                                    'Station has not reported Voltage in column F yet — enter a test value (2.0–4.8 V) to preview the formula.'
+                                  )}
+                            </p>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <label className="text-xs font-bold text-gray-700 dark:text-gray-200">
+                                {t('Коефіцієнт корекції', 'Correction factor')}
+                              </label>
+                              <span className="text-[11px] font-semibold text-gray-400">
+                                {t('Стандарт:', 'Default:')} {BATTERY_CORRECTION.toFixed(6)} (2.0 / 2.2)
+                              </span>
+                            </div>
+                            <input
+                              type="number"
+                              min={0.5}
+                              max={1.5}
+                              step={0.001}
+                              value={
+                                calibration.batteryCorrection !== undefined
+                                  ? calibration.batteryCorrection
+                                  : Number(BATTERY_CORRECTION.toFixed(6))
+                              }
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                const parsed = raw === '' ? undefined : Number(raw);
+                                handleUpdateCalibration(currentSensor, (current) => ({
+                                  ...current,
+                                  batteryCorrection:
+                                    parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined,
+                                }));
+                              }}
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
+                            />
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                              {t(
+                                'Формула: V_скор = V_отрим × коефіцієнт. Для TX v6.0 (дільник 1:2) стандартно 2.0 / 2.2.',
+                                'Formula: V_corr = V_raw × factor. For TX v6.0 (1:2 divider), default is 2.0 / 2.2.'
+                              )}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Live Calculation Preview */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums">
+                          <div className="p-3.5 rounded-xl bg-gray-50/70 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 flex items-center justify-between gap-3">
+                            <div>
+                              <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+                                {t('Скоригована напруга', 'Corrected voltage')}
+                              </div>
+                              <div className="text-2xl font-black text-gray-900 dark:text-white mt-0.5 tracking-tight">
+                                {batteryPreviewEval.correctedVoltage !== null
+                                  ? `${batteryPreviewEval.correctedVoltage.toFixed(2)} ${t('В', 'V')}`
+                                  : '—'}
+                              </div>
+                            </div>
+                            {batteryPreviewEval.receivedVoltage !== null && (
+                              <div className="text-right text-[11px] text-gray-400 font-semibold">
+                                <div>
+                                  {batteryPreviewEval.receivedVoltage.toFixed(2)} {t('В', 'V')}
+                                </div>
+                                <div>× {effectiveBatteryCorrection.toFixed(4)}</div>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="p-3.5 rounded-xl bg-gray-50/70 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 flex items-center justify-between gap-3">
+                            <div>
+                              <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+                                {t('Розрахунковий заряд', 'Estimated charge')}
+                              </div>
+                              <div className="flex items-baseline gap-2 mt-0.5">
+                                <span
+                                  className={`text-2xl font-black tracking-tight ${
+                                    batteryPreviewEval.status === 'normal'
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : batteryPreviewEval.status === 'sufficient'
+                                      ? 'text-lime-600 dark:text-lime-400'
+                                      : batteryPreviewEval.status === 'low'
+                                      ? 'text-amber-600 dark:text-amber-400'
+                                      : batteryPreviewEval.status === 'critical'
+                                      ? 'text-red-600 dark:text-red-400'
+                                      : 'text-gray-400'
+                                  }`}
+                                >
+                                  {batteryPreviewEval.percent !== null
+                                    ? `${batteryPreviewEval.percent}%`
+                                    : '—'}
+                                </span>
+                                <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+                                  {batteryPreviewEval.isUncalibrated
+                                    ? t('Некалібрований (кол. E)', 'Uncalibrated (col. E)')
+                                    : getLocalizedBatteryStatus(batteryPreviewEval.status, lang)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Collapsible Discharge Curve Reference */}
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setShowBatteryTable((v) => !v)}
+                            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors"
+                          >
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 transition-transform ${
+                                showBatteryTable ? 'rotate-180' : ''
+                              }`}
+                            />
+                            {t('Шкала розряду акумулятора (3.30–4.20 В)', 'Battery discharge scale (3.30–4.20 V)')}
+                            {batteryPreviewEval.legacyBattery !== null && (
+                              <span className="text-gray-400 font-semibold">
+                                · {t('Колонка E:', 'Column E:')} {batteryPreviewEval.legacyBattery}%
+                              </span>
+                            )}
+                          </button>
+
+                          {showBatteryTable && (
+                            <div className="mt-2 grid grid-cols-5 sm:grid-cols-10 gap-1 text-center tabular-nums">
+                              {BATTERY_VOLTAGE_TABLE.map((row) => (
+                                <div
+                                  key={row.volts}
+                                  className="px-1.5 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+                                >
+                                  <div className="text-[10px] font-bold text-gray-500 dark:text-gray-400">
+                                    {row.volts.toFixed(2)} {t('В', 'V')}
+                                  </div>
+                                  <div className="text-[11px] font-black text-gray-900 dark:text-white">
+                                    {row.percent}%
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                   {/* ================= STEP 2: SOIL TYPE ================= */}
                   {wizardStep === 2 && (
@@ -2439,86 +2816,6 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         )}
                       </div>
 
-                      {/* Pre-Irrigation Threshold Mode */}
-                      <div className="pt-4 border-t border-gray-200 dark:border-gray-800 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
-                            <Droplets className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                            <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
-                              {t('Передполивний поріг (θ_пп)', 'Pre-irrigation threshold (θ_thr)')}
-                            </span>
-                            <HelpTip
-                              text={t(
-                                'Вологість, при зниженні до якої потрібно запускати полив, щоб не допустити водного стресу.',
-                                'Moisture level at which irrigation should start to prevent crop water stress.'
-                              )}
-                            />
-                          </div>
-
-                          <div className="inline-flex p-0.5 rounded-xl bg-gray-100 dark:bg-gray-800">
-                            <button
-                              type="button"
-                              onClick={() => updateAgroSettings({ autoThreshold: true })}
-                              className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
-                                resolvedAgro.autoThreshold
-                                  ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
-                                  : 'text-gray-500 dark:text-gray-400'
-                              }`}
-                            >
-                              {t('Авто FAO-56', 'Auto FAO-56')}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => updateAgroSettings({ autoThreshold: false })}
-                              className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors ${
-                                !resolvedAgro.autoThreshold
-                                  ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
-                                  : 'text-gray-500 dark:text-gray-400'
-                              }`}
-                            >
-                              {t('Вручну (% AW)', 'Manual (% AW)')}
-                            </button>
-                          </div>
-                        </div>
-
-                        {resolvedAgro.autoThreshold ? (
-                          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 tabular-nums">
-                            <div className="text-xs text-gray-700 dark:text-gray-300">
-                              {t('Авторозрахунок:', 'Auto-calculated:')}{' '}
-                              <span className="font-bold">
-                                {t('p_скор', 'p_adj')} = {resolvedAgro.adjustedP.toFixed(2)}
-                              </span>{' '}
-                              <span className="text-gray-400">·</span>{' '}
-                              <span className="font-bold">
-                                Zr = {resolvedAgro.rootDepthCm} {t('см', 'cm')}
-                              </span>{' '}
-                              <span className="text-gray-400">·</span>{' '}
-                              <span className="font-bold">Kc = {resolvedAgro.kc.toFixed(2)}</span>
-                            </div>
-                            <div className="text-sm font-black text-blue-700 dark:text-blue-400">
-                              {resolvedAgro.thresholdVwc.toFixed(1)}% VWC ({resolvedAgro.preIrrigationAwPct.toFixed(0)}% AW)
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
-                            {PRE_IRRIGATION_LEVELS.map((level) => (
-                              <button
-                                key={level}
-                                type="button"
-                                onClick={() => handleThresholdWithDepletion(currentSensor, level)}
-                                className={`py-2 px-1 text-center text-xs font-bold rounded-xl border transition-colors tabular-nums ${
-                                  threshold === level
-                                    ? 'bg-blue-600 text-white border-blue-600'
-                                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400'
-                                }`}
-                              >
-                                {level}%
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
                       {/* Collapsible Advanced Agronomic Overrides & Field Coordinates */}
                       <div className="pt-2 border-t border-gray-200 dark:border-gray-800">
                         <button
@@ -2641,41 +2938,212 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     </div>
                   )}
 
-                  {/* ================= STEP 4: SUMMARY & VERIFICATION ================= */}
-                  {wizardStep === 4 && (
-                    <div className="space-y-4">
-                      <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/50 text-xs text-gray-700 dark:text-gray-300 leading-relaxed">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                        <div>
-                          <strong className="text-gray-900 dark:text-white">
-                            {t('Перевірте підсумок перед збереженням.', 'Review summary before saving.')}
-                          </strong>{' '}
-                          {lang === 'en' ? (
-                            <>
-                              All parameters are ready for <strong>{getShortSensorName(currentSensor, label, lang)}</strong>. Click &quot;Save changes&quot; below or move to the next station.
-                            </>
-                          ) : (
-                            <>
-                              Усі параметри готові для станції <strong>{getShortSensorName(currentSensor, label, lang)}</strong>. Натисніть «Зберегти зміни» внизу або перейдіть до наступної станції.
-                            </>
-                          )}
-                        </div>
+                {/* ================= STEP 3: MOISTURE CALCULATION MODE & THRESHOLD ================= */}
+                {wizardStep === 3 && (
+                  <div className="space-y-5">
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-xs font-bold text-gray-800 dark:text-gray-100">
+                          {t('Режим розрахунку вологості', 'Moisture calculation mode')}
+                        </h3>
+                        <span className="text-[11px] text-gray-400">
+                          {t('Оберіть підхід для цієї станції', 'Choose an approach for this station')}
+                        </span>
                       </div>
 
-                      <div className="divide-y divide-gray-200 dark:divide-gray-800 border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden text-xs tabular-nums">
-                        <div className="flex items-center justify-between gap-4 px-4 py-3">
-                          <div>
-                            <div className="text-gray-500 dark:text-gray-400">
-                              {t('1. Умови вирощування, культура і фаза', '1. Environment, crop & stage')}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          onClick={() => handleModeChange('agronomic')}
+                          className={`text-left p-3.5 rounded-xl border transition-colors ${
+                            mode === 'agronomic'
+                              ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 dark:border-emerald-600'
+                              : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-sm font-black text-gray-900 dark:text-white">
+                              <Sprout className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              {t('Агрономічний AW% (FAO-56)', 'Agronomic AW% (FAO-56)')}
+                            </span>
+                            {mode === 'agronomic' && (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
+                            {t(
+                              'Розрахунок % VWC, доступної води (0–100% AW), автопорогу під культуру й ґрунт та 7-денного прогнозу поливу.',
+                              'Calculates % VWC, available water (0–100% AW), auto threshold by crop & soil, and 7-day irrigation forecast.'
+                            )}
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleModeChange('relative')}
+                          className={`text-left p-3.5 rounded-xl border transition-colors ${
+                            mode === 'relative'
+                              ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-500 dark:border-blue-600'
+                              : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-sm font-black text-gray-900 dark:text-white">
+                              <Sliders className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                              {t('Відносний індекс (0–100)', 'Relative index (0–100)')}
+                            </span>
+                            {mode === 'relative' && (
+                              <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">
+                            {t(
+                              'Швидкий старт без калібрування під ґрунт: базова крива датчика або ручні точки Повітря / Сухий / Мокрий.',
+                              'Quick start without soil calibration: factory sensor curve or manual Air / Dry / Wet points.'
+                            )}
+                          </p>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Pre-Irrigation Threshold for the Selected Mode */}
+                    {mode === 'agronomic' ? (
+                      <div className="pt-4 border-t border-gray-200 dark:border-gray-800 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <Droplets className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                            <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
+                              {t('Передполивний поріг (θ_пп)', 'Pre-irrigation threshold (θ_thr)')}
+                            </span>
+                            <HelpTip
+                              text={t(
+                                'Вологість, при зниженні до якої потрібно запускати полив, щоб не допустити водного стресу.',
+                                'Moisture level at which irrigation should start to prevent crop water stress.'
+                              )}
+                            />
+                          </div>
+
+                          <div className="inline-flex p-0.5 rounded-xl bg-gray-100 dark:bg-gray-800">
+                            <button
+                              type="button"
+                              onClick={() => updateAgroSettings({ autoThreshold: true })}
+                              className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                                resolvedAgro.autoThreshold
+                                  ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
+                                  : 'text-gray-500 dark:text-gray-400'
+                              }`}
+                            >
+                              {t('Авто FAO-56', 'Auto FAO-56')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateAgroSettings({ autoThreshold: false })}
+                              className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
+                                !resolvedAgro.autoThreshold
+                                  ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
+                                  : 'text-gray-500 dark:text-gray-400'
+                              }`}
+                            >
+                              {t('Вручну (% AW)', 'Manual (% AW)')}
+                            </button>
+                          </div>
+                        </div>
+
+                        {resolvedAgro.autoThreshold ? (
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 tabular-nums">
+                            <div className="text-xs text-gray-700 dark:text-gray-300">
+                              {t('Авторозрахунок:', 'Auto-calculated:')}{' '}
+                              <span className="font-bold">
+                                {t('p_скор', 'p_adj')} = {resolvedAgro.adjustedP.toFixed(2)}
+                              </span>{' '}
+                              <span className="text-gray-400">·</span>{' '}
+                              <span className="font-bold">
+                                Zr = {resolvedAgro.rootDepthCm} {t('см', 'cm')}
+                              </span>{' '}
+                              <span className="text-gray-400">·</span>{' '}
+                              <span className="font-bold">Kc = {resolvedAgro.kc.toFixed(2)}</span>
                             </div>
-                            <div className="font-bold text-gray-900 dark:text-white mt-0.5">
+                            <div className="text-sm font-black text-blue-700 dark:text-blue-400">
+                              {resolvedAgro.thresholdVwc.toFixed(1)}% VWC ({resolvedAgro.preIrrigationAwPct.toFixed(0)}% AW)
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                            {PRE_IRRIGATION_LEVELS.map((level) => (
+                              <button
+                                key={level}
+                                type="button"
+                                onClick={() => handleThresholdWithDepletion(currentSensor, level)}
+                                className={`py-2 px-1 text-center text-xs font-bold rounded-xl border transition-colors tabular-nums ${
+                                  threshold === level
+                                    ? 'bg-blue-600 text-white border-blue-600'
+                                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400'
+                                }`}
+                              >
+                                {level}%
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="pt-4 border-t border-gray-200 dark:border-gray-800 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <h4 className="text-xs font-bold text-gray-800 dark:text-gray-100">
+                              {t('Лінія передполивного порогу на графіку', 'Pre-irrigation threshold line on chart')}
+                            </h4>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                              {t(
+                                'Візуальний орієнтир, нижче якого варто планувати полив',
+                                'Visual guide below which irrigation should be scheduled'
+                              )}
+                            </p>
+                          </div>
+                          <span className="text-sm font-black text-blue-600 dark:text-blue-400 tabular-nums">
+                            {threshold} / 100
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                          {PRE_IRRIGATION_LEVELS.map((level) => (
+                            <button
+                              key={level}
+                              type="button"
+                              onClick={() => handleThresholdWithDepletion(currentSensor, level)}
+                              className={`py-2 px-1 text-center text-xs font-bold rounded-xl border transition-colors tabular-nums ${
+                                threshold === level
+                                  ? 'bg-blue-600 text-white border-blue-600'
+                                  : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400'
+                              }`}
+                            >
+                              {level}%
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Compact Station Configuration Overview */}
+                    <div className="pt-4 border-t border-gray-200 dark:border-gray-800 space-y-2.5">
+                      <span className="block text-xs font-bold text-gray-800 dark:text-gray-100">
+                        {t('Підсумок параметрів станції', 'Station configuration overview')}
+                      </span>
+
+                      <div className="divide-y divide-gray-200 dark:divide-gray-800 border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden text-xs tabular-nums">
+                        <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+                          <div className="min-w-0">
+                            <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {t('1. Культура та умови', '1. Crop & environment')}
+                            </div>
+                            <div className="font-bold text-gray-900 dark:text-white mt-0.5 truncate">
                               {resolvedAgro.cultivationType === 'greenhouse'
                                 ? `${t('Теплиця', 'Greenhouse')}${
                                     resolvedAgro.isNurseryMode
                                       ? ` · ${t('Розсадник', 'Nursery')}`
                                       : ''
                                   } (${t('K_тепл', 'K_gh')} ${resolvedAgro.greenhouseFactor.toFixed(2)})`
-                                : t('Поле (відкритий ґрунт)', 'Field (open ground)')}{' '}
+                                : t('Поле', 'Field')}{' '}
                               · {getLocalizedCropName(resolvedAgro.cropId, lang, calibration.cropName)} ·{' '}
                               {getLocalizedStageName(
                                 resolvedAgro.cropId,
@@ -2683,23 +3151,6 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                 lang,
                                 resolvedAgro.isNurseryMode
                               )}
-                            </div>
-                            <div className="text-[11px] text-gray-600 dark:text-gray-400 mt-0.5">
-                              {resolvedAgro.plantingDate
-                                ? `${t('Висадка:', 'Planted:')} ${resolvedAgro.plantingDate} · ${
-                                    resolvedAgro.vegetationDays
-                                  } ${t('дн.', 'd')}${
-                                    resolvedAgro.isAutoStage && resolvedAgro.daysSincePlanting !== null
-                                      ? ` (${t('авто · день', 'auto · day')} ${resolvedAgro.daysSincePlanting})`
-                                      : ''
-                                  } · `
-                                : ''}
-                              Zr {resolvedAgro.rootDepthCm} {t('см', 'cm')} · Kc {resolvedAgro.kc.toFixed(2)} · p{' '}
-                              {resolvedAgro.stageP.toFixed(2)}
-                            </div>
-                            <div className="font-bold text-blue-600 dark:text-blue-400 mt-0.5">
-                              {t('Передполивний поріг:', 'Pre-irrigation threshold:')}{' '}
-                              {resolvedAgro.thresholdVwc.toFixed(1)}% VWC ({resolvedAgro.preIrrigationAwPct.toFixed(0)}% AW)
                             </div>
                           </div>
                           <button
@@ -2711,11 +3162,13 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           </button>
                         </div>
 
-                        <div className="flex items-center justify-between gap-4 px-4 py-3">
-                          <div>
-                            <div className="text-gray-500 dark:text-gray-400">{t('2. Ґрунт', '2. Soil')}</div>
-                            <div className="font-bold text-gray-900 dark:text-white mt-0.5">
-                              {getLocalizedSoilName(soilType.id, lang)} · PWP {effectiveSoilThresholds.pwp}% · FC {effectiveSoilThresholds.fc}% · SAT {effectiveSoilThresholds.sat}% · K = {resolvedAgro.soilFactor.toFixed(2)}
+                        <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+                          <div className="min-w-0">
+                            <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {t('2. Ґрунт', '2. Soil')}
+                            </div>
+                            <div className="font-bold text-gray-900 dark:text-white mt-0.5 truncate">
+                              {getLocalizedSoilName(soilType.id, lang)} · PWP {effectiveSoilThresholds.pwp}% · FC {effectiveSoilThresholds.fc}% · SAT {effectiveSoilThresholds.sat}%
                             </div>
                           </div>
                           <button
@@ -2727,24 +3180,55 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           </button>
                         </div>
 
-                        <div className="flex items-center justify-between gap-4 px-4 py-3">
-                          <div>
-                            <div className="text-gray-500 dark:text-gray-400">
-                              {t('3. Датчик і калібрування', '3. Sensor & calibration')}
+                        <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+                          <div className="min-w-0">
+                            <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {t('4. Калібрування · Датчик', '4. Calibration · Sensor')}
                             </div>
-                            <div className="font-bold text-gray-900 dark:text-white mt-0.5">
-                              {useSen0308Experimental
-                                ? `SEN0308 · ${t('Експериментальна таблиця', 'Experimental table')} (${localizedSen0308CurveLabel}) · AIR ${
-                                    agroPoints.rawAir ?? SEN0308_EXPERIMENTAL_DEFAULT_AIR
-                                  }`
-                                : `${formatModelShortLabel(effectiveModel)} · PWP ${agroPoints.rawPwp ?? '—'} · FC ${agroPoints.rawFc ?? '—'} · SAT ${
-                                    agroPoints.rawSat ?? '—'
-                                  } · AIR ${agroPoints.rawAir ?? '—'}`}
+                            <div className="font-bold text-gray-900 dark:text-white mt-0.5 truncate">
+                              {mode === 'agronomic'
+                                ? useSen0308Experimental
+                                  ? `SEN0308 · ${t('Експериментальна таблиця', 'Experimental table')} (${localizedSen0308CurveLabel})`
+                                  : `${formatModelShortLabel(effectiveModel)} · PWP ${agroPoints.rawPwp ?? '—'} · FC ${agroPoints.rawFc ?? '—'} · SAT ${agroPoints.rawSat ?? '—'}`
+                                : `${formatModelShortLabel(effectiveModel)} · ${
+                                    hasAnyCustomRelative
+                                      ? `${t('Сухий', 'Dry')} ${calibration.dryAdc ?? defaults.dryAdc} · ${t('Мокрий', 'Wet')} ${calibration.wetAdc ?? defaults.wetAdc}`
+                                      : t('Заводська крива', 'Factory curve')
+                                  }`}
                             </div>
                           </div>
                           <button
                             type="button"
-                            onClick={() => setWizardStep(3)}
+                            onClick={() => {
+                              setCalibrationTab('sensor');
+                              setWizardStep(4);
+                            }}
+                            className="text-blue-600 dark:text-blue-400 font-bold hover:underline shrink-0"
+                          >
+                            {t('Змінити', 'Edit')}
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+                          <div className="min-w-0">
+                            <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {t('4. Калібрування · Акумулятор', '4. Calibration · Battery')}
+                            </div>
+                            <div className="font-bold text-gray-900 dark:text-white mt-0.5 truncate">
+                              {t('Коефіцієнт', 'Factor')}: {effectiveBatteryCorrection.toFixed(4)}
+                              {batteryPreviewEval.correctedVoltage !== null
+                                ? ` · ${batteryPreviewEval.correctedVoltage.toFixed(2)} ${t('В', 'V')}${
+                                    batteryPreviewEval.percent !== null ? ` (${batteryPreviewEval.percent}%)` : ''
+                                  }`
+                                : ''}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCalibrationTab('battery');
+                              setWizardStep(4);
+                            }}
                             className="text-blue-600 dark:text-blue-400 font-bold hover:underline shrink-0"
                           >
                             {t('Змінити', 'Edit')}
@@ -2752,476 +3236,42 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         </div>
                       </div>
                     </div>
-                  )}
-
-                  {/* Sequential Step Footer Navigation */}
-                  <div className="flex items-center justify-between pt-3 border-t border-gray-200 dark:border-gray-800">
-                    <button
-                      type="button"
-                      disabled={wizardStep === 1}
-                      onClick={() => setWizardStep((prev) => Math.max(1, prev - 1) as WizardStep)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-35 disabled:pointer-events-none transition-colors"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                      {t('Назад', 'Back')}
-                    </button>
-
-                    <div className="flex items-center gap-2">
-                      {wizardStep < 4 ? (
-                        <button
-                          type="button"
-                          onClick={() => setWizardStep((prev) => Math.min(4, prev + 1) as WizardStep)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:opacity-90 text-xs font-bold transition-opacity"
-                        >
-                          {t('Далі:', 'Next:')} {agroSteps[wizardStep].short}
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
-                      ) : nextSensor ? (
-                        <button
-                          type="button"
-                          onClick={() => handleSelectStation(nextSensor)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100 text-xs font-bold transition-colors"
-                        >
-                          {t('Наступна станція', 'Next station')} ({getShortSensorName(nextSensor, draftLabels[nextSensor], lang)})
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
-                      ) : null}
-                    </div>
                   </div>
-                </section>
-              ) : (
-                /* =================== RELATIVE MODE (2 CLEAR BLOCKS) =================== */
-                <section className="space-y-6">
-                  <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                    <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-                    <div>
-                      {lang === 'en' ? (
-                        <>
-                          <strong className="text-gray-900 dark:text-white">Relative index (0–100)</strong> is great for quick setup without soil calibration. Choose a sensor model or set custom <strong>Air</strong>, <strong>Dry (0)</strong>, and <strong>Wet (100)</strong> points.
-                        </>
-                      ) : (
-                        <>
-                          <strong className="text-gray-900 dark:text-white">Відносний індекс (0–100)</strong> зручний для швидкого запуску без калібрування під ґрунт. Оберіть модель датчика або задайте власні точки <strong>Повітря</strong>, <strong>Сухий (0)</strong> і <strong>Мокрий (100)</strong>.
-                        </>
-                      )}
-                    </div>
-                  </div>
+                )}
 
-                  {/* Block 1: Sensor Model & Optional Manual Calibration */}
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h4 className="text-xs font-bold text-gray-800 dark:text-gray-100">
-                          {t('1. Модель датчика та ручні межі ADC', '1. Sensor model & manual ADC bounds')}
-                        </h4>
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                          {t(
-                            'Якщо не вводити власні точки, працює заводська характеристика моделі',
-                            'If custom points are left blank, the factory curve for the selected model is used'
-                          )}
-                        </p>
-                      </div>
-                      {hasAnyCustomRelative && (
-                        <button
-                          type="button"
-                          onClick={() => handleResetRelativeCalibration(currentSensor)}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          {t('Скинути ручні точки', 'Reset manual points')}
-                        </button>
-                      )}
-                    </div>
+                {/* Sequential Step Footer Navigation */}
+                <div className="flex items-center justify-between pt-3 border-t border-gray-200 dark:border-gray-800">
+                  <button
+                    type="button"
+                    disabled={wizardStep === 1}
+                    onClick={() => setWizardStep((prev) => Math.max(1, prev - 1) as WizardStep)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-35 disabled:pointer-events-none transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    {t('Назад', 'Back')}
+                  </button>
 
-                    <div className="inline-flex p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
-                      {(['SEN0308', 'V1.2'] as SensorModel[]).map((modelOpt) => (
-                        <button
-                          key={modelOpt}
-                          type="button"
-                          onClick={() => handleModelChange(modelOpt)}
-                          className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                            effectiveModel === modelOpt
-                              ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
-                              : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
-                          }`}
-                        >
-                          {formatModelFullLabel(modelOpt)}
-                        </button>
-                      ))}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="text-xs font-bold text-red-600 dark:text-red-400">
-                            {t('Повітря (AIR)', 'Air (AIR)')}
-                          </label>
-                          {liveAdc !== null && (
-                            <button
-                              type="button"
-                              onClick={() => handleAirAdcChange(String(Math.round(liveAdc)))}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
-                            >
-                              <Crosshair className="w-3 h-3" />
-                              {t('Зараз', 'Now')}
-                            </button>
-                          )}
-                        </div>
-                        <input
-                          type="number"
-                          min={0}
-                          max={4095}
-                          value={calibration.airAdc ?? ''}
-                          onChange={(e) => handleAirAdcChange(e.target.value)}
-                          placeholder={String(defaults.airAdc)}
-                          className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400"
-                        />
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                          {t('Вище цього ADC — датчик у повітрі', 'Above this ADC — probe is in air')}
-                        </p>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="text-xs font-bold text-amber-600 dark:text-amber-400">
-                            {t('Сухий (0%)', 'Dry (0%)')}
-                          </label>
-                          {liveAdc !== null && (
-                            <button
-                              type="button"
-                              onClick={() => handleRelativeAdcChange('dryAdc', String(Math.round(liveAdc)))}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
-                            >
-                              <Crosshair className="w-3 h-3" />
-                              {t('Зараз', 'Now')}
-                            </button>
-                          )}
-                        </div>
-                        <input
-                          type="number"
-                          min={0}
-                          max={4095}
-                          value={calibration.dryAdc !== undefined ? calibration.dryAdc : ''}
-                          onChange={(e) => handleRelativeAdcChange('dryAdc', e.target.value)}
-                          placeholder={String(defaults.dryAdc)}
-                          className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400"
-                        />
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                          {t('Показник у сухому ґрунті', 'Reading in dry soil')}
-                        </p>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="text-xs font-bold text-blue-600 dark:text-blue-400">
-                            {t('Мокрий (100%)', 'Wet (100%)')}
-                          </label>
-                          {liveAdc !== null && (
-                            <button
-                              type="button"
-                              onClick={() => handleRelativeAdcChange('wetAdc', String(Math.round(liveAdc)))}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
-                            >
-                              <Crosshair className="w-3 h-3" />
-                              {t('Зараз', 'Now')}
-                            </button>
-                          )}
-                        </div>
-                        <input
-                          type="number"
-                          min={0}
-                          max={4095}
-                          value={calibration.wetAdc !== undefined ? calibration.wetAdc : ''}
-                          onChange={(e) => handleRelativeAdcChange('wetAdc', e.target.value)}
-                          placeholder={String(defaults.wetAdc)}
-                          className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400"
-                        />
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                          {t('Показник у вологому ґрунті', 'Reading in wet soil')}
-                        </p>
-                      </div>
-                    </div>
-
-                    {hasInvalidRelative && (
-                      <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-xs font-semibold text-red-700 dark:text-red-300">
-                        <AlertTriangle className="w-4 h-4 shrink-0" />
-                        {t(
-                          'Показники «Сухий» та «Мокрий» мають відрізнятися.',
-                          '"Dry" and "Wet" readings must be different.'
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Block 2: Pre-Irrigation Threshold */}
-                  <div className="pt-5 border-t border-gray-200 dark:border-gray-800 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <h4 className="text-xs font-bold text-gray-800 dark:text-gray-100">
-                          {t('2. Лінія передполивного порогу на графіку', '2. Pre-irrigation threshold line on chart')}
-                        </h4>
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                          {t(
-                            'Візуальний орієнтир, нижче якого варто планувати полив',
-                            'Visual guide below which irrigation should be scheduled'
-                          )}
-                        </p>
-                      </div>
-                      <span className="text-sm font-black text-blue-600 dark:text-blue-400 tabular-nums">
-                        {threshold} / 100
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
-                      {PRE_IRRIGATION_LEVELS.map((level) => (
-                        <button
-                          key={level}
-                          type="button"
-                          onClick={() => handleThresholdWithDepletion(currentSensor, level)}
-                          className={`py-2 px-1 text-center text-xs font-bold rounded-xl border transition-colors tabular-nums ${
-                            threshold === level
-                              ? 'bg-blue-600 text-white border-blue-600'
-                              : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400'
-                          }`}
-                        >
-                          {level}%
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </section>
-              )}
-
-              {/* Battery Calibration Section (applies to every station regardless of moisture mode) */}
-              <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-900/50 p-4 sm:p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <BatteryCharging className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <div>
-                      <h3 className="text-sm font-black text-gray-900 dark:text-white leading-tight">
-                        {t('Калібрування акумулятора', 'Battery Calibration')}
-                      </h3>
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                        {t(
-                          'Розрахунок заряду за напругою з колонки Voltage (F) із коефіцієнтом корекції дільника',
-                          'Charge calculation from Voltage column (F) using voltage divider correction factor'
-                        )}
-                      </p>
-                    </div>
+                    {wizardStep < 4 ? (
+                      <button
+                        type="button"
+                        onClick={() => setWizardStep((prev) => Math.min(4, prev + 1) as WizardStep)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:opacity-90 text-xs font-bold transition-opacity whitespace-nowrap"
+                      >
+                        {t('Далі:', 'Next:')} {stationSteps[wizardStep].short}
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    ) : nextSensor ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectStation(nextSensor)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100 text-xs font-bold transition-colors whitespace-nowrap"
+                      >
+                        {t('Наступна станція', 'Next station')} ({getShortSensorName(nextSensor, draftLabels[nextSensor], lang)})
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    ) : null}
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleUpdateCalibration(currentSensor, (current) => ({
-                        ...current,
-                        batteryCorrection: undefined,
-                      }))
-                    }
-                    disabled={!isCustomBatteryCorrection}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-[11px] font-bold text-gray-700 dark:text-gray-200 hover:border-blue-400 disabled:opacity-45 disabled:pointer-events-none transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    {t('Відновити стандартний коефіцієнт', 'Restore default factor')}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 tabular-nums">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-bold text-gray-700 dark:text-gray-200">
-                        {t('Отримана напруга, В', 'Received voltage, V')}
-                      </label>
-                      {liveVoltageNum !== null &&
-                        batteryPreviewVoltageBySensor[currentSensor] !== undefined && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setBatteryPreviewVoltageBySensor((prev) => {
-                                const next = { ...prev };
-                                delete next[currentSensor];
-                                return next;
-                              })
-                            }
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
-                          >
-                            <Crosshair className="w-3 h-3" />
-                            {t('Зі станції', 'From station')} ({liveVoltageNum.toFixed(2)} {t('В', 'V')})
-                          </button>
-                        )}
-                    </div>
-                    <input
-                      type="number"
-                      min={2.0}
-                      max={4.8}
-                      step={0.01}
-                      value={batteryVoltageInputValue}
-                      onChange={(e) =>
-                        setBatteryPreviewVoltageBySensor((prev) => ({
-                          ...prev,
-                          [currentSensor]: e.target.value,
-                        }))
-                      }
-                      placeholder={t('Напр. 3.80', 'e.g. 3.80')}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
-                    />
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
-                      {liveVoltageNum !== null
-                        ? lang === 'en'
-                          ? `Raw value from station column F: ${liveVoltageNum.toFixed(2)} V (you can type a test value to preview).`
-                          : `Сире значення з колонки F станції: ${liveVoltageNum.toFixed(2)} В (можна ввести тестове для перевірки).`
-                        : t(
-                            'Станція ще не передала напругу в колонку F — введіть тестове значення (2.0–4.8 В) для перевірки формули.',
-                            'Station has not reported Voltage in column F yet — enter a test value (2.0–4.8 V) to preview the formula.'
-                          )}
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-bold text-gray-700 dark:text-gray-200">
-                        {t('Коефіцієнт корекції', 'Correction factor')}
-                      </label>
-                      <span className="text-[11px] font-semibold text-gray-400">
-                        {t('Стандарт:', 'Default:')} {BATTERY_CORRECTION.toFixed(6)} (2.0 / 2.2)
-                      </span>
-                    </div>
-                    <input
-                      type="number"
-                      min={0.5}
-                      max={1.5}
-                      step={0.001}
-                      value={
-                        calibration.batteryCorrection !== undefined
-                          ? calibration.batteryCorrection
-                          : Number(BATTERY_CORRECTION.toFixed(6))
-                      }
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        const parsed = raw === '' ? undefined : Number(raw);
-                        handleUpdateCalibration(currentSensor, (current) => ({
-                          ...current,
-                          batteryCorrection:
-                            parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined,
-                        }));
-                      }}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
-                    />
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
-                      {t(
-                        'Формула: V_скор = V_отрим × коефіцієнт. Для TX v6.0 (дільник 1:2) стандартно 2.0 / 2.2.',
-                        'Formula: V_corr = V_raw × factor. For TX v6.0 (1:2 divider), default is 2.0 / 2.2.'
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Live Calculation Preview Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums">
-                  <div className="p-3.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
-                        {t('Скоригована напруга', 'Corrected voltage')}
-                      </div>
-                      <div className="text-2xl font-black text-gray-900 dark:text-white mt-0.5 tracking-tight">
-                        {batteryPreviewEval.correctedVoltage !== null
-                          ? `${batteryPreviewEval.correctedVoltage.toFixed(2)} ${t('В', 'V')}`
-                          : '—'}
-                      </div>
-                    </div>
-                    {batteryPreviewEval.receivedVoltage !== null && (
-                      <div className="text-right text-[11px] text-gray-400 font-semibold">
-                        <div>
-                          {batteryPreviewEval.receivedVoltage.toFixed(2)} {t('В', 'V')}
-                        </div>
-                        <div>× {effectiveBatteryCorrection.toFixed(4)}</div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
-                        {t('Розрахунковий заряд', 'Estimated charge')}
-                      </div>
-                      <div className="flex items-baseline gap-2 mt-0.5">
-                        <span
-                          className={`text-2xl font-black tracking-tight ${
-                            batteryPreviewEval.status === 'normal'
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : batteryPreviewEval.status === 'sufficient'
-                              ? 'text-lime-600 dark:text-lime-400'
-                              : batteryPreviewEval.status === 'low'
-                              ? 'text-amber-600 dark:text-amber-400'
-                              : batteryPreviewEval.status === 'critical'
-                              ? 'text-red-600 dark:text-red-400'
-                              : 'text-gray-400'
-                          }`}
-                        >
-                          {batteryPreviewEval.percent !== null
-                            ? `${batteryPreviewEval.percent}%`
-                            : '—'}
-                        </span>
-                        <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
-                          {batteryPreviewEval.isUncalibrated
-                            ? t('Некалібрований (кол. E)', 'Uncalibrated (col. E)')
-                            : getLocalizedBatteryStatus(batteryPreviewEval.status, lang)}
-                        </span>
-                      </div>
-                    </div>
-                    <span
-                      className={`w-3 h-3 rounded-full shrink-0 ${
-                        batteryPreviewEval.status === 'normal'
-                          ? 'bg-emerald-500'
-                          : batteryPreviewEval.status === 'sufficient'
-                          ? 'bg-lime-500'
-                          : batteryPreviewEval.status === 'low'
-                          ? 'bg-yellow-400'
-                          : batteryPreviewEval.status === 'critical'
-                          ? 'bg-red-500'
-                          : 'bg-gray-400'
-                      }`}
-                    />
-                  </div>
-                </div>
-
-                {/* Collapsible Discharge Curve Reference */}
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowBatteryTable((v) => !v)}
-                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors"
-                  >
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 transition-transform ${
-                        showBatteryTable ? 'rotate-180' : ''
-                      }`}
-                    />
-                    {t('Шкала розряду акумулятора (3.30–4.20 В)', 'Battery discharge scale (3.30–4.20 V)')}
-                    {batteryPreviewEval.legacyBattery !== null && (
-                      <span className="text-gray-400 font-semibold">
-                        · {t('Колонка E:', 'Column E:')} {batteryPreviewEval.legacyBattery}%
-                      </span>
-                    )}
-                  </button>
-
-                  {showBatteryTable && (
-                    <div className="mt-2 grid grid-cols-5 sm:grid-cols-10 gap-1 text-center tabular-nums">
-                      {BATTERY_VOLTAGE_TABLE.map((row) => (
-                        <div
-                          key={row.volts}
-                          className="px-1.5 py-1.5 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
-                        >
-                          <div className="text-[10px] font-bold text-gray-500 dark:text-gray-400">
-                            {row.volts.toFixed(2)} {t('В', 'V')}
-                          </div>
-                          <div className="text-[11px] font-black text-gray-900 dark:text-white">
-                            {row.percent}%
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
               </section>
             </div>

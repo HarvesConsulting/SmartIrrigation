@@ -41,7 +41,7 @@ export interface SensorCharacteristic {
 export const SENSOR_CHARACTERISTICS: Record<SensorModel, SensorCharacteristic> = {
   'V1.2': {
     model: 'V1.2',
-    displayName: 'Capacitive V1.2',
+    displayName: 'Capacitive V1.6.1',
     outOfRangeHigh: 4096,
     airMax: 4096,
     airMin: 2500,
@@ -116,17 +116,17 @@ export const getSuggestedAgronomicPoints = (model: SensorModel): AgronomicCalibr
     return {
       useExperimentalCurve: false,
       rawAir: 2500,
-      rawPwp: 1300,
+      rawPwp: 1100,
       rawFc: 900,
       rawSat: 750,
       verified: false,
     };
   }
   return {
-    useExperimentalCurve: true,
+    useExperimentalCurve: false,
     rawAir: SEN0308_EXPERIMENTAL_DEFAULT_AIR,
-    rawPwp: 1891,
-    rawFc: 792,
+    rawPwp: 850,
+    rawFc: 0,
     rawSat: 0,
     verified: false,
   };
@@ -600,6 +600,12 @@ export const evaluateMoisture = (
       stageId: agro.stageId,
       stageName: agro.stageName,
       cultivationType: agro.cultivationType,
+      isNurseryMode: agro.isNurseryMode,
+      plantingDate: agro.plantingDate,
+      vegetationDays: agro.vegetationDays,
+      daysSincePlanting: agro.daysSincePlanting,
+      stageProgressPct: agro.stageProgressPct,
+      isAutoStage: agro.isAutoStage,
       adjustedP: agro.adjustedP,
       kc: agro.kc,
       rootDepthCm: agro.rootDepthCm,

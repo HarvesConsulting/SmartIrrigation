@@ -23,6 +23,10 @@ import {
   AlertCircle,
   Loader2,
   Cloud,
+  Sun,
+  Home,
+  Calendar,
+  Clock,
 } from 'lucide-react';
 import type {
   SensorCalibration,
@@ -43,8 +47,13 @@ import {
   CROPS_DATABASE,
   DEFAULT_CROP_ID,
   DEFAULT_STAGE_ID,
+  computeAutoGrowthStage,
+  computeStageDaySpans,
   getCropById,
   getCropStageById,
+  getDefaultVegetationDaysForContext,
+  getStagesForContext,
+  getTodayIsoLocal,
 } from '../constants/crops';
 import {
   evaluateMoisture,
@@ -59,7 +68,6 @@ import {
   SEN0308_EXPERIMENTAL_DEFAULT_AIR,
   getSen0308CurveLabelUk,
   getSen0308SoilCurveKey,
-  getSen0308DerivedManualPoints,
   shouldUseSen0308ExperimentalTable,
 } from '../constants/sen0308CalibrationTable';
 import {
@@ -117,6 +125,12 @@ const getShortSensorName = (sensor: string, customLabel: string | undefined, lan
   const match = sensor.match(/№\s*(\d+)/i) || sensor.match(/(\d+)/);
   return match ? (lang === 'en' ? `Sensor #${match[1]}` : `Датчик №${match[1]}`) : sensor;
 };
+
+const formatModelShortLabel = (model: SensorModel): string =>
+  model === 'SEN0308' ? 'SEN0308' : 'V1.6.1';
+
+const formatModelFullLabel = (model: SensorModel): string =>
+  model === 'SEN0308' ? 'DFRobot SEN0308' : 'Capacitive V1.6.1';
 
 const formatCloudSaveError = (
   err: unknown,
@@ -406,8 +420,28 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   const agroPoints = calibration.agronomicPoints || getSuggestedAgronomicPoints(effectiveModel);
   const resolvedAgro = resolveStationAgronomics(calibration, threshold);
   const selectedCrop = getCropById(resolvedAgro.cropId);
-  const selectedStage = getCropStageById(selectedCrop, resolvedAgro.stageId);
+  const activeStageList = getStagesForContext(selectedCrop, resolvedAgro.isNurseryMode);
+  const selectedStage = getCropStageById(
+    selectedCrop,
+    resolvedAgro.stageId,
+    resolvedAgro.isNurseryMode
+  );
   const agroSettings = calibration.agronomicSettings || {};
+  const defaultDaysForContext = getDefaultVegetationDaysForContext(
+    selectedCrop,
+    resolvedAgro.isNurseryMode
+  );
+  const autoStageCalc = resolvedAgro.plantingDate
+    ? computeAutoGrowthStage({
+        crop: selectedCrop,
+        isNurseryMode: resolvedAgro.isNurseryMode,
+        plantingDate: resolvedAgro.plantingDate,
+        vegetationDays: resolvedAgro.vegetationDays,
+      })
+    : null;
+  const stageDaySpans = autoStageCalc
+    ? autoStageCalc.stageSpans
+    : computeStageDaySpans(selectedCrop, resolvedAgro.isNurseryMode, resolvedAgro.vegetationDays);
   const isCustomSoil = Boolean(calibration.customSoilThresholds) || Boolean(soilType.isIndividual);
   const effectiveSoilThresholds = resolvedAgro.soilThresholds;
 
@@ -440,7 +474,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
     agroPoints.rawFc !== undefined &&
     agroPoints.rawSat !== undefined &&
     agroPoints.rawPwp > agroPoints.rawFc &&
-    agroPoints.rawSat >= agroPoints.rawFc;
+    (agroPoints.rawFc > 0 ? agroPoints.rawSat >= agroPoints.rawFc : agroPoints.rawSat > agroPoints.rawFc);
 
   const isLiveBelowSat =
     !useSen0308Experimental &&
@@ -555,15 +589,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
           },
         };
       }
-      const derived = getSen0308DerivedManualPoints(
-        current.soilTypeId,
-        effectiveSoilThresholds,
-        current.agronomicPoints?.rawAir
-      );
+      const defaults = getSuggestedAgronomicPoints('SEN0308');
       return {
         ...current,
         mode: 'agronomic',
-        agronomicPoints: derived,
+        agronomicPoints: {
+          ...defaults,
+          rawAir: current.agronomicPoints?.rawAir ?? defaults.rawAir,
+        },
       };
     });
   };
@@ -618,22 +651,151 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   };
 
   const handleCropSelect = (cropId: string) => {
-    const crop = getCropById(cropId);
-    const defaultStage = crop.stages[Math.min(3, crop.stages.length - 1)] || crop.stages[0];
-    handleUpdateCalibration(currentSensor, (current) => ({
-      ...current,
-      mode: 'agronomic',
-      cropName: crop.name,
-      agronomicSettings: {
-        ...(current.agronomicSettings || { cultivationType: 'open_field', autoThreshold: true }),
-        cropId: crop.id,
-        stageId: defaultStage.id,
-        rootDepthCm: undefined,
-        customP: undefined,
-        customKc: undefined,
+    const nextCrop = getCropById(cropId);
+    handleUpdateCalibration(currentSensor, (current) => {
+      const prevSettings = current.agronomicSettings || {
+        cultivationType: 'open_field' as CultivationType,
         autoThreshold: true,
-      },
-    }));
+      };
+      const isNursery =
+        prevSettings.cultivationType === 'greenhouse' && Boolean(prevSettings.isNurseryMode);
+      const prevCrop = getCropById(prevSettings.cropId || DEFAULT_CROP_ID);
+      const prevDefaultDays = getDefaultVegetationDaysForContext(prevCrop, isNursery);
+      const nextDefaultDays = getDefaultVegetationDaysForContext(nextCrop, isNursery);
+      const shouldUpdateDays =
+        prevSettings.vegetationDays === undefined ||
+        prevSettings.vegetationDays === prevDefaultDays;
+      const defaultStage = getCropStageById(nextCrop, undefined, isNursery);
+
+      return {
+        ...current,
+        mode: 'agronomic',
+        cropName: nextCrop.name,
+        agronomicSettings: {
+          ...prevSettings,
+          cropId: nextCrop.id,
+          stageId: defaultStage.id,
+          vegetationDays: shouldUpdateDays ? nextDefaultDays : prevSettings.vegetationDays,
+          rootDepthCm: undefined,
+          customP: undefined,
+          customKc: undefined,
+          autoThreshold: true,
+        },
+      };
+    });
+  };
+
+  const handleCultivationTypeChange = (nextType: CultivationType) => {
+    handleUpdateCalibration(currentSensor, (current) => {
+      const prevSettings = current.agronomicSettings || {
+        cropId: DEFAULT_CROP_ID,
+        stageId: DEFAULT_STAGE_ID,
+        cultivationType: 'open_field' as CultivationType,
+        autoThreshold: true,
+      };
+      const crop = getCropById(prevSettings.cropId || DEFAULT_CROP_ID);
+      const wasNursery =
+        prevSettings.cultivationType === 'greenhouse' && Boolean(prevSettings.isNurseryMode);
+      const nextIsNursery = nextType === 'greenhouse' ? Boolean(prevSettings.isNurseryMode) : false;
+
+      const patch: Partial<StationAgronomicSettings> = {
+        cultivationType: nextType,
+        isNurseryMode: nextIsNursery,
+      };
+
+      if (wasNursery && !nextIsNursery) {
+        const prevDefaultDays = getDefaultVegetationDaysForContext(crop, true);
+        const nextDefaultDays = getDefaultVegetationDaysForContext(crop, false);
+        if (
+          prevSettings.vegetationDays === undefined ||
+          prevSettings.vegetationDays === prevDefaultDays
+        ) {
+          patch.vegetationDays = nextDefaultDays;
+        }
+        patch.stageId = getCropStageById(crop, undefined, false).id;
+        patch.rootDepthCm = undefined;
+        patch.customP = undefined;
+        patch.customKc = undefined;
+      }
+
+      return {
+        ...current,
+        mode: 'agronomic',
+        agronomicSettings: {
+          cropId: DEFAULT_CROP_ID,
+          stageId: DEFAULT_STAGE_ID,
+          autoThreshold: true,
+          ...prevSettings,
+          ...patch,
+        },
+      };
+    });
+  };
+
+  const handleNurseryModeChange = (nextNursery: boolean) => {
+    handleUpdateCalibration(currentSensor, (current) => {
+      const prevSettings = current.agronomicSettings || {
+        cropId: DEFAULT_CROP_ID,
+        stageId: DEFAULT_STAGE_ID,
+        cultivationType: 'greenhouse' as CultivationType,
+        autoThreshold: true,
+      };
+      const crop = getCropById(prevSettings.cropId || DEFAULT_CROP_ID);
+      const prevNursery = Boolean(prevSettings.isNurseryMode);
+      const prevDefaultDays = getDefaultVegetationDaysForContext(crop, prevNursery);
+      const nextDefaultDays = getDefaultVegetationDaysForContext(crop, nextNursery);
+      const shouldUpdateDays =
+        prevSettings.vegetationDays === undefined ||
+        prevSettings.vegetationDays === prevDefaultDays;
+
+      return {
+        ...current,
+        mode: 'agronomic',
+        agronomicSettings: {
+          cropId: DEFAULT_CROP_ID,
+          autoThreshold: true,
+          ...prevSettings,
+          cultivationType: 'greenhouse',
+          isNurseryMode: nextNursery,
+          vegetationDays: shouldUpdateDays ? nextDefaultDays : prevSettings.vegetationDays,
+          stageId: getCropStageById(crop, undefined, nextNursery).id,
+          rootDepthCm: undefined,
+          customP: undefined,
+          customKc: undefined,
+        },
+      };
+    });
+  };
+
+  const handlePlantingDateChange = (rawDate: string) => {
+    const trimmed = rawDate.trim();
+    if (!trimmed) {
+      updateAgroSettings({
+        plantingDate: undefined,
+        autoStage: false,
+      });
+      return;
+    }
+    updateAgroSettings({
+      plantingDate: trimmed,
+      autoStage: true,
+      vegetationDays: agroSettings.vegetationDays ?? defaultDaysForContext,
+      rootDepthCm: undefined,
+      customP: undefined,
+      customKc: undefined,
+    });
+  };
+
+  const handleVegetationDaysChange = (rawVal: string) => {
+    if (rawVal === '') {
+      updateAgroSettings({ vegetationDays: undefined });
+      return;
+    }
+    const parsed = Number(rawVal);
+    if (!Number.isFinite(parsed)) return;
+    updateAgroSettings({
+      vegetationDays: Math.max(1, Math.min(365, Math.round(parsed))),
+    });
   };
 
   const handleFieldCoordChange = (axis: 'lat' | 'lon', rawVal: string) => {
@@ -670,9 +832,9 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       : null;
 
   const agroSteps: { id: WizardStep; title: string; short: string; icon: React.FC<any> }[] = [
-    { id: 1, title: t('1. Датчик', '1. Sensor'), short: t('Датчик', 'Sensor'), icon: FlaskConical },
+    { id: 1, title: t('1. Поле / Теплиця', '1. Field / Greenhouse'), short: t('Умови', 'Crop'), icon: Sprout },
     { id: 2, title: t('2. Ґрунт', '2. Soil'), short: t('Ґрунт', 'Soil'), icon: Layers },
-    { id: 3, title: t('3. Культура й поріг', '3. Crop & threshold'), short: t('Культура', 'Crop'), icon: Sprout },
+    { id: 3, title: t('3. Датчик', '3. Sensor'), short: t('Датчик', 'Sensor'), icon: FlaskConical },
     { id: 4, title: t('4. Перевірка', '4. Review'), short: t('Підсумок', 'Summary'), icon: CheckCircle2 },
   ];
 
@@ -858,8 +1020,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         </div>
                         <div className="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
                           {sMode === 'agronomic' && sAgro
-                            ? `${t('Агро', 'Agro')} · ${sCropName}`
-                            : `${t('Відносний', 'Relative')} · ${getSensorModel(sCal)}`}
+                            ? `${
+                                sAgro.cultivationType === 'greenhouse'
+                                  ? sAgro.isNurseryMode
+                                    ? t('Розсадник', 'Nursery')
+                                    : t('Теплиця', 'Greenhouse')
+                                  : t('Поле', 'Field')
+                              } · ${sCropName}`
+                            : `${t('Відносний', 'Relative')} · ${formatModelShortLabel(getSensorModel(sCal))}`}
                         </div>
                       </div>
                     </div>
@@ -1067,23 +1235,23 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     })}
                   </nav>
 
-                  {/* ================= STEP 1: SENSOR & RAW POINTS ================= */}
-                  {wizardStep === 1 && (
+                  {/* ================= STEP 3: SENSOR & RAW POINTS ================= */}
+                  {wizardStep === 3 && (
                     <div className="space-y-5">
                       <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                         <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                         <div>
                           <strong className="text-gray-900 dark:text-white">
-                            {t('Крок 1. Датчик і калібрування.', 'Step 1. Sensor & calibration.')}
+                            {t('Крок 3. Датчик і калібрування.', 'Step 3. Sensor & calibration.')}
                           </strong>{' '}
                           {effectiveModel === 'SEN0308'
                             ? t(
-                                'Для SEN0308 за замовчуванням працює експериментальна таблиця перерахунку RAW → % VWC залежно від типу ґрунту. За потреби ви завжди можете перейти на ручне калібрування за власними точками.',
-                                'By default, SEN0308 uses the experimental RAW → % VWC lookup table matched to soil type. You can switch to manual point calibration at any time.'
+                                'Для SEN0308 за замовчуванням зафіксовані стартові точки: верхня межа зволоження (RAW FC) = 0, точка в’янення (RAW PWP) = 850. За потреби ви можете змінити їх або увімкнути експериментальну таблицю.',
+                                'By default, SEN0308 uses fixed starting points: upper moisture limit (RAW FC) = 0, wilting point (RAW PWP) = 850. You can refine them or switch to the experimental lookup table.'
                               )
                             : t(
-                                'Для ємнісних датчиків чим вологіший ґрунт, тим нижчий сигнал ADC (RAW AIR > RAW PWP > RAW FC > RAW SAT). Кнопка «Зараз» підставить поточне значення з датчика.',
-                                'For capacitive sensors, wetter soil gives a lower ADC reading (RAW AIR > RAW PWP > RAW FC > RAW SAT). Click "Now" to insert the current live reading.'
+                                'Для V1.6.1 за замовчуванням зафіксовані стартові точки: верхня межа зволоження (RAW FC) = 900, точка в’янення (RAW PWP) = 1100. Кнопка «Зараз» підставить поточне значення з датчика.',
+                                'By default, V1.6.1 uses fixed starting points: upper moisture limit (RAW FC) = 900, wilting point (RAW PWP) = 1100. Click "Now" to insert the current live reading.'
                               )}
                         </div>
                       </div>
@@ -1111,7 +1279,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                               }`}
                             >
-                              {modelOpt === 'SEN0308' ? 'DFRobot SEN0308' : 'Capacitive V1.2'}
+                              {formatModelFullLabel(modelOpt)}
                             </button>
                           ))}
                         </div>
@@ -1122,10 +1290,35 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <button
                             type="button"
+                            onClick={() => handleToggleSen0308Source(false)}
+                            className={`text-left p-3 rounded-xl border transition-colors ${
+                              !useSen0308Experimental
+                                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 dark:border-emerald-600'
+                                : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-black text-gray-900 dark:text-white">
+                                {t('Опорні точки (PWP / FC / SAT)', 'Reference points (PWP / FC / SAT)')}
+                              </span>
+                              {!useSen0308Experimental && (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                              {t(
+                                'За замовчуванням · верхня межа 0, PWP 850 (можна підкоригувати вручну)',
+                                'Default · upper limit 0, PWP 850 (can be refined manually)'
+                              )}
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => handleToggleSen0308Source(true)}
                             className={`text-left p-3 rounded-xl border transition-colors ${
                               useSen0308Experimental
-                                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 dark:border-emerald-600'
+                                ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-500 dark:border-blue-600'
                                 : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
                             }`}
                           >
@@ -1134,38 +1327,13 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                 {t('Експериментальна таблиця SEN0308', 'SEN0308 experimental table')}
                               </span>
                               {useSen0308Experimental && (
-                                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                              )}
-                            </div>
-                            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                              {t(
-                                'За замовчуванням · 19 точок (0–3100 RAW) під піщаний, суглинковий і глинистий ґрунти',
-                                'Default · 19 points (0–3100 RAW) for sandy, loam, and clay soils'
-                              )}
-                            </p>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleToggleSen0308Source(false)}
-                            className={`text-left p-3 rounded-xl border transition-colors ${
-                              !useSen0308Experimental
-                                ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-500 dark:border-blue-600'
-                                : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-black text-gray-900 dark:text-white">
-                                {t('Ручне калібрування (PWP / FC / SAT)', 'Manual calibration (PWP / FC / SAT)')}
-                              </span>
-                              {!useSen0308Experimental && (
                                 <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                               )}
                             </div>
                             <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
                               {t(
-                                'Власні польові точки RAW ADC для конкретної ділянки чи субстрату',
-                                'Custom field RAW ADC points for a specific plot or substrate'
+                                'Опційно · 19 точок (0–3100 RAW) під піщаний, суглинковий і глинистий ґрунти',
+                                'Optional · 19 points (0–3100 RAW) for sandy, loam, and clay soils'
                               )}
                             </p>
                           </button>
@@ -1345,14 +1513,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                 handleUpdateCalibration(currentSensor, (current) => ({
                                   ...current,
                                   mode: 'agronomic',
-                                  agronomicPoints:
-                                    effectiveModel === 'SEN0308'
-                                      ? getSen0308DerivedManualPoints(
-                                          current.soilTypeId,
-                                          effectiveSoilThresholds,
-                                          current.agronomicPoints?.rawAir
-                                        )
-                                      : getSuggestedAgronomicPoints('V1.2'),
+                                  agronomicPoints: getSuggestedAgronomicPoints(effectiveModel),
                                 }))
                               }
                               className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
@@ -1371,17 +1532,20 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                   'Сигнал у майже сухому ґрунті (не в повітрі!). Нижня межа доступної вологи.',
                                   'Reading in nearly dry soil (not air!). Lower bound of plant-available water.'
                                 ),
-                                placeholder: effectiveModel === 'V1.2' ? '1300' : '1890',
+                                placeholder: effectiveModel === 'V1.2' ? '1100' : '850',
                                 accent: 'text-red-600 dark:text-red-400',
                               },
                               {
                                 key: 'rawFc' as const,
-                                label: t('RAW FC · Польова вологоємність (100% AW)', 'RAW FC · Field capacity (100% AW)'),
-                                hint: t(
-                                  'Ключова точка: сигнал через 24 год після рясного поливу, коли зайва вода стекла.',
-                                  'Key point: reading 24 h after heavy irrigation once excess water has drained.'
+                                label: t(
+                                  'RAW FC · Верхня межа зволоження (100% AW)',
+                                  'RAW FC · Upper moisture limit (100% AW)'
                                 ),
-                                placeholder: effectiveModel === 'V1.2' ? '900' : '790',
+                                hint: t(
+                                  'Ключова точка: польова вологоємність (верхня межа доступної вологи, 100% AW).',
+                                  'Key point: field capacity (upper limit of available moisture, 100% AW).'
+                                ),
+                                placeholder: effectiveModel === 'V1.2' ? '900' : '0',
                                 accent: 'text-emerald-600 dark:text-emerald-400',
                               },
                               {
@@ -1736,127 +1900,151 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     </div>
                   )}
 
-                  {/* ================= STEP 3: CROP, STAGE & THRESHOLD ================= */}
-                  {wizardStep === 3 && (
+                  {/* ================= STEP 1: FIELD / GREENHOUSE (+ NURSERY), CROP, PLANTING DATE & AUTO STAGE ================= */}
+                  {wizardStep === 1 && (
                     <div className="space-y-5">
-                      <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                        <Info className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                        <div>
-                          <strong className="text-gray-900 dark:text-white">
-                            {t(
-                              'Крок 3. Культура, фаза та умови вирощування.',
-                              'Step 3. Crop, growth stage & cultivation mode.'
-                            )}
-                          </strong>{' '}
-                          {lang === 'en' ? (
-                            <>
-                              The app automatically populates depletion factor <strong>p</strong>, crop coefficient <strong>Kc</strong>, and root depth <strong>Zr</strong> to compute the threshold and 7-day forecast.
-                            </>
-                          ) : (
-                            <>
-                              Система автоматично підтягує коефіцієнт стресу <strong>p</strong>, водоспоживання <strong>Kc</strong> та глибину коренів <strong>Zr</strong> для розрахунку передполивного порогу і 7-денного прогнозу.
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Crop + Growth Stage */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="space-y-1.5">
-                          <label htmlFor="crop-select" className="block text-xs font-bold text-gray-700 dark:text-gray-200">
-                            {t('Культура', 'Crop')}
-                          </label>
-                          <select
-                            id="crop-select"
-                            value={selectedCrop.id}
-                            onChange={(e) => handleCropSelect(e.target.value)}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                          >
-                            {CROPS_DATABASE.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {getLocalizedCropName(c.id, lang)} ({t('базовий', 'base')} p = {c.baseP.toFixed(2)})
-                              </option>
-                            ))}
-                          </select>
+                      {/* 1. Primary Choice: Field vs Greenhouse */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
+                            {t('1. Оберіть тип ділянки', '1. Choose cultivation environment')}
+                          </span>
+                          <span className="text-[11px] text-gray-400">
+                            {t('Поле або Теплиця', 'Field or Greenhouse')}
+                          </span>
                         </div>
 
-                        <div className="space-y-1.5">
-                          <label htmlFor="stage-select" className="block text-xs font-bold text-gray-700 dark:text-gray-200">
-                            {t('Поточна фаза розвитку', 'Current growth stage')}
-                          </label>
-                          <select
-                            id="stage-select"
-                            value={selectedStage.id}
-                            onChange={(e) =>
-                              updateAgroSettings({
-                                stageId: e.target.value,
-                                rootDepthCm: undefined,
-                                customP: undefined,
-                                customKc: undefined,
-                              })
-                            }
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                          >
-                            {selectedCrop.stages.map((st) => (
-                              <option key={st.id} value={st.id}>
-                                {getLocalizedStageName(selectedCrop.id, st.id, lang)} (Zr {st.rootDepthCm} {t('см', 'cm')} · Kc {st.kc})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      {/* Cultivation Type */}
-                      <div className="space-y-1.5">
-                        <span className="block text-xs font-bold text-gray-700 dark:text-gray-200">
-                          {t('Спосіб вирощування', 'Cultivation mode')}
-                        </span>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {(
                             [
                               {
                                 value: 'open_field' as CultivationType,
-                                title: t('Відкритий ґрунт', 'Open field'),
+                                icon: Sun,
+                                title: t('Поле (Відкритий ґрунт)', 'Field (Open ground)'),
                                 desc: t(
-                                  'Прогноз поливу враховує ефективні опади Open-Meteo',
-                                  'Irrigation forecast accounts for effective Open-Meteo rainfall'
+                                  'Культура під відкритим небом · прогноз поливу враховує ефективні опади та зовнішній ET₀',
+                                  'Open-ground crop · forecast includes effective rainfall and outdoor ET₀'
                                 ),
                               },
                               {
                                 value: 'greenhouse' as CultivationType,
-                                title: t('Теплиця / плівка', 'Greenhouse / tunnel'),
+                                icon: Home,
+                                title: t('Теплиця', 'Greenhouse'),
                                 desc: t(
-                                  'Опади ігноруються (P_еф = 0), ET₀ коригується на коефіцієнт теплиці K_тепл',
-                                  'Rainfall is ignored (P_eff = 0), ET₀ is adjusted using greenhouse factor K_gh'
+                                  'Закритий ґрунт (+ режим «Розсадник» для розсади) · опади не враховуються, діє K_тепл',
+                                  'Protected cultivation (+ Nursery mode for seedlings) · rain excluded, uses K_gh'
                                 ),
                               },
                             ] as const
                           ).map((opt) => {
+                            const Icon = opt.icon;
                             const active = resolvedAgro.cultivationType === opt.value;
                             return (
                               <button
                                 key={opt.value}
                                 type="button"
-                                onClick={() => updateAgroSettings({ cultivationType: opt.value })}
-                                className={`text-left p-3 rounded-xl border transition-colors ${
+                                onClick={() => handleCultivationTypeChange(opt.value)}
+                                className={`text-left p-3.5 rounded-xl border transition-all ${
                                   active
-                                    ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 dark:border-emerald-600'
+                                    ? 'bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-500 dark:border-emerald-600 shadow-sm'
                                     : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
                                 }`}
                               >
-                                <div className="text-xs font-black text-gray-900 dark:text-white">
-                                  {opt.title}
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="inline-flex items-center gap-2 text-sm font-black text-gray-900 dark:text-white">
+                                    <Icon
+                                      className={`w-4 h-4 ${
+                                        active
+                                          ? 'text-emerald-600 dark:text-emerald-400'
+                                          : 'text-gray-400'
+                                      }`}
+                                    />
+                                    {opt.title}
+                                  </span>
+                                  {active && (
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                  )}
                                 </div>
-                                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
                                   {opt.desc}
                                 </p>
                               </button>
                             );
                           })}
                         </div>
+                      </div>
 
-                        {resolvedAgro.cultivationType === 'greenhouse' && (
-                          <div className="mt-2.5 p-3.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/50 space-y-2.5 tabular-nums">
+                      {/* 1b. Greenhouse-only Sub-mode: Main Crop vs Nursery (Розсадник) + Microclimate */}
+                      {resolvedAgro.cultivationType === 'greenhouse' && (
+                        <div className="p-3.5 sm:p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/50 space-y-3.5">
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
+                                {t('Режим вирощування в теплиці', 'Greenhouse cultivation mode')}
+                              </span>
+                              {resolvedAgro.isNurseryMode && (
+                                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                                  {t('Касети / розсада · Zr 5–10 см', 'Trays / seedlings · Zr 5–10 cm')}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              <button
+                                type="button"
+                                onClick={() => handleNurseryModeChange(false)}
+                                className={`text-left p-3 rounded-xl border transition-colors ${
+                                  !resolvedAgro.isNurseryMode
+                                    ? 'bg-white dark:bg-gray-900 border-emerald-500 dark:border-emerald-500 shadow-sm'
+                                    : 'bg-white/60 dark:bg-gray-900/50 border-gray-200 dark:border-gray-800 hover:border-emerald-300'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-black text-gray-900 dark:text-white">
+                                    {t('Основна культура', 'Main crop')}
+                                  </span>
+                                  {!resolvedAgro.isNurseryMode && (
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                  )}
+                                </div>
+                                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">
+                                  {t(
+                                    'Повний цикл вегетації в теплиці (від висадки до плодоношення)',
+                                    'Full greenhouse growth cycle (from transplanting to harvest)'
+                                  )}
+                                </p>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleNurseryModeChange(true)}
+                                className={`text-left p-3 rounded-xl border transition-colors ${
+                                  resolvedAgro.isNurseryMode
+                                    ? 'bg-white dark:bg-gray-900 border-emerald-500 dark:border-emerald-500 shadow-sm'
+                                    : 'bg-white/60 dark:bg-gray-900/50 border-gray-200 dark:border-gray-800 hover:border-emerald-300'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-gray-900 dark:text-white">
+                                    <Sprout className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                    {t('Розсадник (для розсади)', 'Nursery (for seedlings)')}
+                                  </span>
+                                  {resolvedAgro.isNurseryMode && (
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                  )}
+                                </div>
+                                <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">
+                                  {t(
+                                    'Для касет і стаканчиків: 4 фази розсади, неглибоке коріння (5–10 см) і суворіший контроль вологи',
+                                    'For trays & pots: 4 seedling stages, shallow roots (5–10 cm), and tighter moisture control'
+                                  )}
+                                </p>
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Greenhouse Microclimate K_тепл */}
+                          <div className="pt-3 border-t border-emerald-200/70 dark:border-emerald-900/50 space-y-2 tabular-nums">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5">
                                 <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
@@ -1869,22 +2057,20 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                   )}
                                 />
                               </div>
-                              <div className="flex items-center gap-2">
-                                <input
-                                  type="number"
-                                  min={0.4}
-                                  max={1.5}
-                                  step={0.05}
-                                  value={agroSettings.greenhouseFactor ?? resolvedAgro.greenhouseFactor}
-                                  onChange={(e) => {
-                                    const raw = e.target.value;
-                                    updateAgroSettings({
-                                      greenhouseFactor: raw === '' ? undefined : Number(raw),
-                                    });
-                                  }}
-                                  className="w-20 px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-gray-900 text-xs font-black text-emerald-700 dark:text-emerald-300 text-right focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-                                />
-                              </div>
+                              <input
+                                type="number"
+                                min={0.4}
+                                max={1.5}
+                                step={0.05}
+                                value={agroSettings.greenhouseFactor ?? resolvedAgro.greenhouseFactor}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  updateAgroSettings({
+                                    greenhouseFactor: raw === '' ? undefined : Number(raw),
+                                  });
+                                }}
+                                className="w-20 px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-gray-900 text-xs font-black text-emerald-700 dark:text-emerald-300 text-right focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                              />
                             </div>
 
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1919,18 +2105,336 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                 );
                               })}
                             </div>
+                          </div>
+                        </div>
+                      )}
 
-                            <p className="text-[11px] text-gray-600 dark:text-gray-400 leading-snug">
-                              {lang === 'en' ? (
-                                <>
-                                  In greenhouse mode, <strong>ETc</strong> is calculated from the <strong>actual sensor temperature (T_sens)</strong>, solar radiation R_s, cover factor <strong>K_gh = {resolvedAgro.greenhouseFactor.toFixed(2)}</strong>, and <strong>Kc = {resolvedAgro.kc.toFixed(2)}</strong>.
-                                </>
-                              ) : (
-                                <>
-                                  У теплиці <strong>ETc</strong> розраховується за <strong>фактичною температурою з датчика (T_датч)</strong>, сонячною радіацією R_s, коефіцієнтом покриття <strong>K_тепл = {resolvedAgro.greenhouseFactor.toFixed(2)}</strong> та <strong>Kc = {resolvedAgro.kc.toFixed(2)}</strong>.
-                                </>
+                      {/* 2. Crop, Planting Date & Vegetation Period */}
+                      <div className="space-y-2.5 pt-1">
+                        <span className="block text-xs font-bold text-gray-800 dark:text-gray-100">
+                          {resolvedAgro.isNurseryMode
+                            ? t(
+                                '2. Культура, дата посіву та термін вирощування розсади',
+                                '2. Crop, sowing date & nursery period'
+                              )
+                            : t(
+                                '2. Культура, дата висадки та період вегетації',
+                                '2. Crop, planting date & vegetation period'
+                              )}
+                        </span>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 tabular-nums">
+                          {/* Crop Select */}
+                          <div className="space-y-1.5">
+                            <label
+                              htmlFor="crop-select"
+                              className="block text-xs font-bold text-gray-700 dark:text-gray-200"
+                            >
+                              {t('Культура', 'Crop')}
+                            </label>
+                            <select
+                              id="crop-select"
+                              value={selectedCrop.id}
+                              onChange={(e) => handleCropSelect(e.target.value)}
+                              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                            >
+                              {CROPS_DATABASE.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {getLocalizedCropName(c.id, lang)} (
+                                  {resolvedAgro.isNurseryMode
+                                    ? `${c.defaultNurseryDays} ${t('дн.', 'd')}`
+                                    : `${c.defaultVegetationDays} ${t('дн.', 'd')}`}
+                                  )
+                                </option>
+                              ))}
+                            </select>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {t('Базовий коефіцієнт стресу', 'Base stress factor')} p ={' '}
+                              <strong className="text-gray-700 dark:text-gray-200">
+                                {selectedCrop.baseP.toFixed(2)}
+                              </strong>
+                            </p>
+                          </div>
+
+                          {/* Planting / Sowing Date */}
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <label
+                                htmlFor="planting-date-input"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-gray-700 dark:text-gray-200"
+                              >
+                                <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                {resolvedAgro.isNurseryMode
+                                  ? t('Дата посіву / висадки', 'Sowing / planting date')
+                                  : t('Дата висадки', 'Planting date')}
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => handlePlantingDateChange(getTodayIsoLocal())}
+                                className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                              >
+                                {t('Сьогодні', 'Today')}
+                              </button>
+                            </div>
+                            <input
+                              id="planting-date-input"
+                              type="date"
+                              value={agroSettings.plantingDate || ''}
+                              onChange={(e) => handlePlantingDateChange(e.target.value)}
+                              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                            />
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {t(
+                                'Для автоматичного визначення фази щодня',
+                                'Used to auto-compute growth stage daily'
                               )}
                             </p>
+                          </div>
+
+                          {/* Vegetation Period in Days */}
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <label
+                                htmlFor="vegetation-days-input"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-gray-700 dark:text-gray-200"
+                              >
+                                <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                {resolvedAgro.isNurseryMode
+                                  ? t('Термін розсади (днів)', 'Nursery period (days)')
+                                  : t('Період вегетації (днів)', 'Vegetation period (days)')}
+                              </label>
+                              {agroSettings.vegetationDays !== undefined &&
+                                agroSettings.vegetationDays !== defaultDaysForContext && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateAgroSettings({ vegetationDays: defaultDaysForContext })
+                                    }
+                                    className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                                  >
+                                    {defaultDaysForContext} {t('дн.', 'd')}
+                                  </button>
+                                )}
+                            </div>
+                            <input
+                              id="vegetation-days-input"
+                              type="number"
+                              min={7}
+                              max={365}
+                              step={1}
+                              value={agroSettings.vegetationDays ?? defaultDaysForContext}
+                              onChange={(e) => handleVegetationDaysChange(e.target.value)}
+                              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                            />
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {t('Стандарт для культури:', 'Crop standard:')}{' '}
+                              <strong className="text-gray-700 dark:text-gray-200">
+                                {defaultDaysForContext} {t('днів', 'days')}
+                              </strong>
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 3. Automatic Growth Stage Panel & Visual Timeline */}
+                      <div className="p-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 space-y-3.5 tabular-nums">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
+                              {t('Фаза розвитку культури', 'Crop growth stage')}
+                            </span>
+                            {resolvedAgro.isAutoStage && autoStageCalc && (
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 text-[11px] font-bold">
+                                {autoStageCalc.isPrePlanting
+                                  ? t(
+                                      `До висадки: ${autoStageCalc.daysUntilPlanting} дн.`,
+                                      `In ${autoStageCalc.daysUntilPlanting} d`
+                                    )
+                                  : autoStageCalc.isPastHarvest
+                                  ? t(
+                                      `День ${autoStageCalc.daysSincePlanting} із ${autoStageCalc.totalDays} (завершення)`,
+                                      `Day ${autoStageCalc.daysSincePlanting} of ${autoStageCalc.totalDays} (late)`
+                                    )
+                                  : t(
+                                      `Авто · День ${autoStageCalc.daysSincePlanting} із ${autoStageCalc.totalDays} (${autoStageCalc.progressPct}%)`,
+                                      `Auto · Day ${autoStageCalc.daysSincePlanting} of ${autoStageCalc.totalDays} (${autoStageCalc.progressPct}%)`
+                                    )}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="inline-flex p-0.5 rounded-xl bg-gray-200/80 dark:bg-gray-800">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!agroSettings.plantingDate) {
+                                  handlePlantingDateChange(getTodayIsoLocal());
+                                } else {
+                                  updateAgroSettings({
+                                    autoStage: true,
+                                    rootDepthCm: undefined,
+                                    customP: undefined,
+                                    customKc: undefined,
+                                  });
+                                }
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                                resolvedAgro.isAutoStage
+                                  ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
+                                  : 'text-gray-500 dark:text-gray-400'
+                              }`}
+                            >
+                              {t('Авто за датою', 'Auto by date')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateAgroSettings({
+                                  autoStage: false,
+                                  stageId: resolvedAgro.stageId,
+                                })
+                              }
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                                !resolvedAgro.isAutoStage
+                                  ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
+                                  : 'text-gray-500 dark:text-gray-400'
+                              }`}
+                            >
+                              {t('Вручну', 'Manual')}
+                            </button>
+                          </div>
+                        </div>
+
+                        {resolvedAgro.isAutoStage && autoStageCalc ? (
+                          <div className="space-y-3">
+                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                              <div>
+                                <div className="text-sm font-black text-gray-900 dark:text-white">
+                                  {getLocalizedStageName(
+                                    selectedCrop.id,
+                                    resolvedAgro.stageId,
+                                    lang,
+                                    resolvedAgro.isNurseryMode
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                  {t(
+                                    'Розраховано автоматично за датою висадки й тривалістю вегетації (оновлюється щодня)',
+                                    'Computed automatically from planting date & vegetation period (updates daily)'
+                                  )}
+                                </div>
+                              </div>
+                              <div className="text-xs font-bold text-gray-700 dark:text-gray-200">
+                                p = {resolvedAgro.stageP.toFixed(2)} · Kc = {resolvedAgro.kc.toFixed(2)} · Zr ={' '}
+                                {resolvedAgro.rootDepthCm} {t('см', 'cm')}
+                              </div>
+                            </div>
+
+                            {/* Segmented Vegetation Timeline */}
+                            <div className="space-y-1.5">
+                              <div className="flex w-full h-2.5 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 gap-0.5">
+                                {stageDaySpans.map((span, idx) => {
+                                  const isCompleted =
+                                    !autoStageCalc.isPrePlanting && idx < autoStageCalc.stageIndex;
+                                  const isCurrent = idx === autoStageCalc.stageIndex;
+                                  return (
+                                    <div
+                                      key={span.stage.id}
+                                      style={{ width: `${Math.max(10, span.sharePct)}%` }}
+                                      title={`${getLocalizedStageName(
+                                        selectedCrop.id,
+                                        span.stage.id,
+                                        lang,
+                                        resolvedAgro.isNurseryMode
+                                      )}: ${t('Дні', 'Days')} ${span.startDay}–${span.endDay}`}
+                                      className={`h-full transition-colors ${
+                                        isCurrent
+                                          ? 'bg-emerald-500 dark:bg-emerald-400'
+                                          : isCompleted
+                                          ? 'bg-emerald-300 dark:bg-emerald-700'
+                                          : 'bg-gray-300/80 dark:bg-gray-700'
+                                      }`}
+                                    />
+                                  );
+                                })}
+                              </div>
+
+                              <div
+                                className={`grid gap-1.5 ${
+                                  stageDaySpans.length === 4
+                                    ? 'grid-cols-2 sm:grid-cols-4'
+                                    : 'grid-cols-2 sm:grid-cols-5'
+                                }`}
+                              >
+                                {stageDaySpans.map((span, idx) => {
+                                  const isCurrent = idx === autoStageCalc.stageIndex;
+                                  return (
+                                    <div
+                                      key={span.stage.id}
+                                      className={`px-2 py-1.5 rounded-lg border text-[10px] leading-tight ${
+                                        isCurrent
+                                          ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-600 text-emerald-900 dark:text-emerald-200 font-bold'
+                                          : 'bg-white/70 dark:bg-gray-900/50 border-gray-200/70 dark:border-gray-800 text-gray-500 dark:text-gray-400'
+                                      }`}
+                                    >
+                                      <div className="truncate font-bold">
+                                        {getLocalizedStageName(
+                                          selectedCrop.id,
+                                          span.stage.id,
+                                          lang,
+                                          resolvedAgro.isNurseryMode
+                                        )}
+                                      </div>
+                                      <div className="mt-0.5 opacity-80">
+                                        {t('Дн.', 'D.')} {span.startDay}–{span.endDay} · p {span.stage.p}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            {!agroSettings.plantingDate && (
+                              <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                                {t(
+                                  'Вкажіть дату висадки вище, щоб фаза визначалася автоматично, або оберіть поточну фазу вручну:',
+                                  'Enter a planting date above for automatic daily stage updates, or pick a stage manually:'
+                                )}
+                              </p>
+                            )}
+                            <select
+                              id="stage-select"
+                              value={selectedStage.id}
+                              onChange={(e) =>
+                                updateAgroSettings({
+                                  autoStage: false,
+                                  stageId: e.target.value,
+                                  rootDepthCm: undefined,
+                                  customP: undefined,
+                                  customKc: undefined,
+                                })
+                              }
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                            >
+                              {activeStageList.map((st, idx) => {
+                                const span = stageDaySpans[idx];
+                                return (
+                                  <option key={st.id} value={st.id}>
+                                    {getLocalizedStageName(
+                                      selectedCrop.id,
+                                      st.id,
+                                      lang,
+                                      resolvedAgro.isNurseryMode
+                                    )}{' '}
+                                    ({span ? `${t('дн.', 'd.')} ${span.startDay}–${span.endDay} · ` : ''}
+                                    Zr {st.rootDepthCm} {t('см', 'cm')} · Kc {st.kc} · p {st.p})
+                                  </option>
+                                );
+                              })}
+                            </select>
                           </div>
                         )}
                       </div>
@@ -2162,16 +2666,40 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="flex items-center justify-between gap-4 px-4 py-3">
                           <div>
                             <div className="text-gray-500 dark:text-gray-400">
-                              {t('1. Датчик і калібрування', '1. Sensor & calibration')}
+                              {t('1. Умови вирощування, культура і фаза', '1. Environment, crop & stage')}
                             </div>
                             <div className="font-bold text-gray-900 dark:text-white mt-0.5">
-                              {useSen0308Experimental
-                                ? `SEN0308 · ${t('Експериментальна таблиця', 'Experimental table')} (${localizedSen0308CurveLabel}) · AIR ${
-                                    agroPoints.rawAir ?? SEN0308_EXPERIMENTAL_DEFAULT_AIR
-                                  }`
-                                : `${effectiveModel} · PWP ${agroPoints.rawPwp ?? '—'} · FC ${agroPoints.rawFc ?? '—'} · SAT ${
-                                    agroPoints.rawSat ?? '—'
-                                  } · AIR ${agroPoints.rawAir ?? '—'}`}
+                              {resolvedAgro.cultivationType === 'greenhouse'
+                                ? `${t('Теплиця', 'Greenhouse')}${
+                                    resolvedAgro.isNurseryMode
+                                      ? ` · ${t('Розсадник', 'Nursery')}`
+                                      : ''
+                                  } (${t('K_тепл', 'K_gh')} ${resolvedAgro.greenhouseFactor.toFixed(2)})`
+                                : t('Поле (відкритий ґрунт)', 'Field (open ground)')}{' '}
+                              · {getLocalizedCropName(resolvedAgro.cropId, lang, calibration.cropName)} ·{' '}
+                              {getLocalizedStageName(
+                                resolvedAgro.cropId,
+                                resolvedAgro.stageId,
+                                lang,
+                                resolvedAgro.isNurseryMode
+                              )}
+                            </div>
+                            <div className="text-[11px] text-gray-600 dark:text-gray-400 mt-0.5">
+                              {resolvedAgro.plantingDate
+                                ? `${t('Висадка:', 'Planted:')} ${resolvedAgro.plantingDate} · ${
+                                    resolvedAgro.vegetationDays
+                                  } ${t('дн.', 'd')}${
+                                    resolvedAgro.isAutoStage && resolvedAgro.daysSincePlanting !== null
+                                      ? ` (${t('авто · день', 'auto · day')} ${resolvedAgro.daysSincePlanting})`
+                                      : ''
+                                  } · `
+                                : ''}
+                              Zr {resolvedAgro.rootDepthCm} {t('см', 'cm')} · Kc {resolvedAgro.kc.toFixed(2)} · p{' '}
+                              {resolvedAgro.stageP.toFixed(2)}
+                            </div>
+                            <div className="font-bold text-blue-600 dark:text-blue-400 mt-0.5">
+                              {t('Передполивний поріг:', 'Pre-irrigation threshold:')}{' '}
+                              {resolvedAgro.thresholdVwc.toFixed(1)}% VWC ({resolvedAgro.preIrrigationAwPct.toFixed(0)}% AW)
                             </div>
                           </div>
                           <button
@@ -2202,19 +2730,16 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="flex items-center justify-between gap-4 px-4 py-3">
                           <div>
                             <div className="text-gray-500 dark:text-gray-400">
-                              {t('3. Культура, фаза і поріг', '3. Crop, stage & threshold')}
+                              {t('3. Датчик і калібрування', '3. Sensor & calibration')}
                             </div>
                             <div className="font-bold text-gray-900 dark:text-white mt-0.5">
-                              {getLocalizedCropName(resolvedAgro.cropId, lang, calibration.cropName)} ·{' '}
-                              {getLocalizedStageName(resolvedAgro.cropId, resolvedAgro.stageId, lang)} ·{' '}
-                              {resolvedAgro.cultivationType === 'greenhouse'
-                                ? `${t('Теплиця', 'Greenhouse')} (${t('K_тепл', 'K_gh')} ${resolvedAgro.greenhouseFactor.toFixed(2)})`
-                                : t('Відкритий ґрунт', 'Open field')}{' '}
-                              · Zr {resolvedAgro.rootDepthCm} {t('см', 'cm')} · Kc {resolvedAgro.kc.toFixed(2)}
-                            </div>
-                            <div className="font-bold text-blue-600 dark:text-blue-400 mt-0.5">
-                              {t('Передполивний поріг:', 'Pre-irrigation threshold:')}{' '}
-                              {resolvedAgro.thresholdVwc.toFixed(1)}% VWC ({resolvedAgro.preIrrigationAwPct.toFixed(0)}% AW)
+                              {useSen0308Experimental
+                                ? `SEN0308 · ${t('Експериментальна таблиця', 'Experimental table')} (${localizedSen0308CurveLabel}) · AIR ${
+                                    agroPoints.rawAir ?? SEN0308_EXPERIMENTAL_DEFAULT_AIR
+                                  }`
+                                : `${formatModelShortLabel(effectiveModel)} · PWP ${agroPoints.rawPwp ?? '—'} · FC ${agroPoints.rawFc ?? '—'} · SAT ${
+                                    agroPoints.rawSat ?? '—'
+                                  } · AIR ${agroPoints.rawAir ?? '—'}`}
                             </div>
                           </div>
                           <button
@@ -2320,7 +2845,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                           }`}
                         >
-                          {modelOpt === 'SEN0308' ? 'DFRobot SEN0308' : 'Capacitive V1.2'}
+                          {formatModelFullLabel(modelOpt)}
                         </button>
                       ))}
                     </div>

@@ -54,6 +54,9 @@ export interface CropDefinition {
   id: string;
   name: string;
   baseP: number; // Base FAO-56 p coefficient
+  defaultVegetationDays: number; // Standard vegetation period in days (open field / greenhouse main crop)
+  defaultNurseryDays: number; // Standard seedling period in days (greenhouse nursery mode)
+  stageFractions: [number, number, number, number, number]; // Cumulative end fractions for the 5 FAO-56 stages
   stages: CropStage[];
 }
 
@@ -67,6 +70,10 @@ export interface StationAgronomicSettings {
   cropId?: string;
   stageId?: string;
   cultivationType?: CultivationType;
+  isNurseryMode?: boolean; // Greenhouse nursery mode for seedlings/transplants
+  plantingDate?: string; // ISO date YYYY-MM-DD (planting or sowing date)
+  vegetationDays?: number; // Total vegetation or nursery duration in days (7..365)
+  autoStage?: boolean; // True: automatically calculate growth stage from plantingDate & vegetationDays
   rootDepthCm?: number; // Override Zr (cm)
   customP?: number; // Override stage p
   customKc?: number; // Override stage Kc
@@ -150,6 +157,12 @@ export interface MoistureEvaluation {
   stageId?: string;
   stageName?: string;
   cultivationType?: CultivationType;
+  isNurseryMode?: boolean;
+  plantingDate?: string;
+  vegetationDays?: number;
+  daysSincePlanting?: number | null;
+  stageProgressPct?: number | null;
+  isAutoStage?: boolean;
   adjustedP?: number;
   kc?: number;
   rootDepthCm?: number;
@@ -223,6 +236,11 @@ export interface IrrigationForecastResult {
   sensorTempC?: number | null; // Live station temperature (°C) used for greenhouse ETc
   rootDepthCm: number;
   cultivationType: CultivationType;
+  isNurseryMode?: boolean;
+  daysSincePlanting?: number | null;
+  vegetationDays?: number | null;
+  stageProgressPct?: number | null;
+  isAutoStage?: boolean;
   cropName: string;
   stageName: string;
   soilName: string;

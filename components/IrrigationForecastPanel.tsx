@@ -190,12 +190,21 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
   const isUnavailable = forecast.status === 'not_calibrated' || forecast.status === 'sensor_error';
   const cultivationLabel =
     forecast.cultivationType === 'greenhouse'
-      ? `${t('Теплиця', 'Greenhouse')}${
+      ? `${forecast.isNurseryMode ? t('Теплиця · Розсадник', 'Greenhouse · Nursery') : t('Теплиця', 'Greenhouse')}${
           forecast.sensorTempC !== undefined && forecast.sensorTempC !== null
             ? ` · ${t('T_датч', 'T_sens')} ${forecast.sensorTempC.toFixed(1)}°C`
             : ''
         } · ${t('K_тепл', 'K_gh')} ${forecast.greenhouseFactor.toFixed(2)}`
-      : t('Відкритий ґрунт', 'Open field');
+      : t('Поле', 'Open field');
+
+  const stageWithDayLabel =
+    forecast.isAutoStage &&
+    forecast.daysSincePlanting !== undefined &&
+    forecast.daysSincePlanting !== null &&
+    forecast.daysSincePlanting > 0 &&
+    forecast.vegetationDays
+      ? `${forecast.stageName} (${t('день', 'day')} ${forecast.daysSincePlanting}/${forecast.vegetationDays})`
+      : forecast.stageName;
 
   return (
     <div className="w-full h-full overflow-y-auto px-2 sm:px-3 pt-12 sm:pt-11 pb-4 space-y-4">
@@ -213,7 +222,7 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
           </div>
 
           <p className="text-xs text-gray-500 dark:text-gray-400 font-medium leading-relaxed tabular-nums">
-            {forecast.cropName} · {forecast.stageName} · {forecast.soilName} · {cultivationLabel} · Zr{' '}
+            {forecast.cropName} · {stageWithDayLabel} · {forecast.soilName} · {cultivationLabel} · Zr{' '}
             {forecast.rootDepthCm} {t('см', 'cm')} · Kc {forecast.kc.toFixed(2)} · {t('p_скор', 'p_adj')}{' '}
             {forecast.adjustedP.toFixed(2)}
           </p>

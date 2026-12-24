@@ -643,7 +643,12 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     const isAgronomic = evaluation.mode === 'agronomic';
     const soilName = getLocalizedSoilName(evaluation.soilId || calibration?.soilTypeId, lang);
     const localizedCrop = getLocalizedCropName(evaluation.cropId, lang, calibration?.cropName);
-    const localizedStage = getLocalizedStageName(evaluation.cropId, evaluation.stageId, lang);
+    const localizedStage = getLocalizedStageName(
+      evaluation.cropId,
+      evaluation.stageId,
+      lang,
+      Boolean(evaluation.isNurseryMode)
+    );
     const localizedMoistureLabel = getLocalizedMoistureLabel(evaluation, lang);
     const forecast = forecastsBySensor?.[sensor];
 
@@ -1123,7 +1128,18 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             <div className="w-full flex items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800 text-[10px] tabular-nums">
               <span className="truncate text-gray-500 dark:text-gray-400 font-semibold">
                 {localizedStage || soilName}
-                {evaluation.cultivationType === 'greenhouse' ? t(' · Теплиця', ' · Greenhouse') : ''}
+                {evaluation.isAutoStage &&
+                evaluation.daysSincePlanting !== undefined &&
+                evaluation.daysSincePlanting !== null &&
+                evaluation.daysSincePlanting > 0 &&
+                evaluation.vegetationDays
+                  ? ` (${t('д.', 'd.')} ${evaluation.daysSincePlanting}/${evaluation.vegetationDays})`
+                  : ''}
+                {evaluation.cultivationType === 'greenhouse'
+                  ? evaluation.isNurseryMode
+                    ? t(' · Розсадник', ' · Nursery')
+                    : t(' · Теплиця', ' · Greenhouse')
+                  : ''}
               </span>
               <span
                 className={`font-black shrink-0 ${

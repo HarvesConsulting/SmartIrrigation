@@ -424,6 +424,10 @@ const stationDocToCalibration = (data: Record<string, unknown>): SensorCalibrati
     typeof data.cropId === 'string' ||
     typeof data.stageId === 'string' ||
     typeof data.cultivationType === 'string' ||
+    typeof data.isNurseryMode === 'boolean' ||
+    typeof data.plantingDate === 'string' ||
+    typeof data.vegetationDays === 'number' ||
+    typeof data.autoStage === 'boolean' ||
     typeof data.rootDepthCm === 'number' ||
     typeof data.customP === 'number' ||
     typeof data.customKc === 'number' ||
@@ -439,6 +443,12 @@ const stationDocToCalibration = (data: Record<string, unknown>): SensorCalibrati
       ...(data.cultivationType === 'open_field' || data.cultivationType === 'greenhouse'
         ? { cultivationType: data.cultivationType as CultivationType }
         : {}),
+      ...(typeof data.isNurseryMode === 'boolean' ? { isNurseryMode: data.isNurseryMode } : {}),
+      ...(typeof data.plantingDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.plantingDate)
+        ? { plantingDate: data.plantingDate }
+        : {}),
+      ...(typeof data.vegetationDays === 'number' ? { vegetationDays: data.vegetationDays } : {}),
+      ...(typeof data.autoStage === 'boolean' ? { autoStage: data.autoStage } : {}),
       ...(typeof data.rootDepthCm === 'number' ? { rootDepthCm: data.rootDepthCm } : {}),
       ...(typeof data.customP === 'number' ? { customP: data.customP } : {}),
       ...(typeof data.customKc === 'number' ? { customKc: data.customKc } : {}),
@@ -495,6 +505,10 @@ const OPTIONAL_STATION_KEYS = [
   'cropId',
   'stageId',
   'cultivationType',
+  'isNurseryMode',
+  'plantingDate',
+  'vegetationDays',
+  'autoStage',
   'rootDepthCm',
   'customP',
   'customKc',
@@ -589,6 +603,22 @@ const buildStationPayload = (
   if (stageId) optionalValues.stageId = stageId;
   if (agro?.cultivationType === 'open_field' || agro?.cultivationType === 'greenhouse') {
     optionalValues.cultivationType = agro.cultivationType;
+  }
+  if (typeof agro?.isNurseryMode === 'boolean') {
+    optionalValues.isNurseryMode = agro.isNurseryMode;
+  }
+  if (typeof agro?.plantingDate === 'string') {
+    const trimmedDate = agro.plantingDate.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate)) {
+      optionalValues.plantingDate = trimmedDate;
+    }
+  }
+  const vegetationDays = clampNumber(agro?.vegetationDays, 7, 365);
+  if (vegetationDays !== undefined) {
+    optionalValues.vegetationDays = Math.round(vegetationDays);
+  }
+  if (typeof agro?.autoStage === 'boolean') {
+    optionalValues.autoStage = agro.autoStage;
   }
   const rootDepthCm = clampNumber(agro?.rootDepthCm, 1, 300);
   if (rootDepthCm !== undefined) optionalValues.rootDepthCm = rootDepthCm;

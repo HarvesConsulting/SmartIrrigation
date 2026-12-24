@@ -15,8 +15,10 @@ import {
 import {
   DEFAULT_CROP_ID,
   DEFAULT_STAGE_ID,
+  computeAutoGrowthStage,
   getCropById,
   getCropStageById,
+  getDefaultVegetationDaysForContext,
 } from '../constants/crops';
 import type { Language } from '../contexts/LanguageContext';
 import {
@@ -37,6 +39,15 @@ export interface ResolvedAgronomics {
   stageId: string;
   stageName: string;
   cultivationType: CultivationType;
+  isNurseryMode: boolean;
+  plantingDate?: string;
+  vegetationDays: number;
+  daysSincePlanting: number | null;
+  stageProgressPct: number | null;
+  isAutoStage: boolean;
+  isPrePlanting: boolean;
+  isPastHarvest: boolean;
+  daysUntilPlanting: number;
   greenhouseFactor: number;
   stageP: number;
   adjustedP: number;
@@ -50,6 +61,8 @@ export interface ResolvedAgronomics {
 
 /**
  * Resolves all active FAO-56 agronomic parameters for a station.
+ * When plantingDate & vegetationDays are set (and autoStage !== false), the active growth stage
+ * (and therefore p, Kc, Zr) is automatically calculated from elapsed days since planting.
  * Individual station overrides (customSoilThresholds, customP, customKc, rootDepthCm, customSoilFactor)
  * always take priority over reference tables.
  */
@@ -61,10 +74,31 @@ export const resolveStationAgronomics = (
   const soilThresholds = calibration?.customSoilThresholds || soilType.thresholds;
   const settings = calibration?.agronomicSettings;
 
-  const crop = getCropById(settings?.cropId || DEFAULT_CROP_ID);
-  const stage = getCropStageById(crop, settings?.stageId || DEFAULT_STAGE_ID);
-
   const cultivationType: CultivationType = settings?.cultivationType || 'open_field';
+  const isNurseryMode = cultivationType === 'greenhouse' && Boolean(settings?.isNurseryMode);
+
+  const crop = getCropById(settings?.cropId || DEFAULT_CROP_ID);
+  const vegetationDays =
+    settings?.vegetationDays !== undefined && Number.isFinite(settings.vegetationDays)
+      ? Math.max(7, Math.min(365, Math.round(settings.vegetationDays)))
+      : getDefaultVegetationDaysForContext(crop, isNurseryMode);
+
+  const plantingDate = settings?.plantingDate?.trim() || undefined;
+  const wantsAutoStage = settings?.autoStage !== false && Boolean(plantingDate);
+  const autoStageCalc = wantsAutoStage && plantingDate
+    ? computeAutoGrowthStage({
+        crop,
+        isNurseryMode,
+        plantingDate,
+        vegetationDays,
+      })
+    : null;
+
+  const isAutoStage = Boolean(autoStageCalc);
+  const stage = autoStageCalc
+    ? autoStageCalc.stage
+    : getCropStageById(crop, settings?.stageId || DEFAULT_STAGE_ID, isNurseryMode);
+
   const greenhouseFactor =
     cultivationType === 'greenhouse'
       ? settings?.greenhouseFactor !== undefined && !isNaN(settings.greenhouseFactor)
@@ -125,6 +159,15 @@ export const resolveStationAgronomics = (
     stageId: stage.id,
     stageName: stage.name,
     cultivationType,
+    isNurseryMode,
+    plantingDate,
+    vegetationDays,
+    daysSincePlanting: autoStageCalc ? autoStageCalc.daysSincePlanting : null,
+    stageProgressPct: autoStageCalc ? autoStageCalc.progressPct : null,
+    isAutoStage,
+    isPrePlanting: autoStageCalc ? autoStageCalc.isPrePlanting : false,
+    isPastHarvest: autoStageCalc ? autoStageCalc.isPastHarvest : false,
+    daysUntilPlanting: autoStageCalc ? autoStageCalc.daysUntilPlanting : 0,
     greenhouseFactor,
     stageP,
     adjustedP,
@@ -321,13 +364,21 @@ export const computeIrrigationForecast = ({
   const isEn = lang === 'en';
   const agro = resolveStationAgronomics(calibration, manualThresholdAwPct);
   const localizedCropName = getLocalizedCropName(agro.cropId, lang, calibration?.cropName);
-  const localizedStageName = getLocalizedStageName(agro.cropId, agro.stageId, lang);
+  const localizedStageName = getLocalizedStageName(agro.cropId, agro.stageId, lang, agro.isNurseryMode);
   const localizedSoilName = getLocalizedSoilName(agro.soilId, lang);
   const validSensorTempC =
     sensorTempC !== undefined && sensorTempC !== null && !isNaN(sensorTempC)
       ? parseFloat(Number(sensorTempC).toFixed(1))
       : null;
   const alerts: string[] = [];
+
+  if (agro.isNurseryMode) {
+    alerts.push(
+      isEn
+        ? `Nursery mode (seedlings): shallow root zone (Zr = ${agro.rootDepthCm} cm) and tighter moisture threshold (p = ${agro.stageP.toFixed(2)}) for trays and seedling beds.`
+        : `Режим «Розсадник» (розсада): поверхнева коренева зона (Zr = ${agro.rootDepthCm} см) і підвищена чутливість до підсихання субстрату (p = ${agro.stageP.toFixed(2)}).`
+    );
+  }
 
   if (agro.cultivationType === 'greenhouse') {
     if (validSensorTempC !== null) {
@@ -378,6 +429,11 @@ export const computeIrrigationForecast = ({
       sensorTempC: validSensorTempC,
       rootDepthCm: agro.rootDepthCm,
       cultivationType: agro.cultivationType,
+      isNurseryMode: agro.isNurseryMode,
+      daysSincePlanting: agro.daysSincePlanting,
+      vegetationDays: agro.isAutoStage ? agro.vegetationDays : null,
+      stageProgressPct: agro.stageProgressPct,
+      isAutoStage: agro.isAutoStage,
       cropName: localizedCropName,
       stageName: localizedStageName,
       soilName: localizedSoilName,
@@ -428,6 +484,11 @@ export const computeIrrigationForecast = ({
       sensorTempC: validSensorTempC,
       rootDepthCm: agro.rootDepthCm,
       cultivationType: agro.cultivationType,
+      isNurseryMode: agro.isNurseryMode,
+      daysSincePlanting: agro.daysSincePlanting,
+      vegetationDays: agro.isAutoStage ? agro.vegetationDays : null,
+      stageProgressPct: agro.stageProgressPct,
+      isAutoStage: agro.isAutoStage,
       cropName: localizedCropName,
       stageName: localizedStageName,
       soilName: localizedSoilName,
@@ -654,6 +715,11 @@ export const computeIrrigationForecast = ({
     sensorTempC: validSensorTempC,
     rootDepthCm: agro.rootDepthCm,
     cultivationType: agro.cultivationType,
+    isNurseryMode: agro.isNurseryMode,
+    daysSincePlanting: agro.daysSincePlanting,
+    vegetationDays: agro.isAutoStage ? agro.vegetationDays : null,
+    stageProgressPct: agro.stageProgressPct,
+    isAutoStage: agro.isAutoStage,
     cropName: localizedCropName,
     stageName: localizedStageName,
     soilName: localizedSoilName,

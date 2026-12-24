@@ -110,6 +110,13 @@ export const CROP_STAGE_NAMES_EN: Record<string, Record<string, string>> = {
   },
 };
 
+export const NURSERY_STAGE_NAMES_EN: Record<string, string> = {
+  nursery_germination: 'Germination / Emergence',
+  nursery_cotyledon: 'Cotyledons / Pricking',
+  nursery_active: 'Active Seedling Growth',
+  nursery_hardening: 'Pre-Transplant Hardening',
+};
+
 export const CITY_NAMES_EN: Record<string, string> = {
   Київ: 'Kyiv',
   Ратне: 'Ratne',
@@ -149,11 +156,16 @@ export const getLocalizedCropName = (
 export const getLocalizedStageName = (
   cropId: string | undefined,
   stageId: string | undefined,
-  lang: Language
+  lang: Language,
+  isNurseryMode = false
 ): string => {
+  const isNurseryStage = isNurseryMode || Boolean(stageId && stageId.startsWith('nursery_'));
   const crop = getCropById(cropId);
-  const stage = getCropStageById(crop, stageId);
+  const stage = getCropStageById(crop, stageId, isNurseryStage);
   if (lang === 'en') {
+    if (isNurseryStage) {
+      return NURSERY_STAGE_NAMES_EN[stage.id] || stage.name;
+    }
     return CROP_STAGE_NAMES_EN[crop.id]?.[stage.id] || stage.name;
   }
   return stage.name;

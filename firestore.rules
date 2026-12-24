@@ -148,6 +148,10 @@ service cloud.firestore {
           'cropId',
           'stageId',
           'cultivationType',
+          'isNurseryMode',
+          'plantingDate',
+          'vegetationDays',
+          'autoStage',
           'rootDepthCm',
           'customP',
           'customKc',
@@ -204,6 +208,10 @@ service cloud.firestore {
       return (!('cropId' in d) || (d.cropId is string && d.cropId.size() <= 64 && d.cropId.matches('^[a-zA-Z0-9_\\-]*$')))
         && (!('stageId' in d) || (d.stageId is string && d.stageId.size() <= 64 && d.stageId.matches('^[a-zA-Z0-9_\\-]*$')))
         && (!('cultivationType' in d) || d.cultivationType in ['open_field', 'greenhouse'])
+        && (!('isNurseryMode' in d) || d.isNurseryMode is bool)
+        && (!('plantingDate' in d) || (d.plantingDate is string && d.plantingDate.size() == 10 && d.plantingDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
+        && (!('vegetationDays' in d) || (d.vegetationDays is number && d.vegetationDays >= 7 && d.vegetationDays <= 365))
+        && (!('autoStage' in d) || d.autoStage is bool)
         && (!('rootDepthCm' in d) || (d.rootDepthCm is number && d.rootDepthCm >= 1 && d.rootDepthCm <= 300))
         && (!('customP' in d) || (d.customP is number && d.customP >= 0.05 && d.customP <= 0.95))
         && (!('customKc' in d) || (d.customKc is number && d.customKc >= 0.1 && d.customKc <= 2.5))
@@ -364,6 +372,10 @@ service cloud.firestore {
               'cropId',
               'stageId',
               'cultivationType',
+              'isNurseryMode',
+              'plantingDate',
+              'vegetationDays',
+              'autoStage',
               'rootDepthCm',
               'customP',
               'customKc',

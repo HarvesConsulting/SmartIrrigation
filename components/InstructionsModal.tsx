@@ -327,7 +327,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium leading-relaxed">
-                  For SEN0308 and Capacitive V1.2, wetter soil yields a <strong>lower</strong> RAW ADC reading. Always calibrate in the <strong>actual soil</strong> (and preferably with the same irrigation water/fertilizers) where the probe is installed, as soil texture and salinity affect the signal.
+                  For SEN0308 and Capacitive V1.6.1, wetter soil yields a <strong>lower</strong> RAW ADC reading. Always calibrate in the <strong>actual soil</strong> (and preferably with the same irrigation water/fertilizers) where the probe is installed, as soil texture and salinity affect the signal.
                 </p>
               </div>
 
@@ -406,7 +406,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                   <ol className="text-xs text-gray-600 dark:text-gray-400 space-y-2 font-medium list-decimal list-inside leading-relaxed">
                     <li>Open <strong>Configuration</strong> and switch the station to <strong>&quot;Agronomic AW%&quot;</strong>.</li>
                     <li>
-                      <strong>1. Sensor:</strong> select the model (SEN0308 / V1.2), enter <strong>RAW PWP</strong>, <strong>RAW FC</strong>, <strong>RAW SAT</strong>, <strong>RAW AIR</strong> (or click <strong>&quot;Now&quot;</strong> to capture live ADC), and check <strong>&quot;Confirmed by field measurement&quot;</strong>.
+                      <strong>1. Sensor:</strong> select the model (SEN0308 / V1.6.1), enter <strong>RAW PWP</strong>, <strong>RAW FC</strong>, <strong>RAW SAT</strong>, <strong>RAW AIR</strong> (or click <strong>&quot;Now&quot;</strong> to capture live ADC), and check <strong>&quot;Confirmed by field measurement&quot;</strong>.
                     </li>
                     <li>
                       <strong>2. Soil:</strong> select a soil type; optionally click <strong>&quot;Refine manually&quot;</strong> to customize FC, PWP, SAT, and <strong>K_soil</strong> (opens automatically for peat mix).
@@ -456,7 +456,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="bg-white/10 backdrop-blur-md p-6 rounded-[2rem] border border-white/15 space-y-3">
                     <div className="flex items-center justify-between border-b border-white/20 pb-2.5">
-                      <span className="text-lg font-black">Capacitive V 1.2</span>
+                      <span className="text-lg font-black">Capacitive V1.6.1</span>
                       <span className="text-xs px-2.5 py-1 bg-white/20 rounded-lg font-black uppercase">
                         Station #3
                       </span>
@@ -804,7 +804,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-300 font-medium leading-relaxed">
-                  Для SEN0308 та Capacitive V1.2 чим вологіший ґрунт, тим <strong>нижчий</strong> показник RAW ADC. Калібруйте датчик у <strong>тому самому ґрунті</strong> (і бажано з тією ж водою/добривами), де він працює, оскільки гранулометричний склад і солоність ґрунту впливають на сигнал.
+                  Для SEN0308 та Capacitive V1.6.1 чим вологіший ґрунт, тим <strong>нижчий</strong> показник RAW ADC. Калібруйте датчик у <strong>тому самому ґрунті</strong> (і бажано з тією ж водою/добривами), де він працює, оскільки гранулометричний склад і солоність ґрунту впливають на сигнал.
                 </p>
               </div>
 
@@ -883,7 +883,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                   <ol className="text-xs text-gray-600 dark:text-gray-400 space-y-2 font-medium list-decimal list-inside leading-relaxed">
                     <li>Відкрийте <strong>Конфігурацію</strong> та перемкніть станцію на <strong>«Агрономічний AW%»</strong>.</li>
                     <li>
-                      <strong>1. Датчик:</strong> оберіть модель (SEN0308 / V1.2), введіть <strong>RAW PWP</strong>, <strong>RAW FC</strong>, <strong>RAW SAT</strong>, <strong>RAW AIR</strong> (або натисніть <strong>«Зараз»</strong> для підстановки поточного ADC) і позначте <strong>«Калібрування підтверджено»</strong>.
+                      <strong>1. Датчик:</strong> оберіть модель (SEN0308 / V1.6.1), введіть <strong>RAW PWP</strong>, <strong>RAW FC</strong>, <strong>RAW SAT</strong>, <strong>RAW AIR</strong> (або натисніть <strong>«Зараз»</strong> для підстановки поточного ADC) і позначте <strong>«Калібрування підтверджено»</strong>.
                     </li>
                     <li>
                       <strong>2. Ґрунт:</strong> оберіть тип ґрунту зі списку; за потреби натисніть <strong>«Уточнити FC/PWP»</strong> для індивідуального задання FC, PWP, SAT та <strong>K_ґрунту</strong> (для торфу відкривається автоматично).
@@ -933,7 +933,7 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="bg-white/10 backdrop-blur-md p-6 rounded-[2rem] border border-white/15 space-y-3">
                     <div className="flex items-center justify-between border-b border-white/20 pb-2.5">
-                      <span className="text-lg font-black">Capacitive V 1.2</span>
+                      <span className="text-lg font-black">Capacitive V1.6.1</span>
                       <span className="text-xs px-2.5 py-1 bg-white/20 rounded-lg font-black uppercase">
                         Станція №3
                       </span>

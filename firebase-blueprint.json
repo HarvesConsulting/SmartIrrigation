@@ -258,6 +258,25 @@
           "description": "Open field or greenhouse cultivation.",
           "enum": ["open_field", "greenhouse"]
         },
+        "isNurseryMode": {
+          "type": "boolean",
+          "description": "Whether greenhouse nursery mode for seedlings is enabled."
+        },
+        "plantingDate": {
+          "type": "string",
+          "description": "Planting or sowing date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "vegetationDays": {
+          "type": "number",
+          "description": "Total crop vegetation or nursery duration in days (7-365)."
+        },
+        "autoStage": {
+          "type": "boolean",
+          "description": "Whether the growth stage is automatically calculated from plantingDate and vegetationDays."
+        },
         "rootDepthCm": {
           "type": "number",
           "description": "Active root zone depth in cm."

@@ -6,6 +6,7 @@ import {
   getSheetDateBounds,
   getSheetDataForDateRange,
   getSheetFullHistoryData,
+  isAbortError,
   pivotRawSheetRows,
   prepareMultiSensorChartData,
   type SheetDateBounds,
@@ -928,13 +929,15 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       }
 
       let cancelled = false;
+      const controller = new AbortController();
       setIsPeriodLoading(true);
 
       getSheetDataForDateRange(
         activeEnterprise.sheetId,
         activeEnterprise.sheetName,
         customDateRange.startDate,
-        customDateRange.endDate
+        customDateRange.endDate,
+        controller.signal
       )
         .then(({ rows, isHourlyAggregated }) => {
           if (cancelled) return;
@@ -944,10 +947,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           setHistoricalWideData(entry);
         })
         .catch((err) => {
-          console.error('Failed to load historical date range from spreadsheet:', err);
-          if (!cancelled) {
-            setHistoricalWideData(null);
-          }
+          if (cancelled || controller.signal.aborted || isAbortError(err)) return;
+          console.warn('Unable to load historical date range from spreadsheet, using loaded data:', err);
+          setHistoricalWideData(null);
         })
         .finally(() => {
           if (!cancelled) {
@@ -957,6 +959,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
       return () => {
         cancelled = true;
+        controller.abort();
       };
     }
 
@@ -981,9 +984,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     }
 
     let cancelled = false;
+    const controller = new AbortController();
     setIsPeriodLoading(true);
 
-    getSheetFullHistoryData(activeEnterprise.sheetId, activeEnterprise.sheetName)
+    getSheetFullHistoryData(activeEnterprise.sheetId, activeEnterprise.sheetName, controller.signal)
       .then(({ rows, isHourlyAggregated }) => {
         if (cancelled) return;
         const pivoted = pivotRawSheetRows(rows, { carryForward: !isHourlyAggregated });
@@ -992,10 +996,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         setHistoricalWideData(entry);
       })
       .catch((err) => {
-        console.error('Failed to load full spreadsheet history:', err);
-        if (!cancelled) {
-          setHistoricalWideData(null);
-        }
+        if (cancelled || controller.signal.aborted || isAbortError(err)) return;
+        console.warn('Unable to load full spreadsheet history, using loaded recent data:', err);
+        setHistoricalWideData(null);
       })
       .finally(() => {
         if (!cancelled) {
@@ -1005,6 +1008,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [
     activeEnterprise?.id,

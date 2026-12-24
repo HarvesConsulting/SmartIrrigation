@@ -71,11 +71,79 @@ export const parseSheetDateValue = (val: unknown): number | null => {
   return isNaN(nativeTs) ? null : nativeTs;
 };
 
+const GVIZ_REQUEST_TIMEOUT_MS = 25000;
+const GVIZ_MAX_RETRIES = 2;
+const FALLBACK_MAX_ROWS = 60000;
+
+export const isAbortError = (err: unknown): boolean => {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: string; code?: string };
+  return e.name === 'AbortError' || e.code === 'ABORT_ERR';
+};
+
+const sleepWithAbort = (ms: number, signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+
+const fetchWithTimeout = async (
+  url: string,
+  timeoutMs: number,
+  externalSignal?: AbortSignal
+): Promise<Response> => {
+  if (externalSignal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => controller.abort();
+  externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    return await fetch(url, { signal: controller.signal, cache: 'no-store' });
+  } catch (err) {
+    if (timedOut && !externalSignal?.aborted) {
+      throw new Error('Таймаут запиту до Google Таблиці.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+  }
+};
+
+class GvizQueryError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'GvizQueryError';
+  }
+}
+
 const fetchGvizJson = async (
   sheetId: string,
   sheetName?: string,
   range = 'A:F',
-  query?: string
+  query?: string,
+  signal?: AbortSignal
 ): Promise<any> => {
   const cleanId = sheetId.trim();
   if (!cleanId) {
@@ -86,31 +154,63 @@ const fetchGvizJson = async (
   if (sheetName && sheetName.trim()) url += `&sheet=${encodeURIComponent(sheetName.trim())}`;
   if (query) url += `&tq=${encodeURIComponent(query)}`;
 
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(
-      `Помилка завантаження таблиці (HTTP ${response.status}). Перевірте ID таблиці та відкритий доступ для перегляду.`
-    );
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= GVIZ_MAX_RETRIES; attempt++) {
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+
+    try {
+      const response = await fetchWithTimeout(url, GVIZ_REQUEST_TIMEOUT_MS, signal);
+      if (!response.ok) {
+        const retryableStatus = response.status === 429 || response.status >= 500;
+        const err = new Error(
+          `Помилка завантаження таблиці (HTTP ${response.status}). Перевірте ID таблиці та відкритий доступ для перегляду.`
+        );
+        if (retryableStatus && attempt < GVIZ_MAX_RETRIES) {
+          lastError = err;
+          await sleepWithAbort(450 * (attempt + 1), signal);
+          continue;
+        }
+        throw err;
+      }
+
+      const textData = await response.text();
+      const match = textData.match(/google\.visualization\.Query\.setResponse\(([\s\S]*?)\);?\s*$/);
+      if (!match || !match[1]) {
+        throw new GvizQueryError(
+          'Не вдалося прочитати Google Таблицю. Переконайтеся, що відкрито доступ «Усі, хто має посилання — Переглядач».'
+        );
+      }
+
+      const jsonData = JSON.parse(match[1]);
+      if (jsonData.status === 'error') {
+        const firstErr =
+          jsonData.errors?.[0]?.detailed_message ||
+          jsonData.errors?.[0]?.message ||
+          'Невідома помилка таблиці';
+        throw new GvizQueryError(`Помилка Google Таблиці: ${firstErr}`);
+      }
+
+      return jsonData;
+    } catch (err) {
+      if (signal?.aborted || isAbortError(err)) {
+        throw err;
+      }
+      if (err instanceof GvizQueryError) {
+        throw err;
+      }
+      lastError = err;
+      if (attempt < GVIZ_MAX_RETRIES) {
+        await sleepWithAbort(450 * (attempt + 1), signal);
+        continue;
+      }
+      throw err;
+    }
   }
 
-  const textData = await response.text();
-  const match = textData.match(/google\.visualization\.Query\.setResponse\(([\s\S]*?)\);?\s*$/);
-  if (!match || !match[1]) {
-    throw new Error(
-      'Не вдалося прочитати Google Таблицю. Переконайтеся, що відкрито доступ «Усі, хто має посилання — Переглядач».'
-    );
-  }
-
-  const jsonData = JSON.parse(match[1]);
-  if (jsonData.status === 'error') {
-    const firstErr =
-      jsonData.errors?.[0]?.detailed_message ||
-      jsonData.errors?.[0]?.message ||
-      'Невідома помилка таблиці';
-    throw new Error(`Помилка Google Таблиці: ${firstErr}`);
-  }
-
-  return jsonData;
+  throw lastError ?? new Error('Не вдалося завантажити дані з Google Таблиці.');
 };
 
 const parseGoogleSheetsData = (data: any): SheetRow[] => {
@@ -178,26 +278,70 @@ const parseAggregatedHourlyData = (data: any): SheetRow[] => {
   return normalized;
 };
 
+const parseAggregatedDailyData = (data: any): SheetRow[] => {
+  const rows = data?.table?.rows;
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+
+  const normalized: SheetRow[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const c = rows[i]?.c;
+    if (!Array.isArray(c) || c.length < 5) continue;
+
+    const year = Number(c[0]?.v);
+    const monthZero = Number(c[1]?.v);
+    const day = Number(c[2]?.v);
+    if (!Number.isFinite(year) || !Number.isFinite(monthZero) || !Number.isFinite(day)) {
+      continue;
+    }
+
+    const sensorIdRaw = c[3]?.f ?? c[3]?.v ?? '';
+    const sensorId = String(sensorIdRaw).trim();
+    if (!sensorId) continue;
+
+    const dateStr = `${pad2(day)}.${pad2(monthZero + 1)}.${year} 12:00:00`;
+    const moistureVal = c[4]?.v;
+    const tempVal = c[5]?.v;
+    const battVal = c[6]?.v;
+    const voltVal = c[7]?.v;
+
+    if (typeof moistureVal !== 'number' || isNaN(moistureVal)) continue;
+
+    normalized.push({
+      A: dateStr,
+      B: sensorId,
+      C: Number(moistureVal.toFixed(1)),
+      D: typeof tempVal === 'number' && !isNaN(tempVal) ? Number(tempVal.toFixed(2)) : '',
+      E: typeof battVal === 'number' && !isNaN(battVal) ? Number(battVal.toFixed(1)) : '',
+      F: typeof voltVal === 'number' && !isNaN(voltVal) ? Number(voltVal.toFixed(3)) : '',
+    });
+  }
+
+  return normalized;
+};
+
 export const getSheetData = async (
   sheetId: string,
   sheetName?: string,
   range = 'A:F',
-  query?: string
+  query?: string,
+  signal?: AbortSignal
 ): Promise<SheetRow[]> => {
-  const jsonData = await fetchGvizJson(sheetId, sheetName, range, query);
+  const jsonData = await fetchGvizJson(sheetId, sheetName, range, query, signal);
   return parseGoogleSheetsData(jsonData);
 };
 
 export const getSheetDateBounds = async (
   sheetId: string,
-  sheetName?: string
+  sheetName?: string,
+  signal?: AbortSignal
 ): Promise<SheetDateBounds | null> => {
   try {
     const jsonData = await fetchGvizJson(
       sheetId,
       sheetName,
       'A:A',
-      'SELECT COUNT(A), MIN(A), MAX(A) WHERE A IS NOT NULL'
+      'SELECT COUNT(A), MIN(A), MAX(A) WHERE A IS NOT NULL',
+      signal
     );
     const cols = jsonData?.table?.cols;
     const row = jsonData?.table?.rows?.[0]?.c;
@@ -233,7 +377,8 @@ export const getSheetDateBounds = async (
 const fetchHourlyAggregatedHistory = async (
   sheetId: string,
   sheetName: string | undefined,
-  whereClause: string
+  whereClause: string,
+  signal?: AbortSignal
 ): Promise<SheetRow[]> => {
   const fullQuery =
     `SELECT year(A), month(A), day(A), hour(A), B, AVG(C), AVG(D), AVG(E), AVG(F) ` +
@@ -242,17 +387,45 @@ const fetchHourlyAggregatedHistory = async (
     `ORDER BY year(A), month(A), day(A), hour(A)`;
 
   try {
-    const jsonData = await fetchGvizJson(sheetId, sheetName, 'A:F', fullQuery);
+    const jsonData = await fetchGvizJson(sheetId, sheetName, 'A:F', fullQuery, signal);
     return parseAggregatedHourlyData(jsonData);
-  } catch {
+  } catch (err) {
+    if (signal?.aborted || isAbortError(err)) throw err;
     // Some custom sheets may omit or store non-numeric text in battery/voltage columns (E, F)
     const fallbackQuery =
       `SELECT year(A), month(A), day(A), hour(A), B, AVG(C), AVG(D) ` +
       `WHERE ${whereClause} ` +
       `GROUP BY year(A), month(A), day(A), hour(A), B ` +
       `ORDER BY year(A), month(A), day(A), hour(A)`;
-    const jsonData = await fetchGvizJson(sheetId, sheetName, 'A:D', fallbackQuery);
+    const jsonData = await fetchGvizJson(sheetId, sheetName, 'A:D', fallbackQuery, signal);
     return parseAggregatedHourlyData(jsonData);
+  }
+};
+
+const fetchDailyAggregatedHistory = async (
+  sheetId: string,
+  sheetName: string | undefined,
+  whereClause: string,
+  signal?: AbortSignal
+): Promise<SheetRow[]> => {
+  const fullQuery =
+    `SELECT year(A), month(A), day(A), B, AVG(C), AVG(D), AVG(E), AVG(F) ` +
+    `WHERE ${whereClause} ` +
+    `GROUP BY year(A), month(A), day(A), B ` +
+    `ORDER BY year(A), month(A), day(A)`;
+
+  try {
+    const jsonData = await fetchGvizJson(sheetId, sheetName, 'A:F', fullQuery, signal);
+    return parseAggregatedDailyData(jsonData);
+  } catch (err) {
+    if (signal?.aborted || isAbortError(err)) throw err;
+    const fallbackQuery =
+      `SELECT year(A), month(A), day(A), B, AVG(C), AVG(D) ` +
+      `WHERE ${whereClause} ` +
+      `GROUP BY year(A), month(A), day(A), B ` +
+      `ORDER BY year(A), month(A), day(A)`;
+    const jsonData = await fetchGvizJson(sheetId, sheetName, 'A:D', fallbackQuery, signal);
+    return parseAggregatedDailyData(jsonData);
   }
 };
 
@@ -260,7 +433,8 @@ export const getSheetDataForDateRange = async (
   sheetId: string,
   sheetName: string | undefined,
   startDate: string,
-  endDate: string
+  endDate: string,
+  signal?: AbortSignal
 ): Promise<{ rows: SheetRow[]; isHourlyAggregated: boolean }> => {
   const normStart = normalizeYmd(startDate);
   const normEnd = normalizeYmd(endDate);
@@ -280,34 +454,69 @@ export const getSheetDataForDateRange = async (
         sheetId,
         sheetName,
         'A:F',
-        `SELECT A, B, C, D, E, F WHERE ${whereRange} ORDER BY A ASC`
+        `SELECT A, B, C, D, E, F WHERE ${whereRange} ORDER BY A ASC`,
+        signal
       );
       return { rows, isHourlyAggregated: false };
     }
 
-    const rows = await fetchHourlyAggregatedHistory(sheetId, sheetName, whereRange);
+    const rows = await fetchHourlyAggregatedHistory(sheetId, sheetName, whereRange, signal);
     return { rows, isHourlyAggregated: true };
-  } catch {
-    // Graceful fallback if column A is stored as plain text on a custom sheet
-    const rows = await getSheetData(sheetId, sheetName, 'A:F');
+  } catch (err) {
+    if (signal?.aborted || isAbortError(err)) throw err;
+    // Try compact daily aggregation before falling back to bounded recent rows
+    try {
+      const dailyRows = await fetchDailyAggregatedHistory(sheetId, sheetName, whereRange, signal);
+      if (dailyRows.length > 0) {
+        return { rows: dailyRows, isHourlyAggregated: true };
+      }
+    } catch (dailyErr) {
+      if (signal?.aborted || isAbortError(dailyErr)) throw dailyErr;
+    }
+
+    // Bounded fallback if column A is stored as plain text on a custom sheet
+    const rows = await getSheetData(
+      sheetId,
+      sheetName,
+      'A:F',
+      `ORDER BY A DESC LIMIT ${FALLBACK_MAX_ROWS}`,
+      signal
+    );
     return { rows, isHourlyAggregated: false };
   }
 };
 
 export const getSheetFullHistoryData = async (
   sheetId: string,
-  sheetName?: string
+  sheetName?: string,
+  signal?: AbortSignal
 ): Promise<{ rows: SheetRow[]; isHourlyAggregated: boolean }> => {
   try {
-    const rows = await fetchHourlyAggregatedHistory(sheetId, sheetName, 'A IS NOT NULL');
+    const rows = await fetchHourlyAggregatedHistory(sheetId, sheetName, 'A IS NOT NULL', signal);
     if (rows.length > 0) {
       return { rows, isHourlyAggregated: true };
     }
-  } catch {
-    // Fallback below if datetime aggregation isn't supported on this sheet
+  } catch (err) {
+    if (signal?.aborted || isAbortError(err)) throw err;
   }
 
-  const rows = await getSheetData(sheetId, sheetName, 'A:F');
+  try {
+    const dailyRows = await fetchDailyAggregatedHistory(sheetId, sheetName, 'A IS NOT NULL', signal);
+    if (dailyRows.length > 0) {
+      return { rows: dailyRows, isHourlyAggregated: true };
+    }
+  } catch (err) {
+    if (signal?.aborted || isAbortError(err)) throw err;
+  }
+
+  // Never request unbounded A:F on massive sheets; cap fallback to recent 60k rows
+  const rows = await getSheetData(
+    sheetId,
+    sheetName,
+    'A:F',
+    `ORDER BY A DESC LIMIT ${FALLBACK_MAX_ROWS}`,
+    signal
+  );
   return { rows, isHourlyAggregated: false };
 };
 

@@ -20,6 +20,9 @@ import {
   Info,
   MapPin,
   BatteryCharging,
+  AlertCircle,
+  Loader2,
+  Cloud,
 } from 'lucide-react';
 import type {
   SensorCalibration,
@@ -91,8 +94,9 @@ interface ConfigurationModalProps {
   sensorLabels: Record<string, string>;
   preIrrigationThresholds: Record<string, number>;
   sensorCalibrations: Record<string, SensorCalibration>;
-  onApplyConfig: (payload: ConfigSavePayload) => void;
+  onApplyConfig: (payload: ConfigSavePayload) => Promise<void> | void;
   latestData: MultiSensorChartDataPoint | null;
+  isDemoMode?: boolean;
 }
 
 type WizardStep = 1 | 2 | 3 | 4;
@@ -154,6 +158,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   sensorCalibrations,
   onApplyConfig,
   latestData,
+  isDemoMode = false,
 }) => {
   const { lang, t } = useLanguage();
   const [activeSensor, setActiveSensor] = useState<string>(sensorColumns[0] || '');
@@ -168,6 +173,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   const [draftThresholds, setDraftThresholds] = useState<Record<string, number>>(preIrrigationThresholds);
   const [draftCalibrations, setDraftCalibrations] = useState<Record<string, SensorCalibration>>(sensorCalibrations);
   const [isDirty, setIsDirty] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Sync draft state only when modal opens so typing & wizard edits remain instant
   useEffect(() => {
@@ -177,6 +184,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       setDraftThresholds(preIrrigationThresholds);
       setDraftCalibrations(sensorCalibrations);
       setIsDirty(false);
+      setIsSaving(false);
+      setSaveError(null);
       setActiveSensor((prev) =>
         prev && sensorColumns.includes(prev) ? prev : selectedSensors[0] || sensorColumns[0] || ''
       );
@@ -262,17 +271,35 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
     setIsDirty(true);
   }, []);
 
-  const handleSaveAndClose = useCallback(() => {
+  const handleSaveAndClose = useCallback(async () => {
+    if (isSaving) return;
     if (isDirty) {
-      onApplyConfig({
-        selectedSensors: draftSelected,
-        sensorLabels: draftLabels,
-        preIrrigationThresholds: draftThresholds,
-        sensorCalibrations: draftCalibrations,
-      });
+      setIsSaving(true);
+      setSaveError(null);
+      try {
+        await onApplyConfig({
+          selectedSensors: draftSelected,
+          sensorLabels: draftLabels,
+          preIrrigationThresholds: draftThresholds,
+          sensorCalibrations: draftCalibrations,
+        });
+        setIsDirty(false);
+        onClose();
+      } catch (err) {
+        console.error('Failed to save sensor configuration:', err);
+        setSaveError(
+          t(
+            'Не вдалося зберегти налаштування у хмару. Перевірте інтернет-з’єднання та спробуйте ще раз.',
+            'Could not save settings to the cloud. Please check your connection and try again.'
+          )
+        );
+      } finally {
+        setIsSaving(false);
+      }
+      return;
     }
     onClose();
-  }, [isDirty, onApplyConfig, draftSelected, draftLabels, draftThresholds, draftCalibrations, onClose]);
+  }, [isDirty, isSaving, onApplyConfig, draftSelected, draftLabels, draftThresholds, draftCalibrations, onClose, t]);
 
   if (!isOpen) return null;
 
@@ -637,14 +664,30 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                 <span aria-hidden="true">·</span>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
+                    if (isSaving) return;
                     if (isDirty) {
-                      onApplyConfig({
-                        selectedSensors: draftSelected,
-                        sensorLabels: draftLabels,
-                        preIrrigationThresholds: draftThresholds,
-                        sensorCalibrations: draftCalibrations,
-                      });
+                      setIsSaving(true);
+                      setSaveError(null);
+                      try {
+                        await onApplyConfig({
+                          selectedSensors: draftSelected,
+                          sensorLabels: draftLabels,
+                          preIrrigationThresholds: draftThresholds,
+                          sensorCalibrations: draftCalibrations,
+                        });
+                      } catch (err) {
+                        console.error('Failed to save sensor configuration before switching sheet:', err);
+                        setSaveError(
+                          t(
+                            'Не вдалося зберегти налаштування у хмару. Спробуйте ще раз.',
+                            'Could not save settings to the cloud. Please try again.'
+                          )
+                        );
+                        setIsSaving(false);
+                        return;
+                      }
+                      setIsSaving(false);
                     }
                     onClose();
                     onOpenEnterprises();
@@ -2625,37 +2668,65 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         )}
 
         {/* Sticky Footer */}
-        <footer className="px-5 sm:px-6 py-3.5 border-t border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950/70 flex items-center justify-between gap-3 shrink-0">
-          <p className="text-xs text-gray-500 dark:text-gray-400 hidden sm:block">
-            {isDirty
-              ? t(
-                  'Є незбережені зміни — графік та прогноз оновляться одразу після збереження.',
-                  'Unsaved changes — charts and forecasts will update immediately after saving.'
-                )
-              : t(
-                  'Сирі значення RAW ADC у Google Таблиці зберігаються без змін.',
-                  'Raw ADC values in Google Sheets remain unchanged.'
-                )}
-          </p>
+        <footer className="px-5 sm:px-6 py-3.5 border-t border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950/70 space-y-2 shrink-0">
+          {saveError && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-900/25 border border-red-200 dark:border-red-800/50 text-red-700 dark:text-red-300 text-xs font-bold">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{saveError}</span>
+            </div>
+          )}
 
-          <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
-            {isDirty && (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-gray-500 dark:text-gray-400 hidden sm:flex items-center gap-1.5">
+              <Cloud className={`w-3.5 h-3.5 shrink-0 ${isDemoMode ? 'text-amber-500' : 'text-emerald-500'}`} />
+              <span>
+                {isDemoMode
+                  ? t(
+                      'Демо-режим: зміни тимчасові. Увійдіть через Google для збереження між браузерами.',
+                      'Demo mode: changes are temporary. Sign in with Google to sync across browsers.'
+                    )
+                  : isDirty
+                  ? t(
+                      'Зміни збережуться у вашому хмарному профілі та будуть доступні з будь-якого браузера.',
+                      'Changes will be saved to your cloud profile and synced across all browsers.'
+                    )
+                  : t(
+                      'Усі налаштування датчиків зберігаються в хмарі незалежно від браузера й пристрою.',
+                      'All sensor settings are saved in the cloud independently of browser or device.'
+                    )}
+              </span>
+            </p>
+
+            <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+              {isDirty && (
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={onClose}
+                  className="px-4 py-2.5 bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 text-xs font-bold rounded-xl transition-colors whitespace-nowrap disabled:opacity-50"
+                >
+                  {t('Скасувати', 'Cancel')}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={onClose}
-                className="px-4 py-2.5 bg-white dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 text-xs font-bold rounded-xl transition-colors whitespace-nowrap"
+                disabled={isSaving}
+                onClick={handleSaveAndClose}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl transition-colors whitespace-nowrap disabled:opacity-60"
               >
-                {t('Скасувати', 'Cancel')}
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    {t('Збереження...', 'Saving...')}
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-4 h-4" strokeWidth={2.5} />
+                    {isDirty ? t('Зберегти зміни', 'Save changes') : t('Готово', 'Done')}
+                  </>
+                )}
               </button>
-            )}
-            <button
-              type="button"
-              onClick={handleSaveAndClose}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl transition-colors whitespace-nowrap"
-            >
-              <Check className="w-4 h-4" strokeWidth={2.5} />
-              {isDirty ? t('Зберегти зміни', 'Save changes') : t('Готово', 'Done')}
-            </button>
+            </div>
           </div>
         </footer>
       </div>

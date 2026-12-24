@@ -637,6 +637,81 @@ const buildStationPayload = (
   return base;
 };
 
+const snapshotToStationsBundle = (
+  docs: Array<{ id: string; data: () => Record<string, unknown> }>
+): EnterpriseStationsBundle => {
+  const selectedSensors: string[] = [];
+  const sensorLabels: Record<string, string> = {};
+  const preIrrigationThresholds: Record<string, number> = {};
+  const sensorCalibrations: Record<string, SensorCalibration> = {};
+  const existingDocIds = new Set<string>();
+
+  docs.forEach((d) => {
+    existingDocIds.add(d.id);
+    const data = d.data();
+    const sensorKey = typeof data.sensorKey === 'string' ? data.sensorKey : '';
+    if (!sensorKey) return;
+
+    if (data.isSelected === true) {
+      selectedSensors.push(sensorKey);
+    }
+    if (typeof data.label === 'string' && data.label.trim()) {
+      sensorLabels[sensorKey] = data.label.trim();
+    }
+    if (typeof data.preIrrigationThreshold === 'number') {
+      preIrrigationThresholds[sensorKey] = data.preIrrigationThreshold;
+    }
+    sensorCalibrations[sensorKey] = stationDocToCalibration(data);
+  });
+
+  return {
+    selectedSensors,
+    sensorLabels,
+    preIrrigationThresholds,
+    sensorCalibrations,
+    existingDocIds,
+    hasStoredStations: docs.length > 0,
+  };
+};
+
+export const subscribeEnterpriseStations = (
+  uid: string,
+  enterpriseId: string,
+  onUpdate: (bundle: EnterpriseStationsBundle) => void,
+  onError?: (err: Error) => void
+): Unsubscribe => {
+  const safeEntId = sanitizeId(enterpriseId, 'ent');
+  const path = `users/${uid}/enterprises/${safeEntId}/stations`;
+  const q = query(
+    collection(db, 'users', uid, 'enterprises', safeEntId, 'stations'),
+    where('ownerId', '==', uid),
+    limit(100)
+  );
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      onUpdate(
+        snapshotToStationsBundle(
+          snap.docs.map((d) => ({
+            id: d.id,
+            data: () => d.data() as Record<string, unknown>,
+          }))
+        )
+      );
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) {
+          onError(wrapped);
+        }
+      }
+    }
+  );
+};
+
 export const loadEnterpriseStations = async (
   uid: string,
   enterpriseId: string
@@ -651,39 +726,12 @@ export const loadEnterpriseStations = async (
       limit(100)
     );
     const snap = await getDocs(q);
-
-    const selectedSensors: string[] = [];
-    const sensorLabels: Record<string, string> = {};
-    const preIrrigationThresholds: Record<string, number> = {};
-    const sensorCalibrations: Record<string, SensorCalibration> = {};
-    const existingDocIds = new Set<string>();
-
-    snap.docs.forEach((d) => {
-      existingDocIds.add(d.id);
-      const data = d.data() as Record<string, unknown>;
-      const sensorKey = typeof data.sensorKey === 'string' ? data.sensorKey : '';
-      if (!sensorKey) return;
-
-      if (data.isSelected === true) {
-        selectedSensors.push(sensorKey);
-      }
-      if (typeof data.label === 'string' && data.label.trim()) {
-        sensorLabels[sensorKey] = data.label.trim();
-      }
-      if (typeof data.preIrrigationThreshold === 'number') {
-        preIrrigationThresholds[sensorKey] = data.preIrrigationThreshold;
-      }
-      sensorCalibrations[sensorKey] = stationDocToCalibration(data);
-    });
-
-    return {
-      selectedSensors,
-      sensorLabels,
-      preIrrigationThresholds,
-      sensorCalibrations,
-      existingDocIds,
-      hasStoredStations: !snap.empty,
-    };
+    return snapshotToStationsBundle(
+      snap.docs.map((d) => ({
+        id: d.id,
+        data: () => d.data() as Record<string, unknown>,
+      }))
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
@@ -722,8 +770,10 @@ export const saveEnterpriseStations = async (
     const rawKeys = Array.from(
       new Set([
         ...params.sensorColumns,
+        ...params.selectedSensors,
         ...Object.keys(params.sensorCalibrations),
         ...Object.keys(params.sensorLabels),
+        ...Object.keys(params.preIrrigationThresholds),
       ])
     ).slice(0, 100);
 

@@ -8,7 +8,7 @@ import {
   subscribeUserEnterprises,
   saveUserEnterprise,
   deleteUserEnterprise,
-  loadEnterpriseStations,
+  subscribeEnterpriseStations,
   saveEnterpriseStations,
   updateUserPreferences,
   hasLocalLegacyData,
@@ -109,6 +109,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
   const existingStationDocIdsRef = useRef<Set<string>>(new Set());
   const stationsLoadedForRef = useRef<string | null>(null);
+  const sensorColumnsRef = useRef<string[]>([]);
   const hasSyncedInitialLangRef = useRef<boolean>(false);
   const autoBindAttemptedRef = useRef<boolean>(false);
   const prevLangRef = useRef(lang);
@@ -272,11 +273,13 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     };
   }, [enterprises.length, enterprisesLoaded, hasLegacyData, isDemoMode, user]);
 
-  // Load station calibrations & labels from Firestore whenever active enterprise changes
+  // Subscribe in real time to station calibrations, labels & thresholds in Firestore
+  // so edits made in any browser or device stay synced everywhere
   useEffect(() => {
     if (!activeEnterprise) {
       stationsLoadedForRef.current = null;
       existingStationDocIdsRef.current = new Set();
+      sensorColumnsRef.current = [];
       setSelectedSensors([]);
       setPreIrrigationThresholds({});
       setSensorLabels({});
@@ -316,16 +319,17 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       return;
     }
 
-    let cancelled = false;
     const entId = activeEnterprise.id;
 
-    loadEnterpriseStations(user.uid, entId)
-      .then((bundle) => {
-        if (cancelled) return;
+    const unsubscribe = subscribeEnterpriseStations(
+      user.uid,
+      entId,
+      (bundle) => {
         existingStationDocIdsRef.current = bundle.existingDocIds;
         stationsLoadedForRef.current = entId;
+        const currentColumns = sensorColumnsRef.current;
 
-        let mergedCals = { ...bundle.sensorCalibrations };
+        const mergedCals: Record<string, SensorCalibration> = { ...bundle.sensorCalibrations };
         if (isDefaultDemo && !bundle.hasStoredStations) {
           Object.entries(DEFAULT_ENTERPRISE_STATION_CALIBRATIONS).forEach(([sensorKey, defaultCal]) => {
             if (!mergedCals[sensorKey]) {
@@ -333,8 +337,13 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
             }
           });
         }
+        currentColumns.forEach((s) => {
+          if (!mergedCals[s]) {
+            mergedCals[s] = createDefaultStationCalibration(s, isDefaultDemo);
+          }
+        });
 
-        const mergedThresholds = { ...bundle.preIrrigationThresholds };
+        const mergedThresholds: Record<string, number> = { ...bundle.preIrrigationThresholds };
         if (isDefaultDemo && !bundle.hasStoredStations) {
           [
             'Датчик вологості №1',
@@ -346,20 +355,35 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
             if (!mergedThresholds[s]) mergedThresholds[s] = DEFAULT_PRE_IRRIGATION_LEVEL;
           });
         }
+        currentColumns.forEach((s) => {
+          if (!mergedThresholds[s]) {
+            mergedThresholds[s] = DEFAULT_PRE_IRRIGATION_LEVEL;
+          }
+        });
 
-        setSelectedSensors(bundle.selectedSensors);
         setSensorLabels(bundle.sensorLabels);
         setPreIrrigationThresholds(mergedThresholds);
         setSensorCalibrations(mergedCals);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        console.error('Failed to load station configs from Firestore:', err);
-      });
 
-    return () => {
-      cancelled = true;
-    };
+        if (bundle.hasStoredStations) {
+          if (currentColumns.length > 0) {
+            const validSelected = bundle.selectedSensors.filter((s) => currentColumns.includes(s));
+            setSelectedSensors(validSelected.length > 0 ? validSelected : currentColumns);
+          } else {
+            setSelectedSensors(bundle.selectedSensors);
+          }
+        } else if (currentColumns.length > 0) {
+          setSelectedSensors((prev) => (prev.length > 0 ? prev : currentColumns));
+        } else {
+          setSelectedSensors([]);
+        }
+      },
+      (err) => {
+        console.error('Failed to subscribe to station configs from Firestore:', err);
+      }
+    );
+
+    return unsubscribe;
   }, [isDemoMode, user, activeEnterprise?.id, activeEnterprise?.isDefault, activeEnterprise?.sheetId]);
 
   const fetchWeatherData = useCallback(async (lat: number, lon: number, forceRefresh = false) => {
@@ -525,6 +549,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
       setData(fetchedData);
       setDateColumn(dateCol);
+      sensorColumnsRef.current = columns;
       setSensorColumns(columns);
 
       setSelectedSensors((prev) => {
@@ -1117,16 +1142,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   };
 
   const handleApplyConfig = useCallback(
-    (payload: ConfigSavePayload) => {
-      startTransition(() => {
-        setSelectedSensors(payload.selectedSensors);
-        setSensorLabels(payload.sensorLabels);
-        setPreIrrigationThresholds(payload.preIrrigationThresholds);
-        setSensorCalibrations(payload.sensorCalibrations);
-      });
-
+    async (payload: ConfigSavePayload): Promise<void> => {
       if (!isDemoMode && user && activeEnterprise) {
-        saveEnterpriseStations(user.uid, activeEnterprise.id, {
+        const updatedIds = await saveEnterpriseStations(user.uid, activeEnterprise.id, {
           sensorColumns,
           selectedSensors: payload.selectedSensors,
           sensorLabels: payload.sensorLabels,
@@ -1136,15 +1154,17 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
             stationsLoadedForRef.current === activeEnterprise.id
               ? existingStationDocIdsRef.current
               : undefined,
-        })
-          .then((updatedIds) => {
-            existingStationDocIdsRef.current = updatedIds;
-            stationsLoadedForRef.current = activeEnterprise.id;
-          })
-          .catch((err) => {
-            console.error('Failed to persist station config to Firestore:', err);
-          });
+        });
+        existingStationDocIdsRef.current = updatedIds;
+        stationsLoadedForRef.current = activeEnterprise.id;
       }
+
+      startTransition(() => {
+        setSelectedSensors(payload.selectedSensors);
+        setSensorLabels(payload.sensorLabels);
+        setPreIrrigationThresholds(payload.preIrrigationThresholds);
+        setSensorCalibrations(payload.sensorCalibrations);
+      });
     },
     [activeEnterprise, isDemoMode, sensorColumns, user]
   );
@@ -1553,6 +1573,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           sensorCalibrations={sensorCalibrations}
           onApplyConfig={handleApplyConfig}
           latestData={latestRawPointForConfig}
+          isDemoMode={isDemoMode}
         />
       )}
 

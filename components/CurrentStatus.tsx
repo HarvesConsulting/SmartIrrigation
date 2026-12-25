@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -222,26 +222,51 @@ const getBarFillClass = (state: MoistureState) => {
 };
 
 /**
- * 4-zone color moisture gauge (Сухо 25% | Нестача 25% | Оптимум 30% | Надлишок 20%)
- * with a top downward arrow for current moisture and a bottom upward arrow + dividing line
- * placed at the midpoint of the optimal (green) zone (65%) for the pre-irrigation threshold.
+ * 4-zone semicircular speedometer moisture gauge
+ * (Сухо 25% | Нестача 25% | Оптимум: світло-зелена 15% + темно-зелена 15% | Надлишок 20%)
+ * with a rotating speedometer needle for current moisture and a radial threshold divider +
+ * pointer & hover tooltip placed at the exact midpoint of the optimal green zone (65%).
  */
 const THRESHOLD_MARKER_PCT = 65; // Exact midpoint of the 50%..80% optimal green zone
 
+const GAUGE_CX = 110;
+const GAUGE_CY = 104;
+const GAUGE_R = 74;
+const GAUGE_STROKE = 14;
+
+const polarToCartesian = (cx: number, cy: number, r: number, angleDeg: number) => {
+  const rad = (angleDeg * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy - r * Math.sin(rad),
+  };
+};
+
+const describeSpeedometerArc = (startPct: number, endPct: number, r: number = GAUGE_R): string => {
+  const startAngle = 180 - (startPct / 100) * 180;
+  const endAngle = 180 - (endPct / 100) * 180;
+  const start = polarToCartesian(GAUGE_CX, GAUGE_CY, r, startAngle);
+  const end = polarToCartesian(GAUGE_CX, GAUGE_CY, r, endAngle);
+  const largeArc = endPct - startPct > 50 ? 1 : 0;
+  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+};
+
 const MoistureZoneScale: React.FC<{
+  sensorKey: string;
   evaluation: MoistureEvaluation;
   decision: IrrigationDecisionSummary;
   preIrrAw: number;
   currentValueLabel: string;
   isUnavailable: boolean;
-}> = ({ evaluation, decision, preIrrAw, currentValueLabel, isUnavailable }) => {
+}> = ({ sensorKey, evaluation, decision, preIrrAw, currentValueLabel, isUnavailable }) => {
   const { t } = useLanguage();
+  const [showThresholdTooltip, setShowThresholdTooltip] = useState(false);
   const isAgronomic = evaluation.mode === 'agronomic';
 
   const computePointerPct = (): number | null => {
     if (isUnavailable) return null;
 
-    // 4 zones along 0..100% matching UNIFIED_ZONES:
+    // 4 zones along 0..100%:
     // [0..25] Red (Dry), [25..50] Amber (Wilting), [50..80] Emerald (Optimal, midpoint 65% = pre-irrigation threshold), [80..100] Sky (Excess)
     if (isAgronomic) {
       const aw = evaluation.awPercent;
@@ -315,14 +340,17 @@ const MoistureZoneScale: React.FC<{
   };
 
   const pointerPct = computePointerPct();
-  const pointerFillClass =
-    decision.code === 'irrigate_now'
-      ? 'text-red-600 dark:text-red-400'
-      : decision.code === 'prepare'
-      ? 'text-amber-600 dark:text-amber-400'
-      : decision.code === 'overwet'
-      ? 'text-sky-600 dark:text-sky-400'
-      : 'text-emerald-700 dark:text-emerald-400';
+  const needleRotationDeg = pointerPct !== null ? -90 + (pointerPct / 100) * 180 : -90;
+
+  const accentHex = isUnavailable
+    ? '#9ca3af'
+    : decision.code === 'irrigate_now'
+    ? '#dc2626'
+    : decision.code === 'prepare'
+    ? '#d97706'
+    : decision.code === 'overwet'
+    ? '#0284c7'
+    : '#10b981';
 
   const thresholdDisplay = isAgronomic
     ? `${Math.round(preIrrAw)}%`
@@ -331,81 +359,214 @@ const MoistureZoneScale: React.FC<{
   const thresholdTooltipText = `${t('Передполивна вологість', 'Pre-irrigation moisture')}: ${thresholdDisplay}`;
   const currentTooltipText = `${t('Поточна вологість', 'Current moisture')}: ${currentValueLabel}`;
 
+  const reactId = useId();
+  const maskId = `speedo-mask-${sensorKey.replace(/[^a-zA-Z0-9_-]/g, '_')}-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+
+  // Threshold marker geometry at 65% (63 deg from +X axis)
+  const thrAngle = 180 - (THRESHOLD_MARKER_PCT / 100) * 180;
+  const thrInner = polarToCartesian(GAUGE_CX, GAUGE_CY, GAUGE_R - GAUGE_STROKE / 2 - 2.5, thrAngle);
+  const thrOuter = polarToCartesian(GAUGE_CX, GAUGE_CY, GAUGE_R + GAUGE_STROKE / 2 + 2.5, thrAngle);
+
+  // Small inward-pointing triangle right outside the arc at 65%
+  const tipPt = polarToCartesian(GAUGE_CX, GAUGE_CY, GAUGE_R + GAUGE_STROKE / 2 + 3.5, thrAngle);
+  const baseLeftPt = polarToCartesian(GAUGE_CX, GAUGE_CY, GAUGE_R + GAUGE_STROKE / 2 + 10.5, thrAngle + 3.2);
+  const baseRightPt = polarToCartesian(GAUGE_CX, GAUGE_CY, GAUGE_R + GAUGE_STROKE / 2 + 10.5, thrAngle - 3.2);
+  const labelPt = polarToCartesian(GAUGE_CX, GAUGE_CY, GAUGE_R + GAUGE_STROKE / 2 + 19.5, thrAngle);
+
+  // Subtle dial ticks at zone boundaries
+  const tickPcts = [0, 25, 50, 80, 100];
+
+  // Full 180-degree mask path (two 90-deg arcs to avoid 180-deg SVG ambiguity)
+  const fullMaskPath = `M ${GAUGE_CX - GAUGE_R} ${GAUGE_CY} A ${GAUGE_R} ${GAUGE_R} 0 0 1 ${GAUGE_CX} ${
+    GAUGE_CY - GAUGE_R
+  } A ${GAUGE_R} ${GAUGE_R} 0 0 1 ${GAUGE_CX + GAUGE_R} ${GAUGE_CY}`;
+
   return (
     <div
-      className={`w-full select-none ${isUnavailable ? 'opacity-45' : ''}`}
-      aria-label={t('Шкала рівня вологості ґрунту', 'Soil moisture level scale')}
+      className={`relative w-full flex flex-col items-center select-none pt-0.5 ${
+        isUnavailable ? 'opacity-45' : ''
+      }`}
+      aria-label={t('Шкала рівня вологості ґрунту у вигляді спідометра', 'Soil moisture speedometer gauge')}
     >
-      {/* Top arrow: current moisture */}
-      <div className="relative h-3.5 w-full">
-        {pointerPct !== null && (
-          <span
-            className="absolute bottom-0 -translate-x-1/2 flex flex-col items-center transition-all duration-300"
-            style={{ left: `${pointerPct}%` }}
-            title={currentTooltipText}
-          >
-            <svg
-              viewBox="0 0 14 10"
-              className={`w-3.5 h-2.5 drop-shadow-xs ${pointerFillClass}`}
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path d="M7 10L0.5 0.5H13.5L7 10Z" />
-            </svg>
-          </span>
-        )}
-      </div>
-
-      {/* 4-color zone track (25% red | 25% amber | 15% light emerald + 15% emerald | 20% sky) + threshold dividing line at 65% */}
-      <div className="relative h-2.5 w-full overflow-visible">
-        <div className="relative h-full w-full rounded-full overflow-hidden flex bg-gray-200 dark:bg-gray-800">
-          <div className="h-full bg-red-500/90 dark:bg-red-500/85" style={{ width: '25%' }} />
-          <div className="h-full bg-amber-400/95 dark:bg-amber-400/85" style={{ width: '25%' }} />
-          <div className="h-full bg-emerald-300 dark:bg-emerald-300/80" style={{ width: '15%' }} />
-          <div className="h-full bg-emerald-500/90 dark:bg-emerald-500/85" style={{ width: '15%' }} />
-          <div className="h-full bg-sky-500/90 dark:bg-sky-500/85" style={{ width: '20%' }} />
-        </div>
-
-        {/* Crisp vertical dividing line in the middle of the optimal green zone (65%) */}
-        <span
-          className="absolute -top-1 -bottom-1 w-[2px] -translate-x-1/2 rounded-full bg-gray-900 dark:bg-white ring-1 ring-white/85 dark:ring-gray-900/85 z-10 pointer-events-none"
-          style={{ left: `${THRESHOLD_MARKER_PCT}%` }}
-        />
-
-        {/* Current reading needle crossing the track */}
-        {pointerPct !== null && (
-          <span
-            className="absolute top-0 bottom-0 w-0.5 -translate-x-1/2 bg-gray-950 dark:bg-white ring-1 ring-white/80 dark:ring-gray-900/80 z-20 pointer-events-none transition-all duration-300"
-            style={{ left: `${pointerPct}%` }}
-          />
-        )}
-      </div>
-
-      {/* Bottom upward arrow at pre-irrigation threshold (midpoint of optimal green zone) with hover tooltip */}
-      <div className="relative h-6 w-full overflow-visible">
-        <span
-          className="group/thr absolute top-0.5 -translate-x-1/2 inline-flex flex-col items-center cursor-help px-1.5"
-          style={{ left: `${THRESHOLD_MARKER_PCT}%` }}
-          title={thresholdTooltipText}
+      <div className="relative w-full max-w-[232px]">
+        <svg
+          viewBox="0 0 220 118"
+          className="w-full h-auto block overflow-visible"
+          role="img"
+          aria-label={currentTooltipText}
         >
-          <svg
-            viewBox="0 0 12 8"
-            className="w-2.5 h-2 text-gray-800 dark:text-gray-200 group-hover/thr:text-green-700 dark:group-hover/thr:text-green-400 transition-colors"
-            fill="currentColor"
-            aria-hidden="true"
+          <defs>
+            <mask id={maskId}>
+              <path
+                d={fullMaskPath}
+                fill="none"
+                stroke="white"
+                strokeWidth={GAUGE_STROKE}
+                strokeLinecap="round"
+              />
+            </mask>
+          </defs>
+
+          {/* Subtle base track */}
+          <path
+            d={fullMaskPath}
+            fill="none"
+            strokeWidth={GAUGE_STROKE}
+            strokeLinecap="round"
+            className="stroke-gray-200 dark:stroke-gray-800"
+          />
+
+          {/* 5 color zones masked with rounded outer caps and razor-sharp internal joins */}
+          <g mask={`url(#${maskId})`}>
+            {/* 0..25% Red (Dry) — extended slightly past 0% to fill the rounded left cap */}
+            <path
+              d={describeSpeedometerArc(-6, 25.4)}
+              fill="none"
+              stroke="#ef4444"
+              strokeWidth={GAUGE_STROKE + 1}
+              strokeLinecap="butt"
+              opacity={0.92}
+            />
+            {/* 25..50% Amber (Deficit) */}
+            <path
+              d={describeSpeedometerArc(25, 50.4)}
+              fill="none"
+              stroke="#fbbf24"
+              strokeWidth={GAUGE_STROKE + 1}
+              strokeLinecap="butt"
+              opacity={0.95}
+            />
+            {/* 50..65% Lighter Emerald (Optimal left of threshold) */}
+            <path
+              d={describeSpeedometerArc(50, 65.4)}
+              fill="none"
+              stroke="#6ee7b7"
+              strokeWidth={GAUGE_STROKE + 1}
+              strokeLinecap="butt"
+            />
+            {/* 65..80% Darker Emerald (Optimal right of threshold) */}
+            <path
+              d={describeSpeedometerArc(65, 80.4)}
+              fill="none"
+              stroke="#10b981"
+              strokeWidth={GAUGE_STROKE + 1}
+              strokeLinecap="butt"
+              opacity={0.95}
+            />
+            {/* 80..100% Sky Blue (Overwet) — extended slightly past 100% to fill the rounded right cap */}
+            <path
+              d={describeSpeedometerArc(80, 106)}
+              fill="none"
+              stroke="#0ea5e9"
+              strokeWidth={GAUGE_STROKE + 1}
+              strokeLinecap="butt"
+              opacity={0.92}
+            />
+          </g>
+
+          {/* Subtle inner dial graduation ticks */}
+          <g className="stroke-gray-400/55 dark:stroke-gray-500/60" strokeWidth={1.25} strokeLinecap="round">
+            {tickPcts.map((pct) => {
+              const ang = 180 - (pct / 100) * 180;
+              const p1 = polarToCartesian(GAUGE_CX, GAUGE_CY, GAUGE_R - GAUGE_STROKE / 2 - 3.5, ang);
+              const p2 = polarToCartesian(GAUGE_CX, GAUGE_CY, GAUGE_R - GAUGE_STROKE / 2 - 7.5, ang);
+              return (
+                <line
+                  key={pct}
+                  x1={p1.x.toFixed(2)}
+                  y1={p1.y.toFixed(2)}
+                  x2={p2.x.toFixed(2)}
+                  y2={p2.y.toFixed(2)}
+                />
+              );
+            })}
+          </g>
+
+          {/* Pre-irrigation threshold radial divider at 65% (midpoint of green zone) */}
+          <g
+            className="cursor-help"
+            onMouseEnter={() => setShowThresholdTooltip(true)}
+            onMouseLeave={() => setShowThresholdTooltip(false)}
           >
-            <path d="M6 0L11.5 7.5H0.5L6 0Z" />
-          </svg>
-          <span className="mt-0.5 text-[10px] font-bold leading-none tabular-nums text-gray-600 dark:text-gray-300 group-hover/thr:text-gray-900 dark:group-hover/thr:text-white transition-colors">
-            {thresholdDisplay}
-          </span>
-          <span
+            <title>{thresholdTooltipText}</title>
+            {/* Contrasting casing */}
+            <line
+              x1={thrInner.x.toFixed(2)}
+              y1={thrInner.y.toFixed(2)}
+              x2={thrOuter.x.toFixed(2)}
+              y2={thrOuter.y.toFixed(2)}
+              strokeWidth={4}
+              strokeLinecap="round"
+              className="stroke-white dark:stroke-gray-900"
+            />
+            {/* Crisp dividing line */}
+            <line
+              x1={thrInner.x.toFixed(2)}
+              y1={thrInner.y.toFixed(2)}
+              x2={thrOuter.x.toFixed(2)}
+              y2={thrOuter.y.toFixed(2)}
+              strokeWidth={2}
+              strokeLinecap="round"
+              className="stroke-gray-900 dark:stroke-white"
+            />
+            {/* Inward-pointing arrow on outer rim */}
+            <polygon
+              points={`${tipPt.x.toFixed(1)},${tipPt.y.toFixed(1)} ${baseLeftPt.x.toFixed(1)},${baseLeftPt.y.toFixed(1)} ${baseRightPt.x.toFixed(1)},${baseRightPt.y.toFixed(1)}`}
+              className="fill-gray-800 dark:fill-gray-200"
+            />
+            {/* Threshold numeric value */}
+            <text
+              x={labelPt.x.toFixed(1)}
+              y={labelPt.y.toFixed(1)}
+              textAnchor="start"
+              dominantBaseline="central"
+              className="fill-gray-700 dark:fill-gray-300 text-[10.5px] font-bold"
+              style={{ fontVariantNumeric: 'tabular-nums' }}
+            >
+              {thresholdDisplay}
+            </text>
+          </g>
+
+          {/* Rotating speedometer needle */}
+          {pointerPct !== null && (
+            <g
+              style={{
+                transformOrigin: `${GAUGE_CX}px ${GAUGE_CY}px`,
+                transform: `rotate(${needleRotationDeg.toFixed(2)}deg)`,
+                transition: 'transform 320ms cubic-bezier(0.16, 1, 0.3, 1)',
+              }}
+            >
+              <title>{currentTooltipText}</title>
+              {/* Soft needle shadow / casing for legibility across colored segments */}
+              <polygon
+                points={`${GAUGE_CX},${GAUGE_CY - (GAUGE_R - 4)} ${GAUGE_CX - 3.6},${GAUGE_CY + 7} ${GAUGE_CX + 3.6},${GAUGE_CY + 7}`}
+                className="fill-gray-900 dark:fill-white stroke-white dark:stroke-gray-900"
+                strokeWidth={1.2}
+                strokeLinejoin="round"
+              />
+            </g>
+          )}
+
+          {/* Central pivot hub */}
+          <circle
+            cx={GAUGE_CX}
+            cy={GAUGE_CY}
+            r={8}
+            className="fill-gray-900 dark:fill-white stroke-white dark:stroke-gray-900"
+            strokeWidth={2}
+          />
+          <circle cx={GAUGE_CX} cy={GAUGE_CY} r={3.5} fill={accentHex} />
+        </svg>
+
+        {/* Floating hover tooltip for pre-irrigation threshold */}
+        {showThresholdTooltip && (
+          <div
             role="tooltip"
-            className="pointer-events-none opacity-0 group-hover/thr:opacity-100 transition-opacity duration-150 absolute left-1/2 -translate-x-[62%] top-full mt-1 z-30 whitespace-nowrap rounded-lg bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-[11px] font-semibold px-2.5 py-1 shadow-lg"
+            className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full z-30 whitespace-nowrap rounded-lg bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-[11px] font-semibold px-2.5 py-1 shadow-lg"
           >
             {t('Передполивна вологість', 'Pre-irrigation moisture')} ({thresholdDisplay})
-          </span>
-        </span>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -841,8 +1002,9 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
           </div>
         </div>
 
-        {/* 2b. Color-Zoned Moisture Level Scale (Current Top Arrow + Threshold Bottom Arrow) */}
+        {/* 2b. Speedometer Moisture Gauge (Color Zones + Rotating Needle + Threshold Marker) */}
         <MoistureZoneScale
+          sensorKey={sensor}
           evaluation={evaluation}
           decision={decision}
           preIrrAw={preIrrAw}

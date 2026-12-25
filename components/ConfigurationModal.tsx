@@ -453,7 +453,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       coords && typeof coords.lat === 'number' && typeof coords.lon === 'number'
         ? `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`
         : null;
-    const rawStationWeather = (coordKey && stationWeatherCache[coordKey]) || etData || null;
+    const rawStationWeather = coordKey ? (stationWeatherCache[coordKey] ?? null) : (etData ?? null);
     const validated = validateWeatherData(rawStationWeather, Date.now());
     const isFreshOrCached =
       validated.weatherState === 'fresh' || validated.weatherState === 'cached';
@@ -480,17 +480,19 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
     );
 
     let dailyEtcMm: number | null = null;
-    if (isFreshOrCached && todayDaily) {
+    if (baseAgro.manualDailyEtcMm !== null) {
+      dailyEtcMm = baseAgro.manualDailyEtcMm;
+    } else if (isFreshOrCached && todayDaily) {
       dailyEtcMm = calculateDailyEtc(
         todayDaily,
         baseAgro.kc,
         baseAgro.cultivationType,
         baseAgro.greenhouseFactor,
-        sensorTempC
+        sensorTempC,
+        { kcIncludesGreenhouseAdjustment: baseAgro.kcIncludesGreenhouseAdjustment, manualDailyEtcMm: baseAgro.manualDailyEtcMm }
       );
     } else if (
       isFreshOrCached &&
-      baseAgro.cultivationType === 'open_field' &&
       sanitized?.hourlyForecast?.length
     ) {
       const hourlySummary = computeTodayHourlyRemainder(
@@ -499,13 +501,13 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         fieldNow.minutesOfDay
       );
       if (hourlySummary.fullDayValidSlotCount === 24) {
-        dailyEtcMm = parseFloat(Math.max(0, hourlySummary.fullDayHourlyEt0 * baseAgro.kc).toFixed(2));
+        dailyEtcMm = parseFloat(Math.max(0, hourlySummary.fullDayHourlyEt0 * baseAgro.kc * baseAgro.effectiveGreenhouseFactor).toFixed(2));
       }
     }
 
     return {
       dailyEtcMm,
-      weatherValid: isFreshOrCached && dailyEtcMm !== null,
+      weatherValid: baseAgro.manualDailyEtcMm !== null || (isFreshOrCached && dailyEtcMm !== null),
       lang,
     };
   })();
@@ -3823,9 +3825,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             <input
                               id="irr-target-vwc"
                               type="number"
-                              min={effectiveSoilThresholds.pwp}
+                              min={Math.min(effectiveSoilThresholds.fc, resolvedAgro.thresholdVwc + 0.1)}
                               max={effectiveSoilThresholds.fc}
-                              step="0.5"
+                              step="0.1"
+                              aria-invalid={(irrigationSys.targetVwcPct ?? effectiveSoilThresholds.fc) <= resolvedAgro.thresholdVwc}
                               value={irrigationSys.targetVwcPct ?? ''}
                               placeholder={`${effectiveSoilThresholds.fc} (${t('за замовчуванням = FC', 'default = FC')})`}
                               onChange={(e) => {
@@ -3848,12 +3851,15 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             />
                             <p className="text-[11px] text-gray-500 dark:text-gray-400">
                               {t(
-                                `Не перевищує НВ (${effectiveSoilThresholds.fc}% VWC). Можна задати нижчу ціль для економного поливу.`,
-                                `Cannot exceed FC (${effectiveSoilThresholds.fc}% VWC). Lower target is allowed.`
+                                `Ціль має бути вище передполивного порогу (${resolvedAgro.thresholdVwc}% VWC) та не вище НВ (${effectiveSoilThresholds.fc}% VWC).`,
+                                `Target must exceed the irrigation threshold (${resolvedAgro.thresholdVwc}% VWC) and not exceed FC (${effectiveSoilThresholds.fc}% VWC).`
                               )}
                             </p>
                           </div>
 
+                          {(irrigationSys.targetVwcPct ?? effectiveSoilThresholds.fc) <= resolvedAgro.thresholdVwc && (
+                            <p className="text-xs font-bold text-red-600" role="alert">{t('Некоректна ціль: розрахунок норми заблоковано.', 'Invalid target: irrigation norm blocked.')}</p>
+                          )}
                           {/* VWC Coverage Basis */}
                           <div className="space-y-1.5">
                             <span className="block text-xs font-bold text-gray-700 dark:text-gray-300">

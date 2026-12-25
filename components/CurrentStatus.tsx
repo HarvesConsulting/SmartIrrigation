@@ -1,41 +1,44 @@
 import React, { useState } from 'react';
 import {
-  EyeOff,
-  AlertTriangle,
-  Droplets,
-  Thermometer,
   AlertCircle,
+  AlertTriangle,
   Battery,
+  BatteryFull,
   BatteryLow,
   BatteryMedium,
-  BatteryFull,
   CheckCircle2,
-  FlaskConical,
-  Layers,
-  SlidersHorizontal,
   ChevronDown,
+  Clock,
+  Droplets,
+  EyeOff,
+  FlaskConical,
+  SlidersHorizontal,
+  Waves,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import type {
-  MultiSensorChartDataPoint,
-  MoistureState,
-  MoistureEvaluation,
-  SensorCalibration,
-  IrrigationForecastResult,
   BatteryEvaluation,
+  IrrigationForecastResult,
+  MoistureEvaluation,
+  MoistureState,
+  MultiSensorChartDataPoint,
+  SensorCalibration,
   SparklinePoint,
 } from '../types';
 import { evaluateMoisture, getDefaultDryWetAdc } from '../utils/moistureModel';
 import { BATTERY_CORRECTION, evaluateStationBattery } from '../utils/batteryUtils';
 import { useLanguage } from '../contexts/LanguageContext';
 import {
-  formatLocalizedSensorTitle,
   getLocalizedBatteryStatus,
-  getLocalizedCropName,
-  getLocalizedMoistureLabel,
   getLocalizedSoilName,
   getLocalizedStageName,
 } from '../utils/i18nHelpers';
+import {
+  detectRecentIrrigationReaction,
+  evaluateIrrigationDecision,
+  formatFieldCardHeading,
+  type IrrigationDecisionCode,
+} from '../utils/irrigationDecision';
 
 interface CurrentStatusProps {
   lastUpdated: Date | null;
@@ -43,12 +46,14 @@ interface CurrentStatusProps {
   lastPoints: MultiSensorChartDataPoint[];
   activeSensors: string[];
   displaySensors: string[];
+  totalSensorCount?: number;
   colors: string[];
   preIrrigationThresholds?: Record<string, number>;
   sensorLabels: Record<string, string>;
   sensorCalibrations?: Record<string, SensorCalibration>;
   forecastsBySensor?: Record<string, IrrigationForecastResult>;
   sparkline24hBySensor?: Record<string, SparklinePoint[]>;
+  recent24hPointsBySensor?: Record<string, SparklinePoint[]>;
   sparklinePeriodLabel?: string;
   sparklineWindowMs?: { startMs: number; endMs: number } | null;
   errorSensors?: Set<string>;
@@ -56,75 +61,43 @@ interface CurrentStatusProps {
   batteryDisconnectedSensors?: Set<string>;
   onSensorFocus?: (sensorName: string) => void;
   onResetView?: () => void;
+  onClearFilter?: () => void;
   isGrid?: boolean;
 }
 
+const formatDecimal = (value: number, lang: 'ua' | 'en', digits = 1): string => {
+  const fixed = value.toFixed(digits);
+  return lang === 'ua' ? fixed.replace('.', ',') : fixed;
+};
 
-const AlertIcon = () => (
-  <div className="absolute -top-1 -right-1 w-6 h-6 bg-amber-400 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-gray-900 z-30">
-    <AlertCircle className="text-white w-3.5 h-3.5" strokeWidth={3} />
-  </div>
-);
-
-const ErrorIcon = () => (
-  <div className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-gray-900 z-30">
-    <AlertTriangle className="text-white w-3.5 h-3.5" strokeWidth={3} />
-  </div>
-);
-
-const OfflineIcon = () => (
-  <div className="absolute -top-1 -right-1 w-6 h-6 bg-gray-400 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-gray-900 z-30">
-    <EyeOff className="text-white w-3.5 h-3.5" strokeWidth={3} />
-  </div>
-);
-
-const BatteryIndicator: React.FC<{ info: BatteryEvaluation }> = ({ info }) => {
+const BatteryCompact: React.FC<{ info: BatteryEvaluation }> = ({ info }) => {
   const { lang, t } = useLanguage();
   const { percent, status, correctedVoltage, receivedVoltage, legacyBattery, isUncalibrated } = info;
   const localizedStatus = getLocalizedBatteryStatus(status, lang);
 
-  const getDotClass = () => {
-    switch (status) {
-      case 'normal':
-        return 'bg-emerald-500';
-      case 'sufficient':
-        return 'bg-lime-500';
-      case 'low':
-        return 'bg-yellow-400';
-      case 'critical':
-        return 'bg-red-500 animate-pulse';
-      case 'disconnected':
-      case 'unknown':
-      default:
-        return 'bg-gray-400';
-    }
-  };
-
   const getTextClass = () => {
     switch (status) {
       case 'normal':
-        return 'text-emerald-600 dark:text-emerald-400';
+        return 'text-emerald-700 dark:text-emerald-400';
       case 'sufficient':
-        return 'text-lime-600 dark:text-lime-400';
+        return 'text-green-700 dark:text-green-400';
       case 'low':
-        return 'text-amber-600 dark:text-amber-400';
+        return 'text-amber-700 dark:text-amber-400';
       case 'critical':
         return 'text-red-600 dark:text-red-400';
-      case 'disconnected':
-      case 'unknown':
       default:
-        return 'text-gray-500 dark:text-gray-400';
+        return 'text-gray-400 dark:text-gray-500';
     }
   };
 
   const getBatteryIcon = () => {
     if (status === 'disconnected' || status === 'unknown' || percent === null) {
-      return <Battery className="w-3 h-3 text-gray-400 shrink-0" />;
+      return <Battery className="w-3.5 h-3.5 text-gray-400 shrink-0" />;
     }
-    if (status === 'normal') return <BatteryFull className="w-3 h-3 text-emerald-500 shrink-0" />;
-    if (status === 'sufficient') return <BatteryMedium className="w-3 h-3 text-lime-500 shrink-0" />;
-    if (status === 'low') return <BatteryLow className="w-3 h-3 text-amber-500 shrink-0" />;
-    return <Battery className="w-3 h-3 text-red-500 animate-pulse shrink-0" />;
+    if (status === 'normal') return <BatteryFull className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />;
+    if (status === 'sufficient') return <BatteryMedium className="w-3.5 h-3.5 text-green-600 dark:text-green-400 shrink-0" />;
+    if (status === 'low') return <BatteryLow className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />;
+    return <Battery className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />;
   };
 
   const vUnit = t('В', 'V');
@@ -139,7 +112,7 @@ const BatteryIndicator: React.FC<{ info: BatteryEvaluation }> = ({ info }) => {
   } else {
     tooltipLines.push(
       `${t('Акумулятор', 'Battery')}: ${percent}% — ${localizedStatus}${
-        isUncalibrated ? t(' (Некалібрований, кол. Battery)', ' (Uncalibrated, Battery col.)') : ''
+        isUncalibrated ? t(' (Некалібрований)', ' (Uncalibrated)') : ''
       }`
     );
   }
@@ -154,123 +127,19 @@ const BatteryIndicator: React.FC<{ info: BatteryEvaluation }> = ({ info }) => {
 
   return (
     <div
-      className="flex items-center gap-1 bg-gray-50 dark:bg-gray-800/50 px-1.5 py-0.5 rounded-md border border-gray-100 dark:border-gray-700/50 tabular-nums"
+      className="inline-flex items-center gap-1 tabular-nums shrink-0"
       title={tooltipLines.join('\n')}
     >
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${getDotClass()}`} />
       {getBatteryIcon()}
-      {status === 'disconnected' ? (
-        <span className="text-[9px] font-black text-gray-500 dark:text-gray-400 whitespace-nowrap">
-          {localizedStatus}
-        </span>
-      ) : status === 'unknown' || percent === null ? (
-        <span className="text-[9px] font-black text-gray-400 whitespace-nowrap">
-          {localizedStatus}
+      {percent !== null && status !== 'disconnected' && status !== 'unknown' ? (
+        <span className={`text-xs font-bold whitespace-nowrap ${getTextClass()}`}>
+          {percent}%
         </span>
       ) : (
-        <span className={`text-[10px] font-black whitespace-nowrap ${getTextClass()}`}>
-          {percent}%
-          {isUncalibrated && (
-            <span className="ml-1 text-[8px] font-bold text-gray-400 uppercase">{t('Некалібр.', 'Uncal.')}</span>
-          )}
+        <span className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 whitespace-nowrap">
+          —
         </span>
       )}
-    </div>
-  );
-};
-
-const TrendIndicator: React.FC<{
-  current: number | null;
-  previous: number | null | undefined;
-  state: MoistureState;
-}> = ({ current, previous, state }) => {
-  const { t } = useLanguage();
-  if (state === 'AIR') {
-    return (
-      <div
-        className="flex flex-col items-center justify-center w-5 h-11 bg-red-50 dark:bg-red-900/20 rounded-lg shrink-0 border border-red-200 dark:border-red-800/50 cursor-help"
-        title={t('Датчик у повітрі / Втрата контакту з ґрунтом', 'Sensor in air / Lost soil contact')}
-      >
-        <span className="text-[16px] animate-pulse">💨</span>
-      </div>
-    );
-  }
-
-  if (state === 'OUT_OF_RANGE' || current === null) {
-    return (
-      <div className="flex flex-col items-center justify-center w-5 h-11 shrink-0 opacity-20">
-        <div className="w-1.5 h-6 rounded-full bg-gray-300"></div>
-      </div>
-    );
-  }
-
-  if (previous === undefined || previous === null) {
-    return (
-      <div className="flex flex-col items-center justify-center w-5 h-11 shrink-0 opacity-30">
-        <div className="w-1.5 h-8 rounded-full bg-gray-300"></div>
-      </div>
-    );
-  }
-
-  const diff = current - previous;
-  const absDiff = Math.abs(diff);
-
-  if (absDiff < 0.5) {
-    return (
-      <div
-        className="flex flex-col items-center justify-center w-5 h-11 shrink-0 cursor-help"
-        title={t('Показник стабільний (зміна < 0.5)', 'Reading is stable (change < 0.5)')}
-      >
-        <div className="w-1.5 h-10 rounded-full bg-emerald-500/60 shadow-sm"></div>
-      </div>
-    );
-  }
-
-  const isUp = diff > 0;
-  const isDouble = absDiff >= 2.0;
-
-  const tooltipText = isUp
-    ? isDouble
-      ? t('Інтенсивне зволоження (ріст > 2)', 'Rapid wetting (rise > 2)')
-      : t('Плавне зволоження', 'Gradual wetting')
-    : isDouble
-    ? t('Швидке висихання (падіння > 2)', 'Rapid drying (drop > 2)')
-    : t('Плавне зниження', 'Gradual drying');
-
-  const textColorClass = isUp ? 'text-blue-600 dark:text-blue-400' : 'text-amber-600 dark:text-amber-400';
-
-  return (
-    <div
-      className="flex flex-col items-center justify-center w-5 h-11 shrink-0 cursor-help animate-pulse"
-      style={{ animationDuration: '2s' }}
-      title={tooltipText}
-    >
-      <div className="flex flex-col items-center -space-y-3.5">
-        <svg
-          viewBox="0 0 24 24"
-          className={`w-5 h-5 transition-all duration-500 ${textColorClass} ${!isUp ? 'rotate-180' : ''}`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m18 15-6-6-6 6" />
-        </svg>
-        {isDouble && (
-          <svg
-            viewBox="0 0 24 24"
-            className={`w-5 h-5 transition-all duration-500 ${textColorClass} ${!isUp ? 'rotate-180' : ''}`}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="m18 15-6-6-6 6" />
-          </svg>
-        )}
-      </div>
     </div>
   );
 };
@@ -279,103 +148,96 @@ const TempTrendArrow: React.FC<{ current: number; previous: number | undefined }
   current,
   previous,
 }) => {
-  if (previous === undefined) return null;
+  if (previous === undefined || isNaN(previous)) return null;
   const diff = current - previous;
   const absDiff = Math.abs(diff);
-
   if (absDiff < 0.1) return null;
 
   const isUp = diff > 0;
-  const isDouble = absDiff >= 0.5;
-
   return (
-    <div className={`flex items-center -space-x-2.5 ${isUp ? 'text-orange-500' : 'text-blue-500'} mr-0.5`}>
-      <svg
-        viewBox="0 0 24 24"
-        className={`w-3.5 h-3.5 ${!isUp ? 'rotate-180' : ''}`}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="m18 15-6-6-6 6" />
-      </svg>
-      {isDouble && (
-        <svg
-          viewBox="0 0 24 24"
-          className={`w-3.5 h-3.5 ${!isUp ? 'rotate-180' : ''}`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="m18 15-6-6-6 6" />
-        </svg>
-      )}
-    </div>
+    <svg
+      viewBox="0 0 24 24"
+      className={`w-3.5 h-3.5 shrink-0 ${isUp ? 'text-orange-500' : 'text-sky-500 rotate-180'}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m18 15-6-6-6 6" />
+    </svg>
   );
 };
 
-const getSparklineStrokeColor = (
-  state: MoistureState,
-  isOfflineOrError: boolean,
-  isAgronomic: boolean
-) => {
-  if (isOfflineOrError || state === 'AIR' || state === 'OUT_OF_RANGE') return '#9ca3af';
-  switch (state) {
-    case 'DRY':
-      return '#ef4444';
-    case 'WILTING':
-      return '#f59e0b';
-    case 'OPTIMAL':
-      return '#10b981';
-    case 'SATURATED':
-      return '#0ea5e9';
-    case 'OVERWET':
-      return '#2563eb';
+const DecisionIcon: React.FC<{ code: IrrigationDecisionCode }> = ({ code }) => {
+  switch (code) {
+    case 'irrigate_now':
+      return <Droplets className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />;
+    case 'prepare':
+      return <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />;
+    case 'overwet':
+      return <Waves className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />;
+    case 'no_irrigation':
+      return <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />;
+    case 'offline':
+      return <EyeOff className="w-4 h-4 text-gray-500 dark:text-gray-400 shrink-0" />;
+    case 'sensor_issue':
     default:
-      return isAgronomic ? '#10b981' : '#3b82f6';
+      return <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />;
   }
 };
 
-const MoistureSparkline24h: React.FC<{
+const getSparklineStrokeColor = (code: IrrigationDecisionCode) => {
+  switch (code) {
+    case 'irrigate_now':
+      return '#dc2626';
+    case 'prepare':
+      return '#d97706';
+    case 'no_irrigation':
+      return '#16a34a';
+    case 'overwet':
+      return '#0284c7';
+    default:
+      return '#9ca3af';
+  }
+};
+
+const getBarFillClass = (state: MoistureState) => {
+  switch (state) {
+    case 'DRY':
+      return 'bg-red-500';
+    case 'WILTING':
+      return 'bg-amber-500';
+    case 'OPTIMAL':
+      return 'bg-emerald-500';
+    case 'SATURATED':
+      return 'bg-sky-500';
+    case 'OVERWET':
+      return 'bg-blue-600';
+    default:
+      return 'bg-gray-400';
+  }
+};
+
+const CompactSparkline: React.FC<{
   sensorKey: string;
   points: SparklinePoint[];
-  state: MoistureState;
-  isOfflineOrError: boolean;
+  decisionCode: IrrigationDecisionCode;
   isAgronomic: boolean;
   threshold?: number | null;
-  periodLabel?: string;
   windowMs?: { startMs: number; endMs: number } | null;
-}> = ({
-  sensorKey,
-  points,
-  state,
-  isOfflineOrError,
-  isAgronomic,
-  threshold,
-  periodLabel,
-  windowMs,
-}) => {
+}> = ({ sensorKey, points, decisionCode, isAgronomic, threshold, windowMs }) => {
   const { t } = useLanguage();
-  const strokeColor = getSparklineStrokeColor(state, isOfflineOrError, isAgronomic);
-  const gradientId = `spark-24h-${sensorKey.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-  const effectiveLabel = periodLabel || t('24 год', '24h');
+  const strokeColor = getSparklineStrokeColor(decisionCode);
+  const gradientId = `spark-card-${sensorKey.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 
   if (points.length < 2) {
     return (
-      <div className="w-full pt-2 mt-auto border-t border-gray-100 dark:border-gray-800 space-y-1">
-        <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-wider text-gray-400">
-          <span className="tabular-nums">{effectiveLabel}</span>
-          <span className="font-bold normal-case tracking-normal text-gray-400">—</span>
-        </div>
-        <div className="h-11 w-full rounded-xl bg-gray-50/80 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-800/80 flex items-center justify-center">
-          <span className="text-[9px] font-bold text-gray-400 dark:text-gray-500">
-            {t('Недостатньо даних за обраний період', 'Not enough data for selected period')}
-          </span>
-        </div>
+      <div className="h-9 w-full rounded-xl bg-gray-50/80 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-800/80 flex items-center justify-center">
+        <span className="text-[10px] font-medium text-gray-400 dark:text-gray-500">
+          {t('Недостатньо точок за період', 'Not enough points for period')}
+        </span>
       </div>
     );
   }
@@ -394,7 +256,6 @@ const MoistureSparkline24h: React.FC<{
   const windowStart = windowMs ? Math.min(windowMs.startMs, firstPoint.timestamp) : windowEnd - 86400000;
   const timeSpan = Math.max(1, windowEnd - windowStart);
 
-  // Include pre-irrigation threshold inside Y-range when it's reasonably close to observed data
   let yMin = dataMin;
   let yMax = dataMax;
   const hasThreshold = threshold !== undefined && threshold !== null && !isNaN(threshold);
@@ -421,7 +282,7 @@ const MoistureSparkline24h: React.FC<{
   const ySpan = Math.max(0.001, domainMax - domainMin);
 
   const W = 240;
-  const H = 44;
+  const H = 36;
   const padX = 4;
   const padY = 4;
   const plotW = W - padX * 2;
@@ -432,7 +293,6 @@ const MoistureSparkline24h: React.FC<{
   const toY = (val: number) =>
     padY + (1 - Math.max(0, Math.min(1, (val - domainMin) / ySpan))) * plotH;
 
-  // Split curve across large offline gaps scaled to the selected window so longer windows stay readable
   const GAP_MS = Math.max(2 * 60 * 60 * 1000, Math.min(24 * 60 * 60 * 1000, timeSpan * 0.08));
   const segments: { x: number; y: number }[][] = [];
   let currentSeg: { x: number; y: number }[] = [];
@@ -475,106 +335,58 @@ const MoistureSparkline24h: React.FC<{
     hasThreshold && threshold! >= domainMin && threshold! <= domainMax;
   const thresholdY = showThresholdLine ? toY(threshold!) : null;
 
-  const unitSuffix = isAgronomic ? '% VWC' : '';
-  const rangeText = `${dataMin.toFixed(1)}–${dataMax.toFixed(1)}${unitSuffix}`;
-  const tooltipText = t(
-    `Вологість (${effectiveLabel}): мін ${dataMin.toFixed(1)}${unitSuffix}, макс ${dataMax.toFixed(1)}${unitSuffix}, кінець ${lastPoint.value.toFixed(1)}${unitSuffix}${
-      hasThreshold ? ` · Поріг: ${threshold!.toFixed(1)}${unitSuffix}` : ''
-    }`,
-    `Moisture (${effectiveLabel}): min ${dataMin.toFixed(1)}${unitSuffix}, max ${dataMax.toFixed(1)}${unitSuffix}, end ${lastPoint.value.toFixed(1)}${unitSuffix}${
-      hasThreshold ? ` · Threshold: ${threshold!.toFixed(1)}${unitSuffix}` : ''
-    }`
-  );
-
   return (
-    <div
-      className="w-full pt-2 mt-auto border-t border-gray-100 dark:border-gray-800 space-y-1"
-      title={tooltipText}
-    >
-      <div className="flex items-center justify-between gap-2 text-[9px] tabular-nums">
-        <span className="font-black uppercase tracking-wider text-gray-400 truncate">
-          {t('Вологість', 'Moisture')} · {effectiveLabel}
-        </span>
-        <span className="font-bold text-gray-500 dark:text-gray-400 whitespace-nowrap">
-          {rangeText}
-        </span>
-      </div>
+    <div className="relative h-9 w-full rounded-xl bg-gray-50/90 dark:bg-gray-800/45 border border-gray-100 dark:border-gray-800/80 overflow-hidden">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-full block">
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={strokeColor} stopOpacity="0.2" />
+            <stop offset="100%" stopColor={strokeColor} stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
 
-      <div className="relative h-11 w-full rounded-xl bg-gray-50/90 dark:bg-gray-800/45 border border-gray-100 dark:border-gray-800/80 overflow-hidden">
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          preserveAspectRatio="none"
-          className="w-full h-full block"
-          aria-label={tooltipText}
-        >
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={strokeColor} stopOpacity="0.24" />
-              <stop offset="100%" stopColor={strokeColor} stopOpacity="0.01" />
-            </linearGradient>
-          </defs>
+        {thresholdY !== null && (
+          <line
+            x1={0}
+            x2={W}
+            y1={thresholdY}
+            y2={thresholdY}
+            stroke="#3b82f6"
+            strokeWidth={1.2}
+            strokeDasharray="4 3"
+            strokeOpacity={0.5}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
 
-          {thresholdY !== null && (
-            <line
-              x1={0}
-              x2={W}
-              y1={thresholdY}
-              y2={thresholdY}
-              stroke="#3b82f6"
-              strokeWidth={1.2}
-              strokeDasharray="4 3"
-              strokeOpacity={0.55}
-              vectorEffect="non-scaling-stroke"
-            />
-          )}
+        {areaPaths.map((d, idx) => (
+          <path key={`area-${idx}`} d={d} fill={`url(#${gradientId})`} />
+        ))}
 
-          {areaPaths.map((d, idx) => (
-            <path key={`area-${idx}`} d={d} fill={`url(#${gradientId})`} />
-          ))}
+        {linePaths.map((d, idx) => (
+          <path
+            key={`line-${idx}`}
+            d={d}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </svg>
 
-          {linePaths.map((d, idx) => (
-            <path
-              key={`line-${idx}`}
-              d={d}
-              fill="none"
-              stroke={strokeColor}
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
-        </svg>
-
-        {/* Crisp non-stretched indicator dot on the latest reading */}
-        <span
-          className="absolute w-2 h-2 rounded-full ring-2 ring-white dark:ring-gray-900 pointer-events-none -translate-x-1/2 -translate-y-1/2 shadow-sm"
-          style={{
-            left: `${lastXPct}%`,
-            top: `${lastYPct}%`,
-            backgroundColor: strokeColor,
-          }}
-        />
-      </div>
+      <span
+        className="absolute w-2 h-2 rounded-full ring-2 ring-white dark:ring-gray-900 pointer-events-none -translate-x-1/2 -translate-y-1/2"
+        style={{
+          left: `${lastXPct}%`,
+          top: `${lastYPct}%`,
+          backgroundColor: strokeColor,
+        }}
+      />
     </div>
   );
-};
-
-const getBarFillClass = (state: MoistureState) => {
-  switch (state) {
-    case 'DRY':
-      return 'bg-red-500';
-    case 'WILTING':
-      return 'bg-amber-500';
-    case 'OPTIMAL':
-      return 'bg-emerald-500';
-    case 'SATURATED':
-      return 'bg-sky-500';
-    case 'OVERWET':
-      return 'bg-blue-600';
-    default:
-      return 'bg-gray-400';
-  }
 };
 
 const CurrentStatus: React.FC<CurrentStatusProps> = ({
@@ -582,11 +394,13 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   lastPoints,
   activeSensors,
   displaySensors,
+  totalSensorCount,
   preIrrigationThresholds,
   sensorLabels,
   sensorCalibrations,
   forecastsBySensor,
   sparkline24hBySensor,
+  recent24hPointsBySensor,
   sparklinePeriodLabel,
   sparklineWindowMs,
   errorSensors,
@@ -594,6 +408,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   batteryDisconnectedSensors,
   onSensorFocus,
   onResetView,
+  onClearFilter,
   isGrid = false,
 }) => {
   const { lang, t } = useLanguage();
@@ -608,13 +423,10 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   const renderCard = (sensor: string) => {
     const rawVal = latestDataPoint[sensor];
     const rawAdc = Number(latestDataPoint[`raw_${sensor}`] ?? rawVal);
-    const prevRawAdc = prevDataPoint
-      ? Number(prevDataPoint[`raw_${sensor}`] ?? prevDataPoint[sensor])
-      : undefined;
 
     const isMissing = isNaN(rawAdc);
-    const isOffline = isMissing || offlineSensors?.has(sensor);
-    const isError = errorSensors?.has(sensor);
+    const isOffline = Boolean(isMissing || offlineSensors?.has(sensor));
+    const isError = Boolean(!isOffline && errorSensors?.has(sensor));
     const isBatteryDisconnected = Boolean(batteryDisconnectedSensors?.has(sensor));
 
     const calibration = sensorCalibrations?.[sensor];
@@ -631,31 +443,45 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
       (latestDataPoint[`eval_${sensor}`] as MoistureEvaluation | undefined) ??
       evaluateMoisture(rawAdc, calibration, threshold);
 
-    const prevEvaluation: MoistureEvaluation | undefined = prevDataPoint
-      ? (prevDataPoint[`eval_${sensor}`] as MoistureEvaluation | undefined) ??
-        (prevRawAdc !== undefined && !isNaN(prevRawAdc)
-          ? evaluateMoisture(prevRawAdc, calibration, threshold)
-          : undefined)
-      : undefined;
-
     const isActive = activeSensors.includes(sensor);
-    const isCritical = evaluation.needsWatering;
     const isAgronomic = evaluation.mode === 'agronomic';
     const soilName = getLocalizedSoilName(evaluation.soilId || calibration?.soilTypeId, lang);
-    const localizedCrop = getLocalizedCropName(evaluation.cropId, lang, calibration?.cropName);
     const localizedStage = getLocalizedStageName(
       evaluation.cropId,
       evaluation.stageId,
       lang,
       Boolean(evaluation.isNurseryMode)
     );
-    const localizedMoistureLabel = getLocalizedMoistureLabel(evaluation, lang);
     const forecast = forecastsBySensor?.[sensor];
 
+    const live24hPoints = recent24hPointsBySensor?.[sensor] ?? sparkline24hBySensor?.[sensor];
+
+    const decision = evaluateIrrigationDecision({
+      evaluation,
+      forecast,
+      threshold,
+      recentPoints: live24hPoints,
+      isOffline,
+      isError,
+      lang,
+    });
+
+    const { primaryTitle, sensorSubtitle } = formatFieldCardHeading({
+      sensor,
+      customLabel: sensorLabels[sensor],
+      calibration,
+      evaluation,
+      lang,
+    });
+
     const tempValue = Number(latestDataPoint[`temp_${sensor}`]);
+    const hasTemp =
+      latestDataPoint[`temp_${sensor}`] !== undefined &&
+      latestDataPoint[`temp_${sensor}`] !== null &&
+      !isNaN(tempValue);
     const tempPrevValue = prevDataPoint ? Number(prevDataPoint[`temp_${sensor}`]) : undefined;
     const tempPrevPrevValue = prevPrevDataPoint ? Number(prevPrevDataPoint[`temp_${sensor}`]) : undefined;
-    const isTempCritical = !isOffline && !isError && !isNaN(tempValue) && tempValue < 8;
+    const isTempCold = !isOffline && !isError && hasTemp && tempValue < 8;
 
     let effectiveTempPrevValue = tempPrevValue;
     if (tempPrevValue !== undefined && tempPrevPrevValue !== undefined) {
@@ -666,6 +492,26 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
       }
     }
 
+    // Sparkline points & 24h/period min–max range
+    const sparkPoints = sparkline24hBySensor?.[sensor] || [];
+    let rangeDisplay = '—';
+    if (sparkPoints.length >= 2) {
+      let minV = sparkPoints[0].value;
+      let maxV = sparkPoints[0].value;
+      for (let i = 1; i < sparkPoints.length; i++) {
+        const v = sparkPoints[i].value;
+        if (v < minV) minV = v;
+        if (v > maxV) maxV = v;
+      }
+      const suffix = isAgronomic ? (showExtendedData ? '% VWC' : '%') : '';
+      rangeDisplay = `${formatDecimal(minV, lang)}–${formatDecimal(maxV, lang)}${suffix}`;
+    }
+
+    const recentReaction =
+      !isOffline && !isError && evaluation.state !== 'AIR' && evaluation.state !== 'OUT_OF_RANGE'
+        ? detectRecentIrrigationReaction(sparkPoints, isAgronomic, lang)
+        : null;
+
     const awPercent = evaluation.awPercent;
     const preIrrAw = evaluation.preIrrigationAwPct ?? threshold ?? 70;
     const awBarWidth = awPercent !== null ? Math.max(0, Math.min(100, awPercent)) : 0;
@@ -675,344 +521,289 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         : 0;
     const isAboveFc = excessAboveFcVwc > 0.05;
 
+    const stationStatusText = isOffline
+      ? t('Офлайн', 'Offline')
+      : isError
+      ? t('Затримка', 'Delayed')
+      : t('Онлайн', 'Online');
+
+    const stationStatusClass = isOffline
+      ? 'text-gray-500 dark:text-gray-400'
+      : isError
+      ? 'text-amber-700 dark:text-amber-400'
+      : 'text-emerald-700 dark:text-emerald-400';
+
+    const effectivePeriodCaption =
+      sparklinePeriodLabel === '24 год' || !sparklinePeriodLabel
+        ? t('Діапазон за 24 години', '24-hour range')
+        : sparklinePeriodLabel === '24h'
+        ? '24-hour range'
+        : `${t('Діапазон', 'Range')} (${sparklinePeriodLabel})`;
+
+    // Primary moisture value display (cleanly unified between agronomic % and relative index)
+    const isReadingUnavailable =
+      isOffline || isError || evaluation.state === 'AIR' || evaluation.state === 'OUT_OF_RANGE';
+    const moisturePrimaryValue = isReadingUnavailable
+      ? '—'
+      : isAgronomic
+      ? awPercent !== null
+        ? `${formatDecimal(awPercent, lang)}%`
+        : '—'
+      : evaluation.index !== null
+      ? formatDecimal(evaluation.index, lang)
+      : '—';
+
+    const moistureMetricLabel = isAgronomic
+      ? t('Доступна волога', 'Available water')
+      : t('Індекс вологості', 'Moisture index');
+
+    const moistureMethodCaption = isAgronomic
+      ? t('Агрономічний режим', 'Agronomic mode')
+      : t('Відносний режим', 'Relative mode');
+
+    // Concise "Threshold / When / How much" line inside decision block
+    const showDose =
+      (decision.code === 'irrigate_now' || decision.code === 'prepare') &&
+      decision.recommendedDoseMm !== null;
+    const decisionActionDetail =
+      !isOffline &&
+      !isError &&
+      evaluation.state !== 'AIR' &&
+      evaluation.state !== 'OUT_OF_RANGE'
+        ? isAgronomic
+          ? [
+              `${t('Передполивний поріг', 'Threshold')}: ${Math.round(preIrrAw)}%`,
+              decision.whenLabel
+                ? `${t('Полив', 'Irrigation')}: ${decision.whenLabel}`
+                : null,
+              showDose
+                ? `~${formatDecimal(decision.recommendedDoseMm!, lang)} ${t('мм', 'mm')} (${decision.recommendedDoseM3Ha} ${t('м³/га', 'm³/ha')})`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : decision.relativeThreshold !== null
+          ? [
+              `${t('Передполивний поріг', 'Threshold')}: ${decision.relativeThreshold}`,
+              decision.relativeDynamicsLabel,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : null
+        : null;
+
     return (
       <motion.button
         key={sensor}
         layout
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
         onClick={() => onSensorFocus?.(sensor)}
-        className={`relative flex flex-col gap-2.5 px-4 py-4 rounded-[2rem] transition-all duration-500 border text-left ${
+        className={`group relative flex flex-col gap-3.5 p-4 sm:p-5 rounded-2xl transition-all duration-150 border text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 ${
           isGrid
-            ? 'w-full bg-white dark:bg-gray-900 shadow-2xl hover:scale-[1.015] hover:shadow-[0_20px_50px_-12px_rgba(0,0,0,0.3)] border-gray-300 dark:border-gray-800'
-            : `flex-shrink-0 snap-center min-w-[240px] sm:min-w-[280px] rounded-[1.25rem] ${
+            ? 'w-full bg-white dark:bg-gray-900 border-gray-200/90 dark:border-gray-800 hover:border-green-400/80 dark:hover:border-green-700 shadow-sm hover:shadow-md'
+            : `flex-shrink-0 snap-center min-w-[260px] sm:min-w-[300px] ${
                 isActive
-                  ? 'bg-white dark:bg-gray-800 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.2)] border-blue-200 dark:border-gray-700 scale-105 z-20'
-                  : 'bg-white/60 dark:bg-gray-800/60 opacity-60 hover:opacity-100 border-gray-200 dark:border-gray-700'
+                  ? 'bg-white dark:bg-gray-800 shadow-md border-green-400 dark:border-green-700 z-20'
+                  : 'bg-white/75 dark:bg-gray-800/75 opacity-70 hover:opacity-100 border-gray-200 dark:border-gray-700'
               }`
         }`}
       >
-        {/* Top Section: Sensor Name, Mode Tag, Soil Type and Battery */}
-        <div className="flex flex-col gap-1 w-full border-b border-gray-100 dark:border-gray-800 pb-2">
-          <div className="flex items-center justify-between w-full gap-1.5">
-            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-              {(isActive || isGrid) &&
-                (isError ? (
-                  <ErrorIcon />
-                ) : isOffline ? (
-                  <OfflineIcon />
-                ) : isCritical ? (
-                  <AlertIcon />
-                ) : null)}
-
-              <span
-                className={`text-[13px] sm:text-[15px] font-black uppercase tracking-tight truncate ${
-                  isOffline || isError ? 'text-gray-400' : 'text-gray-800 dark:text-gray-100'
-                }`}
-              >
-                {formatLocalizedSensorTitle(sensor, sensorLabels[sensor], lang)}
+        {/* 1. Header: Field & Crop First, Sensor & Soil Secondary, Battery Compact */}
+        <div className="flex items-start justify-between gap-2 w-full">
+          <div className="min-w-0">
+            <h2
+              className={`text-[15px] sm:text-base font-bold leading-snug tracking-tight truncate ${
+                isOffline ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-white'
+              }`}
+              title={primaryTitle}
+            >
+              {primaryTitle}
+            </h2>
+            <p className="mt-0.5 text-xs font-medium text-gray-500 dark:text-gray-400 truncate">
+              {sensorSubtitle}
+              <span aria-hidden="true" className="mx-1.5 text-gray-300 dark:text-gray-600">
+                ·
               </span>
-
-              {showExtendedData &&
-                (isAgronomic ? (
-                  <span
-                    className={`inline-flex items-center gap-1 text-[9px] font-black px-1.5 py-0.5 rounded-md uppercase tracking-tight ${
-                      evaluation.calibrationVerified
-                        ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
-                    }`}
-                    title={
-                      evaluation.calibrationVerified
-                        ? t('Фізичне калібрування підтверджено (FAO-56 AW%)', 'Physical calibration verified (FAO-56 AW%)')
-                        : t('Агрономічний режим за табличними/попередніми точками — перевірте калібрування станції', 'Agronomic mode using reference table/default points — verify station calibration')
-                    }
-                  >
-                    {evaluation.calibrationVerified ? (
-                      <CheckCircle2 className="w-2.5 h-2.5" />
-                    ) : (
-                      <FlaskConical className="w-2.5 h-2.5" />
-                    )}
-                    {evaluation.calibrationVerified ? 'AW%' : t('AW% · модель', 'AW% · model')}
-                  </span>
-                ) : (
-                  <span
-                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md uppercase tracking-tight ${
-                      calibration?.useCustomRange
-                        ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
-                        : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
-                    }`}
-                    title={t('Відносний індекс (некалібрований під ґрунт)', 'Relative index (uncalibrated for soil)')}
-                  >
-                    {calibration?.useCustomRange
-                      ? t('Відн. · ручне', 'Rel. · manual')
-                      : `${t('Відн.', 'Rel.')} · ${evaluation.model}`}
-                  </span>
-                ))}
-            </div>
-
-            <div className="flex gap-1 items-center shrink-0">
-              <BatteryIndicator info={batteryInfo} />
-            </div>
+              <span>{soilName}</span>
+            </p>
           </div>
-
-          <div
-            className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 dark:text-gray-400 min-w-0"
-            title={`${t('Тип ґрунту', 'Soil type')}: ${soilName}`}
-          >
-            <Layers className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span className="truncate">
-              {t('Ґрунт', 'Soil')}:{' '}
-              <span className="text-gray-700 dark:text-gray-200 font-extrabold">
-                {soilName}
-              </span>
-            </span>
-          </div>
+          <BatteryCompact info={batteryInfo} />
         </div>
 
-        {/* Main Content Section: Moisture Metric and Temperature split */}
-        <div className="flex items-center justify-between w-full min-h-[4.75rem]">
-          {/* Left: Moisture Metric & State */}
-          <div className="flex-[1.35] flex items-center gap-2 border-r border-gray-100 dark:border-gray-800 pr-2.5 min-w-0">
-            {!isOffline && !isError ? (
-              <TrendIndicator
-                current={evaluation.index}
-                previous={prevEvaluation?.index}
-                state={evaluation.state}
-              />
-            ) : (
-              <div className="w-1 h-8 rounded-full bg-gray-400 animate-pulse shrink-0"></div>
-            )}
-
-            <div className="flex flex-col items-start min-w-0">
-              <div className="flex items-center gap-1 mb-0.5">
-                <Droplets className={`w-3 h-3 shrink-0 ${isAgronomic ? 'text-emerald-500' : 'text-blue-500'}`} />
-                <span
-                  className={`text-[10px] font-black uppercase tracking-wider truncate ${
-                    isAgronomic
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-blue-500 dark:text-blue-400'
-                  }`}
+        {/* 2. Hero Irrigation Decision Banner (Focal Anchor) */}
+        <div className={`w-full rounded-xl px-3.5 py-2.5 ${decision.surfaceClass}`}>
+          <div className="flex items-start gap-2.5">
+            <div className="mt-0.5">
+              <DecisionIcon code={decision.code} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className={`text-sm font-bold leading-snug ${decision.titleClass}`}>
+                {decision.title}
+              </p>
+              <p className={`text-xs font-medium leading-snug mt-0.5 ${decision.subtitleClass}`}>
+                {decision.subtitle}
+              </p>
+              {decisionActionDetail && (
+                <p
+                  className={`text-[11px] font-semibold leading-snug mt-1.5 pt-1.5 border-t border-black/5 dark:border-white/10 tabular-nums ${decision.titleClass}`}
                 >
-                  {isAgronomic ? t('Доступна вода', 'Available Water') : t('Відносний індекс', 'Relative Index')}
-                </span>
-              </div>
-
-              <div className="flex items-baseline gap-1.5 flex-wrap">
-                {isOffline ? (
-                  <span className="text-xl font-black text-gray-400 uppercase tracking-tighter">
-                    OFFLINE
-                  </span>
-                ) : isError ? (
-                  <span className="text-xl font-black text-red-400 uppercase tracking-tighter">
-                    ERROR
-                  </span>
-                ) : evaluation.state === 'AIR' ? (
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-2xl sm:text-3xl font-black text-red-500 uppercase tracking-tighter">
-                      AIR
-                    </span>
-                    <div className="px-1.5 py-0.5 rounded-md bg-red-50 dark:bg-red-900/20">
-                      <span className="text-[9px] font-black text-red-600 dark:text-red-400 uppercase">
-                        {t('ПОВІТРЯ', 'NO CONTACT')}
-                      </span>
-                    </div>
-                  </div>
-                ) : evaluation.state === 'OUT_OF_RANGE' ? (
-                  <span className="text-base font-black text-purple-600 uppercase tracking-tight">
-                    {localizedMoistureLabel}
-                  </span>
-                ) : isAgronomic ? (
-                  <>
-                    <div className="flex items-baseline gap-1">
-                      <span
-                        className={`text-3xl sm:text-4xl font-black leading-none tracking-tighter ${
-                          evaluation.colorClass
-                        } ${isCritical ? 'animate-pulse-text-critical' : ''}`}
-                      >
-                        {awPercent !== null ? `${awPercent.toFixed(1)}%` : '—'}
-                      </span>
-                      <span className="text-[11px] font-black text-gray-400 uppercase">AW</span>
-                    </div>
-                    <div className={`px-2 py-0.5 rounded-md ${evaluation.badgeBgClass} whitespace-nowrap`}>
-                      <span
-                        className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${evaluation.colorClass}`}
-                      >
-                        {localizedMoistureLabel}
-                      </span>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <span
-                      className={`text-4xl sm:text-5xl font-black leading-none tracking-tighter ${
-                        evaluation.colorClass
-                      } ${isCritical ? 'animate-pulse-text-critical' : ''}`}
-                    >
-                      {evaluation.index !== null ? evaluation.index.toFixed(1) : '—'}
-                    </span>
-                    <div className={`px-2 py-0.5 rounded-md ${evaluation.badgeBgClass} whitespace-nowrap`}>
-                      <span
-                        className={`text-[10px] sm:text-[11px] font-black uppercase tracking-tight ${evaluation.colorClass}`}
-                      >
-                        {localizedMoistureLabel}
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {showExtendedData && !isOffline && !isError && !isAgronomic && (
-                <div className="text-[10px] text-gray-400 font-medium mt-0.5 flex items-center gap-2 tabular-nums">
-                  <span>ADC: {rawAdc}</span>
-                  {threshold !== undefined && <span>· {t('Поріг', 'Threshold')}: {threshold}</span>}
-                </div>
-              )}
-
-              {!isOffline && !isError && isAgronomic && (
-                showExtendedData ? (
-                  <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold mt-0.5 truncate max-w-full tabular-nums">
-                    {t('Поріг', 'Threshold')}:{' '}
-                    <span className="font-black text-blue-600 dark:text-blue-400">
-                      {evaluation.thresholdVwc !== null && evaluation.thresholdVwc !== undefined
-                        ? `${evaluation.thresholdVwc.toFixed(1)}% VWC`
-                        : `${preIrrAw}% AW`}
-                    </span>
-                    {localizedCrop ? ` · ${localizedCrop}` : ''}
-                  </div>
-                ) : localizedCrop ? (
-                  <div className="text-[10px] text-gray-500 dark:text-gray-400 font-semibold mt-0.5 truncate max-w-full">
-                    {localizedCrop}
-                  </div>
-                ) : null
-              )}
-            </div>
-          </div>
-
-          {/* Right: Temperature */}
-          <div className="flex-[0.65] flex flex-col items-end pl-2 shrink-0">
-            <div className="flex items-center gap-1 mb-1">
-              <Thermometer className="w-3 h-3 text-orange-500" />
-              <span className="text-[10px] font-black text-orange-500 dark:text-orange-400 uppercase tracking-widest">
-                {t('Темп.', 'Temp.')}
-              </span>
-            </div>
-            <div className="flex items-baseline gap-0.5">
-              {isOffline ? (
-                <span className="text-lg font-black text-gray-400 uppercase tracking-tighter">OFFLINE</span>
-              ) : isError ? (
-                <span className="text-lg font-black text-red-400 uppercase tracking-tighter">ERROR</span>
-              ) : (
-                <div className="flex items-center">
-                  {latestDataPoint[`temp_${sensor}`] !== undefined &&
-                  latestDataPoint[`temp_${sensor}`] !== null ? (
-                    <>
-                      <TempTrendArrow current={tempValue} previous={effectiveTempPrevValue} />
-                      <span
-                        className={`text-3xl sm:text-4xl font-black leading-none tracking-tighter ${
-                          isTempCritical
-                            ? 'text-red-600 dark:text-red-500 animate-pulse-text-critical'
-                            : 'text-black dark:text-white'
-                        }`}
-                      >
-                        {tempValue.toFixed(1)}
-                      </span>
-                      <span
-                        className={`text-base font-black ${
-                          isTempCritical
-                            ? 'text-red-600 dark:text-red-500 animate-pulse-text-critical'
-                            : 'text-black dark:text-white'
-                        }`}
-                      >
-                        °
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-xs font-black text-gray-300 dark:text-gray-600 uppercase">
-                      N/A
-                    </span>
-                  )}
-                </div>
+                  {decisionActionDetail}
+                </p>
               )}
             </div>
           </div>
         </div>
 
-        {/* Extended Technical Data (FC, PWP, ADC, coefficients & calibration parameters) */}
+        {/* 3. Unified 2-Column Core Readings: Moisture + Soil Temperature */}
+        <div className="grid grid-cols-2 gap-3 w-full pt-0.5">
+          {/* Moisture Metric */}
+          <div className="min-w-0 pr-2 border-r border-gray-100 dark:border-gray-800">
+            <div className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate">
+              {moistureMetricLabel}
+            </div>
+            <div
+              className={`mt-1 text-2xl sm:text-[30px] font-black leading-none tracking-tight tabular-nums ${
+                isReadingUnavailable
+                  ? 'text-gray-400 dark:text-gray-500'
+                  : 'text-gray-900 dark:text-white'
+              }`}
+            >
+              {moisturePrimaryValue}
+            </div>
+            <div className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate">
+              <span
+                className={
+                  isAgronomic
+                    ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                    : 'text-blue-700 dark:text-blue-400 font-semibold'
+                }
+              >
+                {moistureMethodCaption}
+              </span>
+            </div>
+          </div>
+
+          {/* Soil Temperature */}
+          <div className="min-w-0 pl-1">
+            <div className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate">
+              {t('Температура ґрунту', 'Soil temperature')}
+            </div>
+            <div className="mt-1 flex items-center gap-1">
+              {!isOffline && !isError && hasTemp ? (
+                <>
+                  <TempTrendArrow current={tempValue} previous={effectiveTempPrevValue} />
+                  <span
+                    className={`text-2xl sm:text-[30px] font-black leading-none tracking-tight tabular-nums ${
+                      isTempCold
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-gray-900 dark:text-white'
+                    }`}
+                  >
+                    {formatDecimal(tempValue, lang)} °C
+                  </span>
+                </>
+              ) : (
+                <span className="text-2xl sm:text-[30px] font-black leading-none text-gray-300 dark:text-gray-600 tabular-nums">
+                  —
+                </span>
+              )}
+            </div>
+            <div className="mt-1.5 text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate">
+              {isTempCold
+                ? t('Холодний ґрунт (< 8 °C)', 'Cold soil (< 8 °C)')
+                : isAgronomic && localizedStage
+                ? localizedStage
+                : t('Оптимальна зона', 'Within normal range')}
+            </div>
+          </div>
+        </div>
+
+        {/* 4. Extended Technical Data (SAT, FC, PWP, AW, VWC, ADC, coefficients — strictly gated) */}
         {showExtendedData && !isOffline && !isError && (
-          <div className="w-full pt-2 border-t border-gray-100 dark:border-gray-800 space-y-2">
+          <div className="w-full pt-3 border-t border-gray-100 dark:border-gray-800 space-y-2.5">
             {isAgronomic &&
             evaluation.state !== 'AIR' &&
             evaluation.state !== 'OUT_OF_RANGE' &&
             awPercent !== null ? (
               <>
-                {/* 0% PWP -> 100% FC Progress Bar with Pre-Irrigation Threshold Marker */}
+                <div className="flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+                  <span className="inline-flex items-center gap-1 font-semibold">
+                    {evaluation.calibrationVerified ? (
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <FlaskConical className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                    )}
+                    {evaluation.calibrationVerified
+                      ? t('Калібрування підтверджено (AW%)', 'Calibration verified (AW%)')
+                      : t('Таблична модель (AW%)', 'Reference model (AW%)')}
+                  </span>
+                  <span className="font-mono text-[10px] tabular-nums">
+                    ADC {rawAdc}
+                  </span>
+                </div>
+
+                {/* 0% PWP -> 100% FC Progress Bar */}
                 <div className="space-y-1">
                   <div className="relative h-2 w-full rounded-full bg-gray-100 dark:bg-gray-800 overflow-visible">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ${getBarFillClass(
+                      className={`h-full rounded-full transition-all duration-300 ${getBarFillClass(
                         evaluation.state
                       )}`}
                       style={{ width: `${awBarWidth}%` }}
                     />
                     <div
-                      className="absolute top-1/2 -translate-y-1/2 w-0.5 h-3.5 bg-blue-600 dark:bg-blue-400 rounded-full shadow-sm z-10"
+                      className="absolute top-1/2 -translate-y-1/2 w-0.5 h-3.5 bg-blue-600 dark:bg-blue-400 rounded-full z-10"
                       style={{ left: `${Math.max(0, Math.min(100, preIrrAw))}%` }}
                       title={`${t('Передполивний поріг', 'Pre-irrigation threshold')}: ${preIrrAw}% AW`}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[9px] font-bold text-gray-400 tabular-nums">
-                    <span>0% · PWP</span>
+                  <div className="flex items-center justify-between text-[10px] font-medium text-gray-500 dark:text-gray-400 tabular-nums">
+                    <span>0% PWP</span>
                     {isAboveFc ? (
-                      <span className="text-sky-600 dark:text-sky-400 font-black">
-                        +{excessAboveFcVwc.toFixed(1)}% VWC {t('вище FC', 'above FC')}
+                      <span className="text-sky-700 dark:text-sky-400 font-semibold">
+                        +{formatDecimal(excessAboveFcVwc, lang)}% VWC {t('вище FC', 'above FC')}
                       </span>
                     ) : (
-                      <span className="text-gray-500 dark:text-gray-400">
+                      <span>
                         {t('Поріг', 'Threshold')}: {preIrrAw}% AW
                       </span>
                     )}
-                    <span>100% · FC</span>
+                    <span>100% FC</span>
                   </div>
                 </div>
 
-                {/* Agronomic Metrics Strip: VWC, Water Reserve, p_adj & ADC */}
-                <div className="grid grid-cols-3 gap-1.5 text-[10px] tabular-nums">
-                  <div className="px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                    <div className="text-[8px] font-bold text-gray-400 uppercase">{t('VWC / Поріг', 'VWC / Thr.')}</div>
-                    <div className="font-black text-gray-800 dark:text-gray-100 whitespace-nowrap">
-                      {evaluation.vwc !== null ? evaluation.vwc.toFixed(1) : '—'}
-                      <span className="text-gray-400 font-bold">
-                        /
-                        {evaluation.thresholdVwc !== null && evaluation.thresholdVwc !== undefined
-                          ? `${evaluation.thresholdVwc.toFixed(0)}%`
-                          : '—'}
+                {/* Technical Soil & FAO-56 Constants */}
+                <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] tabular-nums">
+                  <div>
+                    <div className="text-[10px] text-gray-400 dark:text-gray-500">VWC / {t('Поріг', 'Thr.')}</div>
+                    <div className="font-bold text-gray-800 dark:text-gray-100">
+                      {evaluation.vwc !== null ? `${formatDecimal(evaluation.vwc, lang)}%` : '—'}
+                      <span className="text-gray-400 font-medium">
+                        /{evaluation.thresholdVwc != null ? `${Math.round(evaluation.thresholdVwc)}%` : '—'}
                       </span>
                     </div>
                   </div>
-                  <div className="px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                    <div className="text-[8px] font-bold text-gray-400 uppercase">
-                      {t('Запас', 'Reserve')} · FC {evaluation.soilThresholds?.fc ?? '—'}%
-                    </div>
-                    <div className="font-black text-gray-800 dark:text-gray-100 whitespace-nowrap">
-                      {evaluation.waterReserveMm !== null && evaluation.waterReserveMm !== undefined
-                        ? `${evaluation.waterReserveMm.toFixed(1)} ${t('мм', 'mm')}`
+                  <div>
+                    <div className="text-[10px] text-gray-400 dark:text-gray-500">{t('Запас води', 'Reserve')}</div>
+                    <div className="font-bold text-gray-800 dark:text-gray-100">
+                      {evaluation.waterReserveMm != null
+                        ? `${formatDecimal(evaluation.waterReserveMm, lang)} ${t('мм', 'mm')}`
                         : '—'}
                     </div>
                   </div>
-                  <div className="px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                    <div className="text-[8px] font-bold text-gray-400 uppercase">{t('p_скор / ADC', 'p_adj / ADC')}</div>
-                    <div className="font-black text-gray-800 dark:text-gray-100 whitespace-nowrap">
-                      {evaluation.adjustedP !== undefined
-                        ? evaluation.adjustedP.toFixed(2)
-                        : `${evaluation.allowableDepletionPct}%`}{' '}
-                      · {rawAdc}
+                  <div>
+                    <div className="text-[10px] text-gray-400 dark:text-gray-500">p_скор / Kc</div>
+                    <div className="font-bold text-gray-800 dark:text-gray-100">
+                      {evaluation.adjustedP !== undefined ? evaluation.adjustedP.toFixed(2) : '—'} /{' '}
+                      {evaluation.kc !== undefined ? evaluation.kc.toFixed(2) : '—'}
                     </div>
                   </div>
                 </div>
 
-                {/* Soil Constants, Coefficients & Calibration Parameters */}
-                <div className="px-2.5 py-1.5 rounded-xl bg-gray-50/90 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 space-y-1 text-[9px] text-gray-500 dark:text-gray-400 tabular-nums">
-                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                <div className="text-[10px] text-gray-500 dark:text-gray-400 space-y-0.5 tabular-nums pt-1 border-t border-gray-100 dark:border-gray-800/80">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span>
                       FC <strong className="text-gray-700 dark:text-gray-200">{evaluation.soilThresholds?.fc ?? '—'}%</strong> · PWP{' '}
                       <strong className="text-gray-700 dark:text-gray-200">{evaluation.soilThresholds?.pwp ?? '—'}%</strong> · SAT{' '}
@@ -1024,38 +815,25 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      Kc <strong className="text-gray-700 dark:text-gray-200">{evaluation.kc !== undefined ? evaluation.kc.toFixed(2) : '—'}</strong> · {t('K_ґр', 'K_soil')}{' '}
-                      <strong className="text-gray-700 dark:text-gray-200">{evaluation.soilFactor !== undefined ? evaluation.soilFactor.toFixed(2) : '—'}</strong>
-                      {evaluation.cultivationType === 'greenhouse' && forecast?.greenhouseFactor !== undefined && (
-                        <>
-                          {' '}· {t('K_тепл', 'K_gh')}{' '}
-                          <strong className="text-gray-700 dark:text-gray-200">{forecast.greenhouseFactor.toFixed(2)}</strong>
-                        </>
-                      )}
-                    </span>
-                    <span>
-                      {evaluation.model} ·{' '}
+                      {evaluation.model} · {t('K_ґр', 'K_soil')}{' '}
                       <strong className="text-gray-700 dark:text-gray-200">
-                        {calibration?.agronomicPoints?.useExperimentalCurve !== false && evaluation.model === 'SEN0308'
-                          ? t('Таблиця', 'Table')
-                          : evaluation.calibrationVerified
-                          ? t('3-точк. фіз.', '3-pt phys.')
-                          : t('Модель', 'Model')}
+                        {evaluation.soilFactor !== undefined ? evaluation.soilFactor.toFixed(2) : '—'}
                       </strong>
+                      {evaluation.cultivationType === 'greenhouse' && forecast?.greenhouseFactor !== undefined
+                        ? ` · ${t('K_тепл', 'K_gh')} ${forecast.greenhouseFactor.toFixed(2)}`
+                        : ''}
                     </span>
+                    {batteryInfo.correctedVoltage !== null && (
+                      <span>
+                        {t('АКБ', 'Bat.')}{' '}
+                        <strong className="text-gray-700 dark:text-gray-200">
+                          {batteryInfo.correctedVoltage.toFixed(2)} {t('В', 'V')}
+                        </strong>
+                      </span>
+                    )}
                   </div>
-                  {batteryInfo.correctedVoltage !== null && (
-                    <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-gray-200/60 dark:border-gray-700/50">
-                      <span>
-                        {t('АКБ', 'Bat.')}: <strong className="text-gray-700 dark:text-gray-200">{batteryInfo.correctedVoltage.toFixed(2)} {t('В', 'V')}</strong>
-                      </span>
-                      <span>
-                        {t('K_бат', 'K_bat')} <strong className="text-gray-700 dark:text-gray-200">{batteryInfo.correction.toFixed(3)}</strong>
-                      </span>
-                    </div>
-                  )}
                 </div>
               </>
             ) : (
@@ -1065,48 +843,36 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 const wetAdc = calibration?.useCustomRange ? calibration.wetAdc ?? defaultAdc.wetAdc : defaultAdc.wetAdc;
                 const airAdc = calibration?.useCustomRange ? calibration.airAdc ?? defaultAdc.airAdc : defaultAdc.airAdc;
                 return (
-                  <div className="space-y-1.5">
-                    <div className="grid grid-cols-3 gap-1.5 text-[10px] tabular-nums">
-                      <div className="px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                        <div className="text-[8px] font-bold text-gray-400 uppercase">ADC</div>
-                        <div className="font-black text-gray-800 dark:text-gray-100 whitespace-nowrap">
-                          {rawAdc}
+                  <div className="space-y-2 text-[11px] tabular-nums">
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <div className="text-[10px] text-gray-400 dark:text-gray-500">ADC</div>
+                        <div className="font-bold text-gray-800 dark:text-gray-100">{rawAdc}</div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] text-gray-400 dark:text-gray-500">{t('Поріг поливу', 'Threshold')}</div>
+                        <div className="font-bold text-gray-800 dark:text-gray-100">
+                          {decision.relativeThreshold ?? threshold ?? 70}
                         </div>
                       </div>
-                      <div className="px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                        <div className="text-[8px] font-bold text-gray-400 uppercase">{t('Поріг', 'Threshold')}</div>
-                        <div className="font-black text-gray-800 dark:text-gray-100 whitespace-nowrap">
-                          {threshold ?? 70}
-                        </div>
-                      </div>
-                      <div className="px-2 py-1 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800">
-                        <div className="text-[8px] font-bold text-gray-400 uppercase">{t('Датчик', 'Sensor')}</div>
-                        <div className="font-black text-gray-800 dark:text-gray-100 whitespace-nowrap">
-                          {evaluation.model}
-                        </div>
+                      <div>
+                        <div className="text-[10px] text-gray-400 dark:text-gray-500">{t('Датчик', 'Sensor')}</div>
+                        <div className="font-bold text-gray-800 dark:text-gray-100">{evaluation.model}</div>
                       </div>
                     </div>
-
-                    <div className="px-2.5 py-1.5 rounded-xl bg-gray-50/90 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 space-y-1 text-[9px] text-gray-500 dark:text-gray-400 tabular-nums">
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                        <span>
-                          Dry <strong className="text-gray-700 dark:text-gray-200">{dryAdc}</strong> · Wet{' '}
-                          <strong className="text-gray-700 dark:text-gray-200">{wetAdc}</strong> · Air{' '}
-                          <strong className="text-gray-700 dark:text-gray-200">{airAdc}</strong>
-                        </span>
-                        <span className="font-bold text-gray-600 dark:text-gray-300">
-                          {calibration?.useCustomRange ? t('Ручне', 'Manual') : t('Стандарт', 'Default')}
-                        </span>
-                      </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-gray-500 dark:text-gray-400 pt-1 border-t border-gray-100 dark:border-gray-800/80">
+                      <span>
+                        Dry <strong className="text-gray-700 dark:text-gray-200">{dryAdc}</strong> · Wet{' '}
+                        <strong className="text-gray-700 dark:text-gray-200">{wetAdc}</strong> · Air{' '}
+                        <strong className="text-gray-700 dark:text-gray-200">{airAdc}</strong>
+                      </span>
                       {batteryInfo.correctedVoltage !== null && (
-                        <div className="flex items-center justify-between gap-2 pt-0.5 border-t border-gray-200/60 dark:border-gray-700/50">
-                          <span>
-                            {t('АКБ', 'Bat.')}: <strong className="text-gray-700 dark:text-gray-200">{batteryInfo.correctedVoltage.toFixed(2)} {t('В', 'V')}</strong>
-                          </span>
-                          <span>
-                            {t('K_бат', 'K_bat')} <strong className="text-gray-700 dark:text-gray-200">{batteryInfo.correction.toFixed(3)}</strong>
-                          </span>
-                        </div>
+                        <span>
+                          {t('АКБ', 'Bat.')}{' '}
+                          <strong className="text-gray-700 dark:text-gray-200">
+                            {batteryInfo.correctedVoltage.toFixed(2)} {t('В', 'V')}
+                          </strong>
+                        </span>
                       )}
                     </div>
                   </div>
@@ -1116,58 +882,46 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
           </div>
         )}
 
-        {/* Compact 1-line FAO-56 Forecast Summary (Always Visible for Agronomic Stations) */}
-        {isAgronomic &&
-          !isOffline &&
-          !isError &&
-          evaluation.state !== 'AIR' &&
-          evaluation.state !== 'OUT_OF_RANGE' &&
-          forecast &&
-          forecast.status !== 'not_calibrated' &&
-          forecast.status !== 'sensor_error' && (
-            <div className="w-full flex items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800 text-[10px] tabular-nums">
-              <span className="truncate text-gray-500 dark:text-gray-400 font-semibold">
-                {localizedStage || soilName}
-                {evaluation.isAutoStage &&
-                evaluation.daysSincePlanting !== undefined &&
-                evaluation.daysSincePlanting !== null &&
-                evaluation.daysSincePlanting > 0 &&
-                evaluation.vegetationDays
-                  ? ` (${t('д.', 'd.')} ${evaluation.daysSincePlanting}/${evaluation.vegetationDays})`
-                  : ''}
-                {evaluation.cultivationType === 'greenhouse'
-                  ? evaluation.isNurseryMode
-                    ? t(' · Розсадник', ' · Nursery')
-                    : t(' · Теплиця', ' · Greenhouse')
-                  : ''}
-              </span>
-              <span
-                className={`font-black shrink-0 ${
-                  forecast.status === 'irrigate_now'
-                    ? 'text-red-600 dark:text-red-400'
-                    : forecast.status === 'irrigate_soon'
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : forecast.status === 'rain_expected'
-                    ? 'text-sky-600 dark:text-sky-400'
-                    : 'text-emerald-600 dark:text-emerald-400'
-                }`}
-              >
-                {t('Полив', 'Irrigation')}: {forecast.nextIrrigationLabelUk}
-              </span>
+        {/* 5. Footer: 24h Range + Station Connectivity + Wetting Reaction + Sparkline */}
+        <div className="w-full pt-3 mt-auto border-t border-gray-100 dark:border-gray-800 space-y-2">
+          <div className="flex items-center justify-between gap-3 text-xs tabular-nums">
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-gray-400 dark:text-gray-500 truncate">
+                {effectivePeriodCaption}
+              </div>
+              <div className="font-bold text-gray-700 dark:text-gray-200 mt-0.5">
+                {rangeDisplay}
+              </div>
+            </div>
+            <div className="text-right shrink-0">
+              <div className="text-[11px] font-medium text-gray-400 dark:text-gray-500">
+                {t('Станція', 'Station')}
+              </div>
+              <div className={`font-bold mt-0.5 ${stationStatusClass}`}>
+                {stationStatusText}
+              </div>
+            </div>
+          </div>
+
+          {recentReaction && (
+            <div className="text-[11px] font-medium text-sky-700 dark:text-sky-400 truncate tabular-nums">
+              {recentReaction.label}
             </div>
           )}
 
-        {/* Moisture Dynamics Mini-Chart at the Bottom of Every Card */}
-        <MoistureSparkline24h
-          sensorKey={sensor}
-          points={sparkline24hBySensor?.[sensor] || []}
-          state={evaluation.state}
-          isOfflineOrError={Boolean(isOffline || isError)}
-          isAgronomic={isAgronomic}
-          threshold={isAgronomic ? evaluation.thresholdVwc : threshold ?? 70}
-          periodLabel={sparklinePeriodLabel}
-          windowMs={sparklineWindowMs}
-        />
+          <CompactSparkline
+            sensorKey={sensor}
+            points={sparkPoints}
+            decisionCode={decision.code}
+            isAgronomic={isAgronomic}
+            threshold={
+              isAgronomic
+                ? evaluation.thresholdVwc
+                : decision.relativeThreshold ?? threshold ?? 70
+            }
+            windowMs={sparklineWindowMs}
+          />
+        </div>
       </motion.button>
     );
   };
@@ -1175,15 +929,27 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   if (isGrid) {
     return (
       <div className="w-full space-y-3">
-        <div className="flex items-center justify-end">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 tabular-nums">
+            {totalSensorCount !== undefined && totalSensorCount !== displaySensors.length
+              ? t(
+                  `Показано ${displaySensors.length} з ${totalSensorCount} станцій`,
+                  `Showing ${displaySensors.length} of ${totalSensorCount} stations`
+                )
+              : t(
+                  `Усі станції (${displaySensors.length})`,
+                  `All stations (${displaySensors.length})`
+                )}
+          </p>
+
           <button
             type="button"
             onClick={() => setShowExtendedData((prev) => !prev)}
             aria-pressed={showExtendedData}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-black border shadow-sm transition-all active:scale-95 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all whitespace-nowrap shrink-0 active:scale-95 ${
               showExtendedData
-                ? 'bg-blue-600 text-white border-blue-600 shadow-blue-600/20'
-                : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-800 hover:border-blue-400 dark:hover:border-blue-600'
+                ? 'bg-green-700 text-white border-green-700 shadow-sm'
+                : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-800 hover:border-green-500 dark:hover:border-green-600'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -1196,27 +962,55 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
           </button>
         </div>
 
-        <div
-          className={`grid grid-cols-1 sm:grid-cols-2 ${
-            displaySensors.length === 3 ? 'lg:grid-cols-3' : 'xl:grid-cols-4'
-          } gap-4 w-full`}
-        >
-          {displaySensors.map(renderCard)}
-        </div>
+        {displaySensors.length === 0 ? (
+          <div className="w-full rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-8 text-center space-y-3">
+            <div className="w-10 h-10 mx-auto rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 flex items-center justify-center">
+              <AlertCircle className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-gray-900 dark:text-white">
+                {t('Немає станцій за обраним статусом', 'No stations match this status')}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                {t(
+                  'Скиньте фільтр у верхній панелі, щоб побачити всі поля господарства.',
+                  'Reset the filter above to view all farm stations.'
+                )}
+              </p>
+            </div>
+            {onClearFilter && (
+              <button
+                type="button"
+                onClick={onClearFilter}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-green-700 hover:bg-green-800 text-white text-xs font-bold transition-colors"
+              >
+                {t('Показати всі станції', 'Show all stations')}
+              </button>
+            )}
+          </div>
+        ) : (
+          <div
+            className={`grid grid-cols-1 sm:grid-cols-2 ${
+              displaySensors.length === 3 ? 'lg:grid-cols-3' : 'xl:grid-cols-4'
+            } gap-4 w-full`}
+          >
+            {displaySensors.map(renderCard)}
+          </div>
+        )}
       </div>
     );
   }
 
   return (
     <div className="w-full relative group">
-      <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-gray-50 dark:from-gray-950 to-transparent z-10 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"></div>
-      <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-gray-50 dark:from-gray-950 to-transparent z-10 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"></div>
+      <div className="absolute left-0 top-0 bottom-0 w-8 bg-gradient-to-r from-gray-50 dark:from-gray-950 to-transparent z-10 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
+      <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-gray-50 dark:from-gray-950 to-transparent z-10 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity" />
 
-      <div className="w-full flex items-center gap-2 px-4 overflow-x-auto no-scrollbar py-3.5 snap-x snap-mandatory">
+      <div className="w-full flex items-center gap-2.5 px-4 overflow-x-auto no-scrollbar py-3.5 snap-x snap-mandatory">
         {!allSelected && (
           <button
             onClick={onResetView}
-            className="flex-shrink-0 p-2.5 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white transition-all shadow-md active:scale-90"
+            className="flex-shrink-0 p-2.5 rounded-xl bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400 hover:bg-green-700 hover:text-white transition-all shadow-sm active:scale-95"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -1236,7 +1030,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         )}
 
         {displaySensors.map(renderCard)}
-        <div className="flex-shrink-0 w-6 h-full"></div>
+        <div className="flex-shrink-0 w-6 h-full" />
       </div>
     </div>
   );

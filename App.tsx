@@ -2,13 +2,14 @@ import React, { useState, useCallback, useEffect, useMemo, useRef, startTransiti
 import { Building2, ChevronDown, Droplets, AlertTriangle, RefreshCw, Eye, LogIn, LogOut } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
-  getSheetData,
+  getRecentSheetData,
   getSheetDateBounds,
   getSheetDataForDateRange,
   getSheetFullHistoryData,
   isAbortError,
   pivotRawSheetRows,
   prepareMultiSensorChartData,
+  RECENT_SHEET_ROW_LIMIT,
   type SheetDateBounds,
 } from './services/googleSheetsService';
 import { fetchET0Data, ETData } from './services/weatherService';
@@ -51,7 +52,7 @@ import TimeRangePicker, {
 import LoginScreen from './components/LoginScreen';
 import UserProfileMenu from './components/UserProfileMenu';
 import EmptyFarmOnboarding from './components/EmptyFarmOnboarding';
-import SensorStatusTicker from './components/SensorStatusTicker';
+import FarmOverviewBar from './components/FarmOverviewBar';
 import { DEFAULT_PRE_IRRIGATION_LEVEL } from './constants/irrigation';
 import {
   evaluateMoisture,
@@ -59,6 +60,10 @@ import {
   createDefaultStationCalibration,
   extractStationId,
 } from './utils/moistureModel';
+import {
+  evaluateIrrigationDecision,
+  type FarmOverviewFilter,
+} from './utils/irrigationDecision';
 import { computeIrrigationForecast } from './utils/waterBalance';
 import {
   BATTERY_CORRECTION,
@@ -219,8 +224,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   const [isPeriodLoading, setIsPeriodLoading] = useState<boolean>(false);
   const historicalCacheRef = useRef<Map<string, { rows: SheetRow[]; dateCol: string }>>(new Map());
   const rawRowCountRef = useRef<number>(0);
+  const fetchAbortRef = useRef<AbortController | null>(null);
+  const hasLoadedDataRef = useRef<boolean>(false);
+  const lastFetchTimeRef = useRef<number>(0);
 
   const [selectedSensors, setSelectedSensors] = useState<string[]>([]);
+  const [overviewFilter, setOverviewFilter] = useState<FarmOverviewFilter>('all');
   const [timeRange, setTimeRange] = useState<TimeRange>(() => profile.timeRange || '24h');
   const [customDateRange, setCustomDateRange] = useState<CustomDateRange | null>(null);
   const [preIrrigationThresholds, setPreIrrigationThresholds] = useState<Record<string, number>>({});
@@ -532,31 +541,56 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     }
   }, [customCoordEntries]);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (options?: { background?: boolean }) => {
+    const isBackground = Boolean(options?.background);
     if (!activeEnterprise || !activeEnterprise.sheetId) {
+      fetchAbortRef.current?.abort();
+      hasLoadedDataRef.current = false;
       setData([]);
       setSensorColumns([]);
       setIsLoading(false);
       return;
     }
-    setIsLoading(true);
-    setFetchError(null);
+
+    if (
+      isBackground &&
+      typeof navigator !== 'undefined' &&
+      navigator.onLine === false
+    ) {
+      return;
+    }
+
+    fetchAbortRef.current?.abort();
+    const controller = new AbortController();
+    fetchAbortRef.current = controller;
+
+    if (!isBackground || !hasLoadedDataRef.current) {
+      setIsLoading(true);
+      setFetchError(null);
+    }
+
     try {
-      const rowLimit = 60000;
       const [rawData, bounds] = await Promise.all([
-        getSheetData(
+        getRecentSheetData(
           activeEnterprise.sheetId,
           activeEnterprise.sheetName,
-          'A:F',
-          `ORDER BY A DESC LIMIT ${rowLimit}`
+          RECENT_SHEET_ROW_LIMIT,
+          controller.signal
         ),
-        getSheetDateBounds(activeEnterprise.sheetId, activeEnterprise.sheetName),
+        getSheetDateBounds(
+          activeEnterprise.sheetId,
+          activeEnterprise.sheetName,
+          controller.signal
+        ),
       ]);
+
+      if (controller.signal.aborted) return;
 
       rawRowCountRef.current = rawData.length;
       setSheetDateBounds(bounds);
 
       if (rawData.length === 0) {
+        hasLoadedDataRef.current = false;
         setData([]);
         setSensorColumns([]);
         setFetchError('У вибраній Google Таблиці немає записів. Перевірте назву аркуша або наявність даних.');
@@ -579,6 +613,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
             })
             .map((id) => `Датчик вологості №${id}`);
 
+      hasLoadedDataRef.current = true;
+      lastFetchTimeRef.current = Date.now();
+      setFetchError(null);
       setData(fetchedData);
       setDateColumn(dateCol);
       sensorColumnsRef.current = columns;
@@ -625,17 +662,35 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
       setLastUpdated(new Date());
     } catch (e: any) {
-      console.error('Fetch error:', e);
+      if (controller.signal.aborted || isAbortError(e)) {
+        return;
+      }
+      if (isBackground && hasLoadedDataRef.current) {
+        // Keep existing telemetry on screen during transient background refresh drops
+        console.warn('Background sheet refresh skipped due to transient network error:', e?.message || e);
+        return;
+      }
+      console.warn('Sheet fetch failed:', e?.message || e);
+      hasLoadedDataRef.current = false;
       setData([]);
       setSensorColumns([]);
-      setFetchError(e?.message || 'Помилка завантаження даних із Google Таблиці.');
+      setFetchError(
+        e?.message ||
+          'Не вдалося підключитися до Google Таблиці. Перевірте інтернет-з’єднання та відкритий доступ для перегляду.'
+      );
     } finally {
-      setIsLoading(false);
+      if (fetchAbortRef.current === controller) {
+        setIsLoading(false);
+      }
     }
   }, [activeEnterprise?.sheetId, activeEnterprise?.sheetName]);
 
   useEffect(() => {
+    hasLoadedDataRef.current = false;
     fetchData();
+    return () => {
+      fetchAbortRef.current?.abort();
+    };
   }, [fetchData]);
 
   useEffect(() => {
@@ -648,12 +703,31 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
   useEffect(() => {
     const timer = setInterval(() => {
-      fetchData();
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      fetchData({ background: true });
       fetchWeatherData(location.lat, location.lon);
       fetchCustomStationsWeather();
     }, REFRESH_INTERVAL);
 
-    return () => clearInterval(timer);
+    const handleResumeRefresh = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (Date.now() - lastFetchTimeRef.current >= REFRESH_INTERVAL) {
+        fetchData({ background: true });
+        fetchWeatherData(location.lat, location.lon);
+        fetchCustomStationsWeather();
+      }
+    };
+
+    window.addEventListener('online', handleResumeRefresh);
+    document.addEventListener('visibilitychange', handleResumeRefresh);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', handleResumeRefresh);
+      document.removeEventListener('visibilitychange', handleResumeRefresh);
+    };
   }, [fetchData, fetchWeatherData, fetchCustomStationsWeather, location]);
 
   // Switch enterprise handler (persists active farm to user's Firestore profile)
@@ -669,6 +743,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       rawRowCountRef.current = 0;
       setZoomDomain(null);
       setIsChartView(false);
+      setOverviewFilter('all');
       setFetchError(null);
       if (!isDemoMode && user) {
         updateUserPreferences(user.uid, { activeEnterpriseId: id }).catch((err) => {
@@ -968,7 +1043,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     const hasOlderInBounds = Boolean(
       sheetDateBounds && baseChartData.length > 0 && sheetDateBounds.minTs < loadedMinTs - 3600_000
     );
-    const hitRowLimit = rawRowCountRef.current >= 60000;
+    const hitRowLimit = rawRowCountRef.current >= RECENT_SHEET_ROW_LIMIT;
 
     if (!hasOlderInBounds && !hitRowLimit) {
       setHistoricalWideData(null);
@@ -1332,6 +1407,44 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     return result;
   }, [activePeriodBaseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds, sparklineWindowMs]);
 
+  // Always compute live last-24h points from baseChartData for dynamics-based relative-mode irrigation evaluation
+  const recent24hPointsBySensor = useMemo(() => {
+    const result: Record<string, SparklinePoint[]> = {};
+    if (!baseChartData.length || !sensorColumns.length) return result;
+
+    const latestTs = baseChartData[baseChartData.length - 1].timestamp;
+    const cutoffTs = latestTs - 24 * 60 * 60 * 1000;
+    let startIdx = baseChartData.length - 1;
+    while (startIdx > 0 && baseChartData[startIdx - 1].timestamp >= cutoffTs) {
+      startIdx--;
+    }
+    const slice = baseChartData.slice(startIdx);
+
+    sensorColumns.forEach((sensor) => {
+      const calibration = sensorCalibrations[sensor];
+      const threshold = preIrrigationThresholds[sensor];
+      const isAgronomic = (calibration?.mode || 'relative') === 'agronomic';
+      const points: SparklinePoint[] = [];
+
+      for (let i = 0; i < slice.length; i++) {
+        const pt = slice[i];
+        const rawValue = Number(pt[sensor]);
+        if (isNaN(rawValue)) continue;
+
+        const evalRes = evaluateMoisture(rawValue, calibration, threshold);
+        if (evalRes.state === 'AIR' || evalRes.state === 'OUT_OF_RANGE') continue;
+
+        const metricValue = isAgronomic ? evalRes.vwc : evalRes.index;
+        if (metricValue === null || metricValue === undefined || isNaN(metricValue)) continue;
+
+        points.push({ timestamp: pt.timestamp, value: metricValue });
+      }
+      result[sensor] = points;
+    });
+
+    return result;
+  }, [baseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds]);
+
   const latestRawPointForConfig = useMemo(() => {
     const latestLive = latestEvaluatedPoints[latestEvaluatedPoints.length - 1];
     if (latestLive) return latestLive;
@@ -1484,6 +1597,44 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     setIsEnterpriseModalOpen(true);
   };
 
+  const latestEvaluatedPoint = latestEvaluatedPoints[latestEvaluatedPoints.length - 1] || null;
+
+  const filteredDashboardSensors = useMemo(() => {
+    if (overviewFilter === 'all' || !latestEvaluatedPoint) return sensorColumns;
+    return sensorColumns.filter((sensor) => {
+      const rawAdc = Number(latestEvaluatedPoint[`raw_${sensor}`] ?? latestEvaluatedPoint[sensor]);
+      const isMissing = isNaN(rawAdc);
+      const isOffline = Boolean(isMissing || sensorStatus.offline.has(sensor));
+      const isError = Boolean(!isOffline && sensorStatus.error.has(sensor));
+      const calibration = sensorCalibrations[sensor];
+      const threshold = preIrrigationThresholds[sensor];
+      const evaluation =
+        (latestEvaluatedPoint[`eval_${sensor}`] as MoistureEvaluation | undefined) ??
+        evaluateMoisture(rawAdc, calibration, threshold);
+      const decision = evaluateIrrigationDecision({
+        evaluation,
+        forecast: forecastsBySensor[sensor],
+        threshold,
+        recentPoints: recent24hPointsBySensor[sensor],
+        isOffline,
+        isError,
+        lang,
+      });
+      return decision.overviewGroup === overviewFilter;
+    });
+  }, [
+    overviewFilter,
+    latestEvaluatedPoint,
+    sensorColumns,
+    sensorStatus.offline,
+    sensorStatus.error,
+    sensorCalibrations,
+    preIrrigationThresholds,
+    forecastsBySensor,
+    recent24hPointsBySensor,
+    lang,
+  ]);
+
   const chartSensors = selectedSensors.length > 0 ? selectedSensors : sensorColumns;
   const chartColors = chartSensors.map((s) => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
   const activeForecastSensor =
@@ -1495,7 +1646,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
       {!isChartView ? (
         <>
-          {/* Light-Green Top Bar + Live Sensor Analysis Ticker */}
+          {/* Light-Green Top Bar */}
           <header className="w-full bg-green-200 dark:bg-green-950 border-b border-green-300/90 dark:border-green-800/75 shadow-sm">
             <div className="w-full max-w-7xl mx-auto px-4 py-3.5 sm:py-4 flex items-center justify-between gap-2 sm:gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1531,19 +1682,19 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           </header>
 
           {activeEnterprise && !firestoreError && !fetchError && (
-            <SensorStatusTicker
+            <FarmOverviewBar
               sensorColumns={sensorColumns}
               sensorLabels={sensorLabels}
               sensorCalibrations={sensorCalibrations}
               preIrrigationThresholds={preIrrigationThresholds}
-              baseChartData={baseChartData}
-              latestEvaluatedPoints={latestEvaluatedPoints}
+              latestDataPoint={latestEvaluatedPoint}
               forecastsBySensor={forecastsBySensor}
+              recent24hPointsBySensor={recent24hPointsBySensor}
               errorSensors={sensorStatus.error}
               offlineSensors={sensorStatus.offline}
-              batteryDisconnectedSensors={sensorStatus.batteryDisconnected}
+              activeFilter={overviewFilter}
+              onSelectFilter={setOverviewFilter}
               isLoading={isLoading}
-              onFocusSensor={handleFocusSensor}
             />
           )}
 
@@ -1685,9 +1836,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
               <div className="w-full">
                 <CurrentStatus
                   lastUpdated={lastUpdated}
-                  latestDataPoint={latestEvaluatedPoints[latestEvaluatedPoints.length - 1] || null}
+                  latestDataPoint={latestEvaluatedPoint}
                   lastPoints={latestEvaluatedPoints}
-                  displaySensors={sensorColumns}
+                  displaySensors={filteredDashboardSensors}
+                  totalSensorCount={sensorColumns.length}
                   activeSensors={selectedSensors}
                   colors={COLORS}
                   preIrrigationThresholds={preIrrigationThresholds}
@@ -1695,6 +1847,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   sensorCalibrations={sensorCalibrations}
                   forecastsBySensor={forecastsBySensor}
                   sparkline24hBySensor={sparklineBySensor}
+                  recent24hPointsBySensor={recent24hPointsBySensor}
                   sparklinePeriodLabel={activePeriodLabel}
                   sparklineWindowMs={sparklineWindowMs}
                   errorSensors={sensorStatus.error}
@@ -1702,6 +1855,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   batteryDisconnectedSensors={sensorStatus.batteryDisconnected}
                   onSensorFocus={handleFocusSensor}
                   onResetView={() => setSelectedSensors([...sensorColumns])}
+                  onClearFilter={() => setOverviewFilter('all')}
                   isGrid={true}
                 />
               </div>

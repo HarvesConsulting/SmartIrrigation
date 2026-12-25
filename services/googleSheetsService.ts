@@ -73,12 +73,31 @@ export const parseSheetDateValue = (val: unknown): number | null => {
 
 const GVIZ_REQUEST_TIMEOUT_MS = 25000;
 const GVIZ_MAX_RETRIES = 2;
-const FALLBACK_MAX_ROWS = 60000;
+export const RECENT_SHEET_ROW_LIMIT = 15000;
+const RECENT_FALLBACK_ROW_LIMIT = 4000;
+const FALLBACK_MAX_ROWS = 25000;
+
+let gvizJsonpSeq = 0;
 
 export const isAbortError = (err: unknown): boolean => {
   if (!err || typeof err !== 'object') return false;
   const e = err as { name?: string; code?: string };
   return e.name === 'AbortError' || e.code === 'ABORT_ERR';
+};
+
+const isNetworkFetchError = (err: unknown): boolean => {
+  if (!err) return false;
+  if (err instanceof TypeError) return true;
+  if (typeof err === 'object' && 'message' in err) {
+    const msg = String((err as { message?: unknown }).message || '').toLowerCase();
+    return (
+      msg.includes('failed to fetch') ||
+      msg.includes('networkerror') ||
+      msg.includes('load failed') ||
+      msg.includes('network request failed')
+    );
+  }
+  return false;
 };
 
 const sleepWithAbort = (ms: number, signal?: AbortSignal): Promise<void> =>
@@ -119,7 +138,7 @@ const fetchWithTimeout = async (
   }, timeoutMs);
 
   try {
-    return await fetch(url, { signal: controller.signal, cache: 'no-store' });
+    return await fetch(url, { signal: controller.signal });
   } catch (err) {
     if (timedOut && !externalSignal?.aborted) {
       throw new Error('Таймаут запиту до Google Таблиці.');
@@ -138,6 +157,116 @@ class GvizQueryError extends Error {
   }
 }
 
+const buildGvizUrl = (
+  cleanId: string,
+  sheetName?: string,
+  range = 'A:F',
+  query?: string,
+  responseHandler?: string
+): string => {
+  const tqx = responseHandler
+    ? `out:json;responseHandler:${responseHandler}`
+    : 'out:json';
+  let url = `${GOOGLE_SHEETS_BASE_URL}/${encodeURIComponent(cleanId)}/gviz/tq?tqx=${encodeURIComponent(tqx)}&range=${encodeURIComponent(range)}`;
+  if (sheetName && sheetName.trim()) url += `&sheet=${encodeURIComponent(sheetName.trim())}`;
+  if (query) url += `&tq=${encodeURIComponent(query)}`;
+  return url;
+};
+
+const validateGvizPayload = (jsonData: any): any => {
+  if (!jsonData || typeof jsonData !== 'object') {
+    throw new GvizQueryError(
+      'Не вдалося прочитати Google Таблицю. Переконайтеся, що відкрито доступ «Усі, хто має посилання — Переглядач».'
+    );
+  }
+  if (jsonData.status === 'error') {
+    const firstErr =
+      jsonData.errors?.[0]?.detailed_message ||
+      jsonData.errors?.[0]?.message ||
+      'Невідома помилка таблиці';
+    throw new GvizQueryError(`Помилка Google Таблиці: ${firstErr}`);
+  }
+  return jsonData;
+};
+
+const fetchGvizJsonp = (
+  cleanId: string,
+  sheetName: string | undefined,
+  range: string,
+  query: string | undefined,
+  timeoutMs: number,
+  signal?: AbortSignal
+): Promise<any> =>
+  new Promise((resolve, reject) => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+      reject(new Error('JSONP unavailable outside browser'));
+      return;
+    }
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+
+    const cbName = `__gvizCb_${Date.now()}_${++gvizJsonpSeq}`;
+    const win = window as unknown as Record<string, unknown>;
+    const script = document.createElement('script');
+    let settled = false;
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      try {
+        delete win[cbName];
+      } catch {
+        win[cbName] = undefined;
+      }
+      if (script.parentNode) {
+        script.parentNode.removeChild(script);
+      }
+    };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error('Таймаут запиту до Google Таблиці.'));
+    }, timeoutMs);
+
+    win[cbName] = (payload: any) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      try {
+        resolve(validateGvizPayload(payload));
+      } catch (err) {
+        reject(err);
+      }
+    };
+
+    script.async = true;
+    script.src = buildGvizUrl(cleanId, sheetName, range, query, cbName);
+    script.onerror = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(
+        new Error(
+          'Не вдалося підключитися до Google Таблиці. Перевірте інтернет-з’єднання та відкритий доступ для перегляду.'
+        )
+      );
+    };
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+    (document.head || document.documentElement).appendChild(script);
+  });
+
 const fetchGvizJson = async (
   sheetId: string,
   sheetName?: string,
@@ -150,10 +279,7 @@ const fetchGvizJson = async (
     throw new Error('Не вказано ID Google Таблиці.');
   }
 
-  let url = `${GOOGLE_SHEETS_BASE_URL}/${encodeURIComponent(cleanId)}/gviz/tq?tqx=out:json&range=${encodeURIComponent(range)}`;
-  if (sheetName && sheetName.trim()) url += `&sheet=${encodeURIComponent(sheetName.trim())}`;
-  if (query) url += `&tq=${encodeURIComponent(query)}`;
-
+  const url = buildGvizUrl(cleanId, sheetName, range, query);
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= GVIZ_MAX_RETRIES; attempt++) {
@@ -170,7 +296,7 @@ const fetchGvizJson = async (
         );
         if (retryableStatus && attempt < GVIZ_MAX_RETRIES) {
           lastError = err;
-          await sleepWithAbort(450 * (attempt + 1), signal);
+          await sleepWithAbort(500 * (attempt + 1), signal);
           continue;
         }
         throw err;
@@ -185,15 +311,7 @@ const fetchGvizJson = async (
       }
 
       const jsonData = JSON.parse(match[1]);
-      if (jsonData.status === 'error') {
-        const firstErr =
-          jsonData.errors?.[0]?.detailed_message ||
-          jsonData.errors?.[0]?.message ||
-          'Невідома помилка таблиці';
-        throw new GvizQueryError(`Помилка Google Таблиці: ${firstErr}`);
-      }
-
-      return jsonData;
+      return validateGvizPayload(jsonData);
     } catch (err) {
       if (signal?.aborted || isAbortError(err)) {
         throw err;
@@ -201,12 +319,42 @@ const fetchGvizJson = async (
       if (err instanceof GvizQueryError) {
         throw err;
       }
-      lastError = err;
+
+      // If browser fetch() failed with a network/CORS TypeError, fall back to native GViz JSONP transport
+      if (isNetworkFetchError(err) && typeof document !== 'undefined') {
+        try {
+          return await fetchGvizJsonp(
+            cleanId,
+            sheetName,
+            range,
+            query,
+            GVIZ_REQUEST_TIMEOUT_MS,
+            signal
+          );
+        } catch (jsonpErr) {
+          if (signal?.aborted || isAbortError(jsonpErr)) {
+            throw jsonpErr;
+          }
+          if (jsonpErr instanceof GvizQueryError) {
+            throw jsonpErr;
+          }
+          lastError = jsonpErr;
+        }
+      } else {
+        lastError = err;
+      }
+
       if (attempt < GVIZ_MAX_RETRIES) {
-        await sleepWithAbort(450 * (attempt + 1), signal);
+        await sleepWithAbort(550 * (attempt + 1), signal);
         continue;
       }
-      throw err;
+
+      if (isNetworkFetchError(lastError)) {
+        throw new Error(
+          'Не вдалося підключитися до Google Таблиці. Перевірте інтернет-з’єднання та відкритий доступ для перегляду.'
+        );
+      }
+      throw lastError;
     }
   }
 
@@ -328,6 +476,37 @@ export const getSheetData = async (
 ): Promise<SheetRow[]> => {
   const jsonData = await fetchGvizJson(sheetId, sheetName, range, query, signal);
   return parseGoogleSheetsData(jsonData);
+};
+
+export const getRecentSheetData = async (
+  sheetId: string,
+  sheetName?: string,
+  rowLimit = RECENT_SHEET_ROW_LIMIT,
+  signal?: AbortSignal
+): Promise<SheetRow[]> => {
+  try {
+    return await getSheetData(
+      sheetId,
+      sheetName,
+      'A:F',
+      `ORDER BY A DESC LIMIT ${rowLimit}`,
+      signal
+    );
+  } catch (err) {
+    if (signal?.aborted || isAbortError(err) || err instanceof GvizQueryError) {
+      throw err;
+    }
+    if (rowLimit > RECENT_FALLBACK_ROW_LIMIT) {
+      return await getSheetData(
+        sheetId,
+        sheetName,
+        'A:F',
+        `ORDER BY A DESC LIMIT ${RECENT_FALLBACK_ROW_LIMIT}`,
+        signal
+      );
+    }
+    throw err;
+  }
 };
 
 export const getSheetDateBounds = async (

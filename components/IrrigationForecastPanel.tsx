@@ -682,7 +682,9 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                 </span>
               </div>
 
-              {irrigationRecommendation.status === 'unavailable' ? (
+              {sectorSummary?.configurationConflict ? (
+                <p className="text-xs font-bold text-amber-700 dark:text-amber-300" role="alert">{sectorSummary.configurationWarningUk}</p>
+              ) : irrigationRecommendation.status === 'unavailable' ? (
                 <div className="text-xs text-gray-700 dark:text-gray-300 space-y-1">
                   <p className="font-semibold">
                     {irrigationRecommendation.reasonUk ||
@@ -805,6 +807,12 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                     </div>
                   )}
 
+                  {irrigationRecommendation.status === 'no_deficit' && (irrigationRecommendation.potentialGrossMm ?? 0) > 0 && (
+                    <p className="text-[11px] text-gray-600 dark:text-gray-300">
+                      {t('Потенційне поповнення до цілі (не рекомендація поливу зараз):', 'Potential replenishment to target (not a recommendation to irrigate now):')}{' '}
+                      {irrigationRecommendation.potentialGrossMm?.toFixed(2)} {t('мм', 'mm')} / {irrigationRecommendation.potentialIrrigationM3Ha?.toFixed(1)} {t('м³/га', 'm³/ha')}
+                    </p>
+                  )}
                   {irrigationRecommendation.reasonUk && (
                     <p className="text-[11px] text-gray-600 dark:text-gray-300">
                       {irrigationRecommendation.reasonUk}
@@ -963,11 +971,11 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                 </h3>
                 <span className="text-[11px] font-semibold text-gray-400">
                   {forecast.cultivationType === 'greenhouse'
-                    ? `ETc(${t('T_датч', 'T_sens')}${
-                        forecast.sensorTempC !== undefined && forecast.sensorTempC !== null
-                          ? ` ${forecast.sensorTempC.toFixed(1)}°C`
-                          : ''
-                      }, R_s, ${t('K_тепл', 'K_gh')} ${forecast.greenhouseFactor.toFixed(2)}) · P_eff = 0`
+                    ? forecast.usingManualEtc
+                      ? t('Ручне ETc · P_eff = 0', 'Manual ETc · P_eff = 0')
+                      : forecast.kcIncludesGreenhouseAdjustment
+                        ? 'ETc = ET₀ × Kc · P_eff = 0'
+                        : `ETc = ET₀ × Kc × Kgh (${forecast.effectiveGreenhouseFactor.toFixed(2)}) · P_eff = 0`
                     : 'Wᵢ = Wᵢ₋₁ − ETc + P_eff'}
                 </span>
               </div>

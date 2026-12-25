@@ -142,6 +142,9 @@ export interface IrrigationRecommendationResult {
   flowSource: 'measured' | 'drip_calculated' | 'missing';
   calculatedFlowM3HaH: number | null;
   calculatedFlowM3H: number | null;
+  potentialNetMm?: number;
+  potentialGrossMm?: number;
+  potentialIrrigationM3Ha?: number;
   netMm: number | null;
   grossMm: number | null;
   irrigationM3Ha: number | null;
@@ -164,6 +167,8 @@ export interface SectorIrrigationSummary {
   sectorName: string;
   sensorKeys: string[];
   isSharedSector: boolean;
+  configurationConflict?: boolean;
+  configurationWarningUk?: string;
   areaHa: number | null;
   representativeGrossMm: number | null;
   representativeM3Ha: number | null;

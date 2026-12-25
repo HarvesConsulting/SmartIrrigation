@@ -185,7 +185,8 @@ describe('irrigationCalculator — norm, volume, duration & safety rules', () =>
     });
     expect(overRes.targetVwc).toBe(27);
     expect(overRes.targetWasClampedToFc).toBe(true);
-    expect(overRes.netMm).toBeCloseTo(20, 2); // (27-22)/100 * 400 = 20mm
+    expect(overRes.netMm).toBe(0);
+    expect(overRes.potentialNetMm).toBeCloseTo(20, 2); // (27-22)/100 * 400 = 20mm
 
     // 2. Lower target (25% < FC 27%) must be respected
     const lowerTargetCal = makeAgroCalibration({
@@ -204,7 +205,8 @@ describe('irrigationCalculator — norm, volume, duration & safety rules', () =>
     });
     expect(lowerRes.targetVwc).toBe(25);
     expect(lowerRes.targetWasClampedToFc).toBe(false);
-    expect(lowerRes.netMm).toBeCloseTo(12, 2); // (25-22)/100 * 400 = 12mm
+    expect(lowerRes.netMm).toBe(0);
+    expect(lowerRes.potentialNetMm).toBeCloseTo(12, 2); // (25-22)/100 * 400 = 12mm
   });
 
   it('returns zero norm at FC, above FC (OVERWET/SATURATED), or when currentVwc >= targetVwc', () => {
@@ -545,7 +547,7 @@ describe('irrigationCalculator — norm, volume, duration & safety rules', () =>
     // Sensor 3 in Sector B: current=21% -> net=24mm -> gross=30mm -> 300 m³/ha × 2 ha = 600 m³
     // Total farm volume = 1250 + 600 = 1850 m³
     const rec1 = computeIrrigationRecommendation({ evaluation: makeAgroEval(21), calibration: sharedCalA });
-    const rec2 = computeIrrigationRecommendation({ evaluation: makeAgroEval(23), calibration: sharedCalB });
+    const rec2 = computeIrrigationRecommendation({ evaluation: makeAgroEval(23, { thresholdVwc: 23 }), calibration: sharedCalB });
     const rec3 = computeIrrigationRecommendation({ evaluation: makeAgroEval(21), calibration: separateCalC });
 
     const summary = aggregateSectorIrrigationSummaries([
@@ -561,5 +563,45 @@ describe('irrigationCalculator — norm, volume, duration & safety rules', () =>
     expect(sectorA!.sensorKeys).toEqual(['Датчик 1', 'Датчик 2']);
     expect(sectorA!.recommendedVolumeM3).toBeCloseTo(1250, 1);
     expect(summary.totalFarmVolumeM3).toBeCloseTo(1850, 1);
+  });
+});
+
+describe('irrigation trigger and shared sector safeguards', () => {
+  it('does not recommend irrigation above the threshold, but keeps potential replenishment', () => {
+    const res = computeIrrigationRecommendation({ evaluation: makeAgroEval(23), calibration: makeAgroCalibration() });
+    expect(res.status).toBe('no_deficit');
+    expect(res.grossMm).toBe(0);
+    expect(res.totalVolumeM3).toBe(0);
+    expect(res.durationHours).toBe(0);
+    expect(res.potentialNetMm).toBe(16);
+    expect(res.potentialIrrigationM3Ha).toBeCloseTo(88.9, 1);
+  });
+  it('blocks target at or below the active threshold', () => {
+    for (const targetVwcPct of [20, 21]) {
+      const cal = makeAgroCalibration();
+      const res = computeIrrigationRecommendation({
+        evaluation: makeAgroEval(19),
+        calibration: { ...cal, irrigationSystem: { ...cal.irrigationSystem!, targetVwcPct } },
+      });
+      expect(res.status).toBe('unavailable');
+      expect(res.grossMm).toBeNull();
+      expect(res.isExactBlocked).toBe(true);
+    }
+  });
+  it('blocks inconsistent shared-sector area or flow instead of reporting a farm total', () => {
+    const cal = makeAgroCalibration();
+    const rec = computeIrrigationRecommendation({
+      evaluation: makeAgroEval(21),
+      calibration: { ...cal, irrigationSystem: { ...cal.irrigationSystem!, sectorId: 'A' } },
+    });
+    for (const change of [{ areaHa: 3 }, { flowM3H: 25 }, { efficiency: 0.8 }]) {
+      const summary = aggregateSectorIrrigationSummaries([
+        { sensorKey: '1', label: 'A', recommendation: rec },
+        { sensorKey: '2', label: 'A', recommendation: { ...rec, ...change } },
+      ]);
+      expect(summary.sectors[0].configurationConflict).toBe(true);
+      expect(summary.sectors[0].recommendedVolumeM3).toBeNull();
+      expect(summary.totalFarmVolumeM3).toBeNull();
+    }
   });
 });

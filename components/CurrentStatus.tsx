@@ -1377,7 +1377,9 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     </span>
                   </div>
 
-                  {irrRec.status === 'unavailable' ? (
+                  {matchingSector?.configurationConflict ? (
+                    <p className="font-semibold text-amber-700 dark:text-amber-300" role="alert">{matchingSector.configurationWarningUk}</p>
+                  ) : irrRec.status === 'unavailable' ? (
                     <p className="text-gray-600 dark:text-gray-400 leading-snug">
                       {irrRec.reasonUk || irrRec.confidenceLabelUk}
                     </p>
@@ -1422,6 +1424,12 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         </div>
                       </div>
 
+                      {irrRec.status === 'no_deficit' && (irrRec.potentialGrossMm ?? 0) > 0 && (
+                        <div className="text-gray-500 dark:text-gray-400">
+                          {t('Потенційне поповнення (не полив зараз):', 'Potential replenishment (not irrigation now):')}{' '}
+                          {formatDecimal(irrRec.potentialGrossMm ?? 0, lang)} {t('мм', 'mm')}
+                        </div>
+                      )}
                       {irrRec.splitApplications > 1 && (
                         <div className="text-blue-800 dark:text-blue-300 font-semibold leading-snug">
                           {t(
@@ -1585,14 +1593,14 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         {/* Deduplicated Sector Water Volume Summary when Extended Data is open (Req 18) */}
         {showExtendedData &&
           sectorIrrigationSummary &&
-          sectorIrrigationSummary.totalFarmVolumeM3 !== null && (
+          (sectorIrrigationSummary.totalFarmVolumeM3 !== null || sectorIrrigationSummary.sectors.some(sec => sec.configurationConflict)) && (
             <div className="rounded-xl bg-white dark:bg-gray-900 border border-blue-200/80 dark:border-blue-900/50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
               <div className="flex items-center gap-2 min-w-0">
                 <Droplets className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span className="font-bold text-gray-800 dark:text-gray-100">
                   {t('Сумарний об’єм поливу по секторах:', 'Total deduplicated sector volume:')}{' '}
                   <strong className="text-blue-700 dark:text-blue-400">
-                    {formatDecimal(sectorIrrigationSummary.totalFarmVolumeM3, lang)} {t('м³', 'm³')}
+                    {sectorIrrigationSummary.totalFarmVolumeM3 === null ? t('Недоступно: конфлікт налаштувань', 'Unavailable: settings conflict') : `${formatDecimal(sectorIrrigationSummary.totalFarmVolumeM3, lang)} ${t('м³', 'm³')}`}
                   </strong>
                 </span>
               </div>

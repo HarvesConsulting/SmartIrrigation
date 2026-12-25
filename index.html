@@ -13,7 +13,7 @@
     <meta name="apple-mobile-web-app-title" content="Розумний полив" />
     
     <!-- Theme Color -->
-    <meta name="theme-color" content="#3b82f6" />
+    <meta name="theme-color" content="#bbf7d0" />
     
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Розумний полив</title>
@@ -117,33 +117,24 @@
         display: inline-block;
       }
 
-      .marquee-container {
-        overflow: hidden;
-        white-space: nowrap;
-        background: #10b981;
-        color: white;
-        font-weight: 900;
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        padding: 6px 0;
-        z-index: 100;
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        pointer-events: none;
-        display: flex;
-        align-items: center;
+      @keyframes sensor-ticker-scroll {
+        0% { transform: translate3d(0, 0, 0); }
+        100% { transform: translate3d(-50%, 0, 0); }
       }
-      .marquee-content {
-        display: inline-block;
-        padding-left: 100%;
-        animation: marquee 25s linear infinite;
-        letter-spacing: 0.05em;
+      .sensor-ticker-track {
+        animation-name: sensor-ticker-scroll;
+        animation-timing-function: linear;
+        animation-iteration-count: infinite;
+        will-change: transform;
       }
-      @keyframes marquee {
-        0% { transform: translate(0, 0); }
-        100% { transform: translate(-100%, 0); }
+      .group:hover .sensor-ticker-track,
+      .group:focus-within .sensor-ticker-track {
+        animation-play-state: paused !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sensor-ticker-track {
+          animation: none !important;
+        }
       }
     </style>
     <script>

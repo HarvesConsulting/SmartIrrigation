@@ -38,6 +38,7 @@ import {
   evaluateIrrigationDecision,
   formatFieldCardHeading,
   type IrrigationDecisionCode,
+  type IrrigationDecisionSummary,
 } from '../utils/irrigationDecision';
 
 interface CurrentStatusProps {
@@ -218,6 +219,195 @@ const getBarFillClass = (state: MoistureState) => {
     default:
       return 'bg-gray-400';
   }
+};
+
+/**
+ * 4-zone color moisture gauge (Сухо 25% | Нестача 25% | Оптимум 30% | Надлишок 20%)
+ * with a top downward arrow for current moisture and a bottom upward arrow + dividing line
+ * placed at the midpoint of the optimal (green) zone (65%) for the pre-irrigation threshold.
+ */
+const THRESHOLD_MARKER_PCT = 65; // Exact midpoint of the 50%..80% optimal green zone
+
+const MoistureZoneScale: React.FC<{
+  evaluation: MoistureEvaluation;
+  decision: IrrigationDecisionSummary;
+  preIrrAw: number;
+  currentValueLabel: string;
+  isUnavailable: boolean;
+}> = ({ evaluation, decision, preIrrAw, currentValueLabel, isUnavailable }) => {
+  const { t } = useLanguage();
+  const isAgronomic = evaluation.mode === 'agronomic';
+
+  const computePointerPct = (): number | null => {
+    if (isUnavailable) return null;
+
+    // 4 zones along 0..100% matching UNIFIED_ZONES:
+    // [0..25] Red (Dry), [25..50] Amber (Wilting), [50..80] Emerald (Optimal, midpoint 65% = pre-irrigation threshold), [80..100] Sky (Excess)
+    if (isAgronomic) {
+      const aw = evaluation.awPercent;
+      if (aw === null) return null;
+      const thr = Math.max(15, Math.min(92, preIrrAw));
+
+      if (decision.code === 'overwet') {
+        if (evaluation.vwc !== null && evaluation.soilThresholds) {
+          const span = Math.max(1, evaluation.soilThresholds.sat - evaluation.soilThresholds.fc);
+          const ratio = Math.max(0.1, Math.min(1, (evaluation.vwc - evaluation.soilThresholds.fc) / span));
+          return 81 + ratio * 17;
+        }
+        return 90;
+      }
+
+      if (aw >= thr) {
+        const ratio = Math.max(0, Math.min(1, (aw - thr) / Math.max(1, 100 - thr)));
+        return THRESHOLD_MARKER_PCT + ratio * (79.5 - THRESHOLD_MARKER_PCT);
+      }
+
+      if (aw <= 15) {
+        const ratio = Math.max(0, Math.min(1, aw / 15));
+        return 2 + ratio * 22.5;
+      }
+
+      if (thr > 50) {
+        if (aw <= 50) {
+          const ratio = (aw - 15) / 35;
+          return 25 + ratio * 24.5;
+        }
+        const ratio = (aw - 50) / Math.max(1, thr - 50);
+        return 50 + ratio * (THRESHOLD_MARKER_PCT - 50.5);
+      }
+
+      const ratio = (aw - 15) / Math.max(1, thr - 15);
+      return 25 + ratio * (THRESHOLD_MARKER_PCT - 25.5);
+    }
+
+    // Relative mode (0..100 index)
+    const idx = evaluation.index;
+    if (idx === null) return null;
+    const relThr = Math.max(15, Math.min(80, decision.relativeThreshold ?? 70));
+
+    if (decision.code === 'overwet' || idx > 80) {
+      const ratio = Math.max(0, Math.min(1, (idx - 80) / 20));
+      return 81 + ratio * 17;
+    }
+
+    if (idx >= relThr) {
+      const upperOpt = Math.max(relThr + 5, 80);
+      const ratio = Math.max(0, Math.min(1, (idx - relThr) / (upperOpt - relThr)));
+      return THRESHOLD_MARKER_PCT + ratio * (79.5 - THRESHOLD_MARKER_PCT);
+    }
+
+    if (idx <= 25) {
+      const ratio = Math.max(0, Math.min(1, idx / 25));
+      return 2 + ratio * 22.5;
+    }
+
+    if (relThr > 50) {
+      if (idx <= 50) {
+        const ratio = (idx - 25) / 25;
+        return 25 + ratio * 24.5;
+      }
+      const ratio = (idx - 50) / Math.max(1, relThr - 50);
+      return 50 + ratio * (THRESHOLD_MARKER_PCT - 50.5);
+    }
+
+    const ratio = (idx - 25) / Math.max(1, relThr - 25);
+    return 25 + ratio * (THRESHOLD_MARKER_PCT - 25.5);
+  };
+
+  const pointerPct = computePointerPct();
+  const pointerFillClass =
+    decision.code === 'irrigate_now'
+      ? 'text-red-600 dark:text-red-400'
+      : decision.code === 'prepare'
+      ? 'text-amber-600 dark:text-amber-400'
+      : decision.code === 'overwet'
+      ? 'text-sky-600 dark:text-sky-400'
+      : 'text-emerald-700 dark:text-emerald-400';
+
+  const thresholdDisplay = isAgronomic
+    ? `${Math.round(preIrrAw)}%`
+    : String(decision.relativeThreshold ?? 70);
+
+  const thresholdTooltipText = `${t('Передполивна вологість', 'Pre-irrigation moisture')}: ${thresholdDisplay}`;
+  const currentTooltipText = `${t('Поточна вологість', 'Current moisture')}: ${currentValueLabel}`;
+
+  return (
+    <div
+      className={`w-full select-none ${isUnavailable ? 'opacity-45' : ''}`}
+      aria-label={t('Шкала рівня вологості ґрунту', 'Soil moisture level scale')}
+    >
+      {/* Top arrow: current moisture */}
+      <div className="relative h-3.5 w-full">
+        {pointerPct !== null && (
+          <span
+            className="absolute bottom-0 -translate-x-1/2 flex flex-col items-center transition-all duration-300"
+            style={{ left: `${pointerPct}%` }}
+            title={currentTooltipText}
+          >
+            <svg
+              viewBox="0 0 14 10"
+              className={`w-3.5 h-2.5 drop-shadow-xs ${pointerFillClass}`}
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M7 10L0.5 0.5H13.5L7 10Z" />
+            </svg>
+          </span>
+        )}
+      </div>
+
+      {/* 4-color zone track (25% red | 25% amber | 30% emerald | 20% sky) + threshold dividing line at 65% */}
+      <div className="relative h-2.5 w-full overflow-visible">
+        <div className="relative h-full w-full rounded-full overflow-hidden flex bg-gray-200 dark:bg-gray-800">
+          <div className="h-full bg-red-500/90 dark:bg-red-500/85" style={{ width: '25%' }} />
+          <div className="h-full bg-amber-400/95 dark:bg-amber-400/85" style={{ width: '25%' }} />
+          <div className="h-full bg-emerald-500/90 dark:bg-emerald-500/85" style={{ width: '30%' }} />
+          <div className="h-full bg-sky-500/90 dark:bg-sky-500/85" style={{ width: '20%' }} />
+        </div>
+
+        {/* Crisp vertical dividing line in the middle of the optimal green zone (65%) */}
+        <span
+          className="absolute -top-1 -bottom-1 w-[2px] -translate-x-1/2 rounded-full bg-gray-900 dark:bg-white ring-1 ring-white/85 dark:ring-gray-900/85 z-10 pointer-events-none"
+          style={{ left: `${THRESHOLD_MARKER_PCT}%` }}
+        />
+
+        {/* Current reading needle crossing the track */}
+        {pointerPct !== null && (
+          <span
+            className="absolute top-0 bottom-0 w-0.5 -translate-x-1/2 bg-gray-950 dark:bg-white ring-1 ring-white/80 dark:ring-gray-900/80 z-20 pointer-events-none transition-all duration-300"
+            style={{ left: `${pointerPct}%` }}
+          />
+        )}
+      </div>
+
+      {/* Bottom upward arrow at pre-irrigation threshold (midpoint of optimal green zone) with hover tooltip */}
+      <div className="relative h-6 w-full overflow-visible">
+        <span
+          className="group/thr absolute top-0.5 -translate-x-1/2 inline-flex flex-col items-center cursor-help px-1.5"
+          style={{ left: `${THRESHOLD_MARKER_PCT}%` }}
+          title={thresholdTooltipText}
+        >
+          <svg
+            viewBox="0 0 12 8"
+            className="w-2.5 h-2 text-gray-800 dark:text-gray-200 group-hover/thr:text-green-700 dark:group-hover/thr:text-green-400 transition-colors"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M6 0L11.5 7.5H0.5L6 0Z" />
+          </svg>
+          <span className="mt-0.5 text-[10px] font-bold leading-none tabular-nums text-gray-600 dark:text-gray-300 group-hover/thr:text-gray-900 dark:group-hover/thr:text-white transition-colors">
+            {thresholdDisplay}
+          </span>
+          <span
+            role="tooltip"
+            className="pointer-events-none opacity-0 group-hover/thr:opacity-100 transition-opacity duration-150 absolute left-1/2 -translate-x-[62%] top-full mt-1 z-30 whitespace-nowrap rounded-lg bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-[11px] font-semibold px-2.5 py-1 shadow-lg"
+          >
+            {t('Передполивна вологість', 'Pre-irrigation moisture')} ({thresholdDisplay})
+          </span>
+        </span>
+      </div>
+    </div>
+  );
 };
 
 const CompactSparkline: React.FC<{
@@ -533,12 +723,10 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
       ? 'text-amber-700 dark:text-amber-400'
       : 'text-emerald-700 dark:text-emerald-400';
 
-    const effectivePeriodCaption =
-      sparklinePeriodLabel === '24 год' || !sparklinePeriodLabel
-        ? t('Діапазон за 24 години', '24-hour range')
-        : sparklinePeriodLabel === '24h'
-        ? '24-hour range'
-        : `${t('Діапазон', 'Range')} (${sparklinePeriodLabel})`;
+    const compactPeriodLabel =
+      !sparklinePeriodLabel || sparklinePeriodLabel === '24 год' || sparklinePeriodLabel === '24h'
+        ? t('24 год', '24h')
+        : sparklinePeriodLabel;
 
     // Primary moisture value display (cleanly unified between agronomic % and relative index)
     const isReadingUnavailable =
@@ -554,12 +742,12 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
       : '—';
 
     const moistureMetricLabel = isAgronomic
-      ? t('Доступна волога', 'Available water')
-      : t('Індекс вологості', 'Moisture index');
+      ? t('Волога', 'Moisture')
+      : t('Індекс', 'Index');
 
     const moistureMethodCaption = isAgronomic
-      ? t('Агрономічний режим', 'Agronomic mode')
-      : t('Відносний режим', 'Relative mode');
+      ? t('Агрономічний', 'Agronomic')
+      : t('Відносний', 'Relative');
 
     // Concise "Threshold / When / How much" line inside decision block
     const showDose =
@@ -632,32 +820,37 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
           <BatteryCompact info={batteryInfo} />
         </div>
 
-        {/* 2. Hero Irrigation Decision Banner (Focal Anchor) */}
-        <div className={`w-full rounded-xl px-3.5 py-2.5 ${decision.surfaceClass}`}>
-          <div className="flex items-start gap-2.5">
-            <div className="mt-0.5">
+        {/* 2. Compact 1-Line Irrigation Status Strip */}
+        <div className={`w-full rounded-xl px-3 py-2 ${decision.surfaceClass}`}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <DecisionIcon code={decision.code} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className={`text-sm font-bold leading-snug ${decision.titleClass}`}>
+              <p className={`text-sm font-bold leading-tight truncate ${decision.titleClass}`}>
                 {decision.title}
               </p>
-              <p className={`text-xs font-medium leading-snug mt-0.5 ${decision.subtitleClass}`}>
-                {decision.subtitle}
-              </p>
-              {decisionActionDetail && (
-                <p
-                  className={`text-[11px] font-semibold leading-snug mt-1.5 pt-1.5 border-t border-black/5 dark:border-white/10 tabular-nums ${decision.titleClass}`}
-                >
-                  {decisionActionDetail}
-                </p>
-              )}
             </div>
+            {(decision.code === 'irrigate_now' || decision.code === 'prepare') &&
+              decision.whenLabel && (
+                <span
+                  className={`text-xs font-bold leading-none tabular-nums shrink-0 ${decision.titleClass}`}
+                >
+                  {decision.whenLabel}
+                </span>
+              )}
           </div>
         </div>
 
+        {/* 2b. Color-Zoned Moisture Level Scale (Current Top Arrow + Threshold Bottom Arrow) */}
+        <MoistureZoneScale
+          evaluation={evaluation}
+          decision={decision}
+          preIrrAw={preIrrAw}
+          currentValueLabel={moisturePrimaryValue}
+          isUnavailable={isReadingUnavailable}
+        />
+
         {/* 3. Unified 2-Column Core Readings: Moisture + Soil Temperature */}
-        <div className="grid grid-cols-2 gap-3 w-full pt-0.5">
+        <div className="grid grid-cols-2 gap-3 w-full">
           {/* Moisture Metric */}
           <div className="min-w-0 pr-2 border-r border-gray-100 dark:border-gray-800">
             <div className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate">
@@ -672,12 +865,12 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             >
               {moisturePrimaryValue}
             </div>
-            <div className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate">
+            <div className="mt-1 text-[11px] font-semibold truncate">
               <span
                 className={
                   isAgronomic
-                    ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                    : 'text-blue-700 dark:text-blue-400 font-semibold'
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-blue-700 dark:text-blue-400'
                 }
               >
                 {moistureMethodCaption}
@@ -688,7 +881,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
           {/* Soil Temperature */}
           <div className="min-w-0 pl-1">
             <div className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate">
-              {t('Температура ґрунту', 'Soil temperature')}
+              {t('Температура', 'Temperature')}
             </div>
             <div className="mt-1 flex items-center gap-1">
               {!isOffline && !isError && hasTemp ? (
@@ -710,24 +903,46 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 </span>
               )}
             </div>
-            <div className="mt-1.5 text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate">
-              {isTempCold
-                ? t('Холодний ґрунт (< 8 °C)', 'Cold soil (< 8 °C)')
-                : isAgronomic && localizedStage
-                ? localizedStage
-                : t('Оптимальна зона', 'Within normal range')}
-            </div>
+            {isTempCold && (
+              <div className="mt-1 text-[11px] font-semibold text-red-600 dark:text-red-400 truncate">
+                {t('Холодний ґрунт (< 8 °C)', 'Cold soil (< 8 °C)')}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* 4. Extended Technical Data (SAT, FC, PWP, AW, VWC, ADC, coefficients — strictly gated) */}
-        {showExtendedData && !isOffline && !isError && (
+        {/* 4. Extended Data (Decision details, dynamics, crop stage, reaction, SAT/FC/PWP/AW/VWC/ADC) */}
+        {showExtendedData && (
           <div className="w-full pt-3 border-t border-gray-100 dark:border-gray-800 space-y-2.5">
-            {isAgronomic &&
-            evaluation.state !== 'AIR' &&
-            evaluation.state !== 'OUT_OF_RANGE' &&
-            awPercent !== null ? (
-              <>
+            {/* Decision explanation & dynamics (moved from default view) */}
+            <div className="space-y-1 text-[11px] leading-snug">
+              <p className="font-medium text-gray-700 dark:text-gray-200">{decision.subtitle}</p>
+              {decisionActionDetail && (
+                <p className="font-semibold text-gray-600 dark:text-gray-300 tabular-nums">
+                  {decisionActionDetail}
+                </p>
+              )}
+              {isAgronomic && localizedStage && !isOffline && !isError && (
+                <p className="text-gray-500 dark:text-gray-400">
+                  {t('Фаза розвитку', 'Growth stage')}:{' '}
+                  <span className="font-semibold text-gray-700 dark:text-gray-200">
+                    {localizedStage}
+                  </span>
+                </p>
+              )}
+              {recentReaction && (
+                <p className="font-medium text-sky-700 dark:text-sky-400 tabular-nums">
+                  {recentReaction.label}
+                </p>
+              )}
+            </div>
+
+            {!isOffline && !isError && (
+              isAgronomic &&
+              evaluation.state !== 'AIR' &&
+              evaluation.state !== 'OUT_OF_RANGE' &&
+              awPercent !== null ? (
+                <>
                 <div className="flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
                   <span className="inline-flex items-center gap-1 font-semibold">
                     {evaluation.calibrationVerified ? (
@@ -878,36 +1093,21 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                   </div>
                 );
               })()
-            )}
+            ))}
           </div>
         )}
 
-        {/* 5. Footer: 24h Range + Station Connectivity + Wetting Reaction + Sparkline */}
-        <div className="w-full pt-3 mt-auto border-t border-gray-100 dark:border-gray-800 space-y-2">
-          <div className="flex items-center justify-between gap-3 text-xs tabular-nums">
-            <div className="min-w-0">
-              <div className="text-[11px] font-medium text-gray-400 dark:text-gray-500 truncate">
-                {effectivePeriodCaption}
-              </div>
-              <div className="font-bold text-gray-700 dark:text-gray-200 mt-0.5">
-                {rangeDisplay}
-              </div>
+        {/* 5. Compact Footer: Period Range + Station Status + Sparkline */}
+        <div className="w-full pt-2.5 mt-auto border-t border-gray-100 dark:border-gray-800 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+            <div className="min-w-0 truncate">
+              <span className="text-gray-400 dark:text-gray-500">{compactPeriodLabel}: </span>
+              <span className="font-bold text-gray-700 dark:text-gray-200">{rangeDisplay}</span>
             </div>
-            <div className="text-right shrink-0">
-              <div className="text-[11px] font-medium text-gray-400 dark:text-gray-500">
-                {t('Станція', 'Station')}
-              </div>
-              <div className={`font-bold mt-0.5 ${stationStatusClass}`}>
-                {stationStatusText}
-              </div>
-            </div>
+            <span className={`font-bold shrink-0 ${stationStatusClass}`}>
+              {stationStatusText}
+            </span>
           </div>
-
-          {recentReaction && (
-            <div className="text-[11px] font-medium text-sky-700 dark:text-sky-400 truncate tabular-nums">
-              {recentReaction.label}
-            </div>
-          )}
 
           <CompactSparkline
             sensorKey={sensor}

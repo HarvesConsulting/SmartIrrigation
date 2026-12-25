@@ -173,32 +173,32 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({
   };
 
   return (
-    <div className="w-full h-full relative flex flex-col" style={{ userSelect: 'none' }}>
-      <div className="absolute top-2 left-2 z-10 pointer-events-none flex flex-col gap-2">
-          <div className="px-2.5 py-1 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl border border-orange-100 dark:border-orange-900/30 shadow-md w-fit">
-            <p className="text-[10px] font-black uppercase tracking-[0.1em] text-orange-600 dark:text-orange-400">
+    <div className="w-full h-full relative flex flex-col gap-1.5" style={{ userSelect: 'none' }}>
+      <div className="shrink-0 flex items-center gap-2 flex-wrap px-1">
+          <div className="px-2.5 py-1 bg-orange-50/80 dark:bg-orange-950/30 rounded-xl border border-orange-100 dark:border-orange-900/40 w-fit">
+            <p className="text-[10px] font-black uppercase tracking-[0.08em] text-orange-600 dark:text-orange-400">
               {t('Температура ґрунту (°C)', 'Soil Temperature (°C)')}
             </p>
           </div>
 
           {analytics && (
-            <div className="flex gap-2 pointer-events-auto">
+            <div className="flex gap-2 flex-wrap">
                 {/* Target Day Section */}
-                <div className="px-2 py-1.5 bg-orange-50/90 dark:bg-orange-900/20 backdrop-blur-sm rounded-xl border border-orange-100 dark:border-orange-900/30 shadow-sm flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5 text-orange-600 dark:text-orange-400">
+                <div className="px-2 py-1 bg-orange-50/80 dark:bg-orange-900/20 rounded-xl border border-orange-100 dark:border-orange-900/30 flex items-center gap-2">
+                    <div className="flex items-center gap-1 text-orange-600 dark:text-orange-400">
                         <Sun size={10} strokeWidth={3} />
-                        <span className="text-[9px] font-black uppercase tracking-wider">{t('Задана (День)', 'Target (Day)')}</span>
+                        <span className="text-[9px] font-black uppercase tracking-wider">{t('День', 'Day')}</span>
                     </div>
-                    <div className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
                         {tempKeys.map((key) => {
                             const sensorId = key.replace('temp_', '');
                             const target = TARGET_TEMPS[sensorId];
                             if (!target) return null;
                             const label = formatLocalizedSensorShort(sensorId, sensorLabels?.[sensorId], lang);
                             return (
-                                <div key={`day-${key}`} className="flex items-center gap-2">
-                                    <span className="text-[8px] font-bold text-orange-500/70 uppercase w-6">{label}:</span>
-                                    <span className="text-[10px] font-black text-gray-900 dark:text-gray-100">{target.day}</span>
+                                <div key={`day-${key}`} className="flex items-center gap-1">
+                                    <span className="text-[8px] font-bold text-orange-500/80 uppercase">{label}:</span>
+                                    <span className="text-[10px] font-black text-gray-900 dark:text-gray-100 tabular-nums">{target.day}</span>
                                 </div>
                             );
                         })}
@@ -206,21 +206,21 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({
                 </div>
 
                 {/* Target Night Section */}
-                <div className="px-2 py-1.5 bg-blue-50/90 dark:bg-blue-900/20 backdrop-blur-sm rounded-xl border border-blue-100 dark:border-blue-900/30 shadow-sm flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
+                <div className="px-2 py-1 bg-blue-50/80 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-900/30 flex items-center gap-2">
+                    <div className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
                         <Moon size={10} strokeWidth={3} />
-                        <span className="text-[9px] font-black uppercase tracking-wider">{t('Задана (Ніч)', 'Target (Night)')}</span>
+                        <span className="text-[9px] font-black uppercase tracking-wider">{t('Ніч', 'Night')}</span>
                     </div>
-                    <div className="flex flex-col gap-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
                         {tempKeys.map((key) => {
                             const sensorId = key.replace('temp_', '');
                             const target = TARGET_TEMPS[sensorId];
                             if (!target) return null;
                             const label = formatLocalizedSensorShort(sensorId, sensorLabels?.[sensorId], lang);
                             return (
-                                <div key={`night-${key}`} className="flex items-center gap-2">
-                                    <span className="text-[8px] font-bold text-blue-500/70 uppercase w-6">{label}:</span>
-                                    <span className="text-[10px] font-black text-gray-900 dark:text-gray-100">{target.night}</span>
+                                <div key={`night-${key}`} className="flex items-center gap-1">
+                                    <span className="text-[8px] font-bold text-blue-500/80 uppercase">{label}:</span>
+                                    <span className="text-[10px] font-black text-gray-900 dark:text-gray-100 tabular-nums">{target.night}</span>
                                 </div>
                             );
                         })}
@@ -229,12 +229,12 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({
                 
                 {/* Dynamics Section */}
                 {Object.keys(analytics.dynamics).length > 0 && (
-                    <div className="px-2 py-1.5 bg-gray-50/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm flex flex-col gap-1">
-                        <div className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400">
+                    <div className="px-2 py-1 bg-gray-50/90 dark:bg-gray-800/90 rounded-xl border border-gray-100 dark:border-gray-700 flex items-center gap-2 flex-wrap">
+                        <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
                             <Thermometer size={10} strokeWidth={3} />
                             <span className="text-[9px] font-black uppercase tracking-wider">{t('Динаміка (1г)', 'Trend (1h)')}</span>
                         </div>
-                        <div className="flex flex-wrap gap-x-3 gap-y-1 items-center max-w-[200px]">
+                        <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 items-center">
                             {tempKeys.map((key, idx) => {
                                 const val = analytics.dynamics[key];
                                 if (val === undefined) return null;
@@ -247,7 +247,7 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({
                                     <div key={key} className="flex items-center gap-1">
                                         <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: colors[idx % colors.length] }}></span>
                                         <span className="text-[8px] font-bold text-gray-400 uppercase">{label}:</span>
-                                        <span className={`text-[10px] font-black ${isRising ? 'text-red-500' : isFalling ? 'text-blue-500' : 'text-gray-500'}`}>
+                                        <span className={`text-[10px] font-black tabular-nums ${isRising ? 'text-red-500' : isFalling ? 'text-blue-500' : 'text-gray-500'}`}>
                                             {isRising ? '+' : ''}{val.toFixed(1)}°
                                         </span>
                                     </div>
@@ -260,7 +260,7 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({
           )}
       </div>
 
-      <div className="flex-grow w-full h-full">
+      <div className="flex-1 min-h-0 w-full">
         {isLoadingPeriod ? (
           <div className="w-full h-full flex flex-col items-center justify-center text-center px-6 py-12 gap-3">
             <div className="w-8 h-8 rounded-full border-2 border-orange-200 dark:border-orange-900 border-t-orange-600 dark:border-t-orange-400 animate-spin" />
@@ -299,12 +299,12 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({
         <ResponsiveContainer width="100%" height="100%">
             <LineChart
             data={data}
-            margin={{ top: 10, right: 30, left: -20, bottom: 0 }}
+            margin={{ top: 10, right: 16, left: 4, bottom: 4 }}
             onMouseDown={(e: any) => e && setRefAreaLeft(e.activeLabel)}
             onMouseMove={(e: any) => e && refAreaLeft && setRefAreaRight(e.activeLabel)}
             onMouseUp={zoom}
             >
-            <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.05} />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.08} />
             <XAxis 
                 allowDataOverflow dataKey="timestamp" type="number" scale="time"
                 domain={zoomDomain ? [zoomDomain.x1, zoomDomain.x2] : ['auto', 'auto']}
@@ -316,14 +316,15 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({
                         return '';
                     }
                 }}
-                height={20} minTickGap={40}
-                tick={{ fill: '#94a3b8', fontSize: 8, fontWeight: 900 }} 
+                height={22} minTickGap={44}
+                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }} 
                 axisLine={false}
                 tickLine={false}
             />
             <YAxis 
+                width={42}
                 unit="°" 
-                tick={{ fill: '#1e293b', fontSize: 10, fontWeight: 900 }} 
+                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 800 }} 
                 domain={[minAxisY, maxAxisY]} 
                 axisLine={false} 
                 tickLine={false} 

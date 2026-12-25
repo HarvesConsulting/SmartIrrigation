@@ -472,18 +472,18 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
   const labelProps = (color: string) => ({
     position: 'insideRight' as const,
     fill: color,
-    fontWeight: 900,
+    fontWeight: 800,
     fontSize: 9,
-    offset: 5,
+    offset: 8,
     className: 'drop-shadow-sm',
   });
 
   return (
-    <div className="w-full h-full relative flex flex-col" style={{ userSelect: 'none' }}>
-      {/* Top-Left Toolbar: Metric indicator + VWC/AW switcher + Forecast overlay toggle & horizon selector */}
-      <div className="absolute top-2 left-2 z-20 flex items-center gap-1.5 flex-wrap max-w-[62%] sm:max-w-[calc(100%-290px)]">
+    <div className="w-full h-full relative flex flex-col gap-1.5" style={{ userSelect: 'none' }}>
+      {/* Dedicated Header Toolbar (normal flow — never overlaps Y-axis ticks or curves) */}
+      <div className="shrink-0 flex items-center gap-1.5 flex-wrap px-1">
         <div
-          className={`px-2.5 py-1 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm rounded-xl border shadow-sm ${
+          className={`px-2.5 py-1 bg-gray-50/90 dark:bg-gray-800/90 rounded-xl border ${
             modeSummary.allAgronomic
               ? 'border-emerald-200 dark:border-emerald-900/40'
               : modeSummary.isMixed
@@ -600,7 +600,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
         )}
       </div>
 
-      <div className="flex-grow w-full h-full">
+      <div className="flex-1 min-h-0 w-full">
         {isLoadingPeriod ? (
           <div className="w-full h-full flex flex-col items-center justify-center text-center px-6 py-12 gap-3">
             <div className="w-8 h-8 rounded-full border-2 border-blue-200 dark:border-blue-900 border-t-blue-600 dark:border-t-blue-400 animate-spin" />
@@ -639,7 +639,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={chartData}
-            margin={{ top: 10, right: 92, left: -16, bottom: 0 }}
+            margin={{ top: 10, right: 16, left: 4, bottom: 4 }}
             onMouseDown={(e: any) => e && setRefAreaLeft(e.activeLabel)}
             onMouseMove={(e: any) => e && refAreaLeft && setRefAreaRight(e.activeLabel)}
             onMouseUp={zoom}
@@ -663,17 +663,18 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                   return '';
                 }
               }}
-              height={20}
-              minTickGap={40}
-              tick={{ fill: '#94a3b8', fontSize: 8, fontWeight: 900 }}
+              height={22}
+              minTickGap={44}
+              tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
+              width={44}
               domain={[minAxisY, maxAxisY]}
               ticks={sortedTicks}
               tickFormatter={(v) => (modeSummary.allAgronomic ? `${v}%` : `${v}`)}
-              tick={{ fill: '#1e293b', fontSize: 10, fontWeight: 900 }}
+              tick={{ fill: '#64748b', fontSize: 10, fontWeight: 800 }}
               axisLine={false}
               tickLine={false}
             />
@@ -870,10 +871,10 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                 strokeDasharray="6 4"
                 strokeWidth={2.2}
                 label={{
-                  position: 'insideBottomLeft',
+                  position: 'insideTopLeft',
                   value: item.label,
                   fill: '#1d4ed8',
-                  fontWeight: 900,
+                  fontWeight: 800,
                   fontSize: 10,
                   offset: 6,
                   className:

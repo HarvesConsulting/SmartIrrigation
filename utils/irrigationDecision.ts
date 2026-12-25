@@ -45,6 +45,8 @@ export interface IrrigationDecisionSummary {
   whenLabel: string | null;
   /** Effective pre-irrigation threshold in relative mode (shown explicitly on card) */
   relativeThreshold: number | null;
+  /** Estimated hours until pre-irrigation threshold in relative mode (null if stable/rising) */
+  relativeHoursToThreshold: number | null;
   /** Localized dynamics summary for relative mode (e.g. "Досягне через ~14 год" or "Рівень стабільний") */
   relativeDynamicsLabel: string | null;
   /** Tone classes for the card decision surface */
@@ -202,6 +204,7 @@ export const evaluateIrrigationDecision = (params: {
       recommendedDoseM3Ha: null,
       whenLabel: null,
       relativeThreshold: null,
+      relativeHoursToThreshold: null,
       relativeDynamicsLabel: null,
       surfaceClass:
         'bg-gray-100/90 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700',
@@ -223,6 +226,7 @@ export const evaluateIrrigationDecision = (params: {
       recommendedDoseM3Ha: null,
       whenLabel: null,
       relativeThreshold: null,
+      relativeHoursToThreshold: null,
       relativeDynamicsLabel: null,
       surfaceClass:
         'bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200/90 dark:border-amber-800/60',
@@ -255,6 +259,7 @@ export const evaluateIrrigationDecision = (params: {
       recommendedDoseM3Ha: null,
       whenLabel: null,
       relativeThreshold: null,
+      relativeHoursToThreshold: null,
       relativeDynamicsLabel: null,
       surfaceClass:
         'bg-red-50/90 dark:bg-red-950/35 border border-red-200/90 dark:border-red-800/60',
@@ -310,6 +315,7 @@ export const evaluateIrrigationDecision = (params: {
       recommendedDoseM3Ha: null,
       whenLabel,
       relativeThreshold: relThreshold,
+      relativeHoursToThreshold: null,
       relativeDynamicsLabel: null,
       surfaceClass:
         'bg-sky-50/95 dark:bg-sky-950/40 border border-sky-200/90 dark:border-sky-800/70',
@@ -347,6 +353,7 @@ export const evaluateIrrigationDecision = (params: {
       recommendedDoseM3Ha,
       whenLabel: whenLabel || (isEn ? 'Today' : 'Сьогодні'),
       relativeThreshold: relThreshold,
+      relativeHoursToThreshold: !isAgronomic ? 0 : null,
       relativeDynamicsLabel: !isAgronomic
         ? isEn
           ? 'Threshold reached'
@@ -396,6 +403,7 @@ export const evaluateIrrigationDecision = (params: {
           : `Через ~${hrs} год`
         : null,
       relativeThreshold: relThreshold,
+      relativeHoursToThreshold: relDynamics?.hoursToThreshold ?? null,
       relativeDynamicsLabel:
         !isAgronomic && hrs !== null
           ? isEn
@@ -441,6 +449,7 @@ export const evaluateIrrigationDecision = (params: {
     recommendedDoseM3Ha: null,
     whenLabel,
     relativeThreshold: relThreshold,
+    relativeHoursToThreshold: relDynamics?.hoursToThreshold ?? null,
     relativeDynamicsLabel,
     surfaceClass:
       'bg-emerald-50/95 dark:bg-emerald-950/40 border border-emerald-200/90 dark:border-emerald-800/70',

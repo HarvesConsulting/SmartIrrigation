@@ -207,7 +207,7 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
       : forecast.stageName;
 
   return (
-    <div className="w-full h-full overflow-y-auto px-2 sm:px-3 pt-12 sm:pt-11 pb-4 space-y-4">
+    <div className="w-full h-full overflow-y-auto px-1 sm:px-2 pt-1 pb-4 space-y-4">
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-gray-200 dark:border-gray-800">
         <div className="space-y-1 min-w-0">
@@ -431,7 +431,7 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
               <div className="h-[220px] sm:h-[250px] w-full">
                 {forecast.days.length > 1 ? (
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={forecast.days} margin={{ top: 10, right: 14, left: -18, bottom: 0 }}>
+                    <LineChart data={forecast.days} margin={{ top: 10, right: 14, left: 2, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.1} />
                       <XAxis
                         dataKey="labelUk"
@@ -441,6 +441,7 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                         tickFormatter={(v: string) => v.replace(/\s*\(.+\)/, '')}
                       />
                       <YAxis
+                        width={42}
                         domain={[yAxisBounds.minAxis, yAxisBounds.maxAxis]}
                         tickFormatter={(v) => `${v}%`}
                         tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }}

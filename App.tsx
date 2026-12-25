@@ -1934,85 +1934,95 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
               <Loader />
             ) : (
               <div className="w-full">
-                <div className="bg-white dark:bg-gray-900 p-2 sm:p-4 rounded-[2rem] shadow-2xl border border-gray-300 dark:border-gray-800 relative overflow-hidden transition-all h-[calc(100vh-170px)] [@media(orientation:landscape)_and_(max-height:500px)]:h-[calc(100vh-80px)] min-h-[400px] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[300px] flex flex-col">
-                  <div className="absolute top-3 right-3 z-20 flex gap-1">
-                    <button
-                      onClick={() => setChartViewMode('moisture')}
-                      className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
-                        chartViewMode === 'moisture'
-                          ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
-                          : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-                      }`}
-                    >
-                      {t('Вологість', 'Moisture')}
-                    </button>
-                    <button
-                      onClick={() => setChartViewMode('forecast')}
-                      className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
-                        chartViewMode === 'forecast'
-                          ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/30'
-                          : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-                      }`}
-                    >
-                      {t('Прогноз поливу', 'Irrigation Forecast')}
-                    </button>
-                    <button
-                      onClick={() => setChartViewMode('temperature')}
-                      className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
-                        chartViewMode === 'temperature'
-                          ? 'bg-orange-600 text-white shadow-lg shadow-orange-500/30'
-                          : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-                      }`}
-                    >
-                      {t('Температура', 'Temperature')}
-                    </button>
+                <div className="bg-white dark:bg-gray-900 p-3 sm:p-4 rounded-[2rem] shadow-2xl border border-gray-300 dark:border-gray-800 relative overflow-hidden transition-all h-[calc(100vh-170px)] [@media(orientation:landscape)_and_(max-height:500px)]:h-[calc(100vh-80px)] min-h-[420px] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[300px] flex flex-col gap-2">
+                  <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-gray-100 dark:border-gray-800/80">
+                    <div className="flex items-center gap-1 flex-wrap">
+                      <button
+                        onClick={() => setChartViewMode('moisture')}
+                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
+                          chartViewMode === 'moisture'
+                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                        }`}
+                      >
+                        {t('Вологість', 'Moisture')}
+                      </button>
+                      <button
+                        onClick={() => setChartViewMode('forecast')}
+                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
+                          chartViewMode === 'forecast'
+                            ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                        }`}
+                      >
+                        {t('Прогноз поливу', 'Irrigation Forecast')}
+                      </button>
+                      <button
+                        onClick={() => setChartViewMode('temperature')}
+                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
+                          chartViewMode === 'temperature'
+                            ? 'bg-orange-600 text-white shadow-sm shadow-orange-500/25'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                        }`}
+                      >
+                        {t('Температура', 'Temperature')}
+                      </button>
+                    </div>
+
+                    {activePeriodLabel && (
+                      <span className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 tabular-nums">
+                        {activePeriodLabel}
+                      </span>
+                    )}
                   </div>
 
-                  {chartViewMode === 'moisture' ? (
-                    <SoilMoistureChart
-                      data={processedData}
-                      selectedSensors={chartSensors}
-                      zoomDomain={zoomDomain}
-                      setZoomDomain={setZoomDomain}
-                      colors={chartColors}
-                      sensorLabels={sensorLabels}
-                      preIrrigationThresholds={preIrrigationThresholds}
-                      sensorCalibrations={sensorCalibrations}
-                      forecastsBySensor={forecastsBySensor}
-                      periodLabel={activePeriodLabel}
-                      disableForecastLine={isHistoricalCustomRange}
-                      isLoadingPeriod={isPeriodLoading}
-                      onResetTimeRange={() => onTimeRangeChange('all')}
-                    />
-                  ) : chartViewMode === 'forecast' && activeForecastSensor && forecastsBySensor[activeForecastSensor] ? (
-                    <IrrigationForecastPanel
-                      sensorName={activeForecastSensor}
-                      sensorTitle={formatLocalizedSensorTitle(
-                        activeForecastSensor,
-                        sensorLabels[activeForecastSensor],
-                        lang
-                      )}
-                      forecast={forecastsBySensor[activeForecastSensor]}
-                      availableSensors={chartSensors.map((s) => ({
-                        id: s,
-                        title: formatLocalizedSensorTitle(s, sensorLabels[s], lang),
-                      }))}
-                      onSelectSensor={(sensorId) => setForecastFocusSensor(sensorId)}
-                      onOpenConfig={() => setIsConfigModalOpen(true)}
-                    />
-                  ) : (
-                    <TemperatureChart
-                      data={processedData}
-                      selectedSensors={chartSensors}
-                      zoomDomain={zoomDomain}
-                      setZoomDomain={setZoomDomain}
-                      colors={chartColors}
-                      sensorLabels={sensorLabels}
-                      periodLabel={activePeriodLabel}
-                      isLoadingPeriod={isPeriodLoading}
-                      onResetTimeRange={() => onTimeRangeChange('all')}
-                    />
-                  )}
+                  <div className="flex-1 min-h-0 w-full">
+                    {chartViewMode === 'moisture' ? (
+                      <SoilMoistureChart
+                        data={processedData}
+                        selectedSensors={chartSensors}
+                        zoomDomain={zoomDomain}
+                        setZoomDomain={setZoomDomain}
+                        colors={chartColors}
+                        sensorLabels={sensorLabels}
+                        preIrrigationThresholds={preIrrigationThresholds}
+                        sensorCalibrations={sensorCalibrations}
+                        forecastsBySensor={forecastsBySensor}
+                        periodLabel={activePeriodLabel}
+                        disableForecastLine={isHistoricalCustomRange}
+                        isLoadingPeriod={isPeriodLoading}
+                        onResetTimeRange={() => onTimeRangeChange('all')}
+                      />
+                    ) : chartViewMode === 'forecast' && activeForecastSensor && forecastsBySensor[activeForecastSensor] ? (
+                      <IrrigationForecastPanel
+                        sensorName={activeForecastSensor}
+                        sensorTitle={formatLocalizedSensorTitle(
+                          activeForecastSensor,
+                          sensorLabels[activeForecastSensor],
+                          lang
+                        )}
+                        forecast={forecastsBySensor[activeForecastSensor]}
+                        availableSensors={chartSensors.map((s) => ({
+                          id: s,
+                          title: formatLocalizedSensorTitle(s, sensorLabels[s], lang),
+                        }))}
+                        onSelectSensor={(sensorId) => setForecastFocusSensor(sensorId)}
+                        onOpenConfig={() => setIsConfigModalOpen(true)}
+                      />
+                    ) : (
+                      <TemperatureChart
+                        data={processedData}
+                        selectedSensors={chartSensors}
+                        zoomDomain={zoomDomain}
+                        setZoomDomain={setZoomDomain}
+                        colors={chartColors}
+                        sensorLabels={sensorLabels}
+                        periodLabel={activePeriodLabel}
+                        isLoadingPeriod={isPeriodLoading}
+                        onResetTimeRange={() => onTimeRangeChange('all')}
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
             )}

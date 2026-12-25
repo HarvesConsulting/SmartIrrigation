@@ -62,11 +62,11 @@ export interface IrrigationReactionSummary {
   label: string;
 }
 
-const APPROACHING_AW_MARGIN = 12; // within +12% AW of pre-irrigation threshold -> "Prepare"
-const HOURS_PREPARE_THRESHOLD = 24; // < 24h to pre-irrigation threshold in relative mode -> "Prepare"
+const HOURS_PREPARE_THRESHOLD = 24; // < 24h (<= 1 day) to pre-irrigation threshold -> "Prepare"
 const MIN_DYNAMICS_SPAN_MS = 60 * 60 * 1000; // Require >= 1h span so short-term jitter never skews slope
 const MIN_POST_PEAK_SPAN_MS = 2 * 60 * 60 * 1000;
 const MIN_MEANINGFUL_DROP_PER_HOUR = 0.02; // > ~0.5 index points per 24h
+const MIN_MEANINGFUL_VWC_DROP_PER_HOUR = 0.008; // > ~0.2% VWC per 24h
 
 /**
  * Estimates how many hours remain until relative moisture index falls to `threshold`
@@ -75,7 +75,8 @@ const MIN_MEANINGFUL_DROP_PER_HOUR = 0.02; // > ~0.5 index points per 24h
 export const estimateRelativeThresholdDynamics = (
   points: SparklinePoint[] | undefined,
   currentIndex: number,
-  threshold: number
+  threshold: number,
+  minDropPerHour: number = MIN_MEANINGFUL_DROP_PER_HOUR
 ): RelativeDynamicsEstimate => {
   if (currentIndex <= threshold) {
     return { threshold, hoursToThreshold: 0, dropPer24h: null };
@@ -143,7 +144,7 @@ export const estimateRelativeThresholdDynamics = (
   const dropPerHour = -slopePerHour; // positive = drying
   const dropPer24h = parseFloat((dropPerHour * 24).toFixed(1));
 
-  if (dropPerHour <= MIN_MEANINGFUL_DROP_PER_HOUR) {
+  if (dropPerHour <= minDropPerHour) {
     return { threshold, hoursToThreshold: null, dropPer24h };
   }
 
@@ -368,12 +369,39 @@ export const evaluateIrrigationDecision = (params: {
   }
 
   // 3. Prepare to irrigate
-  // Agronomic: forecast irrigate_soon or within +12% AW of threshold
-  // Relative: dynamics predict moisture will drop to pre-irrigation threshold in < 24 hours
-  const preIrrAw = evaluation.preIrrigationAwPct ?? threshold ?? 70;
+  // Only trigger "Prepare" when moisture is in optimal zone AND irrigation is predicted within 1 day (<= 24h):
+  // - Agronomic with valid weather forecast: daysUntilIrrigation <= 1 (if > 1 day or > 7 days -> "No irrigation needed")
+  // - Agronomic without weather forecast: fallback to 24h VWC drying dynamics (< 24h to thresholdVwc)
+  // - Relative: 24h drying dynamics predict moisture will drop to pre-irrigation threshold in < 24 hours
+  const hasValidAgronomicForecast = Boolean(
+    isAgronomic &&
+      forecast &&
+      forecast.status !== 'not_calibrated' &&
+      forecast.status !== 'sensor_error' &&
+      forecast.days.length > 1
+  );
+
+  const agroFallbackDynamics =
+    isAgronomic &&
+    !hasValidAgronomicForecast &&
+    evaluation.vwc !== null &&
+    evaluation.thresholdVwc != null
+      ? estimateRelativeThresholdDynamics(
+          recentPoints,
+          evaluation.vwc,
+          evaluation.thresholdVwc,
+          MIN_MEANINGFUL_VWC_DROP_PER_HOUR
+        )
+      : null;
+
   const isApproaching = isAgronomic
-    ? forecast?.status === 'irrigate_soon' ||
-      (evaluation.awPercent !== null && evaluation.awPercent <= preIrrAw + APPROACHING_AW_MARGIN)
+    ? hasValidAgronomicForecast
+      ? forecast!.daysUntilIrrigation !== null && forecast!.daysUntilIrrigation <= 1
+      : Boolean(
+          agroFallbackDynamics &&
+            agroFallbackDynamics.hoursToThreshold !== null &&
+            agroFallbackDynamics.hoursToThreshold < HOURS_PREPARE_THRESHOLD
+        )
     : Boolean(
         relDynamics &&
           relDynamics.hoursToThreshold !== null &&
@@ -384,6 +412,10 @@ export const evaluateIrrigationDecision = (params: {
     const hrs =
       !isAgronomic && relDynamics?.hoursToThreshold !== null && relDynamics?.hoursToThreshold !== undefined
         ? Math.max(1, Math.round(relDynamics.hoursToThreshold))
+        : isAgronomic &&
+          agroFallbackDynamics?.hoursToThreshold !== null &&
+          agroFallbackDynamics?.hoursToThreshold !== undefined
+        ? Math.max(1, Math.round(agroFallbackDynamics.hoursToThreshold))
         : null;
 
     return {
@@ -395,13 +427,9 @@ export const evaluateIrrigationDecision = (params: {
         : 'Наближення до передполивного порогу',
       recommendedDoseMm,
       recommendedDoseM3Ha,
-      whenLabel: isAgronomic
-        ? whenLabel
-        : hrs !== null
-        ? isEn
-          ? `In ~${hrs}h`
-          : `Через ~${hrs} год`
-        : null,
+      whenLabel:
+        (isAgronomic ? whenLabel : null) ||
+        (hrs !== null ? (isEn ? `In ~${hrs}h` : `Через ~${hrs} год`) : null),
       relativeThreshold: relThreshold,
       relativeHoursToThreshold: relDynamics?.hoursToThreshold ?? null,
       relativeDynamicsLabel:

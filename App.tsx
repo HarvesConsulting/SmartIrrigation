@@ -1646,14 +1646,14 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
       {!isChartView ? (
         <>
-          {/* Light-Green Top Bar */}
-          <header className="w-full bg-green-200 dark:bg-green-950 border-b border-green-300/90 dark:border-green-800/75 shadow-sm">
+          {/* White Top Bar */}
+          <header className="w-full bg-white dark:bg-gray-900 border-b border-gray-200/90 dark:border-gray-800 shadow-sm">
             <div className="w-full max-w-7xl mx-auto px-4 py-3.5 sm:py-4 flex items-center justify-between gap-2 sm:gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-2xl bg-green-900 dark:bg-green-400 text-green-100 dark:text-green-950 flex items-center justify-center shadow-sm shrink-0">
+                <div className="w-9 h-9 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-sm shrink-0">
                   <Droplets className="w-5 h-5" strokeWidth={2.5} />
                 </div>
-                <h1 className="text-base sm:text-xl font-black text-green-950 dark:text-green-50 tracking-tight truncate whitespace-nowrap">
+                <h1 className="text-base sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate whitespace-nowrap">
                   {t('Розумний полив', 'Smart Irrigation')}
                 </h1>
               </div>
@@ -1663,10 +1663,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 {activeEnterprise && (
                   <button
                     onClick={openEnterpriseListModal}
-                    className="flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-2xl bg-white/95 dark:bg-gray-900 border border-green-400/70 dark:border-green-800 hover:border-green-600 dark:hover:border-green-600 text-gray-900 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[140px] sm:max-w-[220px]"
+                    className="flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-900 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[140px] sm:max-w-[220px]"
                     title={t('Обрати або додати підприємство (Google Таблицю)', 'Select or add a farm (Google Sheet)')}
                   >
-                    <Building2 className="w-4 h-4 text-green-700 dark:text-green-400 shrink-0" />
+                    <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span className="text-xs font-black truncate">
                       {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
                     </span>
@@ -1864,12 +1864,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         </>
       ) : (
         <>
-          <header className="fixed top-0 left-0 right-0 z-30 w-full bg-green-200/95 dark:bg-green-950/95 backdrop-blur-xl border-b border-green-300/90 dark:border-green-800/75 px-4 py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
+          <header className="fixed top-0 left-0 right-0 z-30 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200/90 dark:border-gray-800 px-4 py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
             <div className="w-full max-w-7xl flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <button
                   onClick={handleBackToCards}
-                  className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-white/95 dark:bg-gray-900 border border-green-400/70 dark:border-green-800 text-gray-800 dark:text-gray-200 font-black uppercase text-xs hover:bg-white dark:hover:bg-gray-800 transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
+                  className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 font-black uppercase text-xs hover:bg-gray-100 dark:hover:bg-gray-700 transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
                   <span className="hidden xs:inline sm:inline">{t('Назад до датчиків', 'Back to sensors')}</span>
@@ -1890,9 +1890,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 {activeEnterprise && (
                   <button
                     onClick={openEnterpriseListModal}
-                    className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-gray-900 border border-green-400/70 dark:border-green-800 text-xs font-black text-gray-800 dark:text-gray-200 hover:border-green-600 dark:hover:border-green-600 transition-all"
+                    className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-black text-gray-800 dark:text-gray-200 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all"
                   >
-                    <Building2 className="w-3.5 h-3.5 text-green-700 dark:text-green-400" />
+                    <Building2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span className="truncate max-w-[160px]">
                       {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
                     </span>
@@ -1900,10 +1900,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 )}
 
                 <div className="hidden sm:flex flex-col items-end">
-                  <span className="text-[10px] font-black text-green-900/75 dark:text-green-300/80 uppercase leading-none">
+                  <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase leading-none">
                     {t('Зараз перегляд', 'Now viewing')}
                   </span>
-                  <span className="text-sm font-black text-green-950 dark:text-green-50 uppercase tracking-tighter">
+                  <span className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-tighter">
                     {selectedSensors.length === 1
                       ? formatLocalizedSensorShort(selectedSensors[0], sensorLabels[selectedSensors[0]], lang)
                       : t('Всі датчики', 'All sensors')}
@@ -1914,7 +1914,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
                 <button
                   onClick={() => setIsInstructionsOpen(true)}
-                  className="w-10 h-10 rounded-xl bg-white/90 dark:bg-green-900/50 text-green-900 dark:text-green-200 flex items-center justify-center border border-green-400/70 dark:border-green-800 hover:bg-green-900 hover:text-green-100 dark:hover:bg-green-400 dark:hover:text-green-950 transition-all shadow-sm"
+                  className="w-10 h-10 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 flex items-center justify-center border border-gray-200 dark:border-gray-700 hover:bg-gray-900 hover:text-white dark:hover:bg-white dark:hover:text-gray-900 transition-all shadow-sm"
                   title={t('Інструкція', 'Guide')}
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>

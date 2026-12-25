@@ -356,12 +356,13 @@ const MoistureZoneScale: React.FC<{
         )}
       </div>
 
-      {/* 4-color zone track (25% red | 25% amber | 30% emerald | 20% sky) + threshold dividing line at 65% */}
+      {/* 4-color zone track (25% red | 25% amber | 15% light emerald + 15% emerald | 20% sky) + threshold dividing line at 65% */}
       <div className="relative h-2.5 w-full overflow-visible">
         <div className="relative h-full w-full rounded-full overflow-hidden flex bg-gray-200 dark:bg-gray-800">
           <div className="h-full bg-red-500/90 dark:bg-red-500/85" style={{ width: '25%' }} />
           <div className="h-full bg-amber-400/95 dark:bg-amber-400/85" style={{ width: '25%' }} />
-          <div className="h-full bg-emerald-500/90 dark:bg-emerald-500/85" style={{ width: '30%' }} />
+          <div className="h-full bg-emerald-300 dark:bg-emerald-300/80" style={{ width: '15%' }} />
+          <div className="h-full bg-emerald-500/90 dark:bg-emerald-500/85" style={{ width: '15%' }} />
           <div className="h-full bg-sky-500/90 dark:bg-sky-500/85" style={{ width: '20%' }} />
         </div>
 

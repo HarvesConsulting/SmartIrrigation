@@ -664,16 +664,12 @@ export const computeIrrigationForecast = ({
     recommendationUk = isEn
       ? `Soil moisture (${currentVwc.toFixed(1)}%) is already below the pre-irrigation threshold (${agro.thresholdVwc.toFixed(1)}%). Irrigate today (estimated refill to FC: ~${refillToFcMm.toFixed(0)} mm / ${(refillToFcMm * 10).toFixed(0)} m³/ha).`
       : `Вологість (${currentVwc.toFixed(1)}%) уже нижча за передполивний поріг (${agro.thresholdVwc.toFixed(1)}%). Рекомендується провести полив сьогодні (орієнтовне поповнення до FC: ~${refillToFcMm.toFixed(0)} мм / ${(refillToFcMm * 10).toFixed(0)} м³/га).`;
-  } else if (firstIrrigationDayIndex !== null && firstIrrigationDayIndex <= 2) {
+  } else if (firstIrrigationDayIndex !== null && firstIrrigationDayIndex <= 1) {
     status = 'irrigate_soon';
     statusLabelUk = isEn ? 'Irrigate soon' : 'Скоро полив';
     recommendationUk = isEn
-      ? `Water reserve above threshold is ${initialReserveMm.toFixed(1)} mm (${initialReserveM3Ha} m³/ha). Plan irrigation ${
-          firstIrrigationDayIndex === 1 ? 'for tomorrow' : 'in 2 days'
-        }. Forecast updates automatically with new sensor readings.`
-      : `Запас вологи до порогу — ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га). Заплануйте полив ${
-          firstIrrigationDayIndex === 1 ? 'на завтра' : 'на 2-й день'
-        }. Прогноз автоматично уточнюється після оновлення даних станції.`;
+      ? `Water reserve above threshold is ${initialReserveMm.toFixed(1)} mm (${initialReserveM3Ha} m³/ha). Plan irrigation for tomorrow. Forecast updates automatically with new sensor readings.`
+      : `Запас вологи до порогу — ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га). Заплануйте полив на завтра. Прогноз автоматично уточнюється після оновлення даних станції.`;
   } else if (heavyRainDay && (firstIrrigationDayIndex === null || firstIrrigationDayIndex > 3)) {
     status = 'rain_expected';
     statusLabelUk = isEn ? 'Rain expected' : 'Очікується дощ';

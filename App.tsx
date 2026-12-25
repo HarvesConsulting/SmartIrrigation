@@ -1195,7 +1195,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         coords && typeof coords.lat === 'number' && typeof coords.lon === 'number'
           ? `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`
           : null;
-      const rawStationWeather = (coordKey && stationWeatherCache[coordKey]) || etData || null;
+      const rawStationWeather = coordKey ? (stationWeatherCache[coordKey] ?? null) : (etData ?? null);
       const validated = validateWeatherData(rawStationWeather, nowMs);
       const isFreshOrCached =
         validated.weatherState === 'fresh' || validated.weatherState === 'cached';
@@ -1639,7 +1639,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         coords && typeof coords.lat === 'number' && typeof coords.lon === 'number'
           ? `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`
           : null;
-      const rawStationWeather = (coordKey && stationWeatherCache[coordKey]) || etData || null;
+      const rawStationWeather = coordKey ? (stationWeatherCache[coordKey] ?? null) : (etData ?? null);
       const nowMs = Date.now();
       const validatedWeather = validateWeatherData(rawStationWeather, nowMs);
       const stationWeather = validatedWeather.sanitizedData;

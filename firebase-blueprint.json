@@ -350,6 +350,96 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "LoginActivity": {
+      "title": "LoginActivity",
+      "description": "Per-user unique login statistics record (1 document per verified user, keyed by UID). Readable by the owning user and the verified app admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name at most recent sign-in.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address (PII, owner and verified admin only).",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional Google profile avatar URL.",
+          "maxLength": 500
+        },
+        "loginCount": {
+          "type": "number",
+          "description": "Total number of recorded login sessions for this unique user (1 to 1000000)."
+        },
+        "lastLoginDay": {
+          "type": "string",
+          "description": "Most recent calendar day the user signed in (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "firstLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp of the user's first recorded login."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the user's most recent recorded login."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "loginCount",
+        "lastLoginDay",
+        "firstLoginAt",
+        "lastLoginAt"
+      ]
+    },
+    "DailyLogin": {
+      "title": "DailyLogin",
+      "description": "Deduplicated daily unique-user visit marker keyed by {YYYY-MM-DD}_{uid}. Contains no PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the visiting user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dayKey": {
+          "type": "string",
+          "description": "Calendar day key in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "loggedInAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp when this daily visit was recorded."
+        }
+      },
+      "required": ["uid", "dayKey", "loggedInAt"]
     }
   },
   "firestore": {
@@ -364,6 +454,14 @@
     "/users/{userId}/enterprises/{enterpriseId}/stations/{stationDocId}": {
       "schema": { "$ref": "#/entities/StationConfig" },
       "description": "Per-station calibration, agronomic FAO-56 settings, battery calibration, and display preferences within a user's enterprise."
+    },
+    "/loginActivity/{userId}": {
+      "schema": { "$ref": "#/entities/LoginActivity" },
+      "description": "Per-user unique login summary (first login, last login, login count) writable only by the owner and listable only by the verified admin."
+    },
+    "/dailyLogins/{entryId}": {
+      "schema": { "$ref": "#/entities/DailyLogin" },
+      "description": "Immutable daily unique-user login markers ({YYYY-MM-DD}_{uid}) for daily active user analytics."
     }
   }
 }

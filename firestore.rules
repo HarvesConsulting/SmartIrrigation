@@ -35,6 +35,10 @@ service cloud.firestore {
       return isVerified() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'lashyn.aleksandr@gmail.com';
+    }
+
     // =========================================================================
     // Entity Validation Blueprints (Pillar 2 — Anti-Update-Gap)
     // =========================================================================
@@ -232,6 +236,73 @@ service cloud.firestore {
         && isValidStationConfigAgro(data);
     }
 
+    function isValidLoginActivity(data, userId) {
+      let keys = data.keys();
+      return keys.hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'loginCount',
+          'lastLoginDay',
+          'firstLoginAt',
+          'lastLoginAt'
+        ])
+        && keys.hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'loginCount',
+          'lastLoginDay',
+          'firstLoginAt',
+          'lastLoginAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.email == request.auth.token.email
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.loginCount is int
+        && data.loginCount >= 1
+        && data.loginCount <= 1000000
+        && data.lastLoginDay is string
+        && data.lastLoginDay.size() == 10
+        && data.lastLoginDay.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.firstLoginAt is timestamp
+        && data.lastLoginAt is timestamp;
+    }
+
+    function isValidDailyLogin(data, entryId) {
+      let keys = data.keys();
+      return keys.hasAll(['uid', 'dayKey', 'loggedInAt'])
+        && keys.hasOnly(['uid', 'dayKey', 'loggedInAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.dayKey is string
+        && data.dayKey.size() == 10
+        && data.dayKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && entryId == data.dayKey + '_' + data.uid
+        && data.loggedInAt is timestamp;
+    }
+
+    function isOwnDailyLoginId(entryId) {
+      return isVerified()
+        && isValidId(entryId)
+        && entryId.size() == 11 + request.auth.uid.size()
+        && entryId[0:10].matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && entryId[10:11] == '_'
+        && entryId[11:entryId.size()] == request.auth.uid;
+    }
+
     // =========================================================================
     // Collection 1: /users/{userId} (PII Isolated — Strictly Owner-Only)
     // =========================================================================
@@ -400,6 +471,67 @@ service cloud.firestore {
             && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
         }
       }
+    }
+
+    // =========================================================================
+    // Collection 4: /loginActivity/{userId} (Unique User Login Tracking)
+    // =========================================================================
+    match /loginActivity/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Pillar 6 & 8: Strictly admin-only list (blocks all non-admin enumeration)
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidLoginActivity(incoming(), userId)
+        && incoming().loginCount == 1
+        && incoming().firstLoginAt == request.time
+        && incoming().lastLoginAt == request.time
+        && exists(/databases/$(database)/documents/users/$(userId));
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidLoginActivity(incoming(), userId)
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().firstLoginAt == existing().firstLoginAt
+        && incoming().lastLoginAt == request.time
+        && incoming().loginCount == existing().loginCount + 1
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'photoURL',
+          'loginCount',
+          'lastLoginDay',
+          'lastLoginAt'
+        ])
+        && exists(/databases/$(database)/documents/users/$(userId));
+
+      allow delete: if false;
+    }
+
+    // =========================================================================
+    // Collection 5: /dailyLogins/{entryId} (Immutable Daily Unique Visits, No PII)
+    // =========================================================================
+    match /dailyLogins/{entryId} {
+      allow get: if isValidId(entryId)
+        && (
+          isAdmin()
+          || (resource == null && isOwnDailyLoginId(entryId))
+          || (resource != null && isOwner(existing().uid))
+        );
+
+      // Pillar 8: Strictly admin-only list (blocks all non-admin enumeration)
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(entryId)
+        && isValidDailyLogin(incoming(), entryId)
+        && incoming().loggedInAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update, delete: if false;
     }
   }
 }

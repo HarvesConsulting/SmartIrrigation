@@ -15,6 +15,10 @@
    - Every string field enforces `.size()` bounds; every numeric field enforces domain range bounds; every enum field enforces exact allowlist membership.
 5. **Secure List Queries**:
    - `allow list` on `enterprises` and `stations` explicitly checks `resource.data.ownerId == request.auth.uid` (and bound path owner `request.auth.uid == userId`) in addition to the Master Gate `exists(...)` check.
+   - `allow list` on `/loginActivity` and `/dailyLogins` is restricted strictly to the verified app admin (`request.auth.token.email_verified == true && request.auth.token.email == 'lashyn.aleksandr@gmail.com'`) and validates `resource.data` fields.
+6. **Unique Login Statistics Integrity**:
+   - `/loginActivity/{userId}` can only be created (`loginCount == 1`) or updated (`loginCount == existing().loginCount + 1`, immutable `uid` and `firstLoginAt`, server timestamp `lastLoginAt == request.time`) by the verified owner whose `/users/{userId}` profile already exists.
+   - `/dailyLogins/{entryId}` requires `entryId == dayKey + '_' + request.auth.uid`, contains no PII, is create-only (`update` and `delete` are forbidden), and enforces `loggedInAt == request.time`.
 
 ## 2. The "Dirty Dozen" Attack Payloads (Must All Return `PERMISSION_DENIED`)
 1. **Unauthenticated Profile Read**: Unauthenticated client calls `get(/users/userA)`.
@@ -29,3 +33,6 @@
 10. **Immutable Field Tampering**: `userA` updates `/users/userA/enterprises/ent-1` attempting to alter `createdAt` or `ownerId`.
 11. **Value Poisoning on Update**: `userA` updates `/users/userA/enterprises/ent-1` with `name: 12345` or a 500-character string or an invalid `sheetId` (`"bad"`).
 12. **Cross-Tenant Station Hijack / Orphaned Station**: `userB` tries to read/list/write `/users/userA/enterprises/ent-1/stations/st_1`, or `userA` writes a station whose `enterpriseId` does not match the parent path or whose parent enterprise does not exist.
+13. **Non-Admin Login Stats Enumeration**: Non-admin authenticated `userB` calls `list(/loginActivity)` or `list(/dailyLogins)` or `get(/loginActivity/userA)`.
+14. **Login Count Counter Tampering**: `userA` attempts to create `/loginActivity/userA` with `loginCount: 999` or update with `loginCount: existing + 50`.
+15. **Daily Login Identity Forgery**: `userA` attempts to create `/dailyLogins/2026-12-25_userB` or mutate an existing `/dailyLogins/2026-12-25_userA` record.

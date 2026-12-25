@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, createGoogleProvider } from '../firebase';
 import { ensureUserProfile, type UserProfileData } from '../services/userFirestoreService';
+import { clearLoginTrackingSession, recordUserLogin } from '../services/loginStatsService';
 
 const DEMO_MODE_STORAGE_KEY = 'smart_irrigation_demo_mode_v1';
 const SAVED_ACCOUNTS_STORAGE_KEY = 'smart_irrigation_saved_accounts_v1';
@@ -179,6 +180,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               });
             }
           }
+          // Record unique user login asynchronously without blocking dashboard entry
+          recordUserLogin(firebaseUser).catch((trackingErr) => {
+            console.warn('Could not record login statistics:', trackingErr);
+          });
         } catch (err) {
           console.error('Failed to sync user profile:', err);
           if (isMounted) {
@@ -241,6 +246,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthError(null);
     try {
       if (user) {
+        clearLoginTrackingSession(user.uid);
         await signOut(auth);
       }
       setProfile(null);

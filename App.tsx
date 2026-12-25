@@ -51,8 +51,10 @@ import TimeRangePicker, {
 } from './components/TimeRangePicker';
 import LoginScreen from './components/LoginScreen';
 import UserProfileMenu from './components/UserProfileMenu';
+import LoginStatsModal from './components/LoginStatsModal';
 import EmptyFarmOnboarding from './components/EmptyFarmOnboarding';
 import FarmOverviewBar from './components/FarmOverviewBar';
+import { isAdminEmail } from './services/loginStatsService';
 import { DEFAULT_PRE_IRRIGATION_LEVEL } from './constants/irrigation';
 import {
   evaluateMoisture,
@@ -200,6 +202,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     () => (isDemoMode ? DEFAULT_ENTERPRISE.id : profile.activeEnterpriseId || '')
   );
   const [enterpriseModalInitialMode, setEnterpriseModalInitialMode] = useState<'list' | 'form'>('list');
+  const [isLoginStatsOpen, setIsLoginStatsOpen] = useState<boolean>(false);
+  const canViewLoginStats = !isDemoMode && isAdminEmail(user?.email);
   const [isOnboardingBusy, setIsOnboardingBusy] = useState<boolean>(false);
   const [isAutoBindingBrowserData, setIsAutoBindingBrowserData] = useState<boolean>(false);
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
@@ -1673,9 +1677,23 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                     <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
                   </button>
                 )}
+                {canViewLoginStats && (
+                  <button
+                    type="button"
+                    onClick={() => setIsLoginStatsOpen(true)}
+                    className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-800 dark:text-gray-100 shadow-sm transition-all active:scale-95"
+                    title={t('Статистика входу унікальних користувачів', 'Unique user login statistics')}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-600 dark:text-emerald-400 shrink-0"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>
+                    <span className="hidden md:inline text-xs font-black">
+                      {t('Статистика', 'Stats')}
+                    </span>
+                  </button>
+                )}
                 <UserProfileMenu
                   enterpriseCount={enterprises.length}
                   onOpenEnterprises={openEnterpriseListModal}
+                  onOpenLoginStats={canViewLoginStats ? () => setIsLoginStatsOpen(true) : undefined}
                 />
               </div>
             </div>
@@ -1923,6 +1941,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 <UserProfileMenu
                   enterpriseCount={enterprises.length}
                   onOpenEnterprises={openEnterpriseListModal}
+                  onOpenLoginStats={canViewLoginStats ? () => setIsLoginStatsOpen(true) : undefined}
                   compact
                 />
               </div>
@@ -2093,6 +2112,13 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         isOpen={isInstructionsOpen}
         onClose={() => setIsInstructionsOpen(false)}
       />
+
+      {canViewLoginStats && (
+        <LoginStatsModal
+          isOpen={isLoginStatsOpen}
+          onClose={() => setIsLoginStatsOpen(false)}
+        />
+      )}
     </div>
   );
 };

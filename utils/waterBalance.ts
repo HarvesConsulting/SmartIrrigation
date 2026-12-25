@@ -1062,19 +1062,14 @@ export const computeIrrigationForecast = ({
   }
 
   if (agro.cultivationType === 'greenhouse') {
-    if (validSensorTempC !== null) {
-      alerts.push(
-        isEn
-          ? `Greenhouse mode (T_sensor = ${validSensorTempC.toFixed(1)}°C, K_gh = ${agro.greenhouseFactor.toFixed(2)}): ETc is computed from live sensor temperature and solar radiation (FAO-56); outdoor rainfall is excluded (P_eff = 0).`
-          : `Режим теплиці (T_датч = ${validSensorTempC.toFixed(1)}°C, K_тепл = ${agro.greenhouseFactor.toFixed(2)}): ETc розраховано за температурою датчика та сонячною радіацією (FAO-56), зовнішні опади не враховуються (P_еф = 0).`
-      );
-    } else {
-      alerts.push(
-        isEn
-          ? `Greenhouse mode (K_gh = ${agro.greenhouseFactor.toFixed(2)}): no live sensor temperature available — using outdoor ET₀ × K_gh; outdoor rainfall is excluded (P_eff = 0).`
-          : `Режим теплиці (K_тепл = ${agro.greenhouseFactor.toFixed(2)}): немає показів температури з датчика — використано зовнішній ET₀ × K_тепл; опади не враховуються (P_еф = 0).`
-      );
-    }
+    const formula = agro.manualDailyEtcMm !== null
+      ? (isEn ? `Manual ETc = ${agro.manualDailyEtcMm} mm/day` : `Ручне ETc = ${agro.manualDailyEtcMm} мм/добу`)
+      : agro.kcIncludesGreenhouseAdjustment
+      ? 'ETc = ET₀ × Kc'
+      : `ETc = ET₀ × Kc × ${agro.effectiveGreenhouseFactor.toFixed(2)} (Kgh)`;
+    alerts.push(isEn
+      ? `Greenhouse: ${formula}. Soil sensor temperature is diagnostic only; outdoor rain excluded (P_eff = 0).`
+      : `Теплиця: ${formula}. Температура ґрунту лише для діагностики; зовнішні опади не враховуються (P_еф = 0).`);
   }
 
   // Align daily forecast with field local calendar date (skip past dates before todayIso)

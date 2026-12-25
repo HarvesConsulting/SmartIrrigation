@@ -18,7 +18,7 @@ import type {
   WaterBalanceDay,
 } from '../types';
 import { UNIFIED_ZONES } from '../utils/moistureModel';
-import { resolveStationAgronomics } from '../utils/waterBalance';
+import { resolveStationAgronomics, type DynamicThresholdContext } from '../utils/waterBalance';
 import { useLanguage } from '../contexts/LanguageContext';
 import {
   formatLocalizedSensorShort,
@@ -37,6 +37,7 @@ interface SoilMoistureChartProps {
   preIrrigationThresholds?: Record<string, number>;
   sensorCalibrations?: Record<string, SensorCalibration>;
   forecastsBySensor?: Record<string, IrrigationForecastResult>;
+  dynamicContextBySensor?: Record<string, DynamicThresholdContext>;
   periodLabel?: string;
   disableForecastLine?: boolean;
   isLoadingPeriod?: boolean;
@@ -103,14 +104,35 @@ const CustomTooltip: React.FC<any> = ({
               {forecastDay.waterRemainingMm.toFixed(1)} {t('мм', 'mm')}
             </span>
           </div>
-          {forecastDay.dayIndex > 0 && (
+          {forecastDay.dayThresholdVwc !== undefined && forecastDay.dayThresholdAwPct !== undefined && (
+            <div className="flex items-center justify-between gap-3 text-[10px]">
+              <span className="text-gray-500 dark:text-gray-400 font-bold">
+                {t('Поріг дня:', 'Day threshold:')}
+              </span>
+              <span className="font-bold text-blue-600 dark:text-blue-400">
+                {forecastDay.dayThresholdVwc.toFixed(1)}% VWC ({forecastDay.dayThresholdAwPct.toFixed(0)}% AW)
+              </span>
+            </div>
+          )}
+          {!forecastDay.isCurrentState && (
             <div className="flex items-center justify-between gap-3 text-[10px] pt-1 border-t border-gray-100 dark:border-gray-700 text-gray-500 dark:text-gray-400">
-              <span>
-                ETc: -{forecastDay.etc.toFixed(1)} {t('мм', 'mm')}
-              </span>
-              <span>
-                {t('Опади', 'Rain')}: +{forecastDay.effectiveRain.toFixed(1)} {t('мм', 'mm')}
-              </span>
+              {forecastDay.isLimited ? (
+                <span className="text-amber-600 dark:text-amber-400 font-medium">
+                  {t('Обмежений прогноз на залишок доби', 'Limited forecast for rest of today')}
+                </span>
+              ) : (
+                <>
+                  <span>
+                    ETc: {forecastDay.etc !== null ? `-${forecastDay.etc.toFixed(1)} ${t('мм', 'mm')}` : '—'}
+                  </span>
+                  <span>
+                    {t('Опади', 'Rain')}:{' '}
+                    {forecastDay.effectiveRain !== null
+                      ? `+${forecastDay.effectiveRain.toFixed(1)} ${t('мм', 'mm')}`
+                      : '—'}
+                  </span>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -215,6 +237,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
   preIrrigationThresholds = {},
   sensorCalibrations = {},
   forecastsBySensor = {},
+  dynamicContextBySensor = {},
   periodLabel,
   disableForecastLine = false,
   isLoadingPeriod = false,
@@ -260,21 +283,29 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
     if (!primarySensor || !modeSummary.allAgronomic) return null;
     return resolveStationAgronomics(
       sensorCalibrations[primarySensor],
-      preIrrigationThresholds[primarySensor]
+      preIrrigationThresholds[primarySensor],
+      dynamicContextBySensor[primarySensor]
     );
-  }, [primarySensor, modeSummary.allAgronomic, sensorCalibrations, preIrrigationThresholds]);
+  }, [primarySensor, modeSummary.allAgronomic, sensorCalibrations, preIrrigationThresholds, dynamicContextBySensor]);
 
   const singleSensorForecast = useMemo(() => {
     if (disableForecastLine || selectedSensors.length !== 1 || !modeSummary.allAgronomic) return null;
     const f = forecastsBySensor[selectedSensors[0]];
-    if (!f || f.status === 'not_calibrated' || f.status === 'sensor_error' || f.days.length <= 1) {
+    if (
+      !f ||
+      f.status === 'not_calibrated' ||
+      f.status === 'sensor_error' ||
+      f.status === 'forecast_unavailable' ||
+      !f.weatherForecastAvailable ||
+      f.forecastDays.length === 0
+    ) {
       return null;
     }
     return f;
   }, [disableForecastLine, selectedSensors, modeSummary.allAgronomic, forecastsBySensor]);
 
   const maxAvailableForecastDays = singleSensorForecast
-    ? Math.min(7, Math.max(1, singleSensorForecast.days.length - 1))
+    ? Math.min(7, Math.max(1, singleSensorForecast.forecastDays.length))
     : 7;
   const effectiveForecastDays = Math.min(forecastDays, maxAvailableForecastDays);
 
@@ -313,20 +344,27 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
       const lastPoint = mapped[mapped.length - 1];
       const lastTs = lastPoint.timestamp;
       const forecastKey = `forecast_${primarySensor}`;
+      const anchorState = singleSensorForecast.currentState ?? singleSensorForecast.days[0];
 
       // Bridge live curve to forecast line at the last live timestamp
       const bridgedLast: MultiSensorChartDataPoint = {
         ...lastPoint,
         [forecastKey]:
           effectiveUnit === 'vwc'
-            ? singleSensorForecast.days[0].projectedVwc
-            : singleSensorForecast.days[0].projectedAwPct,
+            ? anchorState.projectedVwc
+            : anchorState.projectedAwPct,
       };
 
       const extended: MultiSensorChartDataPoint[] = [...mapped.slice(0, -1), bridgedLast];
+      let prevTs = lastTs;
 
-      singleSensorForecast.days.slice(1, 1 + effectiveForecastDays).forEach((day) => {
-        const ts = lastTs + day.dayIndex * 86400000;
+      singleSensorForecast.forecastDays.slice(0, effectiveForecastDays).forEach((day) => {
+        const candidateTs =
+          typeof day.targetTimestampMs === 'number' && Number.isFinite(day.targetTimestampMs)
+            ? day.targetTimestampMs
+            : lastTs + (day.dayIndex + 1) * 86_400_000;
+        const ts = Math.max(prevTs + 60_000, candidateTs);
+        prevTs = ts;
         extended.push({
           date: day.labelUk,
           timestamp: ts,
@@ -418,16 +456,25 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
       const shortName = formatLocalizedSensorShort(sensor, sensorLabels?.[sensor], lang);
 
       if (isAgronomic) {
-        const agro = resolveStationAgronomics(cal, preIrrigationThresholds[sensor]);
+        const agro = resolveStationAgronomics(
+          cal,
+          preIrrigationThresholds[sensor],
+          dynamicContextBySensor[sensor]
+        );
         const value = effectiveUnit === 'vwc' ? agro.thresholdVwc : agro.preIrrigationAwPct;
+        const modeTag = agro.thresholdDynamicApplied
+          ? t(' · дин.', ' · dyn.')
+          : agro.thresholdMode === 'manual'
+          ? t(' · ручн.', ' · man.')
+          : '';
         const label =
           effectiveUnit === 'vwc'
             ? selectedSensors.length === 1
-              ? `${t('Поріг', 'Threshold')}: ${agro.thresholdVwc.toFixed(1)}% VWC (p=${agro.adjustedP.toFixed(2)})`
+              ? `${t('Поріг', 'Threshold')}: ${agro.thresholdVwc.toFixed(1)}% VWC (p=${agro.adjustedP.toFixed(2)}${modeTag})`
               : `${t('Поріг', 'Threshold')} ${agro.thresholdVwc.toFixed(1)}% (${shortName})`
             : selectedSensors.length === 1
-            ? `${t('Поріг', 'Threshold')}: ${agro.preIrrigationAwPct}% AW (${agro.thresholdVwc.toFixed(1)}% VWC)`
-            : `${t('Поріг', 'Threshold')} ${agro.preIrrigationAwPct}% AW (${shortName})`;
+            ? `${t('Поріг', 'Threshold')}: ${agro.preIrrigationAwPct.toFixed(0)}% AW (${agro.thresholdVwc.toFixed(1)}% VWC${modeTag})`
+            : `${t('Поріг', 'Threshold')} ${agro.preIrrigationAwPct.toFixed(0)}% AW (${shortName})`;
 
         const key = `${value}-ag-${effectiveUnit}`;
         if (!seenKeys.has(key)) {
@@ -448,7 +495,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
       }
     });
     return list;
-  }, [selectedSensors, preIrrigationThresholds, sensorCalibrations, sensorLabels, effectiveUnit, lang, t]);
+  }, [selectedSensors, preIrrigationThresholds, sensorCalibrations, sensorLabels, dynamicContextBySensor, effectiveUnit, lang, t]);
 
   const primaryAgronomicAwThreshold = useMemo(() => {
     if (!modeSummary.allAgronomic || !primaryAgro) return 60;

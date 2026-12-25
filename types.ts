@@ -15,6 +15,16 @@ export type InterpretationMode = 'relative' | 'agronomic';
 
 export type CultivationType = 'open_field' | 'greenhouse';
 
+export type GreenhouseType = 'unheated' | 'heated';
+
+export type GreenhouseCalibrationStatus =
+  | 'calibrated'
+  | 'experimental'
+  | 'manual_etc'
+  | 'not_applicable';
+
+export type ThresholdMode = 'manual' | 'static' | 'dynamic';
+
 export interface AgronomicCalibrationPoints {
   useExperimentalCurve?: boolean; // True: built-in experimental SEN0308 RAW->VWC table; False: manual 3-point
   rawSat?: number; // RAW ADC at saturated soil (SAT)
@@ -66,10 +76,114 @@ export interface StationFieldCoords {
   label?: string;
 }
 
+export type IrrigationMethod = 'drip' | 'sprinkler' | 'surface';
+
+export type VwcCoverageBasis = 'local_wetted_zone' | 'field_average';
+
+export type WettedFractionMode = 'manual' | 'geometry';
+
+export type IrrigationConfidenceLevel = 'verified' | 'indicative' | 'manual' | 'unavailable';
+
+export interface IrrigationSystemSettings {
+  /** Optional shared irrigation sector ID/name so multiple sensors in the same sector don't duplicate total water volume */
+  sectorId?: string;
+  /** Irrigation delivery method (drip / sprinkler / surface) */
+  method?: IrrigationMethod;
+  /** Irrigated sector area (ha) */
+  areaHa?: number;
+  /** Desired post-irrigation target moisture (% VWC); clamped to <= FC, may be lower than FC */
+  targetVwcPct?: number;
+  /** Application efficiency as a fraction in (0, 1] (defaults: drip 0.90, sprinkler 0.75, surface 0.60) */
+  efficiency?: number;
+  /** Whether sensor VWC represents local wetted zone (apply wettedFraction) or field average (do not multiply again) */
+  vwcCoverageBasis?: VwcCoverageBasis;
+  /** Manual wetted fraction input vs geometry-based calculation from strip width & line spacing */
+  wettedFractionMode?: WettedFractionMode;
+  /** Wetted area fraction in (0, 1] */
+  wettedFraction?: number;
+  /** Wetted strip width (m) for geometry-based wetted fraction calculation */
+  wettedStripWidthM?: number;
+  /** Distance between irrigation lines / laterals (m) for geometry & drip flow calculations */
+  lineSpacingM?: number;
+  /** Measured total sector flow rate (m³/h) — always takes priority over calculated drip flow */
+  flowM3H?: number;
+  /** Single emitter flow rate (L/h) for alternative drip flow calculation */
+  emitterFlowLh?: number;
+  /** Distance between emitters along the line (m) for alternative drip flow calculation */
+  emitterSpacingM?: number;
+  /** Optional maximum gross dose per single irrigation event (mm) for splitting into multiple applications */
+  maxSingleDoseMm?: number;
+  /** Optional manual irrigation norm (m³/ha) used in relative (uncalibrated) mode */
+  manualNormM3Ha?: number;
+}
+
+export interface IrrigationRecommendationResult {
+  status: 'ready' | 'no_deficit' | 'manual_norm' | 'unavailable';
+  confidence: IrrigationConfidenceLevel;
+  confidenceLabelUk: string;
+  isIndicative: boolean;
+  isExactBlocked: boolean;
+  reasonUk: string;
+  method: IrrigationMethod;
+  sectorId: string | null;
+  vwcCoverageBasis: VwcCoverageBasis;
+  currentVwc: number | null;
+  fcVwc: number | null;
+  targetVwc: number | null;
+  targetWasClampedToFc: boolean;
+  thresholdVwc: number | null;
+  rootDepthCm: number | null;
+  efficiency: number;
+  wettedFraction: number;
+  effectiveWettedFactor: number;
+  wettedStripOverlap: boolean;
+  areaHa: number | null;
+  flowM3H: number | null;
+  flowSource: 'measured' | 'drip_calculated' | 'missing';
+  calculatedFlowM3HaH: number | null;
+  calculatedFlowM3H: number | null;
+  netMm: number | null;
+  grossMm: number | null;
+  irrigationM3Ha: number | null;
+  totalVolumeM3: number | null;
+  durationHours: number | null;
+  durationFormattedUk: string | null;
+  maxSingleDoseMm: number | null;
+  splitApplications: number;
+  perApplicationGrossMm: number | null;
+  perApplicationM3Ha: number | null;
+  perApplicationVolumeM3: number | null;
+  perApplicationDurationHours: number | null;
+  perApplicationDurationFormattedUk: string | null;
+  forecastRainNoteUk: string | null;
+  warnings: string[];
+}
+
+export interface SectorIrrigationSummary {
+  sectorKey: string;
+  sectorName: string;
+  sensorKeys: string[];
+  isSharedSector: boolean;
+  areaHa: number | null;
+  representativeGrossMm: number | null;
+  representativeM3Ha: number | null;
+  recommendedVolumeM3: number | null;
+  representativeDurationHours: number | null;
+  durationFormattedUk: string | null;
+  validSensorCount: number;
+  confidence: IrrigationConfidenceLevel;
+}
+
 export interface StationAgronomicSettings {
   cropId?: string;
   stageId?: string;
   cultivationType?: CultivationType;
+  greenhouseType?: GreenhouseType; // 'unheated' | 'heated' (default 'unheated')
+  greenhouseFactor?: number; // Greenhouse microclimate ET0 adjustment factor K_gh (experimental default 0.7)
+  effectiveGreenhouseFactor?: number;
+  greenhouseFactorCalibrated?: boolean; // True once K_gh is verified/calibrated for this specific greenhouse
+  kcIncludesGreenhouseAdjustment?: boolean; // True when custom Kc already incorporates greenhouse conditions (prevents double correction)
+  manualDailyEtcMm?: number | null; // Optional manual daily crop ETc (mm/day) override for independent measurements / heated greenhouses
   isNurseryMode?: boolean; // Greenhouse nursery mode for seedlings/transplants
   plantingDate?: string; // ISO date YYYY-MM-DD (planting or sowing date)
   vegetationDays?: number; // Total vegetation or nursery duration in days (7..365)
@@ -78,8 +192,8 @@ export interface StationAgronomicSettings {
   customP?: number; // Override stage p
   customKc?: number; // Override stage Kc
   customSoilFactor?: number; // Override K_ґрунту
-  greenhouseFactor?: number; // Greenhouse microclimate ET0 adjustment factor K_тепл (default 0.75)
-  autoThreshold?: boolean; // True: θ_пп = FC - p_скор*(FC - PWP); False: manual AW%
+  thresholdMode?: ThresholdMode; // 'manual' | 'static' (agronomic static) | 'dynamic' (FAO-56 ETc-adjusted)
+  autoThreshold?: boolean; // Legacy flag synced with thresholdMode (false => 'manual', true => 'static'|'dynamic')
   fieldCoords?: StationFieldCoords;
 }
 
@@ -97,6 +211,8 @@ export interface SensorCalibration {
   customSoilThresholds?: { pwp: number; fc: number; sat: number };
   agronomicPoints?: AgronomicCalibrationPoints;
   agronomicSettings?: StationAgronomicSettings;
+  /** Per-sector irrigation system parameters (norm, volume, duration) */
+  irrigationSystem?: IrrigationSystemSettings;
   allowableDepletionPct?: number; // MAD / p (%), e.g., 40 => pre-irrigation threshold = 60% AW
   cropName?: string; // Optional freeform note or resolved crop label
   // Battery voltage calibration (Column F -> corrected voltage -> Li-ion % curve)
@@ -163,7 +279,24 @@ export interface MoistureEvaluation {
   daysSincePlanting?: number | null;
   stageProgressPct?: number | null;
   isAutoStage?: boolean;
+  /** Active pre-irrigation threshold mode (agronomic mode only) */
+  thresholdMode?: ThresholdMode;
+  /** Base FAO-56 depletion fraction p_base (incorporating crop, growth stage, and soil factor) */
+  baseP?: number;
+  /** Adjusted FAO-56 depletion fraction p_adj (dynamic ETc-adjusted or static/manual) */
   adjustedP?: number;
+  /** Base pre-irrigation threshold in AW% before dynamic ETc adjustment */
+  baseThresholdAwPct?: number;
+  /** Base pre-irrigation threshold in VWC% before dynamic ETc adjustment */
+  baseThresholdVwc?: number | null;
+  /** Full daily potential ETc (mm/day) used to compute today's dynamic threshold */
+  forecastDailyEtcMm?: number | null;
+  /** True when FAO-56 dynamic ETc adjustment is actively applied */
+  thresholdDynamicApplied?: boolean;
+  /** True when dynamic mode fell back to static threshold due to missing/stale weather */
+  thresholdFallbackToStatic?: boolean;
+  /** Localized explanation for the active threshold value/adjustment */
+  thresholdAdjustmentReasonUk?: string;
   kc?: number;
   rootDepthCm?: number;
   /** Current water reserve above threshold in mm (W) */
@@ -179,32 +312,78 @@ export interface MoistureEvaluation {
   needsWatering: boolean;
 }
 
+export type WeatherForecastState = 'fresh' | 'cached' | 'stale' | 'unavailable';
+
+export type ForecastSource =
+  | 'open_meteo_hourly_daily'
+  | 'open_meteo_daily'
+  | 'manual_etc'
+  | 'sensor_dynamics'
+  | 'sensor_only'
+  | 'none';
+
+export type ForecastConfidence = 'high' | 'medium' | 'low' | 'none';
+
+export type ForecastAvailability = 'available' | 'limited' | 'fallback' | 'unavailable';
+
 export interface DailyWeatherForecast {
   date: string; // YYYY-MM-DD
-  et0: number; // mm/day
-  precipitationSum: number; // mm/day
-  precipitationProbabilityMax: number; // 0..100 %
-  tempMax: number; // °C
-  tempMin: number; // °C
-  shortwaveRadiationSum: number; // MJ/m²
+  et0: number | null; // mm/day (0 is valid; null means missing)
+  precipitationSum: number | null; // mm/day (0 is valid; null means missing)
+  precipitationProbabilityMax: number | null; // 0..100 % (0 is valid; null means missing)
+  tempMax: number | null; // °C
+  tempMin: number | null; // °C
+  shortwaveRadiationSum: number | null; // MJ/m²
+}
+
+export interface HourlyWeatherForecast {
+  /** Local ISO hour timestamp in field timezone (YYYY-MM-DDTHH:mm); represents preceding hour (T-1h, T] */
+  time: string;
+  /** FAO-56 reference evapotranspiration over the preceding hour (mm); 0 is valid, null means missing */
+  et0: number | null;
+  /** Precipitation over the preceding hour (mm); 0 is valid, null means missing */
+  precipitation: number | null;
+  /** Precipitation probability over the preceding hour (0..100 %); 0 is valid, null means missing */
+  precipitationProbability: number | null;
 }
 
 export interface WaterBalanceDay {
-  dayIndex: number; // 0 = initial, 1..7 = forecast days
+  /** Calendar day index relative to field local measurement date: 0 = today, 1 = tomorrow, 2 = day after tomorrow, ... */
+  dayIndex: number;
+  /** True for the live measured sensor state, false/omitted for projected forecast days */
+  isCurrentState?: boolean;
+  /** True for the projected remainder of the current calendar day (dayIndex = 0) */
+  isTodayRemainder?: boolean;
+  /** True when hourly data for the current day is missing/incomplete */
+  isLimited?: boolean;
+  /** Exact epoch timestamp (ms) of the measurement (current state) or end of calendar day in field timezone */
+  targetTimestampMs?: number;
   date: string;
   labelUk: string;
-  et0: number;
-  effectiveEt0?: number; // ET0 adjusted by K_тепл for greenhouse (= et0 in open field)
-  etc: number; // mm
-  precipitationRaw: number; // mm
-  precipitationProb: number; // %
-  effectiveRain: number; // mm (0 for greenhouse)
-  waterRemainingMm: number; // W_i (mm above threshold; <= 0 triggers irrigation)
+  et0: number | null;
+  effectiveEt0?: number | null; // ET0 adjusted by K_тепл for greenhouse (= et0 in open field)
+  etc: number | null; // mm used in water balance (remaining ETc for Day 0, full daily ETc for Day 1+)
+  /** Full potential daily ETc (mm/day) used for that day's FAO-56 dynamic threshold */
+  dailyEtcFull?: number | null;
+  /** Base depletion fraction p_base for this day (crop + stage + soil) */
+  dayBaseP?: number;
+  /** Effective depletion fraction p_adj for this day */
+  dayAdjustedP?: number;
+  /** Effective pre-irrigation threshold in AW% for this day */
+  dayThresholdAwPct?: number;
+  /** Effective pre-irrigation threshold in VWC% for this day */
+  dayThresholdVwc?: number;
+  /** Reason for threshold adjustment on this day */
+  thresholdReasonUk?: string;
+  precipitationRaw: number | null; // mm
+  precipitationProb: number | null; // %
+  effectiveRain: number | null; // mm (0 for greenhouse, null if unavailable/limited)
+  waterRemainingMm: number; // W_i (mm above that day's threshold; <= 0 triggers irrigation)
   projectedVwc: number; // % VWC
   projectedAwPct: number; // % AW
   needsIrrigation: boolean;
-  tempMax: number;
-  tempMin: number;
+  tempMax: number | null;
+  tempMin: number | null;
   greenhouseTempC?: number | null; // Live sensor temperature used for greenhouse ETc
 }
 
@@ -213,6 +392,7 @@ export type ForecastStatus =
   | 'irrigate_soon'
   | 'irrigate_now'
   | 'rain_expected'
+  | 'forecast_unavailable'
   | 'sensor_error'
   | 'not_calibrated';
 
@@ -221,7 +401,24 @@ export interface IrrigationForecastResult {
   statusLabelUk: string;
   nextIrrigationLabelUk: string;
   nextIrrigationDate: string | null;
+  /** Last ISO date covered by the forecast horizon (YYYY-MM-DD), or null when no weather forecast is available */
+  forecastHorizonEndDate: string | null;
+  /** Calendar days until irrigation: 0 = today, 1 = tomorrow, 2 = day after tomorrow, null = beyond horizon or unavailable */
   daysUntilIrrigation: number | null;
+  /** Independent status of weather data freshness/validity */
+  weatherState: WeatherForecastState;
+  /** Epoch ms when weather data was fetched from Open-Meteo (null if unavailable) */
+  weatherUpdatedAt: number | null;
+  /** Source used to compute the forecast */
+  forecastSource: ForecastSource;
+  /** Confidence level of the forecast output */
+  forecastConfidence: ForecastConfidence;
+  /** Forecast availability independent of current moisture state */
+  forecastAvailability: ForecastAvailability;
+  /** Estimated hours until threshold from 24h sensor drying fallback (when forecastSource === 'sensor_dynamics') */
+  fallbackHoursToThreshold?: number | null;
+  /** Drying rate per 24h in native scale (VWC%/24h or index/24h) from 24h sensor fallback */
+  fallbackDropPer24h?: number | null;
   currentVwc: number | null;
   thresholdVwc: number;
   fcVwc: number;
@@ -230,10 +427,45 @@ export interface IrrigationForecastResult {
   waterReserveM3Ha: number | null;
   dailyEtcToday: number | null;
   dailyEtcM3HaToday: number | null;
+  /** Remaining ETc (mm) for the rest of today after the last valid sensor measurement; null if hourly data is unavailable */
+  remainingEtcToday: number | null;
+  /** True when hourly weather data for the current day is missing or incomplete */
+  todayForecastLimited: boolean;
+  /** True when at least one valid weather forecast day is available */
+  weatherForecastAvailable: boolean;
+  /** Epoch timestamp (ms) of the station's last valid measurement used as the forecast anchor */
+  measurementTimestampMs?: number | null;
+  /** Field IANA timezone used to align measurement time and Open-Meteo local timestamps */
+  timeZone?: string | null;
+  /** Active pre-irrigation threshold mode */
+  thresholdMode: ThresholdMode;
+  /** Base FAO-56 depletion fraction p_base (crop + stage + soil factor) */
+  baseP: number;
+  /** Active/adjusted FAO-56 depletion fraction p_adj for today */
   adjustedP: number;
+  /** Base pre-irrigation threshold in AW% */
+  baseThresholdAwPct: number;
+  /** Base pre-irrigation threshold in VWC% */
+  baseThresholdVwc: number;
+  /** Active/adjusted pre-irrigation threshold in AW% for today */
+  thresholdAwPct: number;
+  /** True when FAO-56 dynamic ETc adjustment is actively applied for today */
+  thresholdDynamicApplied: boolean;
+  /** True when dynamic mode fell back to static threshold due to unavailable/stale weather */
+  thresholdFallbackToStatic: boolean;
+  /** Localized reason explaining today's threshold or dynamic adjustment */
+  thresholdAdjustmentReasonUk: string;
   kc: number;
-  greenhouseFactor: number; // 1.0 for open_field, K_тепл (default 0.75) for greenhouse
-  sensorTempC?: number | null; // Live station temperature (°C) used for greenhouse ETc
+  greenhouseType?: GreenhouseType;
+  greenhouseFactor: number; // 1.0 for open_field, K_gh (experimental default 0.7) for greenhouse
+  effectiveGreenhouseFactor: number; // 1.0 for open_field or when kcIncludesGreenhouseAdjustment is true; otherwise greenhouseFactor
+  greenhouseFactorCalibrated: boolean;
+  kcIncludesGreenhouseAdjustment: boolean;
+  manualDailyEtcMm: number | null;
+  usingManualEtc: boolean;
+  outdoorEt0Today: number | null;
+  greenhouseCalibrationStatus: GreenhouseCalibrationStatus;
+  sensorTempC?: number | null; // Live station temperature (°C) for diagnostics
   rootDepthCm: number;
   cultivationType: CultivationType;
   isNurseryMode?: boolean;
@@ -244,6 +476,11 @@ export interface IrrigationForecastResult {
   cropName: string;
   stageName: string;
   soilName: string;
+  /** Current measured state of the station (separated from projected forecast days) */
+  currentState: WaterBalanceDay | null;
+  /** Projected calendar forecast days only (index 0 = remainder of today, 1 = tomorrow, 2 = day after tomorrow...) */
+  forecastDays: WaterBalanceDay[];
+  /** Chart-ready series: [currentState, ...forecastDays] */
   days: WaterBalanceDay[];
   recommendationUk: string;
   alerts: string[];

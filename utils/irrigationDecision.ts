@@ -23,12 +23,47 @@ export type FarmOverviewFilter =
   | 'optimal'
   | 'overwet';
 
+export type DynamicsReliabilityReason =
+  | 'threshold_reached'
+  | 'ok'
+  | 'insufficient_points'
+  | 'short_span'
+  | 'draining_above_fc'
+  | 'post_wetting_drainage'
+  | 'stable_or_rising'
+  | 'unstable_trend'
+  | 'beyond_horizon';
+
+export interface RelativeDynamicsOptions {
+  /** Strictly separates agronomic VWC% scale from relative 0–100 index scale */
+  scale?: 'vwc' | 'relative';
+  /** Field Capacity (% VWC) in agronomic mode; values above FC indicate active gravitational drainage */
+  fcVwc?: number | null;
+  /** Minimum valid measurements in the post-drainage drying segment (default: 6) */
+  minPoints?: number;
+  /** Minimum time span of the drying segment in hours (default: 3) */
+  minSpanHours?: number;
+  /** Minimum linear fit R² to confirm steady drying trend (default: 0.65) */
+  minRSquared?: number;
+  /** Minimum net drop across the drying segment (default: 0.3% VWC or 1.5 relative index) */
+  minNetDrop?: number;
+  /** Maximum extrapolation horizon in hours (default: 168h / 7 days) */
+  maxForecastHours?: number;
+}
+
 export interface RelativeDynamicsEstimate {
   threshold: number;
-  /** Estimated hours until moisture index falls to the pre-irrigation threshold; null if stable/rising or insufficient data */
+  /** Estimated hours until moisture falls to pre-irrigation threshold; null if unreliable, draining, stable/rising, or insufficient data */
   hoursToThreshold: number | null;
-  /** Drying rate in index units per 24h (positive = falling) */
+  /** Drying rate in native units per 24h (positive = falling) */
   dropPer24h: number | null;
+  /** True only when sufficient valid post-drainage measurements show a steady drying trend */
+  isReliable: boolean;
+  reason: DynamicsReliabilityReason;
+  pointCount: number;
+  spanHours: number;
+  rSquared: number | null;
+  scale: 'vwc' | 'relative';
 }
 
 export interface IrrigationDecisionSummary {
@@ -45,9 +80,9 @@ export interface IrrigationDecisionSummary {
   whenLabel: string | null;
   /** Effective pre-irrigation threshold in relative mode (shown explicitly on card) */
   relativeThreshold: number | null;
-  /** Estimated hours until pre-irrigation threshold in relative mode (null if stable/rising) */
+  /** Estimated hours until pre-irrigation threshold in relative mode (null if stable/rising/unreliable) */
   relativeHoursToThreshold: number | null;
-  /** Localized dynamics summary for relative mode (e.g. "Досягне через ~14 год" or "Рівень стабільний") */
+  /** Localized dynamics summary for relative mode */
   relativeDynamicsLabel: string | null;
   /** Tone classes for the card decision surface */
   surfaceClass: string;
@@ -62,38 +97,150 @@ export interface IrrigationReactionSummary {
   label: string;
 }
 
-const HOURS_PREPARE_THRESHOLD = 24; // < 24h (<= 1 day) to pre-irrigation threshold -> "Prepare"
-const MIN_DYNAMICS_SPAN_MS = 60 * 60 * 1000; // Require >= 1h span so short-term jitter never skews slope
-const MIN_POST_PEAK_SPAN_MS = 2 * 60 * 60 * 1000;
-const MIN_MEANINGFUL_DROP_PER_HOUR = 0.02; // > ~0.5 index points per 24h
-const MIN_MEANINGFUL_VWC_DROP_PER_HOUR = 0.008; // > ~0.2% VWC per 24h
+const HOURS_PREPARE_THRESHOLD = 24; // < 24h to pre-irrigation threshold -> "Prepare"
+const DEFAULT_MIN_POINTS = 6;
+const DEFAULT_MIN_SPAN_HOURS = 3;
+const DEFAULT_MIN_R_SQUARED = 0.65;
+const DEFAULT_MAX_FORECAST_HOURS = 168; // Do not extrapolate linear 24h trend beyond 7 days
+const MIN_POST_PEAK_DRAINAGE_SETTLE_MS = 3 * 60 * 60 * 1000; // Require >= 3h after wetting peak
+const POST_PEAK_SKIP_MS = 60 * 60 * 1000; // Skip first 1h rapid drainage right after peak when enough span exists
+const FC_DRAINAGE_MARGIN_VWC = 0.2;
+
+export const MIN_MEANINGFUL_DROP_PER_HOUR = 0.04; // ~1.0 relative index points per 24h
+export const MIN_MEANINGFUL_VWC_DROP_PER_HOUR = 0.015; // ~0.36% VWC per 24h
+
+const formatShortDateLocal = (isoDate: string, lang: Language): string => {
+  const m = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return isoDate;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  try {
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (lang === 'en') {
+      return dt.toLocaleDateString('en-US', {
+        month: 'short',
+        day: '2-digit',
+        timeZone: 'UTC',
+      });
+    }
+    return `${String(d).padStart(2, '0')}.${String(mo).padStart(2, '0')}`;
+  } catch {
+    return `${String(d).padStart(2, '0')}.${String(mo).padStart(2, '0')}`;
+  }
+};
+
+export const formatApproxFallbackDuration = (
+  hours: number,
+  lang: Language
+): string => {
+  const isEn = lang === 'en';
+  if (hours < 24) {
+    const hrs = Math.max(1, Math.round(hours));
+    return isEn ? `Est. ~${hrs}h` : `Орієнт. ~${hrs} год`;
+  }
+  const days = Math.max(1, Math.round(hours / 24));
+  if (isEn) {
+    return `Est. ~${days}d`;
+  }
+  if (days === 1) return 'Орієнт. ~1 доба';
+  if (days <= 4) return `Орієнт. ~${days} дні`;
+  return `Орієнт. ~${days} дн.`;
+};
 
 /**
- * Estimates how many hours remain until relative moisture index falls to `threshold`
- * using linear regression over the last 24 hours (or post-wetting drying segment).
+ * Estimates how many hours remain until moisture falls to `threshold` using linear
+ * regression over the last 24 hours of post-drainage drying data.
+ *
+ * Strictly separates scales:
+ *   - Agronomic mode (`scale: 'vwc'`): operates on VWC (%) and `thresholdVwc`, rejecting active drainage above FC.
+ *   - Relative mode (`scale: 'relative'`): operates on relative index (0–100) and relative threshold.
+ *
+ * Returns `isReliable: true` ONLY when there are enough valid measurements, post-drainage
+ * settling has completed, and the drying trend is steady (high R² and meaningful net drop).
  */
 export const estimateRelativeThresholdDynamics = (
   points: SparklinePoint[] | undefined,
   currentIndex: number,
   threshold: number,
-  minDropPerHour: number = MIN_MEANINGFUL_DROP_PER_HOUR
+  minDropPerHour: number = MIN_MEANINGFUL_DROP_PER_HOUR,
+  options?: RelativeDynamicsOptions
 ): RelativeDynamicsEstimate => {
+  const scale: 'vwc' | 'relative' =
+    options?.scale ??
+    (minDropPerHour <= MIN_MEANINGFUL_VWC_DROP_PER_HOUR + 1e-6 ? 'vwc' : 'relative');
+  const fcVwc = options?.fcVwc ?? null;
+  const minPoints = options?.minPoints ?? DEFAULT_MIN_POINTS;
+  const minSpanHours = options?.minSpanHours ?? DEFAULT_MIN_SPAN_HOURS;
+  const minSpanMs = minSpanHours * 60 * 60 * 1000;
+  const minRSquared = options?.minRSquared ?? DEFAULT_MIN_R_SQUARED;
+  const minNetDrop = options?.minNetDrop ?? (scale === 'vwc' ? 0.3 : 1.5);
+  const maxForecastHours = options?.maxForecastHours ?? DEFAULT_MAX_FORECAST_HOURS;
+  const minPeakJump = scale === 'vwc' ? 1.0 : 2.5;
+
+  const baseFail = (
+    reason: DynamicsReliabilityReason,
+    pointCount = 0,
+    spanHours = 0,
+    dropPer24h: number | null = null,
+    rSquared: number | null = null
+  ): RelativeDynamicsEstimate => ({
+    threshold,
+    hoursToThreshold: null,
+    dropPer24h,
+    isReliable: false,
+    reason,
+    pointCount,
+    spanHours: parseFloat(spanHours.toFixed(2)),
+    rSquared: rSquared !== null ? parseFloat(rSquared.toFixed(3)) : null,
+    scale,
+  });
+
+  if (!Number.isFinite(currentIndex) || !Number.isFinite(threshold)) {
+    return baseFail('insufficient_points');
+  }
+
   if (currentIndex <= threshold) {
-    return { threshold, hoursToThreshold: 0, dropPer24h: null };
-  }
-  if (!points || points.length < 2) {
-    return { threshold, hoursToThreshold: null, dropPer24h: null };
+    return {
+      threshold,
+      hoursToThreshold: 0,
+      dropPer24h: null,
+      isReliable: true,
+      reason: 'threshold_reached',
+      pointCount: points?.length ?? 0,
+      spanHours: 0,
+      rSquared: null,
+      scale,
+    };
   }
 
-  const latestTs = points[points.length - 1].timestamp;
+  // In agronomic mode, moisture above Field Capacity is still undergoing gravitational drainage
+  if (scale === 'vwc' && fcVwc !== null && Number.isFinite(fcVwc) && currentIndex > fcVwc + FC_DRAINAGE_MARGIN_VWC) {
+    return baseFail('draining_above_fc', points?.length ?? 0, 0);
+  }
+
+  if (!points || points.length < minPoints) {
+    return baseFail('insufficient_points', points?.length ?? 0, 0);
+  }
+
+  // Keep only strictly valid points sorted ascending by timestamp
+  const validSorted = points
+    .filter((p) => p && Number.isFinite(p.timestamp) && Number.isFinite(p.value))
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  if (validSorted.length < minPoints) {
+    return baseFail('insufficient_points', validSorted.length, 0);
+  }
+
+  const latestTs = validSorted[validSorted.length - 1].timestamp;
   const cutoffTs = latestTs - 24 * 60 * 60 * 1000;
-  const windowPts = points.filter((p) => p.timestamp >= cutoffTs && Number.isFinite(p.value));
-  if (windowPts.length < 2) {
-    return { threshold, hoursToThreshold: null, dropPer24h: null };
+  const windowPts = validSorted.filter((p) => p.timestamp >= cutoffTs);
+
+  if (windowPts.length < minPoints) {
+    return baseFail('insufficient_points', windowPts.length, 0);
   }
 
-  // If a recent wetting peak occurred inside the 24h window and we have >= 2h of drying after it,
-  // regress only on the post-peak drying segment so an earlier watering doesn't mask fast drying.
+  // Detect wetting/irrigation peak inside the 24h window so gravitational drainage is excluded
   let segment = windowPts;
   let peakIdx = windowPts.length - 1;
   let peakVal = windowPts[peakIdx].value;
@@ -103,21 +250,70 @@ export const estimateRelativeThresholdDynamics = (
       peakIdx = i;
     }
   }
-  if (
-    peakIdx > 0 &&
-    peakVal - currentIndex >= 2.0 &&
-    latestTs - windowPts[peakIdx].timestamp >= MIN_POST_PEAK_SPAN_MS
-  ) {
-    segment = windowPts.slice(peakIdx);
+
+  let minBeforePeak = peakVal;
+  for (let i = 0; i < peakIdx; i++) {
+    if (windowPts[i].value < minBeforePeak) {
+      minBeforePeak = windowPts[i].value;
+    }
+  }
+  const hasWettingEvent = peakIdx > 0 && peakVal - minBeforePeak >= minPeakJump;
+
+  if (hasWettingEvent) {
+    const postPeakSpanMs = latestTs - windowPts[peakIdx].timestamp;
+    if (postPeakSpanMs < MIN_POST_PEAK_DRAINAGE_SETTLE_MS) {
+      return baseFail(
+        'post_wetting_drainage',
+        windowPts.length - peakIdx,
+        postPeakSpanMs / 3600000
+      );
+    }
+
+    // Prefer post-peak segment starting 1h after peak (to skip fast initial drainage) if still enough points & span
+    const peakTs = windowPts[peakIdx].timestamp;
+    const settledAfterSkip = windowPts.filter((p) => p.timestamp >= peakTs + POST_PEAK_SKIP_MS);
+    if (
+      settledAfterSkip.length >= minPoints &&
+      latestTs - settledAfterSkip[0].timestamp >= minSpanMs
+    ) {
+      segment = settledAfterSkip;
+    } else {
+      segment = windowPts.slice(peakIdx);
+    }
+  }
+
+  // In agronomic VWC mode, drop any points above FC + margin (gravitational drainage phase)
+  if (scale === 'vwc' && fcVwc !== null && Number.isFinite(fcVwc)) {
+    let lastAboveFcIdx = -1;
+    for (let i = 0; i < segment.length; i++) {
+      if (segment[i].value > fcVwc + FC_DRAINAGE_MARGIN_VWC) {
+        lastAboveFcIdx = i;
+      }
+    }
+    if (lastAboveFcIdx >= 0) {
+      segment = segment.slice(lastAboveFcIdx + 1);
+      if (segment.length < minPoints) {
+        const spanAfterFc =
+          segment.length >= 2
+            ? (segment[segment.length - 1].timestamp - segment[0].timestamp) / 3600000
+            : 0;
+        return baseFail('draining_above_fc', segment.length, spanAfterFc);
+      }
+    }
   }
 
   const firstTs = segment[0].timestamp;
   const spanMs = latestTs - firstTs;
-  if (segment.length < 2 || spanMs < MIN_DYNAMICS_SPAN_MS) {
-    return { threshold, hoursToThreshold: null, dropPer24h: null };
+  const spanHours = spanMs / 3600000;
+
+  if (segment.length < minPoints) {
+    return baseFail('insufficient_points', segment.length, spanHours);
+  }
+  if (spanMs < minSpanMs) {
+    return baseFail('short_span', segment.length, spanHours);
   }
 
-  // Ordinary least squares slope of value vs elapsed hours
+  // Ordinary least squares regression of value vs elapsed hours
   let sumX = 0;
   let sumY = 0;
   for (let i = 0; i < segment.length; i++) {
@@ -137,19 +333,61 @@ export const estimateRelativeThresholdDynamics = (
   }
 
   if (den <= 1e-6) {
-    return { threshold, hoursToThreshold: null, dropPer24h: null };
+    return baseFail('short_span', segment.length, spanHours);
   }
 
   const slopePerHour = num / den;
+  const intercept = meanY - slopePerHour * meanX;
   const dropPerHour = -slopePerHour; // positive = drying
-  const dropPer24h = parseFloat((dropPerHour * 24).toFixed(1));
+  const dropPer24h = parseFloat((dropPerHour * 24).toFixed(2));
 
   if (dropPerHour <= minDropPerHour) {
-    return { threshold, hoursToThreshold: null, dropPer24h };
+    return baseFail('stable_or_rising', segment.length, spanHours, dropPer24h);
+  }
+
+  // Check coefficient of determination (R²) to reject noisy / oscillating signals
+  let ssTot = 0;
+  let ssRes = 0;
+  for (let i = 0; i < segment.length; i++) {
+    const x = (segment[i].timestamp - firstTs) / 3600000;
+    const predicted = intercept + slopePerHour * x;
+    const residual = segment[i].value - predicted;
+    ssRes += residual * residual;
+    const dev = segment[i].value - meanY;
+    ssTot += dev * dev;
+  }
+  const rSquared = ssTot > 1e-9 ? Math.max(0, 1 - ssRes / ssTot) : 0;
+
+  // Verify sustained net decrease from start window to end window
+  const edgeCount = Math.max(1, Math.floor(segment.length / 3));
+  let startSum = 0;
+  let endSum = 0;
+  for (let i = 0; i < edgeCount; i++) {
+    startSum += segment[i].value;
+    endSum += segment[segment.length - 1 - i].value;
+  }
+  const netDrop = startSum / edgeCount - endSum / edgeCount;
+
+  if (netDrop < minNetDrop || rSquared < minRSquared) {
+    return baseFail('unstable_trend', segment.length, spanHours, dropPer24h, rSquared);
   }
 
   const hoursToThreshold = Math.max(0.5, (currentIndex - threshold) / dropPerHour);
-  return { threshold, hoursToThreshold, dropPer24h };
+  if (!Number.isFinite(hoursToThreshold) || hoursToThreshold > maxForecastHours) {
+    return baseFail('beyond_horizon', segment.length, spanHours, dropPer24h, rSquared);
+  }
+
+  return {
+    threshold,
+    hoursToThreshold: parseFloat(hoursToThreshold.toFixed(1)),
+    dropPer24h,
+    isReliable: true,
+    reason: 'ok',
+    pointCount: segment.length,
+    spanHours: parseFloat(spanHours.toFixed(2)),
+    rSquared: parseFloat(rSquared.toFixed(3)),
+    scale,
+  };
 };
 
 const localizeForecastNextLabel = (
@@ -158,7 +396,16 @@ const localizeForecastNextLabel = (
 ): string | null => {
   if (!forecast) return null;
   if (lang === 'ua') return forecast.nextIrrigationLabelUk;
-  if (forecast.status === 'irrigate_now' || forecast.daysUntilIrrigation === 0) {
+  if (forecast.status === 'irrigate_now') {
+    return 'Today';
+  }
+  if (forecast.forecastSource === 'sensor_dynamics' && forecast.fallbackHoursToThreshold != null) {
+    return formatApproxFallbackDuration(forecast.fallbackHoursToThreshold, 'en');
+  }
+  if (forecast.status === 'forecast_unavailable' || !forecast.weatherForecastAvailable) {
+    return 'Irrigation date undetermined';
+  }
+  if (forecast.daysUntilIrrigation === 0) {
     return 'Today';
   }
   if (forecast.daysUntilIrrigation === 1) {
@@ -170,15 +417,15 @@ const localizeForecastNextLabel = (
   if (forecast.status === 'rain_expected') {
     return 'Rain expected';
   }
-  if (forecast.status === 'ok') {
-    return 'In 7+ days';
+  if (forecast.forecastHorizonEndDate) {
+    return `After ${formatShortDateLocal(forecast.forecastHorizonEndDate, 'en')}`;
   }
-  return null;
+  return 'Irrigation date undetermined';
 };
 
 /**
- * Evaluates a station's telemetry & FAO-56 forecast into one of the four clear
- * farmer-facing irrigation decisions (plus offline/sensor-issue states).
+ * Evaluates a station's telemetry & FAO-56 / 24h fallback forecast into one of the clear
+ * farmer-facing irrigation decisions (with strict priority: offline > sensor error > live sensor reading > forecast).
  */
 export const evaluateIrrigationDecision = (params: {
   evaluation: MoistureEvaluation;
@@ -193,6 +440,7 @@ export const evaluateIrrigationDecision = (params: {
   const isEn = lang === 'en';
   const isAgronomic = evaluation.mode === 'agronomic';
 
+  // Priority 1: Offline station always overrides weather/forecast
   if (isOffline) {
     return {
       code: 'offline',
@@ -215,6 +463,7 @@ export const evaluateIrrigationDecision = (params: {
     };
   }
 
+  // Priority 2: Sensor delay / AIR / OUT_OF_RANGE always overrides weather/forecast
   if (isError) {
     return {
       code: 'sensor_issue',
@@ -270,10 +519,17 @@ export const evaluateIrrigationDecision = (params: {
     };
   }
 
+  // Strictly keep relative mode on relative index scale
   const relThreshold = !isAgronomic ? (threshold ?? DEFAULT_PRE_IRRIGATION_LEVEL) : null;
   const relDynamics =
     !isAgronomic && evaluation.index !== null && relThreshold !== null
-      ? estimateRelativeThresholdDynamics(recentPoints, evaluation.index, relThreshold)
+      ? estimateRelativeThresholdDynamics(
+          recentPoints,
+          evaluation.index,
+          relThreshold,
+          MIN_MEANINGFUL_DROP_PER_HOUR,
+          { scale: 'relative' }
+        )
       : null;
 
   // Compute recommended net irrigation dose (mm & m³/ha) to restore root zone to Field Capacity
@@ -303,7 +559,7 @@ export const evaluateIrrigationDecision = (params: {
       ? localizeForecastNextLabel(forecast, lang)
       : null;
 
-  // 1. Excess moisture (SATURATED / OVERWET)
+  // Priority 3a: Live sensor shows excess moisture (SATURATED / OVERWET) regardless of weather
   if (evaluation.state === 'OVERWET' || evaluation.state === 'SATURATED') {
     return {
       code: 'overwet',
@@ -326,33 +582,38 @@ export const evaluateIrrigationDecision = (params: {
     };
   }
 
-  // 2. Irrigation recommended now
-  // Agronomic: DRY / WILTING / needsWatering / forecast irrigate_now
-  // Relative: DRY / WILTING / needsWatering OR index <= pre-irrigation threshold
+  // Priority 3b: Live sensor shows pre-irrigation threshold is ALREADY reached regardless of weather
   const reachedRelativeThreshold =
     !isAgronomic &&
     evaluation.index !== null &&
     relThreshold !== null &&
     evaluation.index <= relThreshold;
 
+  const reachedAgronomicThreshold =
+    isAgronomic &&
+    evaluation.vwc !== null &&
+    evaluation.thresholdVwc != null &&
+    evaluation.vwc <= evaluation.thresholdVwc;
+
   const isIrrigateNow =
     evaluation.state === 'DRY' ||
     evaluation.state === 'WILTING' ||
     evaluation.needsWatering ||
     reachedRelativeThreshold ||
+    reachedAgronomicThreshold ||
     (isAgronomic && forecast?.status === 'irrigate_now');
 
   if (isIrrigateNow) {
     return {
       code: 'irrigate_now',
       overviewGroup: 'needs_irrigation',
-      title: isEn ? 'Irrigation recommended' : 'Рекомендовано полив',
+      title: isEn ? 'Irrigation needed' : 'Потрібен полив',
       subtitle: isEn
         ? 'Pre-irrigation threshold reached'
         : 'Досягнуто передполивного порогу',
       recommendedDoseMm,
       recommendedDoseM3Ha,
-      whenLabel: whenLabel || (isEn ? 'Today' : 'Сьогодні'),
+      whenLabel: isEn ? 'Today' : 'Сьогодні',
       relativeThreshold: relThreshold,
       relativeHoursToThreshold: !isAgronomic ? 0 : null,
       relativeDynamicsLabel: !isAgronomic
@@ -368,75 +629,108 @@ export const evaluateIrrigationDecision = (params: {
     };
   }
 
-  // 3. Prepare to irrigate
-  // Only trigger "Prepare" when moisture is in optimal zone AND irrigation is predicted within 1 day (<= 24h):
-  // - Agronomic with valid weather forecast: daysUntilIrrigation <= 1 (if > 1 day or > 7 days -> "No irrigation needed")
-  // - Agronomic without weather forecast: fallback to 24h VWC drying dynamics (< 24h to thresholdVwc)
-  // - Relative: 24h drying dynamics predict moisture will drop to pre-irrigation threshold in < 24 hours
-  const hasValidAgronomicForecast = Boolean(
+  // Priority 4: Moisture is currently optimal above threshold — evaluate weather forecast or 24h fallback
+  const hasValidWeatherForecast = Boolean(
     isAgronomic &&
       forecast &&
       forecast.status !== 'not_calibrated' &&
       forecast.status !== 'sensor_error' &&
-      forecast.days.length > 1
+      forecast.status !== 'forecast_unavailable' &&
+      forecast.weatherForecastAvailable &&
+      forecast.forecastSource !== 'sensor_dynamics' &&
+      forecast.forecastSource !== 'none' &&
+      forecast.forecastDays.length > 0
   );
 
-  const agroFallbackDynamics =
+  const hasForecastFallbackDynamics = Boolean(
     isAgronomic &&
-    !hasValidAgronomicForecast &&
+      forecast &&
+      forecast.forecastSource === 'sensor_dynamics' &&
+      forecast.fallbackHoursToThreshold !== null &&
+      forecast.fallbackHoursToThreshold !== undefined
+  );
+
+  // If caller did not pass a forecast with fallback dynamics, compute VWC-scale dynamics directly
+  const directAgroFallback =
+    isAgronomic &&
+    !hasValidWeatherForecast &&
+    !hasForecastFallbackDynamics &&
+    !forecast &&
     evaluation.vwc !== null &&
     evaluation.thresholdVwc != null
       ? estimateRelativeThresholdDynamics(
           recentPoints,
           evaluation.vwc,
           evaluation.thresholdVwc,
-          MIN_MEANINGFUL_VWC_DROP_PER_HOUR
+          MIN_MEANINGFUL_VWC_DROP_PER_HOUR,
+          { scale: 'vwc', fcVwc: evaluation.soilThresholds?.fc ?? null }
         )
       : null;
 
+  const agroFallbackHours = hasForecastFallbackDynamics
+    ? forecast!.fallbackHoursToThreshold!
+    : directAgroFallback?.isReliable && directAgroFallback.hoursToThreshold !== null
+    ? directAgroFallback.hoursToThreshold
+    : null;
+
   const isApproaching = isAgronomic
-    ? hasValidAgronomicForecast
+    ? hasValidWeatherForecast
       ? forecast!.daysUntilIrrigation !== null && forecast!.daysUntilIrrigation <= 1
-      : Boolean(
-          agroFallbackDynamics &&
-            agroFallbackDynamics.hoursToThreshold !== null &&
-            agroFallbackDynamics.hoursToThreshold < HOURS_PREPARE_THRESHOLD
-        )
+      : agroFallbackHours !== null && agroFallbackHours < HOURS_PREPARE_THRESHOLD
     : Boolean(
         relDynamics &&
+          relDynamics.isReliable &&
           relDynamics.hoursToThreshold !== null &&
           relDynamics.hoursToThreshold < HOURS_PREPARE_THRESHOLD
       );
 
   if (isApproaching) {
-    const hrs =
-      !isAgronomic && relDynamics?.hoursToThreshold !== null && relDynamics?.hoursToThreshold !== undefined
-        ? Math.max(1, Math.round(relDynamics.hoursToThreshold))
-        : isAgronomic &&
-          agroFallbackDynamics?.hoursToThreshold !== null &&
-          agroFallbackDynamics?.hoursToThreshold !== undefined
-        ? Math.max(1, Math.round(agroFallbackDynamics.hoursToThreshold))
-        : null;
+    const isProjectedToday = Boolean(
+      isAgronomic && hasValidWeatherForecast && forecast!.daysUntilIrrigation === 0
+    );
+    const isUsingFallback = isAgronomic ? !hasValidWeatherForecast : true;
+    const hrs = !isAgronomic
+      ? relDynamics?.hoursToThreshold ?? null
+      : isUsingFallback
+      ? agroFallbackHours
+      : null;
 
     return {
       code: 'prepare',
       overviewGroup: 'needs_irrigation',
-      title: isEn ? 'Prepare to irrigate' : 'Підготуйтеся до поливу',
-      subtitle: isEn
+      title: isProjectedToday
+        ? isEn
+          ? 'Prepare to irrigate today'
+          : 'Підготуйтеся до поливу сьогодні'
+        : isEn
+        ? 'Prepare to irrigate'
+        : 'Підготуйтеся до поливу',
+      subtitle: isProjectedToday
+        ? isEn
+          ? 'Threshold projected before end of today'
+          : 'Поріг очікується до кінця сьогоднішньої доби'
+        : isUsingFallback
+        ? isEn
+          ? 'Approximate 24h drying estimate (not an exact date)'
+          : 'Орієнтовна оцінка за динамікою 24 год (не точна дата)'
+        : isEn
         ? 'Approaching pre-irrigation threshold'
         : 'Наближення до передполивного порогу',
       recommendedDoseMm,
       recommendedDoseM3Ha,
       whenLabel:
-        (isAgronomic ? whenLabel : null) ||
-        (hrs !== null ? (isEn ? `In ~${hrs}h` : `Через ~${hrs} год`) : null),
+        hasValidWeatherForecast
+          ? whenLabel
+          : hrs !== null
+          ? formatApproxFallbackDuration(hrs, lang)
+          : null,
       relativeThreshold: relThreshold,
-      relativeHoursToThreshold: relDynamics?.hoursToThreshold ?? null,
+      relativeHoursToThreshold: relDynamics?.isReliable ? relDynamics.hoursToThreshold : null,
       relativeDynamicsLabel:
         !isAgronomic && hrs !== null
           ? isEn
-            ? `Reaches threshold in ~${hrs}h`
-            : `До порогу ~${hrs} год`
+            ? `Est. ~${Math.max(1, Math.round(hrs))}h to threshold`
+            : `Орієнтовно до порогу ~${Math.max(1, Math.round(hrs))} год`
           : null,
       surfaceClass:
         'bg-amber-50/95 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800/70',
@@ -446,25 +740,27 @@ export const evaluateIrrigationDecision = (params: {
     };
   }
 
-  // 4. Optimal — no irrigation needed (> 24h to threshold or stable/rising in relative mode)
+  // Priority 5: Current moisture is optimal (> 24h to threshold, or forecast unavailable)
   let relativeDynamicsLabel: string | null = null;
-  if (!isAgronomic && relDynamics) {
-    if (relDynamics.hoursToThreshold === null) {
-      relativeDynamicsLabel = isEn ? 'Stable (> 24h to threshold)' : 'Рівень стабільний (> 1 доби)';
-    } else if (relDynamics.hoursToThreshold >= 168) {
-      relativeDynamicsLabel = isEn ? '> 7 days to threshold' : 'До порогу понад 7 днів';
-    } else if (relDynamics.hoursToThreshold >= 48) {
-      const days = Math.round(relDynamics.hoursToThreshold / 24);
-      relativeDynamicsLabel = isEn
-        ? `~${days} days to threshold`
-        : `До порогу ~${days} дн.`;
+  if (!isAgronomic) {
+    if (relDynamics && relDynamics.isReliable && relDynamics.hoursToThreshold !== null) {
+      relativeDynamicsLabel = formatApproxFallbackDuration(relDynamics.hoursToThreshold, lang);
     } else {
-      const hrs = Math.round(relDynamics.hoursToThreshold);
       relativeDynamicsLabel = isEn
-        ? `> 24h (~${hrs}h to threshold)`
-        : `Понад 1 добу (~${hrs} год)`;
+        ? 'Irrigation date undetermined'
+        : 'Дата поливу невизначена';
     }
   }
+
+  const optimalWhenLabel = isAgronomic
+    ? hasValidWeatherForecast
+      ? whenLabel
+      : agroFallbackHours !== null
+      ? formatApproxFallbackDuration(agroFallbackHours, lang)
+      : isEn
+      ? 'Irrigation date undetermined'
+      : 'Дата поливу невизначена'
+    : relativeDynamicsLabel;
 
   return {
     code: 'no_irrigation',
@@ -475,9 +771,9 @@ export const evaluateIrrigationDecision = (params: {
       : 'Вологість в оптимальному діапазоні',
     recommendedDoseMm: null,
     recommendedDoseM3Ha: null,
-    whenLabel,
+    whenLabel: optimalWhenLabel,
     relativeThreshold: relThreshold,
-    relativeHoursToThreshold: relDynamics?.hoursToThreshold ?? null,
+    relativeHoursToThreshold: relDynamics?.isReliable ? relDynamics.hoursToThreshold : null,
     relativeDynamicsLabel,
     surfaceClass:
       'bg-emerald-50/95 dark:bg-emerald-950/40 border border-emerald-200/90 dark:border-emerald-800/70',

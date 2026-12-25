@@ -20,13 +20,21 @@ import {
   ThermometerSun,
   Sprout,
 } from 'lucide-react';
-import type { IrrigationForecastResult, ForecastStatus, WaterBalanceDay } from '../types';
+import type {
+  IrrigationForecastResult,
+  IrrigationRecommendationResult,
+  ForecastStatus,
+  SectorIrrigationSummary,
+  WaterBalanceDay,
+} from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 
 interface IrrigationForecastPanelProps {
   sensorName: string;
   sensorTitle: string;
   forecast: IrrigationForecastResult;
+  irrigationRecommendation?: IrrigationRecommendationResult | null;
+  sectorSummary?: SectorIrrigationSummary | null;
   availableSensors?: { id: string; title: string }[];
   onSelectSensor?: (sensorId: string) => void;
   onOpenConfig?: () => void;
@@ -40,6 +48,15 @@ const formatIsoToShort = (iso: string | null, locale: string): string => {
     return dt.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
   } catch {
     return iso;
+  }
+};
+
+const formatWeatherTime = (ts: number | null | undefined, locale: string): string | null => {
+  if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) return null;
+  try {
+    return new Date(ts).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return null;
   }
 };
 
@@ -62,6 +79,12 @@ const getStatusAppearance = (status: ForecastStatus) => {
         dot: 'bg-sky-500',
         text: 'text-sky-700 dark:text-sky-400',
         surface: 'bg-sky-50/70 dark:bg-sky-950/30 border-sky-200 dark:border-sky-900/50',
+      };
+    case 'forecast_unavailable':
+      return {
+        dot: 'bg-slate-400',
+        text: 'text-slate-600 dark:text-slate-300',
+        surface: 'bg-slate-50/80 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700',
       };
     case 'ok':
       return {
@@ -112,35 +135,82 @@ const ForecastTooltip: React.FC<any> = ({ active, payload }) => {
             {day.waterRemainingMm.toFixed(1)} {t('мм', 'mm')}
           </span>
         </div>
-        {day.dayIndex > 0 && (
+        {day.dayThresholdVwc !== undefined && day.dayThresholdAwPct !== undefined && (
+          <div className="flex items-center justify-between gap-3 pt-1 border-t border-gray-100 dark:border-gray-800">
+            <span className="text-gray-500 dark:text-gray-400">{t('Поріг дня:', 'Day threshold:')}</span>
+            <span className="font-bold text-blue-600 dark:text-blue-400">
+              {day.dayThresholdVwc.toFixed(1)}% VWC ({day.dayThresholdAwPct.toFixed(0)}% AW)
+            </span>
+          </div>
+        )}
+        {day.dayAdjustedP !== undefined && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-gray-500 dark:text-gray-400">{t('p_скор / ETc добова:', 'p_adj / Daily ETc:')}</span>
+            <span className="font-semibold text-gray-700 dark:text-gray-300">
+              {day.dayAdjustedP.toFixed(2)}
+              {day.dailyEtcFull !== undefined && day.dailyEtcFull !== null
+                ? ` · ${day.dailyEtcFull.toFixed(2)} ${t('мм', 'mm')}`
+                : ''}
+            </span>
+          </div>
+        )}
+        {!day.isCurrentState && (
           <>
-            {day.effectiveEt0 !== undefined && Math.abs(day.effectiveEt0 - day.et0) > 0.005 && (
-              <div className="flex items-center justify-between gap-3 pt-1 border-t border-gray-100 dark:border-gray-800">
-                <span className="text-gray-500 dark:text-gray-400">{t('ET₀ тепл. / зовн.:', 'ET₀ indoor / ext.:')}</span>
-                <span className="font-semibold text-gray-700 dark:text-gray-300">
-                  {day.effectiveEt0.toFixed(2)} / {day.et0.toFixed(2)} {t('мм', 'mm')}
-                </span>
+            {day.isLimited ? (
+              <div className="pt-1 border-t border-gray-100 dark:border-gray-800 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                {t(
+                  'Обмежений прогноз: відсутні погодинні дані на залишок доби',
+                  'Limited forecast: hourly data for rest of today unavailable'
+                )}
               </div>
+            ) : (
+              <>
+                {day.effectiveEt0 !== undefined &&
+                  day.effectiveEt0 !== null &&
+                  day.et0 !== null &&
+                  Math.abs(day.effectiveEt0 - day.et0) > 0.005 && (
+                    <div className="flex items-center justify-between gap-3 pt-1 border-t border-gray-100 dark:border-gray-800">
+                      <span className="text-gray-500 dark:text-gray-400">
+                        {t('ET₀ тепл. / зовн.:', 'ET₀ indoor / ext.:')}
+                      </span>
+                      <span className="font-semibold text-gray-700 dark:text-gray-300">
+                        {day.effectiveEt0.toFixed(2)} / {day.et0.toFixed(2)} {t('мм', 'mm')}
+                      </span>
+                    </div>
+                  )}
+                <div
+                  className={`flex items-center justify-between gap-3 ${
+                    day.effectiveEt0 === undefined ||
+                    day.effectiveEt0 === null ||
+                    day.et0 === null ||
+                    Math.abs(day.effectiveEt0 - day.et0) <= 0.005
+                      ? 'pt-1 border-t border-gray-100 dark:border-gray-800'
+                      : ''
+                  }`}
+                >
+                  <span className="text-gray-500 dark:text-gray-400">
+                    {day.isTodayRemainder
+                      ? t('Витрата ETc (зал.):', 'ETc loss (rem.):')
+                      : t('Витрата ETc:', 'ETc loss:')}
+                  </span>
+                  <span className="font-bold text-orange-600 dark:text-orange-400">
+                    {day.etc !== null ? `-${day.etc.toFixed(2)} ${t('мм', 'mm')}` : '—'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-gray-500 dark:text-gray-400">{t('Ефект. опади:', 'Effective rain:')}</span>
+                  <span className="font-bold text-sky-600 dark:text-sky-400">
+                    {day.effectiveRain !== null
+                      ? `+${day.effectiveRain.toFixed(1)} ${t('мм', 'mm')}${
+                          day.precipitationRaw !== null && day.precipitationRaw > 0 && day.precipitationProb !== null
+                            ? ` (${day.precipitationProb}%)`
+                            : ''
+                        }`
+                      : '—'}
+                  </span>
+                </div>
+              </>
             )}
-            <div
-              className={`flex items-center justify-between gap-3 ${
-                day.effectiveEt0 === undefined || Math.abs(day.effectiveEt0 - day.et0) <= 0.005
-                  ? 'pt-1 border-t border-gray-100 dark:border-gray-800'
-                  : ''
-              }`}
-            >
-              <span className="text-gray-500 dark:text-gray-400">{t('Витрата ETc:', 'ETc loss:')}</span>
-              <span className="font-bold text-orange-600 dark:text-orange-400">
-                -{day.etc.toFixed(2)} {t('мм', 'mm')}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-gray-500 dark:text-gray-400">{t('Ефект. опади:', 'Effective rain:')}</span>
-              <span className="font-bold text-sky-600 dark:text-sky-400">
-                +{day.effectiveRain.toFixed(1)} {t('мм', 'mm')}
-                {day.precipitationRaw > 0 ? ` (${day.precipitationProb}%)` : ''}
-              </span>
-            </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-gray-500 dark:text-gray-400">
                 {day.greenhouseTempC !== undefined && day.greenhouseTempC !== null
@@ -149,8 +219,14 @@ const ForecastTooltip: React.FC<any> = ({ active, payload }) => {
               </span>
               <span className="font-semibold text-gray-700 dark:text-gray-300">
                 {day.greenhouseTempC !== undefined && day.greenhouseTempC !== null
-                  ? `${day.greenhouseTempC.toFixed(1)}°C (${t('зовн.', 'ext.')} ${day.tempMin}°/${day.tempMax}°)`
-                  : `${day.tempMin}° / ${day.tempMax}°C`}
+                  ? `${day.greenhouseTempC.toFixed(1)}°C${
+                      day.tempMin !== null && day.tempMax !== null
+                        ? ` (${t('зовн.', 'ext.')} ${day.tempMin}°/${day.tempMax}°)`
+                        : ''
+                    }`
+                  : day.tempMin !== null && day.tempMax !== null
+                  ? `${day.tempMin}° / ${day.tempMax}°C`
+                  : '—'}
               </span>
             </div>
           </>
@@ -164,6 +240,8 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
   sensorName,
   sensorTitle,
   forecast,
+  irrigationRecommendation = null,
+  sectorSummary = null,
   availableSensors,
   onSelectSensor,
   onOpenConfig,
@@ -177,6 +255,9 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
       forecast.thresholdVwc,
       forecast.fcVwc,
       ...(forecast.days.map((d) => d.projectedVwc) || []),
+      ...(forecast.days
+        .map((d) => d.dayThresholdVwc)
+        .filter((v): v is number => typeof v === 'number' && !isNaN(v)) || []),
     ].filter((v) => typeof v === 'number' && !isNaN(v));
 
     const minV = values.length ? Math.min(...values) : 10;
@@ -186,6 +267,22 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
     const maxAxis = Math.ceil((maxV + 4) / 5) * 5;
     return { minAxis, maxAxis };
   }, [forecast]);
+
+  const hasVaryingDynamicThreshold = useMemo(() => {
+    if (forecast.thresholdMode !== 'dynamic') return false;
+    const thresholds = forecast.days
+      .map((d) => d.dayThresholdVwc)
+      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    if (thresholds.length < 2) return false;
+    return Math.max(...thresholds) - Math.min(...thresholds) >= 0.05;
+  }, [forecast.days, forecast.thresholdMode]);
+
+  const thresholdModeLabel =
+    forecast.thresholdMode === 'dynamic'
+      ? t('Динамічний FAO-56', 'Dynamic FAO-56')
+      : forecast.thresholdMode === 'static'
+      ? t('Статичний FAO-56', 'Static FAO-56')
+      : t('Ручний', 'Manual');
 
   const isUnavailable = forecast.status === 'not_calibrated' || forecast.status === 'sensor_error';
   const cultivationLabel =
@@ -206,6 +303,37 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
       ? `${forecast.stageName} (${t('день', 'day')} ${forecast.daysSincePlanting}/${forecast.vegetationDays})`
       : forecast.stageName;
 
+  const sourceLabel =
+    forecast.forecastSource === 'open_meteo_hourly_daily'
+      ? t('Open-Meteo (погодинний + добовий)', 'Open-Meteo (hourly + daily)')
+      : forecast.forecastSource === 'open_meteo_daily'
+      ? t('Open-Meteo (добовий, сьогодні обмеж.)', 'Open-Meteo (daily, today limited)')
+      : forecast.forecastSource === 'sensor_dynamics'
+      ? t('Резерв: динаміка датчика (24 год)', 'Fallback: 24h sensor dynamics')
+      : forecast.forecastSource === 'sensor_only'
+      ? t('За поточним показником датчика', 'Current sensor reading')
+      : t('Немає валідного джерела', 'No valid forecast source');
+
+  const confidenceLabel =
+    forecast.forecastConfidence === 'high'
+      ? t('висока', 'high')
+      : forecast.forecastConfidence === 'medium'
+      ? t('середня', 'medium')
+      : forecast.forecastConfidence === 'low'
+      ? t('низька (орієнтовно)', 'low (approximate)')
+      : t('відсутня', 'none');
+
+  const weatherStateLabel =
+    forecast.weatherState === 'fresh'
+      ? t('актуальна', 'fresh')
+      : forecast.weatherState === 'cached'
+      ? t('збережена', 'cached')
+      : forecast.weatherState === 'stale'
+      ? t('застаріла', 'stale')
+      : t('недоступна', 'unavailable');
+
+  const weatherTimeLabel = formatWeatherTime(forecast.weatherUpdatedAt, locale);
+
   return (
     <div className="w-full h-full overflow-y-auto px-1 sm:px-2 pt-1 pb-4 space-y-4">
       {/* Header Row */}
@@ -223,8 +351,30 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
 
           <p className="text-xs text-gray-500 dark:text-gray-400 font-medium leading-relaxed tabular-nums">
             {forecast.cropName} · {stageWithDayLabel} · {forecast.soilName} · {cultivationLabel} · Zr{' '}
-            {forecast.rootDepthCm} {t('см', 'cm')} · Kc {forecast.kc.toFixed(2)} · {t('p_скор', 'p_adj')}{' '}
-            {forecast.adjustedP.toFixed(2)}
+            {forecast.rootDepthCm} {t('см', 'cm')} · Kc {forecast.kc.toFixed(2)} ·{' '}
+            {forecast.baseP !== undefined && Math.abs(forecast.baseP - forecast.adjustedP) > 0.004
+              ? `${t('p_баз→скор', 'p_base→adj')} ${forecast.baseP.toFixed(2)}→${forecast.adjustedP.toFixed(2)}`
+              : `${t('p_скор', 'p_adj')} ${forecast.adjustedP.toFixed(2)}`}{' '}
+            · {thresholdModeLabel}
+          </p>
+
+          <p className="text-[11px] text-gray-400 dark:text-gray-500 font-medium tabular-nums">
+            {t('Джерело', 'Source')}: <span className="text-gray-600 dark:text-gray-300 font-semibold">{sourceLabel}</span>
+            {' · '}
+            {t('Достовірність', 'Confidence')}:{' '}
+            <span className="text-gray-600 dark:text-gray-300 font-semibold">{confidenceLabel}</span>
+            {' · '}
+            {t('Погода', 'Weather')}:{' '}
+            <span
+              className={
+                forecast.weatherState === 'stale' || forecast.weatherState === 'unavailable'
+                  ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                  : 'text-gray-600 dark:text-gray-300 font-semibold'
+              }
+            >
+              {weatherStateLabel}
+              {weatherTimeLabel ? ` (${weatherTimeLabel})` : ''}
+            </span>
           </p>
         </div>
 
@@ -337,7 +487,19 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
               <div className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
                 {forecast.nextIrrigationDate
                   ? `${t('Орієнтовно', 'Approx.')} ${formatIsoToShort(forecast.nextIrrigationDate, locale)}`
-                  : t('Без поливу найближчі 7 днів', 'No irrigation needed for 7 days')}
+                  : forecast.forecastSource === 'sensor_dynamics'
+                  ? t(
+                      'Резервна оцінка за 24 год (не точна дата)',
+                      '24h trend fallback (not an exact date)'
+                    )
+                  : forecast.forecastHorizonEndDate
+                  ? `${t('Без поливу щонайменше до', 'No irrigation at least until')} ${formatIsoToShort(
+                      forecast.forecastHorizonEndDate,
+                      locale
+                    )}`
+                  : forecast.weatherState === 'stale'
+                  ? t('Погода застаріла (6–24 год)', 'Weather data is stale (6–24h)')
+                  : t('Дані прогнозу погоди недоступні', 'Weather forecast unavailable')}
               </div>
             </div>
 
@@ -351,7 +513,9 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
               </div>
               <div className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
                 {forecast.waterReserveM3Ha !== null ? `${forecast.waterReserveM3Ha} ${t('м³/га', 'm³/ha')}` : '—'}
-                {forecast.dailyEtcToday !== null
+                {forecast.remainingEtcToday !== null
+                  ? ` · ETc ${t('зал.', 'rem.')} ${forecast.remainingEtcToday.toFixed(1)} ${t('мм', 'mm')}`
+                  : forecast.dailyEtcToday !== null
                   ? ` · ETc ${forecast.dailyEtcToday.toFixed(1)} ${t('мм/д', 'mm/d')}`
                   : ''}
               </div>
@@ -371,17 +535,95 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
             </div>
 
             <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 p-3.5 space-y-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-                <ThermometerSun className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                <span>{t('Передполивний поріг', 'Pre-irrigation threshold')}</span>
+              <div className="flex items-center justify-between gap-1.5 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <ThermometerSun className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  <span>{t('Передполивний поріг', 'Pre-irrigation threshold')}</span>
+                </span>
+                <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400">
+                  {forecast.thresholdMode === 'dynamic'
+                    ? t('Дин.', 'Dyn.')
+                    : forecast.thresholdMode === 'static'
+                    ? t('Стат.', 'Stat.')
+                    : t('Ручн.', 'Man.')}
+                </span>
               </div>
               <div className="text-lg sm:text-xl font-black tracking-tight text-blue-600 dark:text-blue-400">
                 {forecast.thresholdVwc.toFixed(1)}% VWC
               </div>
               <div className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
-                {t('p_скор', 'p_adj')} {forecast.adjustedP.toFixed(2)} · {(100 - forecast.adjustedP * 100).toFixed(0)}% AW
+                {forecast.thresholdAwPct !== undefined
+                  ? `${forecast.thresholdAwPct.toFixed(0)}% AW`
+                  : `${(100 - forecast.adjustedP * 100).toFixed(0)}% AW`}
+                {forecast.baseThresholdAwPct !== undefined &&
+                forecast.thresholdAwPct !== undefined &&
+                Math.abs(forecast.baseThresholdAwPct - forecast.thresholdAwPct) >= 0.5
+                  ? ` (${t('баз.', 'base')} ${forecast.baseThresholdAwPct.toFixed(0)}%)`
+                  : ''}{' '}
+                · p {forecast.baseP !== undefined ? `${forecast.baseP.toFixed(2)}→` : ''}
+                {forecast.adjustedP.toFixed(2)}
               </div>
             </div>
+          </div>
+
+          {/* Extended FAO-56 Threshold Breakdown Strip (Req 11) */}
+          <div
+            className={`rounded-2xl border px-3.5 py-2.5 space-y-1.5 text-xs tabular-nums ${
+              forecast.thresholdFallbackToStatic
+                ? 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200/80 dark:border-amber-900/50'
+                : 'bg-gray-50/70 dark:bg-gray-800/40 border-gray-200 dark:border-gray-800'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wide text-gray-700 dark:text-gray-200">
+                {t('Параметри порогу', 'Threshold parameters')} · {thresholdModeLabel}
+              </span>
+              <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                {t('Прогнозна добова ETc:', 'Projected daily ETc:')}{' '}
+                <strong className="text-gray-900 dark:text-white">
+                  {forecast.dailyEtcToday !== null
+                    ? `${forecast.dailyEtcToday.toFixed(2)} ${t('мм/д', 'mm/d')}`
+                    : '—'}
+                </strong>
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <div>
+                <span className="text-gray-500 dark:text-gray-400">{t('Базовий поріг AW:', 'Base AW threshold:')} </span>
+                <strong className="text-gray-900 dark:text-white">
+                  {forecast.baseThresholdAwPct !== undefined ? `${forecast.baseThresholdAwPct.toFixed(0)}%` : '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-gray-500 dark:text-gray-400">{t('Скоригований AW:', 'Adjusted AW:')} </span>
+                <strong className="text-blue-700 dark:text-blue-400">
+                  {forecast.thresholdAwPct !== undefined ? `${forecast.thresholdAwPct.toFixed(0)}%` : '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-gray-500 dark:text-gray-400">{t('Базовий p:', 'Base p:')} </span>
+                <strong className="text-gray-900 dark:text-white">
+                  {forecast.baseP !== undefined ? forecast.baseP.toFixed(2) : '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-gray-500 dark:text-gray-400">{t('Скоригований p:', 'Adjusted p:')} </span>
+                <strong className="text-blue-700 dark:text-blue-400">
+                  {forecast.adjustedP.toFixed(2)}
+                </strong>
+              </div>
+            </div>
+            {forecast.thresholdAdjustmentReasonUk && (
+              <p
+                className={`text-[11px] leading-snug ${
+                  forecast.thresholdFallbackToStatic
+                    ? 'text-amber-800 dark:text-amber-300 font-semibold'
+                    : 'text-gray-600 dark:text-gray-400'
+                }`}
+              >
+                {t('Причина:', 'Reason:')} {forecast.thresholdAdjustmentReasonUk}
+              </p>
+            )}
           </div>
 
           {/* Recommendation + Alerts */}
@@ -415,6 +657,178 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
             )}
           </div>
 
+          {/* Irrigation Norm, Volume & Duration Panel (Req 16) */}
+          {irrigationRecommendation && (
+            <div className="rounded-2xl border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20 p-3.5 sm:p-4 space-y-3 tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Droplets className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <h3 className="text-xs font-black uppercase tracking-wide text-gray-900 dark:text-white">
+                    {t('Розрахунок норми, об’єму та тривалості поливу', 'Recommended irrigation norm, volume & duration')}
+                  </h3>
+                </div>
+                <span
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-lg ${
+                    irrigationRecommendation.confidence === 'verified'
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                      : irrigationRecommendation.confidence === 'indicative'
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                      : irrigationRecommendation.confidence === 'manual'
+                      ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+                      : 'bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                  }`}
+                >
+                  {irrigationRecommendation.confidenceLabelUk}
+                </span>
+              </div>
+
+              {irrigationRecommendation.status === 'unavailable' ? (
+                <div className="text-xs text-gray-700 dark:text-gray-300 space-y-1">
+                  <p className="font-semibold">
+                    {irrigationRecommendation.reasonUk ||
+                      t('Точну норму поливу неможливо розрахувати.', 'Exact irrigation norm cannot be calculated.')}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 p-3 space-y-0.5">
+                      <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                        {t('Норма поливу (брутто)', 'Gross irrigation norm')}
+                      </div>
+                      <div className="text-lg font-black text-gray-900 dark:text-white">
+                        {irrigationRecommendation.grossMm !== null
+                          ? `${irrigationRecommendation.grossMm.toFixed(1)} ${t('мм', 'mm')}`
+                          : '—'}
+                      </div>
+                      {irrigationRecommendation.netMm !== null && (
+                        <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                          {t('Чиста (нетто):', 'Net:')}{' '}
+                          {irrigationRecommendation.netMm.toFixed(1)} {t('мм', 'mm')}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 p-3 space-y-0.5">
+                      <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                        {t('Норма на гектар', 'Norm per hectare')}
+                      </div>
+                      <div className="text-lg font-black text-gray-900 dark:text-white">
+                        {irrigationRecommendation.irrigationM3Ha !== null
+                          ? `${irrigationRecommendation.irrigationM3Ha.toFixed(1)} ${t('м³/га', 'm³/ha')}`
+                          : '—'}
+                      </div>
+                      <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                        {irrigationRecommendation.method === 'drip'
+                          ? t('Краплинне', 'Drip')
+                          : irrigationRecommendation.method === 'sprinkler'
+                          ? t('Дощування', 'Sprinkler')
+                          : t('Поверхневий', 'Surface')}{' '}
+                        · η {Math.round(irrigationRecommendation.efficiency * 100)}%
+                        {irrigationRecommendation.vwcCoverageBasis === 'local_wetted_zone'
+                          ? ` · ${t('зв.', 'wet.')} ${Math.round(irrigationRecommendation.wettedFraction * 100)}%`
+                          : ` · ${t('вся площа', 'full area')}`}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 p-3 space-y-0.5">
+                      <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                        {t('Загальний об’єм води', 'Total water volume')}
+                      </div>
+                      <div className="text-lg font-black text-gray-900 dark:text-white">
+                        {irrigationRecommendation.totalVolumeM3 !== null
+                          ? `${irrigationRecommendation.totalVolumeM3.toFixed(1)} ${t('м³', 'm³')}`
+                          : '—'}
+                      </div>
+                      <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                        {irrigationRecommendation.areaHa !== null
+                          ? `${t('Площа:', 'Area:')} ${irrigationRecommendation.areaHa} ${t('га', 'ha')}`
+                          : t('Задайте площу в налаштуваннях', 'Set sector area in settings')}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 p-3 space-y-0.5">
+                      <div className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                        {t('Тривалість поливу', 'Irrigation duration')}
+                      </div>
+                      <div className="text-lg font-black text-blue-700 dark:text-blue-400">
+                        {irrigationRecommendation.durationFormattedUk ?? '—'}
+                      </div>
+                      <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                        {irrigationRecommendation.flowM3H !== null
+                          ? `${irrigationRecommendation.flowM3H} ${t('м³/год', 'm³/h')} (${
+                              irrigationRecommendation.flowSource === 'measured'
+                                ? t('факт.', 'meas.')
+                                : t('розр.', 'calc.')
+                            })`
+                          : t('Задайте продуктивність', 'Set sector flow rate')}
+                      </div>
+                    </div>
+                  </div>
+
+                  {irrigationRecommendation.splitApplications > 1 && (
+                    <div className="rounded-xl bg-white/80 dark:bg-gray-900/70 border border-blue-200/70 dark:border-blue-800/60 px-3 py-2 text-xs font-bold text-blue-900 dark:text-blue-200">
+                      {t(
+                        `Рекомендовано розбити на ${irrigationRecommendation.splitApplications} поливи по ${irrigationRecommendation.perApplicationGrossMm?.toFixed(1)} мм (${irrigationRecommendation.perApplicationM3Ha?.toFixed(1)} м³/га)`,
+                        `Recommended split: ${irrigationRecommendation.splitApplications} applications × ${irrigationRecommendation.perApplicationGrossMm?.toFixed(1)} mm (${irrigationRecommendation.perApplicationM3Ha?.toFixed(1)} m³/ha)`
+                      )}
+                      {irrigationRecommendation.perApplicationVolumeM3 !== null
+                        ? ` · ${irrigationRecommendation.perApplicationVolumeM3.toFixed(1)} ${t('м³', 'm³')}`
+                        : ''}
+                      {irrigationRecommendation.perApplicationDurationFormattedUk
+                        ? ` · ${irrigationRecommendation.perApplicationDurationFormattedUk}`
+                        : ''}
+                    </div>
+                  )}
+
+                  {sectorSummary?.isSharedSector && (
+                    <div className="text-[11px] text-gray-600 dark:text-gray-300">
+                      {t(
+                        `Спільний поливний сектор «${sectorSummary.sectorName}» (${sectorSummary.sensorKeys.length} станції): узагальнений об’єм сектора ${
+                          sectorSummary.recommendedVolumeM3 !== null
+                            ? `${sectorSummary.recommendedVolumeM3.toFixed(1)} м³`
+                            : '—'
+                        } без дублювання між датчиками.`,
+                        `Shared irrigation sector "${sectorSummary.sectorName}" (${sectorSummary.sensorKeys.length} stations): consolidated sector volume ${
+                          sectorSummary.recommendedVolumeM3 !== null
+                            ? `${sectorSummary.recommendedVolumeM3.toFixed(1)} m³`
+                            : '—'
+                        } without double-counting.`
+                      )}
+                    </div>
+                  )}
+
+                  {irrigationRecommendation.forecastRainNoteUk && (
+                    <div className="flex items-start gap-2 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/50 px-3 py-2 text-[11px] font-medium text-sky-900 dark:text-sky-200">
+                      <CloudRain className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
+                      <span>{irrigationRecommendation.forecastRainNoteUk}</span>
+                    </div>
+                  )}
+
+                  {irrigationRecommendation.reasonUk && (
+                    <p className="text-[11px] text-gray-600 dark:text-gray-300">
+                      {irrigationRecommendation.reasonUk}
+                    </p>
+                  )}
+
+                  {irrigationRecommendation.warnings.length > 0 && (
+                    <div className="space-y-1">
+                      {irrigationRecommendation.warnings.map((w, idx) => (
+                        <p
+                          key={idx}
+                          className="text-[11px] font-medium text-amber-800 dark:text-amber-300 flex items-start gap-1.5"
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                          <span>{w}</span>
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
           {/* Chart + 7-Day Water Balance Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Projected Soil Moisture Chart */}
@@ -424,12 +838,15 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                   {t('Прогноз вологості ґрунту без поливу', 'Soil moisture forecast without irrigation')}
                 </h3>
                 <span className="text-[11px] font-semibold text-gray-400 tabular-nums">
-                  % VWC · {t('7 днів', '7 days')}
+                  % VWC ·{' '}
+                  {forecast.forecastDays.length > 0
+                    ? `${forecast.forecastDays.length} ${t('дн.', 'd')}`
+                    : t('немає даних', 'no data')}
                 </span>
               </div>
 
               <div className="h-[220px] sm:h-[250px] w-full">
-                {forecast.days.length > 1 ? (
+                {forecast.forecastDays.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={forecast.days} margin={{ top: 10, right: 14, left: 2, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.1} />
@@ -487,19 +904,35 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                           fontWeight: 800,
                         }}
                       />
-                      <ReferenceLine
-                        y={forecast.thresholdVwc}
-                        stroke="#2563eb"
-                        strokeDasharray="6 4"
-                        strokeWidth={2}
-                        label={{
-                          value: `${t('Поріг', 'Threshold')} ${forecast.thresholdVwc.toFixed(1)}%`,
-                          position: 'insideBottomRight',
-                          fill: '#1d4ed8',
-                          fontSize: 9,
-                          fontWeight: 800,
-                        }}
-                      />
+                      {!hasVaryingDynamicThreshold && (
+                        <ReferenceLine
+                          y={forecast.thresholdVwc}
+                          stroke="#2563eb"
+                          strokeDasharray="6 4"
+                          strokeWidth={2}
+                          label={{
+                            value: `${t('Поріг', 'Threshold')} ${forecast.thresholdVwc.toFixed(1)}%`,
+                            position: 'insideBottomRight',
+                            fill: '#1d4ed8',
+                            fontSize: 9,
+                            fontWeight: 800,
+                          }}
+                        />
+                      )}
+
+                      {hasVaryingDynamicThreshold && (
+                        <Line
+                          type="stepAfter"
+                          dataKey="dayThresholdVwc"
+                          name={t('Динамічний поріг VWC', 'Dynamic threshold VWC')}
+                          stroke="#2563eb"
+                          strokeDasharray="6 4"
+                          strokeWidth={2}
+                          dot={{ r: 2.5, fill: '#2563eb', stroke: '#ffffff', strokeWidth: 1.2 }}
+                          activeDot={{ r: 4.5, fill: '#2563eb', stroke: '#ffffff', strokeWidth: 1.5 }}
+                          isAnimationActive={false}
+                        />
+                      )}
 
                       <Line
                         type="monotone"
@@ -539,24 +972,25 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                 </span>
               </div>
 
-              {forecast.days.length > 1 ? (
+              {forecast.forecastDays.length > 0 ? (
                 <table className="w-full text-left border-collapse text-xs tabular-nums">
                   <thead>
                     <tr className="border-b border-gray-200 dark:border-gray-800 text-[10px] font-bold uppercase text-gray-400">
                       <th className="py-1.5 pr-2">{t('День', 'Day')}</th>
                       <th className="py-1.5 px-1.5 text-right">{t('ETc, мм', 'ETc, mm')}</th>
                       <th className="py-1.5 px-1.5 text-right">{t('Опади, мм', 'Rain, mm')}</th>
+                      <th className="py-1.5 px-1.5 text-right">{t('Поріг', 'Thr.')}</th>
                       <th className="py-1.5 px-1.5 text-right">{t('Залишок', 'Reserve')}</th>
                       <th className="py-1.5 px-1.5 text-right">VWC</th>
                       <th className="py-1.5 pl-1.5 text-right">{t('Полив', 'Irrigate')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-gray-800/80">
-                    {forecast.days.slice(1).map((day) => {
+                    {forecast.forecastDays.map((day) => {
                       const isTriggerDay = forecast.daysUntilIrrigation === day.dayIndex;
                       return (
                         <tr
-                          key={day.dayIndex}
+                          key={`${day.date}-${day.dayIndex}`}
                           className={
                             isTriggerDay
                               ? 'bg-amber-50/70 dark:bg-amber-950/25 font-bold'
@@ -564,13 +998,40 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                           }
                         >
                           <td className="py-2 pr-2 font-semibold text-gray-800 dark:text-gray-200 whitespace-nowrap">
-                            {day.labelUk}
+                            <span>{day.labelUk}</span>
+                            {day.isLimited && (
+                              <span
+                                className="ml-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400"
+                                title={t(
+                                  'Погодинні дані на залишок доби відсутні',
+                                  'Hourly data for rest of today unavailable'
+                                )}
+                              >
+                                ({t('обмеж.', 'lim.')})
+                              </span>
+                            )}
                           </td>
                           <td className="py-2 px-1.5 text-right text-gray-700 dark:text-gray-300">
-                            {day.etc.toFixed(1)}
+                            {day.etc !== null ? day.etc.toFixed(1) : '—'}
                           </td>
                           <td className="py-2 px-1.5 text-right text-sky-700 dark:text-sky-400">
-                            {day.effectiveRain > 0 ? `+${day.effectiveRain.toFixed(1)}` : '0.0'}
+                            {day.effectiveRain !== null
+                              ? day.effectiveRain > 0
+                                ? `+${day.effectiveRain.toFixed(1)}`
+                                : '0.0'
+                              : '—'}
+                          </td>
+                          <td
+                            className="py-2 px-1.5 text-right text-blue-700 dark:text-blue-400 whitespace-nowrap"
+                            title={
+                              day.dayThresholdAwPct !== undefined && day.dayAdjustedP !== undefined
+                                ? `${day.dayThresholdAwPct.toFixed(0)}% AW · p=${day.dayAdjustedP.toFixed(2)}`
+                                : undefined
+                            }
+                          >
+                            {day.dayThresholdVwc !== undefined
+                              ? `${day.dayThresholdVwc.toFixed(1)}%`
+                              : `${forecast.thresholdVwc.toFixed(1)}%`}
                           </td>
                           <td
                             className={`py-2 px-1.5 text-right font-bold ${
@@ -598,7 +1059,7 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                 </table>
               ) : (
                 <div className="py-12 text-center text-xs text-gray-400 font-medium">
-                  {t('Дані прогнозу погоди ще завантажуються.', 'Weather forecast data is still loading.')}
+                  {t('Дані прогнозу погоди наразі недоступні.', 'Weather forecast data is currently unavailable.')}
                 </div>
               )}
             </div>

@@ -12,7 +12,12 @@ import {
   RECENT_SHEET_ROW_LIMIT,
   type SheetDateBounds,
 } from './services/googleSheetsService';
-import { fetchET0Data, ETData } from './services/weatherService';
+import {
+  classifyWeatherAgeState,
+  fetchET0Data,
+  validateWeatherData,
+  ETData,
+} from './services/weatherService';
 import { DEFAULT_ENTERPRISE, DEFAULT_SHEET_ID } from './services/enterpriseService';
 import {
   subscribeUserEnterprises,
@@ -30,8 +35,9 @@ import type {
   MultiSensorChartDataPoint,
   EnterpriseConfig,
   SensorCalibration,
-  DailyWeatherForecast,
   IrrigationForecastResult,
+  IrrigationRecommendationResult,
+  SectorIrrigationSummary,
   MoistureEvaluation,
   SparklinePoint,
 } from './types';
@@ -66,7 +72,18 @@ import {
   evaluateIrrigationDecision,
   type FarmOverviewFilter,
 } from './utils/irrigationDecision';
-import { computeIrrigationForecast } from './utils/waterBalance';
+import {
+  calculateDailyEtc,
+  computeIrrigationForecast,
+  computeTodayHourlyRemainder,
+  resolveFieldLocalDateTime,
+  resolveStationAgronomics,
+  type DynamicThresholdContext,
+} from './utils/waterBalance';
+import {
+  aggregateSectorIrrigationSummaries,
+  computeIrrigationRecommendation,
+} from './utils/irrigationCalculator';
 import {
   BATTERY_CORRECTION,
   BATTERY_DISCONNECT_TIMEOUT_MS,
@@ -259,7 +276,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [etData, setEtData] = useState<ETData | null>(null);
-  const [stationWeatherCache, setStationWeatherCache] = useState<Record<string, DailyWeatherForecast[]>>({});
+  const [stationWeatherCache, setStationWeatherCache] = useState<Record<string, ETData>>({});
   const [, setIsWeatherLoading] = useState(false);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
   const [isEnterpriseModalOpen, setIsEnterpriseModalOpen] = useState(false);
@@ -530,20 +547,47 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     const results = await Promise.allSettled(
       customCoordEntries.map(async ([key, coords]) => {
         const weather = await fetchET0Data(coords.lat, coords.lon, { forceRefresh });
-        return weather ? ([key, weather.dailyForecast] as const) : null;
+        return weather ? ([key, weather] as const) : null;
       })
     );
-    const updates: Record<string, DailyWeatherForecast[]> = {};
+    const updates: Record<string, ETData> = {};
     results.forEach((res) => {
       if (res.status === 'fulfilled' && res.value) {
-        const [key, forecast] = res.value;
-        updates[key] = forecast;
+        const [key, weather] = res.value;
+        updates[key] = weather;
       }
     });
     if (Object.keys(updates).length > 0) {
       setStationWeatherCache((prev) => ({ ...prev, ...updates }));
     }
   }, [customCoordEntries]);
+
+  // Periodically try refreshing weather if cached data became stale (6–24h) or unavailable (>24h)
+  const lastStaleWeatherRetryRef = useRef<number>(0);
+  useEffect(() => {
+    const checkAndRefreshStaleWeather = () => {
+      const now = Date.now();
+      if (now - lastStaleWeatherRetryRef.current < 5 * 60 * 1000) return;
+
+      const mainAge = etData ? classifyWeatherAgeState(etData.fetchedAt, now) : 'unavailable';
+      const hasStaleCustom = Object.values(stationWeatherCache).some((w) => {
+        const s = classifyWeatherAgeState(w?.fetchedAt, now);
+        return s === 'stale' || s === 'unavailable';
+      });
+
+      if (mainAge === 'stale' || (etData && mainAge === 'unavailable')) {
+        lastStaleWeatherRetryRef.current = now;
+        fetchWeatherData(location.lat, location.lon, true);
+      }
+      if (hasStaleCustom) {
+        lastStaleWeatherRetryRef.current = now;
+        fetchCustomStationsWeather(true);
+      }
+    };
+
+    const timer = window.setInterval(checkAndRefreshStaleWeather, 10 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [etData, stationWeatherCache, location.lat, location.lon, fetchWeatherData, fetchCustomStationsWeather]);
 
   const fetchData = useCallback(async (options?: { background?: boolean }) => {
     const isBackground = Boolean(options?.background);
@@ -883,8 +927,11 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     const error: Set<string> = new Set();
     const offline: Set<string> = new Set();
     const batteryDisconnected: Set<string> = new Set();
+    const lastTimestampBySensor: Record<string, number> = {};
 
-    if (!data.length || !dateColumn) return { error, offline, batteryDisconnected };
+    if (!data.length || !dateColumn) {
+      return { error, offline, batteryDisconnected, lastTimestampBySensor };
+    }
 
     const parseTs = (dateStr: string): number => {
       if (!dateStr) return 0;
@@ -909,11 +956,16 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     const OFFLINE_TIMEOUT_MS = 90 * 60 * 1000; // 90 хвилин без нових даних — OFFLINE
 
     const lastRow = data[data.length - 1];
-    if (!lastRow) return { error, offline, batteryDisconnected };
+    if (!lastRow) {
+      return { error, offline, batteryDisconnected, lastTimestampBySensor };
+    }
 
     sensorColumns.forEach((sensor) => {
       const lastTsStr = lastRow[`ts_${sensor}`];
       const lastTs = lastTsStr ? parseTs(String(lastTsStr)) : 0;
+      if (lastTs > 0) {
+        lastTimestampBySensor[sensor] = lastTs;
+      }
 
       if (!lastTs || now - lastTs > BATTERY_DISCONNECT_TIMEOUT_MS) {
         batteryDisconnected.add(sensor);
@@ -929,7 +981,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       }
     });
 
-    return { error, offline, batteryDisconnected };
+    return { error, offline, batteryDisconnected, lastTimestampBySensor };
   }, [data, dateColumn, sensorColumns, lastUpdated]);
 
   // 0. Парсинг сирих даних Google Таблиці виконується ЛИШЕ коли змінюються вхідні дані (не при зміні калібрувань!)
@@ -1128,6 +1180,106 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     return customRangeBoundsMs.endMs < latestTs - 12 * 3600 * 1000;
   }, [timeRange, customRangeBoundsMs, baseChartData]);
 
+  // Per-station today's full-daily ETc context for FAO-56 dynamic pre-irrigation threshold (agronomic stations only)
+  const todayDynamicContextBySensor = useMemo<Record<string, DynamicThresholdContext>>(() => {
+    const result: Record<string, DynamicThresholdContext> = {};
+    const nowMs = Date.now();
+    const tailLen = baseChartData.length;
+
+    sensorColumns.forEach((sensor) => {
+      const calibration = sensorCalibrations[sensor];
+      if ((calibration?.mode || 'relative') !== 'agronomic') return;
+
+      const coords = calibration?.agronomicSettings?.fieldCoords;
+      const coordKey =
+        coords && typeof coords.lat === 'number' && typeof coords.lon === 'number'
+          ? `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`
+          : null;
+      const rawStationWeather = (coordKey && stationWeatherCache[coordKey]) || etData || null;
+      const validated = validateWeatherData(rawStationWeather, nowMs);
+      const isFreshOrCached =
+        validated.weatherState === 'fresh' || validated.weatherState === 'cached';
+      const sanitized = validated.sanitizedData;
+
+      let sensorTempC: number | null = null;
+      for (let idx = tailLen - 1; idx >= Math.max(0, tailLen - 6); idx--) {
+        const rawT = baseChartData[idx]?.[`temp_${sensor}`];
+        if (rawT !== undefined && rawT !== null && rawT !== '' && !isNaN(Number(rawT))) {
+          sensorTempC = Number(rawT);
+          break;
+        }
+      }
+
+      const measurementTs =
+        sensorStatus.lastTimestampBySensor[sensor] ||
+        (tailLen > 0 && Number.isFinite(baseChartData[tailLen - 1].timestamp)
+          ? baseChartData[tailLen - 1].timestamp
+          : nowMs);
+      const fieldNow = resolveFieldLocalDateTime(
+        measurementTs,
+        sanitized?.timezone ?? rawStationWeather?.timezone ?? null,
+        sanitized?.utcOffsetSeconds ?? rawStationWeather?.utcOffsetSeconds ?? null
+      );
+
+      const agroBase = resolveStationAgronomics(calibration, preIrrigationThresholds[sensor]);
+      const todayDaily = sanitized?.dailyForecast.find(
+        (d) =>
+          d.date === fieldNow.isoDate &&
+          typeof d.et0 === 'number' &&
+          Number.isFinite(d.et0) &&
+          d.et0 >= 0
+      );
+
+      let dailyEtcMm: number | null = null;
+      if (agroBase.manualDailyEtcMm !== null) {
+        dailyEtcMm = agroBase.manualDailyEtcMm;
+      } else if (isFreshOrCached && todayDaily) {
+        dailyEtcMm = calculateDailyEtc(
+          todayDaily,
+          agroBase.kc,
+          agroBase.cultivationType,
+          agroBase.greenhouseFactor,
+          sensorTempC,
+          {
+            kcIncludesGreenhouseAdjustment: agroBase.kcIncludesGreenhouseAdjustment,
+            manualDailyEtcMm: agroBase.manualDailyEtcMm,
+          }
+        );
+      } else if (isFreshOrCached && sanitized?.hourlyForecast?.length) {
+        const hourlySummary = computeTodayHourlyRemainder(
+          sanitized.hourlyForecast,
+          fieldNow.isoDate,
+          fieldNow.minutesOfDay
+        );
+        if (hourlySummary.fullDayValidSlotCount === 24) {
+          dailyEtcMm = parseFloat(
+            Math.max(
+              0,
+              hourlySummary.fullDayHourlyEt0 * agroBase.kc * agroBase.effectiveGreenhouseFactor
+            ).toFixed(2)
+          );
+        }
+      }
+
+      result[sensor] = {
+        dailyEtcMm,
+        weatherValid: agroBase.manualDailyEtcMm !== null || (isFreshOrCached && dailyEtcMm !== null),
+        lang,
+      };
+    });
+
+    return result;
+  }, [
+    sensorColumns,
+    sensorCalibrations,
+    preIrrigationThresholds,
+    stationWeatherCache,
+    etData,
+    baseChartData,
+    sensorStatus.lastTimestampBySensor,
+    lang,
+  ]);
+
   const processedData = useMemo(() => {
     if (!activePeriodBaseChartData.length) return [];
 
@@ -1196,7 +1348,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         const rawValue = Number(point[sensor]);
         if (!isNaN(rawValue)) {
           const threshold = preIrrigationThresholds[sensor];
-          const evalResult = evaluateMoisture(rawValue, calibration, threshold);
+          const evalResult = evaluateMoisture(
+            rawValue,
+            calibration,
+            threshold,
+            todayDynamicContextBySensor[sensor]
+          );
 
           // Зберігаємо основну метрику (AW% без обрізання >100% або відносний індекс 0..100)
           convertedPoint[sensor] = evalResult.index;
@@ -1277,6 +1434,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     sensorColumns,
     sensorCalibrations,
     preIrrigationThresholds,
+    todayDynamicContextBySensor,
     timeRange,
     customRangeBoundsMs,
   ]);
@@ -1293,7 +1451,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         const rawValue = Number(point[sensor]);
         if (!isNaN(rawValue)) {
           const threshold = preIrrigationThresholds[sensor];
-          const evalResult = evaluateMoisture(rawValue, calibration, threshold);
+          const evalResult = evaluateMoisture(
+            rawValue,
+            calibration,
+            threshold,
+            todayDynamicContextBySensor[sensor]
+          );
           convertedPoint[sensor] = evalResult.index;
           convertedPoint[`state_${sensor}`] = evalResult.state;
           convertedPoint[`eval_${sensor}`] = evalResult;
@@ -1314,7 +1477,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       }
       return convertedPoint;
     });
-  }, [baseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds]);
+  }, [baseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds, todayDynamicContextBySensor]);
 
   const sparklineWindowMs = useMemo<{ startMs: number; endMs: number } | null>(() => {
     if (!activePeriodBaseChartData.length) return null;
@@ -1476,8 +1639,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         coords && typeof coords.lat === 'number' && typeof coords.lon === 'number'
           ? `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`
           : null;
-      const dailyForecast =
-        (coordKey && stationWeatherCache[coordKey]) || etData?.dailyForecast || [];
+      const rawStationWeather = (coordKey && stationWeatherCache[coordKey]) || etData || null;
+      const nowMs = Date.now();
+      const validatedWeather = validateWeatherData(rawStationWeather, nowMs);
+      const stationWeather = validatedWeather.sanitizedData;
+      const dailyForecast = stationWeather?.dailyForecast || [];
+      const hourlyForecast = stationWeather?.hourlyForecast || [];
 
       let sensorTempC: number | null = null;
       for (
@@ -1492,10 +1659,24 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         }
       }
 
+      const measurementTimestamp =
+        sensorStatus.lastTimestampBySensor[sensor] ||
+        (latestPoint && Number.isFinite(latestPoint.timestamp) ? latestPoint.timestamp : null);
+
+      const isAgronomic = (calibration?.mode || 'relative') === 'agronomic';
+
       result[sensor] = computeIrrigationForecast({
         evaluation: evalObj,
         calibration,
         dailyForecast,
+        hourlyForecast,
+        weatherState: validatedWeather.weatherState,
+        weatherUpdatedAt: rawStationWeather?.fetchedAt ?? null,
+        nowMs,
+        recentVwcPoints: isAgronomic ? recent24hPointsBySensor[sensor] : undefined,
+        measurementTimestamp,
+        timeZone: stationWeather?.timezone ?? rawStationWeather?.timezone ?? null,
+        utcOffsetSeconds: stationWeather?.utcOffsetSeconds ?? rawStationWeather?.utcOffsetSeconds ?? null,
         manualThresholdAwPct: manualThreshold,
         sensorTempC,
         isOffline: sensorStatus.offline.has(sensor),
@@ -1512,9 +1693,54 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     preIrrigationThresholds,
     stationWeatherCache,
     etData,
+    recent24hPointsBySensor,
     sensorStatus,
     lang,
   ]);
+
+  const irrigationRecommendationsBySensor = useMemo(() => {
+    const latestPoint = latestEvaluatedPoints[latestEvaluatedPoints.length - 1] || null;
+    const result: Record<string, IrrigationRecommendationResult> = {};
+
+    sensorColumns.forEach((sensor) => {
+      const evalObj = (latestPoint?.[`eval_${sensor}`] as MoistureEvaluation | undefined) ?? null;
+      const rawVal = latestPoint ? Number(latestPoint[`raw_${sensor}`] ?? latestPoint[sensor]) : NaN;
+      const isOffline = Boolean(isNaN(rawVal) || sensorStatus.offline.has(sensor));
+      const isError = Boolean(!isOffline && sensorStatus.error.has(sensor));
+
+      result[sensor] = computeIrrigationRecommendation({
+        evaluation: evalObj,
+        calibration: sensorCalibrations[sensor],
+        forecast: forecastsBySensor[sensor] ?? null,
+        manualThresholdAwPct: preIrrigationThresholds[sensor],
+        isOffline,
+        isError,
+        lang,
+      });
+    });
+
+    return result;
+  }, [
+    latestEvaluatedPoints,
+    sensorColumns,
+    sensorCalibrations,
+    forecastsBySensor,
+    preIrrigationThresholds,
+    sensorStatus.offline,
+    sensorStatus.error,
+    lang,
+  ]);
+
+  const sectorIrrigationSummary = useMemo(() => {
+    const entries = sensorColumns
+      .filter((sensor) => Boolean(irrigationRecommendationsBySensor[sensor]))
+      .map((sensor) => ({
+        sensorKey: sensor,
+        label: formatLocalizedSensorShort(sensor, sensorLabels[sensor], lang),
+        recommendation: irrigationRecommendationsBySensor[sensor],
+      }));
+    return aggregateSectorIrrigationSummaries(entries, lang);
+  }, [sensorColumns, sensorLabels, irrigationRecommendationsBySensor, lang]);
 
   const onTimeRangeChange = (range: Exclude<TimeRange, 'custom'>) => {
     setTimeRange(range);
@@ -1614,7 +1840,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       const threshold = preIrrigationThresholds[sensor];
       const evaluation =
         (latestEvaluatedPoint[`eval_${sensor}`] as MoistureEvaluation | undefined) ??
-        evaluateMoisture(rawAdc, calibration, threshold);
+        evaluateMoisture(rawAdc, calibration, threshold, todayDynamicContextBySensor[sensor]);
       const decision = evaluateIrrigationDecision({
         evaluation,
         forecast: forecastsBySensor[sensor],
@@ -1634,6 +1860,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     sensorStatus.error,
     sensorCalibrations,
     preIrrigationThresholds,
+    todayDynamicContextBySensor,
     forecastsBySensor,
     recent24hPointsBySensor,
     lang,
@@ -1864,6 +2091,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   sensorLabels={sensorLabels}
                   sensorCalibrations={sensorCalibrations}
                   forecastsBySensor={forecastsBySensor}
+                  irrigationRecommendationsBySensor={irrigationRecommendationsBySensor}
+                  sectorIrrigationSummary={sectorIrrigationSummary}
                   sparkline24hBySensor={sparklineBySensor}
                   recent24hPointsBySensor={recent24hPointsBySensor}
                   sparklinePeriodLabel={activePeriodLabel}
@@ -2007,6 +2236,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                         preIrrigationThresholds={preIrrigationThresholds}
                         sensorCalibrations={sensorCalibrations}
                         forecastsBySensor={forecastsBySensor}
+                        dynamicContextBySensor={todayDynamicContextBySensor}
                         periodLabel={activePeriodLabel}
                         disableForecastLine={isHistoricalCustomRange}
                         isLoadingPeriod={isPeriodLoading}
@@ -2021,6 +2251,14 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                           lang
                         )}
                         forecast={forecastsBySensor[activeForecastSensor]}
+                        irrigationRecommendation={
+                          irrigationRecommendationsBySensor[activeForecastSensor] ?? null
+                        }
+                        sectorSummary={
+                          sectorIrrigationSummary.sectors.find((sec) =>
+                            sec.sensorKeys.includes(activeForecastSensor)
+                          ) ?? null
+                        }
                         availableSensors={chartSensors.map((s) => ({
                           id: s,
                           title: formatLocalizedSensorTitle(s, sensorLabels[s], lang),
@@ -2104,6 +2342,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           sensorCalibrations={sensorCalibrations}
           onApplyConfig={handleApplyConfig}
           latestData={latestRawPointForConfig}
+          etData={etData}
+          stationWeatherCache={stationWeatherCache}
           isDemoMode={isDemoMode}
         />
       )}

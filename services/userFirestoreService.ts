@@ -21,8 +21,12 @@ import type {
   CultivationType,
   EnterpriseConfig,
   InterpretationMode,
+  IrrigationMethod,
   SensorCalibration,
   SensorModel,
+  ThresholdMode,
+  VwcCoverageBasis,
+  WettedFractionMode,
 } from '../types';
 import type { Language } from '../contexts/LanguageContext';
 import {
@@ -434,6 +438,7 @@ const stationDocToCalibration = (data: Record<string, unknown>): SensorCalibrati
     typeof data.customSoilFactor === 'number' ||
     typeof data.greenhouseFactor === 'number' ||
     typeof data.autoThreshold === 'boolean' ||
+    typeof data.thresholdMode === 'string' ||
     (typeof data.fieldLat === 'number' && typeof data.fieldLon === 'number');
 
   if (hasAgroSettings) {
@@ -459,6 +464,11 @@ const stationDocToCalibration = (data: Record<string, unknown>): SensorCalibrati
         ? { greenhouseFactor: data.greenhouseFactor }
         : {}),
       ...(typeof data.autoThreshold === 'boolean' ? { autoThreshold: data.autoThreshold } : {}),
+      ...(data.thresholdMode === 'manual' ||
+      data.thresholdMode === 'static' ||
+      data.thresholdMode === 'dynamic'
+        ? { thresholdMode: data.thresholdMode as ThresholdMode }
+        : {}),
       ...(typeof data.fieldLat === 'number' && typeof data.fieldLon === 'number'
         ? {
             fieldCoords: {
@@ -481,6 +491,72 @@ const stationDocToCalibration = (data: Record<string, unknown>): SensorCalibrati
   }
   if (typeof data.batteryCorrection === 'number') {
     cal.batteryCorrection = data.batteryCorrection;
+  }
+
+  const hasIrrigationSystem =
+    typeof data.irrigationSectorId === 'string' ||
+    typeof data.irrigationMethod === 'string' ||
+    typeof data.irrigationAreaHa === 'number' ||
+    typeof data.irrigationTargetVwcPct === 'number' ||
+    typeof data.irrigationEfficiency === 'number' ||
+    typeof data.irrigationVwcBasis === 'string' ||
+    typeof data.irrigationWettedMode === 'string' ||
+    typeof data.irrigationWettedFraction === 'number' ||
+    typeof data.irrigationStripWidthM === 'number' ||
+    typeof data.irrigationLineSpacingM === 'number' ||
+    typeof data.irrigationFlowM3H === 'number' ||
+    typeof data.irrigationEmitterFlowLh === 'number' ||
+    typeof data.irrigationEmitterSpacingM === 'number' ||
+    typeof data.irrigationMaxSingleDoseMm === 'number' ||
+    typeof data.irrigationManualNormM3Ha === 'number';
+
+  if (hasIrrigationSystem) {
+    cal.irrigationSystem = {
+      ...(typeof data.irrigationSectorId === 'string' && data.irrigationSectorId
+        ? { sectorId: data.irrigationSectorId }
+        : {}),
+      ...(data.irrigationMethod === 'drip' ||
+      data.irrigationMethod === 'sprinkler' ||
+      data.irrigationMethod === 'surface'
+        ? { method: data.irrigationMethod as IrrigationMethod }
+        : {}),
+      ...(typeof data.irrigationAreaHa === 'number' ? { areaHa: data.irrigationAreaHa } : {}),
+      ...(typeof data.irrigationTargetVwcPct === 'number'
+        ? { targetVwcPct: data.irrigationTargetVwcPct }
+        : {}),
+      ...(typeof data.irrigationEfficiency === 'number'
+        ? { efficiency: data.irrigationEfficiency }
+        : {}),
+      ...(data.irrigationVwcBasis === 'local_wetted_zone' ||
+      data.irrigationVwcBasis === 'field_average'
+        ? { vwcCoverageBasis: data.irrigationVwcBasis as VwcCoverageBasis }
+        : {}),
+      ...(data.irrigationWettedMode === 'manual' || data.irrigationWettedMode === 'geometry'
+        ? { wettedFractionMode: data.irrigationWettedMode as WettedFractionMode }
+        : {}),
+      ...(typeof data.irrigationWettedFraction === 'number'
+        ? { wettedFraction: data.irrigationWettedFraction }
+        : {}),
+      ...(typeof data.irrigationStripWidthM === 'number'
+        ? { wettedStripWidthM: data.irrigationStripWidthM }
+        : {}),
+      ...(typeof data.irrigationLineSpacingM === 'number'
+        ? { lineSpacingM: data.irrigationLineSpacingM }
+        : {}),
+      ...(typeof data.irrigationFlowM3H === 'number' ? { flowM3H: data.irrigationFlowM3H } : {}),
+      ...(typeof data.irrigationEmitterFlowLh === 'number'
+        ? { emitterFlowLh: data.irrigationEmitterFlowLh }
+        : {}),
+      ...(typeof data.irrigationEmitterSpacingM === 'number'
+        ? { emitterSpacingM: data.irrigationEmitterSpacingM }
+        : {}),
+      ...(typeof data.irrigationMaxSingleDoseMm === 'number'
+        ? { maxSingleDoseMm: data.irrigationMaxSingleDoseMm }
+        : {}),
+      ...(typeof data.irrigationManualNormM3Ha === 'number'
+        ? { manualNormM3Ha: data.irrigationManualNormM3Ha }
+        : {}),
+    };
   }
 
   return cal;
@@ -515,12 +591,28 @@ const OPTIONAL_STATION_KEYS = [
   'customSoilFactor',
   'greenhouseFactor',
   'autoThreshold',
+  'thresholdMode',
   'fieldLat',
   'fieldLon',
   'fieldLabel',
   'allowableDepletionPct',
   'cropName',
   'batteryCorrection',
+  'irrigationSectorId',
+  'irrigationMethod',
+  'irrigationAreaHa',
+  'irrigationTargetVwcPct',
+  'irrigationEfficiency',
+  'irrigationVwcBasis',
+  'irrigationWettedMode',
+  'irrigationWettedFraction',
+  'irrigationStripWidthM',
+  'irrigationLineSpacingM',
+  'irrigationFlowM3H',
+  'irrigationEmitterFlowLh',
+  'irrigationEmitterSpacingM',
+  'irrigationMaxSingleDoseMm',
+  'irrigationManualNormM3Ha',
 ] as const;
 
 const buildStationPayload = (
@@ -633,6 +725,13 @@ const buildStationPayload = (
   if (typeof agro?.autoThreshold === 'boolean') {
     optionalValues.autoThreshold = agro.autoThreshold;
   }
+  if (
+    agro?.thresholdMode === 'manual' ||
+    agro?.thresholdMode === 'static' ||
+    agro?.thresholdMode === 'dynamic'
+  ) {
+    optionalValues.thresholdMode = agro.thresholdMode;
+  }
   const fieldLat = clampNumber(agro?.fieldCoords?.lat, -90, 90);
   const fieldLon = clampNumber(agro?.fieldCoords?.lon, -180, 180);
   if (fieldLat !== undefined && fieldLon !== undefined) {
@@ -648,6 +747,41 @@ const buildStationPayload = (
   if (cropName) optionalValues.cropName = cropName;
   const batteryCorrection = clampNumber(cal?.batteryCorrection, 0.1, 3.0);
   if (batteryCorrection !== undefined) optionalValues.batteryCorrection = batteryCorrection;
+
+  const irr = cal?.irrigationSystem;
+  const irrSectorId = sanitizeString(irr?.sectorId, 64);
+  if (irrSectorId) optionalValues.irrigationSectorId = irrSectorId;
+  if (irr?.method === 'drip' || irr?.method === 'sprinkler' || irr?.method === 'surface') {
+    optionalValues.irrigationMethod = irr.method;
+  }
+  const irrAreaHa = clampNumber(irr?.areaHa, 0.001, 10000);
+  if (irrAreaHa !== undefined) optionalValues.irrigationAreaHa = irrAreaHa;
+  const irrTargetVwc = clampNumber(irr?.targetVwcPct, 0, 100);
+  if (irrTargetVwc !== undefined) optionalValues.irrigationTargetVwcPct = irrTargetVwc;
+  const irrEfficiency = clampNumber(irr?.efficiency, 0.1, 1.0);
+  if (irrEfficiency !== undefined) optionalValues.irrigationEfficiency = irrEfficiency;
+  if (irr?.vwcCoverageBasis === 'local_wetted_zone' || irr?.vwcCoverageBasis === 'field_average') {
+    optionalValues.irrigationVwcBasis = irr.vwcCoverageBasis;
+  }
+  if (irr?.wettedFractionMode === 'manual' || irr?.wettedFractionMode === 'geometry') {
+    optionalValues.irrigationWettedMode = irr.wettedFractionMode;
+  }
+  const irrWettedFraction = clampNumber(irr?.wettedFraction, 0.05, 1.0);
+  if (irrWettedFraction !== undefined) optionalValues.irrigationWettedFraction = irrWettedFraction;
+  const irrStripWidthM = clampNumber(irr?.wettedStripWidthM, 0.01, 50);
+  if (irrStripWidthM !== undefined) optionalValues.irrigationStripWidthM = irrStripWidthM;
+  const irrLineSpacingM = clampNumber(irr?.lineSpacingM, 0.05, 100);
+  if (irrLineSpacingM !== undefined) optionalValues.irrigationLineSpacingM = irrLineSpacingM;
+  const irrFlowM3H = clampNumber(irr?.flowM3H, 0.01, 100000);
+  if (irrFlowM3H !== undefined) optionalValues.irrigationFlowM3H = irrFlowM3H;
+  const irrEmitterFlowLh = clampNumber(irr?.emitterFlowLh, 0.05, 500);
+  if (irrEmitterFlowLh !== undefined) optionalValues.irrigationEmitterFlowLh = irrEmitterFlowLh;
+  const irrEmitterSpacingM = clampNumber(irr?.emitterSpacingM, 0.05, 20);
+  if (irrEmitterSpacingM !== undefined) optionalValues.irrigationEmitterSpacingM = irrEmitterSpacingM;
+  const irrMaxSingleDoseMm = clampNumber(irr?.maxSingleDoseMm, 1, 500);
+  if (irrMaxSingleDoseMm !== undefined) optionalValues.irrigationMaxSingleDoseMm = irrMaxSingleDoseMm;
+  const irrManualNormM3Ha = clampNumber(irr?.manualNormM3Ha, 0, 5000);
+  if (irrManualNormM3Ha !== undefined) optionalValues.irrigationManualNormM3Ha = irrManualNormM3Ha;
 
   if (isUpdate && existingData) {
     OPTIONAL_STATION_KEYS.forEach((key) => {

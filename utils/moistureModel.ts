@@ -14,6 +14,7 @@ import {
 import {
   resolveStationAgronomics,
   calculateWaterReserveMm,
+  type DynamicThresholdContext,
 } from './waterBalance';
 import {
   SEN0308_EXPERIMENTAL_DEFAULT_AIR,
@@ -535,7 +536,8 @@ export const evaluateRelativeMoisture = (
 export const evaluateMoisture = (
   rawAdc: number,
   calibration?: SensorCalibration,
-  preIrrigationThreshold?: number
+  preIrrigationThreshold?: number,
+  dynamicContext?: DynamicThresholdContext
 ): MoistureEvaluation => {
   const effectiveModel = getSensorModel(calibration);
   const mode = calibration?.mode || 'relative';
@@ -560,7 +562,7 @@ export const evaluateMoisture = (
   }
 
   if (mode === 'agronomic') {
-    const agro = resolveStationAgronomics(calibration, preIrrigationThreshold);
+    const agro = resolveStationAgronomics(calibration, preIrrigationThreshold, dynamicContext);
     const soilThresholds = agro.soilThresholds;
     const points = calibration?.agronomicPoints || getSuggestedAgronomicPoints(effectiveModel);
     const preIrrigationAwPct = agro.preIrrigationAwPct;
@@ -588,9 +590,17 @@ export const evaluateMoisture = (
     }
 
     const commonAgronomicMeta = {
+      thresholdMode: agro.thresholdMode,
+      baseP: agro.baseP,
+      baseThresholdAwPct: agro.baseThresholdAwPct,
+      baseThresholdVwc: agro.baseThresholdVwc,
       preIrrigationAwPct,
       allowableDepletionPct: agro.allowableDepletionPct,
       thresholdVwc: agro.thresholdVwc,
+      forecastDailyEtcMm: agro.forecastDailyEtcMm,
+      thresholdDynamicApplied: agro.thresholdDynamicApplied,
+      thresholdFallbackToStatic: agro.thresholdFallbackToStatic,
+      thresholdAdjustmentReasonUk: agro.thresholdAdjustmentReasonUk,
       soilId: agro.soilId,
       soilName: agro.soilName,
       soilFactor: agro.soilFactor,
@@ -600,6 +610,12 @@ export const evaluateMoisture = (
       stageId: agro.stageId,
       stageName: agro.stageName,
       cultivationType: agro.cultivationType,
+      greenhouseType: agro.cultivationType === 'greenhouse' ? agro.greenhouseType : undefined,
+      greenhouseFactor: agro.greenhouseFactor,
+      effectiveGreenhouseFactor: agro.effectiveGreenhouseFactor,
+      greenhouseFactorCalibrated: agro.greenhouseFactorCalibrated,
+      kcIncludesGreenhouseAdjustment: agro.kcIncludesGreenhouseAdjustment,
+      manualDailyEtcMm: agro.manualDailyEtcMm,
       isNurseryMode: agro.isNurseryMode,
       plantingDate: agro.plantingDate,
       vegetationDays: agro.vegetationDays,

@@ -162,12 +162,28 @@ service cloud.firestore {
           'customSoilFactor',
           'greenhouseFactor',
           'autoThreshold',
+          'thresholdMode',
           'fieldLat',
           'fieldLon',
           'fieldLabel',
           'allowableDepletionPct',
           'cropName',
           'batteryCorrection',
+          'irrigationSectorId',
+          'irrigationMethod',
+          'irrigationAreaHa',
+          'irrigationTargetVwcPct',
+          'irrigationEfficiency',
+          'irrigationVwcBasis',
+          'irrigationWettedMode',
+          'irrigationWettedFraction',
+          'irrigationStripWidthM',
+          'irrigationLineSpacingM',
+          'irrigationFlowM3H',
+          'irrigationEmitterFlowLh',
+          'irrigationEmitterSpacingM',
+          'irrigationMaxSingleDoseMm',
+          'irrigationManualNormM3Ha',
           'createdAt',
           'updatedAt'
         ])
@@ -222,6 +238,7 @@ service cloud.firestore {
         && (!('customSoilFactor' in d) || (d.customSoilFactor is number && d.customSoilFactor >= 0.5 && d.customSoilFactor <= 1.5))
         && (!('greenhouseFactor' in d) || (d.greenhouseFactor is number && d.greenhouseFactor >= 0.2 && d.greenhouseFactor <= 1.5))
         && (!('autoThreshold' in d) || d.autoThreshold is bool)
+        && (!('thresholdMode' in d) || d.thresholdMode in ['manual', 'static', 'dynamic'])
         && (!('fieldLat' in d) || (d.fieldLat is number && d.fieldLat >= -90 && d.fieldLat <= 90))
         && (!('fieldLon' in d) || (d.fieldLon is number && d.fieldLon >= -180 && d.fieldLon <= 180))
         && (!('fieldLabel' in d) || (d.fieldLabel is string && d.fieldLabel.size() <= 80))
@@ -230,10 +247,29 @@ service cloud.firestore {
         && (!('batteryCorrection' in d) || (d.batteryCorrection is number && d.batteryCorrection >= 0.1 && d.batteryCorrection <= 3.0));
     }
 
+    function isValidStationConfigIrrigation(d) {
+      return (!('irrigationSectorId' in d) || (d.irrigationSectorId is string && d.irrigationSectorId.size() <= 64))
+        && (!('irrigationMethod' in d) || d.irrigationMethod in ['drip', 'sprinkler', 'surface'])
+        && (!('irrigationAreaHa' in d) || (d.irrigationAreaHa is number && d.irrigationAreaHa >= 0.001 && d.irrigationAreaHa <= 10000))
+        && (!('irrigationTargetVwcPct' in d) || (d.irrigationTargetVwcPct is number && d.irrigationTargetVwcPct >= 0 && d.irrigationTargetVwcPct <= 100))
+        && (!('irrigationEfficiency' in d) || (d.irrigationEfficiency is number && d.irrigationEfficiency >= 0.1 && d.irrigationEfficiency <= 1.0))
+        && (!('irrigationVwcBasis' in d) || d.irrigationVwcBasis in ['local_wetted_zone', 'field_average'])
+        && (!('irrigationWettedMode' in d) || d.irrigationWettedMode in ['manual', 'geometry'])
+        && (!('irrigationWettedFraction' in d) || (d.irrigationWettedFraction is number && d.irrigationWettedFraction >= 0.05 && d.irrigationWettedFraction <= 1.0))
+        && (!('irrigationStripWidthM' in d) || (d.irrigationStripWidthM is number && d.irrigationStripWidthM >= 0.01 && d.irrigationStripWidthM <= 50))
+        && (!('irrigationLineSpacingM' in d) || (d.irrigationLineSpacingM is number && d.irrigationLineSpacingM >= 0.05 && d.irrigationLineSpacingM <= 100))
+        && (!('irrigationFlowM3H' in d) || (d.irrigationFlowM3H is number && d.irrigationFlowM3H >= 0.01 && d.irrigationFlowM3H <= 100000))
+        && (!('irrigationEmitterFlowLh' in d) || (d.irrigationEmitterFlowLh is number && d.irrigationEmitterFlowLh >= 0.05 && d.irrigationEmitterFlowLh <= 500))
+        && (!('irrigationEmitterSpacingM' in d) || (d.irrigationEmitterSpacingM is number && d.irrigationEmitterSpacingM >= 0.05 && d.irrigationEmitterSpacingM <= 20))
+        && (!('irrigationMaxSingleDoseMm' in d) || (d.irrigationMaxSingleDoseMm is number && d.irrigationMaxSingleDoseMm >= 1 && d.irrigationMaxSingleDoseMm <= 500))
+        && (!('irrigationManualNormM3Ha' in d) || (d.irrigationManualNormM3Ha is number && d.irrigationManualNormM3Ha >= 0 && d.irrigationManualNormM3Ha <= 5000));
+    }
+
     function isValidStationConfig(data, userId, enterpriseId) {
       return isValidStationConfigCore(data, userId, enterpriseId)
         && isValidStationConfigCalibration(data)
-        && isValidStationConfigAgro(data);
+        && isValidStationConfigAgro(data)
+        && isValidStationConfigIrrigation(data);
     }
 
     function isValidLoginActivity(data, userId) {
@@ -453,12 +489,28 @@ service cloud.firestore {
               'customSoilFactor',
               'greenhouseFactor',
               'autoThreshold',
+              'thresholdMode',
               'fieldLat',
               'fieldLon',
               'fieldLabel',
               'allowableDepletionPct',
               'cropName',
               'batteryCorrection',
+              'irrigationSectorId',
+              'irrigationMethod',
+              'irrigationAreaHa',
+              'irrigationTargetVwcPct',
+              'irrigationEfficiency',
+              'irrigationVwcBasis',
+              'irrigationWettedMode',
+              'irrigationWettedFraction',
+              'irrigationStripWidthM',
+              'irrigationLineSpacingM',
+              'irrigationFlowM3H',
+              'irrigationEmitterFlowLh',
+              'irrigationEmitterSpacingM',
+              'irrigationMaxSingleDoseMm',
+              'irrigationManualNormM3Ha',
               'updatedAt'
             ])
             && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));

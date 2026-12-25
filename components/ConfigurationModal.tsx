@@ -36,7 +36,20 @@ import type {
   AgronomicCalibrationPoints,
   StationAgronomicSettings,
   CultivationType,
+  ThresholdMode,
+  IrrigationMethod,
+  IrrigationSystemSettings,
+  VwcCoverageBasis,
+  WettedFractionMode,
 } from '../types';
+import {
+  DEFAULT_IRRIGATION_EFFICIENCY,
+  DEFAULT_WETTED_FRACTION_BY_METHOD,
+  DEFAULT_COVERAGE_BASIS_BY_METHOD,
+  calculateDripSystemFlow,
+  computeIrrigationRecommendation,
+  resolveWettedFraction,
+} from '../utils/irrigationCalculator';
 import { PRE_IRRIGATION_LEVELS } from '../constants/irrigation';
 import {
   SOIL_TYPES,
@@ -62,7 +75,14 @@ import {
   getSuggestedAgronomicPoints,
   extractStationId,
 } from '../utils/moistureModel';
-import { resolveStationAgronomics } from '../utils/waterBalance';
+import {
+  resolveStationAgronomics,
+  calculateDailyEtc,
+  computeTodayHourlyRemainder,
+  resolveFieldLocalDateTime,
+  type DynamicThresholdContext,
+} from '../utils/waterBalance';
+import { validateWeatherData, type ETData } from '../services/weatherService';
 import {
   SEN0308_EXPERIMENTAL_TABLE,
   SEN0308_EXPERIMENTAL_DEFAULT_AIR,
@@ -104,10 +124,12 @@ interface ConfigurationModalProps {
   sensorCalibrations: Record<string, SensorCalibration>;
   onApplyConfig: (payload: ConfigSavePayload) => Promise<void> | void;
   latestData: MultiSensorChartDataPoint | null;
+  etData?: ETData | null;
+  stationWeatherCache?: Record<string, ETData>;
   isDemoMode?: boolean;
 }
 
-type WizardStep = 1 | 2 | 3 | 4;
+type WizardStep = 1 | 2 | 3 | 4 | 5;
 
 const CORE_SOIL_IDS = new Set(['sand', 'sandy_loam', 'loam', 'clay_loam', 'clay', 'peat_mix']);
 
@@ -218,6 +240,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   sensorCalibrations,
   onApplyConfig,
   latestData,
+  etData = null,
+  stationWeatherCache = {},
   isDemoMode = false,
 }) => {
   const { lang, t } = useLanguage();
@@ -421,7 +445,72 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
 
   const soilType = getSoilTypeById(calibration.soilTypeId);
   const agroPoints = calibration.agronomicPoints || getSuggestedAgronomicPoints(effectiveModel);
-  const resolvedAgro = resolveStationAgronomics(calibration, threshold);
+
+  const activeDynamicContext: DynamicThresholdContext | undefined = (() => {
+    if (mode !== 'agronomic') return undefined;
+    const coords = calibration.agronomicSettings?.fieldCoords;
+    const coordKey =
+      coords && typeof coords.lat === 'number' && typeof coords.lon === 'number'
+        ? `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`
+        : null;
+    const rawStationWeather = (coordKey && stationWeatherCache[coordKey]) || etData || null;
+    const validated = validateWeatherData(rawStationWeather, Date.now());
+    const isFreshOrCached =
+      validated.weatherState === 'fresh' || validated.weatherState === 'cached';
+    const sanitized = validated.sanitizedData;
+
+    const rawTemp = latestData && currentSensor ? latestData[`temp_${currentSensor}`] : undefined;
+    const sensorTempC =
+      rawTemp !== undefined && rawTemp !== null && rawTemp !== '' && !isNaN(Number(rawTemp))
+        ? Number(rawTemp)
+        : null;
+
+    const baseAgro = resolveStationAgronomics(calibration, threshold);
+    const fieldNow = resolveFieldLocalDateTime(
+      Date.now(),
+      sanitized?.timezone ?? rawStationWeather?.timezone ?? null,
+      sanitized?.utcOffsetSeconds ?? rawStationWeather?.utcOffsetSeconds ?? null
+    );
+    const todayDaily = sanitized?.dailyForecast.find(
+      (d) =>
+        d.date === fieldNow.isoDate &&
+        typeof d.et0 === 'number' &&
+        Number.isFinite(d.et0) &&
+        d.et0 >= 0
+    );
+
+    let dailyEtcMm: number | null = null;
+    if (isFreshOrCached && todayDaily) {
+      dailyEtcMm = calculateDailyEtc(
+        todayDaily,
+        baseAgro.kc,
+        baseAgro.cultivationType,
+        baseAgro.greenhouseFactor,
+        sensorTempC
+      );
+    } else if (
+      isFreshOrCached &&
+      baseAgro.cultivationType === 'open_field' &&
+      sanitized?.hourlyForecast?.length
+    ) {
+      const hourlySummary = computeTodayHourlyRemainder(
+        sanitized.hourlyForecast,
+        fieldNow.isoDate,
+        fieldNow.minutesOfDay
+      );
+      if (hourlySummary.fullDayValidSlotCount === 24) {
+        dailyEtcMm = parseFloat(Math.max(0, hourlySummary.fullDayHourlyEt0 * baseAgro.kc).toFixed(2));
+      }
+    }
+
+    return {
+      dailyEtcMm,
+      weatherValid: isFreshOrCached && dailyEtcMm !== null,
+      lang,
+    };
+  })();
+
+  const resolvedAgro = resolveStationAgronomics(calibration, threshold, activeDynamicContext);
   const selectedCrop = getCropById(resolvedAgro.cropId);
   const activeStageList = getStagesForContext(selectedCrop, resolvedAgro.isNurseryMode);
   const selectedStage = getCropStageById(
@@ -449,7 +538,9 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   const effectiveSoilThresholds = resolvedAgro.soilThresholds;
 
   const previewEval =
-    currentSensor && liveAdc !== null ? evaluateMoisture(liveAdc, calibration, threshold) : null;
+    currentSensor && liveAdc !== null
+      ? evaluateMoisture(liveAdc, calibration, threshold, activeDynamicContext)
+      : null;
 
   const useSen0308Experimental = shouldUseSen0308ExperimentalTable(
     effectiveModel,
@@ -511,6 +602,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
           cropId: DEFAULT_CROP_ID,
           stageId: DEFAULT_STAGE_ID,
           cultivationType: 'open_field',
+          thresholdMode: 'dynamic',
           autoThreshold: true,
         },
       };
@@ -656,6 +748,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
     handleUpdateCalibration(currentSensor, (current) => {
       const prevSettings = current.agronomicSettings || {
         cultivationType: 'open_field' as CultivationType,
+        thresholdMode: 'dynamic' as ThresholdMode,
         autoThreshold: true,
       };
       const isNursery =
@@ -679,7 +772,6 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
           rootDepthCm: undefined,
           customP: undefined,
           customKc: undefined,
-          autoThreshold: true,
         },
       };
     });
@@ -691,6 +783,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         cropId: DEFAULT_CROP_ID,
         stageId: DEFAULT_STAGE_ID,
         cultivationType: 'open_field' as CultivationType,
+        thresholdMode: 'dynamic' as ThresholdMode,
         autoThreshold: true,
       };
       const crop = getCropById(prevSettings.cropId || DEFAULT_CROP_ID);
@@ -698,9 +791,21 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         prevSettings.cultivationType === 'greenhouse' && Boolean(prevSettings.isNurseryMode);
       const nextIsNursery = nextType === 'greenhouse' ? Boolean(prevSettings.isNurseryMode) : false;
 
+      const isManual =
+        prevSettings.thresholdMode === 'manual' ||
+        (prevSettings.thresholdMode === undefined && prevSettings.autoThreshold === false);
+      // Req 14: greenhouses default to static threshold until a dedicated greenhouse ETc model exists
+      const nextThresholdMode: ThresholdMode = isManual
+        ? 'manual'
+        : nextType === 'greenhouse'
+        ? 'static'
+        : 'dynamic';
+
       const patch: Partial<StationAgronomicSettings> = {
         cultivationType: nextType,
         isNurseryMode: nextIsNursery,
+        thresholdMode: nextThresholdMode,
+        autoThreshold: nextThresholdMode !== 'manual',
       };
 
       if (wasNursery && !nextIsNursery) {
@@ -723,7 +828,6 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         agronomicSettings: {
           cropId: DEFAULT_CROP_ID,
           stageId: DEFAULT_STAGE_ID,
-          autoThreshold: true,
           ...prevSettings,
           ...patch,
         },
@@ -737,6 +841,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         cropId: DEFAULT_CROP_ID,
         stageId: DEFAULT_STAGE_ID,
         cultivationType: 'greenhouse' as CultivationType,
+        thresholdMode: 'static' as ThresholdMode,
         autoThreshold: true,
       };
       const crop = getCropById(prevSettings.cropId || DEFAULT_CROP_ID);
@@ -746,15 +851,20 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       const shouldUpdateDays =
         prevSettings.vegetationDays === undefined ||
         prevSettings.vegetationDays === prevDefaultDays;
+      const isManual =
+        prevSettings.thresholdMode === 'manual' ||
+        (prevSettings.thresholdMode === undefined && prevSettings.autoThreshold === false);
+      const nextThresholdMode: ThresholdMode = isManual ? 'manual' : 'static';
 
       return {
         ...current,
         agronomicSettings: {
           cropId: DEFAULT_CROP_ID,
-          autoThreshold: true,
           ...prevSettings,
           cultivationType: 'greenhouse',
           isNurseryMode: nextNursery,
+          thresholdMode: nextThresholdMode,
+          autoThreshold: nextThresholdMode !== 'manual',
           vegetationDays: shouldUpdateDays ? nextDefaultDays : prevSettings.vegetationDays,
           stageId: getCropStageById(crop, undefined, nextNursery).id,
           rootDepthCm: undefined,
@@ -823,6 +933,80 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
     });
   };
 
+  // Irrigation System Settings (Step 5)
+  const irrigationSys: IrrigationSystemSettings = calibration.irrigationSystem || {};
+  const activeIrrMethod: IrrigationMethod =
+    irrigationSys.method === 'sprinkler' || irrigationSys.method === 'surface'
+      ? irrigationSys.method
+      : 'drip';
+  const activeIrrEfficiency =
+    typeof irrigationSys.efficiency === 'number' && Number.isFinite(irrigationSys.efficiency)
+      ? irrigationSys.efficiency
+      : DEFAULT_IRRIGATION_EFFICIENCY[activeIrrMethod];
+  const activeCoverageBasis: VwcCoverageBasis =
+    irrigationSys.vwcCoverageBasis === 'local_wetted_zone' ||
+    irrigationSys.vwcCoverageBasis === 'field_average'
+      ? irrigationSys.vwcCoverageBasis
+      : DEFAULT_COVERAGE_BASIS_BY_METHOD[activeIrrMethod];
+  const activeWettedMode: WettedFractionMode =
+    irrigationSys.wettedFractionMode === 'geometry' ? 'geometry' : 'manual';
+  const activeWettedResolution = resolveWettedFraction(irrigationSys, activeIrrMethod);
+  const activeDripCalc = calculateDripSystemFlow(
+    irrigationSys.emitterFlowLh,
+    irrigationSys.emitterSpacingM,
+    irrigationSys.lineSpacingM,
+    irrigationSys.areaHa
+  );
+
+  const updateIrrigationSystem = (patch: Partial<IrrigationSystemSettings>) => {
+    handleUpdateCalibration(currentSensor, (current) => ({
+      ...current,
+      irrigationSystem: {
+        ...(current.irrigationSystem || {}),
+        ...patch,
+      },
+    }));
+  };
+
+  const handleIrrigationMethodChange = (nextMethod: IrrigationMethod) => {
+    handleUpdateCalibration(currentSensor, (current) => {
+      const prev = current.irrigationSystem || {};
+      const prevMethod: IrrigationMethod =
+        prev.method === 'sprinkler' || prev.method === 'surface' ? prev.method : 'drip';
+      const prevDefaultEff = DEFAULT_IRRIGATION_EFFICIENCY[prevMethod];
+      const shouldResetEff =
+        prev.efficiency === undefined || Math.abs(prev.efficiency - prevDefaultEff) < 0.001;
+      const prevDefaultBasis = DEFAULT_COVERAGE_BASIS_BY_METHOD[prevMethod];
+      const shouldResetBasis =
+        prev.vwcCoverageBasis === undefined || prev.vwcCoverageBasis === prevDefaultBasis;
+      const prevDefaultWetted = DEFAULT_WETTED_FRACTION_BY_METHOD[prevMethod];
+      const shouldResetWetted =
+        prev.wettedFraction === undefined || Math.abs(prev.wettedFraction - prevDefaultWetted) < 0.001;
+
+      return {
+        ...current,
+        irrigationSystem: {
+          ...prev,
+          method: nextMethod,
+          efficiency: shouldResetEff ? DEFAULT_IRRIGATION_EFFICIENCY[nextMethod] : prev.efficiency,
+          vwcCoverageBasis: shouldResetBasis
+            ? DEFAULT_COVERAGE_BASIS_BY_METHOD[nextMethod]
+            : prev.vwcCoverageBasis,
+          wettedFraction: shouldResetWetted
+            ? DEFAULT_WETTED_FRACTION_BY_METHOD[nextMethod]
+            : prev.wettedFraction,
+        },
+      };
+    });
+  };
+
+  const irrigationPreview = computeIrrigationRecommendation({
+    evaluation: previewEval,
+    calibration,
+    manualThresholdAwPct: threshold,
+    lang,
+  });
+
   const currentSensorIdx = sensorColumns.indexOf(currentSensor);
   const nextSensor =
     currentSensorIdx >= 0 && currentSensorIdx < sensorColumns.length - 1
@@ -832,8 +1016,9 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   const stationSteps: { id: WizardStep; title: string; short: string; icon: React.FC<any> }[] = [
     { id: 1, title: t('1. Культура', '1. Crop'), short: t('Культура', 'Crop'), icon: Sprout },
     { id: 2, title: t('2. Ґрунт', '2. Soil'), short: t('Ґрунт', 'Soil'), icon: Layers },
-    { id: 3, title: t('3. Режим розрахунку', '3. Mode'), short: t('Режим', 'Mode'), icon: Sliders },
+    { id: 3, title: t('3. Режим', '3. Mode'), short: t('Режим', 'Mode'), icon: Sliders },
     { id: 4, title: t('4. Калібрування', '4. Calibration'), short: t('Калібрування', 'Calibration'), icon: FlaskConical },
+    { id: 5, title: t('5. Зрошення', '5. Irrigation'), short: t('Зрошення', 'Irrigation'), icon: Droplets },
   ];
 
   const localizedSen0308CurveLabel =
@@ -1123,6 +1308,15 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       {t('Поріг:', 'Threshold:')}{' '}
                       <span className="font-black text-blue-600 dark:text-blue-400">
                         {resolvedAgro.thresholdVwc.toFixed(1)}% VWC
+                      </span>{' '}
+                      <span className="text-[11px] text-gray-400">
+                        (
+                        {resolvedAgro.thresholdMode === 'dynamic'
+                          ? t('дин.', 'dyn.')
+                          : resolvedAgro.thresholdMode === 'static'
+                          ? t('стат.', 'stat.')
+                          : t('ручн.', 'man.')}
+                        )
                       </span>
                       {previewEval?.waterReserveMm !== null && previewEval?.waterReserveMm !== undefined && (
                         <>
@@ -1139,10 +1333,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
 
               {/* 2. Structured 4-Section Station Settings */}
               <section className="space-y-5">
-                {/* Clean 4-Section Horizontal Stepper */}
+                {/* Clean 5-Section Horizontal Stepper */}
                 <nav
                   aria-label={t('Розділи налаштування станції', 'Station settings sections')}
-                  className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80"
+                  className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80"
                 >
                   {stationSteps.map((st) => {
                     const Icon = st.icon;
@@ -3013,76 +3207,197 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           <div className="flex items-center gap-1.5">
                             <Droplets className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                             <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
-                              {t('Передполивний поріг (θ_пп)', 'Pre-irrigation threshold (θ_thr)')}
+                              {t('Режим передполивного порогу (FAO-56)', 'Pre-irrigation threshold mode (FAO-56)')}
                             </span>
                             <HelpTip
                               text={t(
-                                'Вологість, при зниженні до якої потрібно запускати полив, щоб не допустити водного стресу.',
-                                'Moisture level at which irrigation should start to prevent crop water stress.'
+                                'Динамічний режим коригує поріг за добовою ETc: p_скор = clamp(p_баз + 0.04 × (5 − ETc), 0.1, 0.8). Статичний використовує базове p за культурою, фазою і ґрунтом. Ручний фіксує заданий % AW без автокорекції.',
+                                'Dynamic mode adjusts the threshold using daily ETc: p_adj = clamp(p_base + 0.04 × (5 − ETc), 0.1, 0.8). Static uses base p by crop, stage & soil. Manual fixes your chosen % AW with no auto-adjustment.'
                               )}
                             />
                           </div>
-
-                          <div className="inline-flex p-0.5 rounded-xl bg-gray-100 dark:bg-gray-800">
-                            <button
-                              type="button"
-                              onClick={() => updateAgroSettings({ autoThreshold: true })}
-                              className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                                resolvedAgro.autoThreshold
-                                  ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
-                                  : 'text-gray-500 dark:text-gray-400'
-                              }`}
-                            >
-                              {t('Авто FAO-56', 'Auto FAO-56')}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => updateAgroSettings({ autoThreshold: false })}
-                              className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors whitespace-nowrap ${
-                                !resolvedAgro.autoThreshold
-                                  ? 'bg-white dark:bg-gray-900 text-blue-600 dark:text-blue-400 shadow-sm'
-                                  : 'text-gray-500 dark:text-gray-400'
-                              }`}
-                            >
-                              {t('Вручну (% AW)', 'Manual (% AW)')}
-                            </button>
-                          </div>
                         </div>
 
-                        {resolvedAgro.autoThreshold ? (
-                          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 tabular-nums">
-                            <div className="text-xs text-gray-700 dark:text-gray-300">
-                              {t('Авторозрахунок:', 'Auto-calculated:')}{' '}
-                              <span className="font-bold">
-                                {t('p_скор', 'p_adj')} = {resolvedAgro.adjustedP.toFixed(2)}
-                              </span>{' '}
-                              <span className="text-gray-400">·</span>{' '}
-                              <span className="font-bold">
-                                Zr = {resolvedAgro.rootDepthCm} {t('см', 'cm')}
-                              </span>{' '}
-                              <span className="text-gray-400">·</span>{' '}
-                              <span className="font-bold">Kc = {resolvedAgro.kc.toFixed(2)}</span>
+                        {/* 3-Mode Threshold Selector */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateAgroSettings({ thresholdMode: 'dynamic', autoThreshold: true })
+                            }
+                            className={`text-left p-2.5 rounded-xl border transition-colors ${
+                              resolvedAgro.thresholdMode === 'dynamic'
+                                ? 'bg-blue-50/80 dark:bg-blue-950/40 border-blue-500 dark:border-blue-500'
+                                : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-xs font-black text-gray-900 dark:text-white">
+                                {t('Агрономічний динамічний', 'Agronomic dynamic')}
+                              </span>
+                              {resolvedAgro.thresholdMode === 'dynamic' && (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                              )}
                             </div>
-                            <div className="text-sm font-black text-blue-700 dark:text-blue-400">
-                              {resolvedAgro.thresholdVwc.toFixed(1)}% VWC ({resolvedAgro.preIrrigationAwPct.toFixed(0)}% AW)
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">
+                              {t(
+                                'FAO-56: адаптує p за добовою ETc на кожен день',
+                                'FAO-56: adapts p by daily ETc for each forecast day'
+                              )}
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateAgroSettings({ thresholdMode: 'static', autoThreshold: true })
+                            }
+                            className={`text-left p-2.5 rounded-xl border transition-colors ${
+                              resolvedAgro.thresholdMode === 'static'
+                                ? 'bg-emerald-50/80 dark:bg-emerald-950/40 border-emerald-500 dark:border-emerald-500'
+                                : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-xs font-black text-gray-900 dark:text-white">
+                                {t('Агрономічний статичний', 'Agronomic static')}
+                              </span>
+                              {resolvedAgro.thresholdMode === 'static' && (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              )}
                             </div>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">
+                              {t(
+                                'Базове p за культурою, фазою і ґрунтом (за замовч. для теплиць)',
+                                'Base p by crop, stage & soil (default for greenhouses)'
+                              )}
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateAgroSettings({ thresholdMode: 'manual', autoThreshold: false })
+                            }
+                            className={`text-left p-2.5 rounded-xl border transition-colors ${
+                              resolvedAgro.thresholdMode === 'manual'
+                                ? 'bg-gray-100 dark:bg-gray-800 border-gray-500 dark:border-gray-500'
+                                : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-xs font-black text-gray-900 dark:text-white">
+                                {t('Ручний (% AW)', 'Manual (% AW)')}
+                              </span>
+                              {resolvedAgro.thresholdMode === 'manual' && (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-gray-700 dark:text-gray-200 shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">
+                              {t(
+                                'Фіксований поріг без автокорекції за ETc',
+                                'Fixed threshold without ETc auto-adjustment'
+                              )}
+                            </p>
+                          </button>
+                        </div>
+
+                        {resolvedAgro.thresholdMode !== 'manual' ? (
+                          <div
+                            className={`px-4 py-3 rounded-xl border space-y-2 tabular-nums ${
+                              resolvedAgro.thresholdFallbackToStatic
+                                ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-900/50'
+                                : 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-200/70 dark:border-blue-900/50'
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="text-xs text-gray-700 dark:text-gray-300 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <span>
+                                  {t('Баз. поріг AW:', 'Base AW:')}{' '}
+                                  <strong className="text-gray-900 dark:text-white">
+                                    {resolvedAgro.baseThresholdAwPct.toFixed(0)}%
+                                  </strong>
+                                </span>
+                                <span className="text-gray-400">→</span>
+                                <span>
+                                  {t('Скор. поріг AW:', 'Adj. AW:')}{' '}
+                                  <strong className="text-blue-700 dark:text-blue-400">
+                                    {resolvedAgro.preIrrigationAwPct.toFixed(0)}%
+                                  </strong>
+                                </span>
+                              </div>
+                              <div className="text-sm font-black text-blue-700 dark:text-blue-400">
+                                {resolvedAgro.thresholdVwc.toFixed(1)}% VWC ({resolvedAgro.preIrrigationAwPct.toFixed(0)}% AW)
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-600 dark:text-gray-300">
+                              <span>
+                                {t('p_баз', 'p_base')} = <strong>{resolvedAgro.baseP.toFixed(2)}</strong>
+                              </span>
+                              <span>
+                                {t('p_скор', 'p_adj')} = <strong>{resolvedAgro.adjustedP.toFixed(2)}</strong>
+                              </span>
+                              <span>
+                                ETc ={' '}
+                                <strong>
+                                  {resolvedAgro.forecastDailyEtcMm !== null
+                                    ? `${resolvedAgro.forecastDailyEtcMm.toFixed(2)} ${t('мм/д', 'mm/d')}`
+                                    : '—'}
+                                </strong>
+                              </span>
+                              <span>
+                                Kc = <strong>{resolvedAgro.kc.toFixed(2)}</strong>
+                              </span>
+                              <span>
+                                Zr = <strong>{resolvedAgro.rootDepthCm} {t('см', 'cm')}</strong>
+                              </span>
+                            </div>
+
+                            <div
+                              className={`text-[11px] leading-snug ${
+                                resolvedAgro.thresholdFallbackToStatic
+                                  ? 'text-amber-800 dark:text-amber-300 font-semibold'
+                                  : 'text-gray-600 dark:text-gray-400'
+                              }`}
+                            >
+                              {resolvedAgro.thresholdAdjustmentReasonUk}
+                            </div>
+
+                            {resolvedAgro.cultivationType === 'greenhouse' &&
+                              resolvedAgro.thresholdMode === 'static' && (
+                                <div className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                                  {t(
+                                    'Для теплиць статичний поріг використовується за замовчуванням до впровадження окремої моделі тепличного ETc.',
+                                    'Static threshold is used by default for greenhouses until a dedicated greenhouse ETc model is implemented.'
+                                  )}
+                                </div>
+                              )}
                           </div>
                         ) : (
-                          <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
-                            {PRE_IRRIGATION_LEVELS.map((level) => (
-                              <button
-                                key={level}
-                                type="button"
-                                onClick={() => handleThresholdWithDepletion(currentSensor, level)}
-                                className={`py-2 px-1 text-center text-xs font-bold rounded-xl border transition-colors tabular-nums ${
-                                  threshold === level
-                                    ? 'bg-blue-600 text-white border-blue-600'
-                                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400'
-                                }`}
-                              >
-                                {level}%
-                              </button>
-                            ))}
+                          <div className="space-y-2">
+                            <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                              {PRE_IRRIGATION_LEVELS.map((level) => (
+                                <button
+                                  key={level}
+                                  type="button"
+                                  onClick={() => handleThresholdWithDepletion(currentSensor, level)}
+                                  className={`py-2 px-1 text-center text-xs font-bold rounded-xl border transition-colors tabular-nums ${
+                                    threshold === level
+                                      ? 'bg-blue-600 text-white border-blue-600'
+                                      : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-400'
+                                  }`}
+                                >
+                                  {level}%
+                                </button>
+                              ))}
+                            </div>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
+                              {t(
+                                `Зафіксовано ручний поріг: ${resolvedAgro.thresholdVwc.toFixed(1)}% VWC (${resolvedAgro.preIrrigationAwPct.toFixed(0)}% AW, p = ${resolvedAgro.adjustedP.toFixed(2)}). Автокорекція за ETc вимкнена.`,
+                                `Fixed manual threshold: ${resolvedAgro.thresholdVwc.toFixed(1)}% VWC (${resolvedAgro.preIrrigationAwPct.toFixed(0)}% AW, p = ${resolvedAgro.adjustedP.toFixed(2)}). ETc auto-adjustment disabled.`
+                              )}
+                            </p>
                           </div>
                         )}
                       </div>
@@ -3234,7 +3549,818 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             {t('Змінити', 'Edit')}
                           </button>
                         </div>
+                        <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+                          <div className="min-w-0">
+                            <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {t('5. Система зрошення', '5. Irrigation system')}
+                            </div>
+                            <div className="font-bold text-gray-900 dark:text-white mt-0.5 truncate">
+                              {activeIrrMethod === 'drip'
+                                ? t('Краплинне', 'Drip')
+                                : activeIrrMethod === 'sprinkler'
+                                ? t('Дощування', 'Sprinkler')
+                                : t('Поверхневий', 'Surface')}{' '}
+                              · η {Math.round(activeIrrEfficiency * 100)}%
+                              {irrigationSys.areaHa ? ` · ${irrigationSys.areaHa} ${t('га', 'ha')}` : ''}
+                              {irrigationPreview.flowM3H !== null
+                                ? ` · ${irrigationPreview.flowM3H} ${t('м³/год', 'm³/h')}`
+                                : ''}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setWizardStep(5)}
+                            className="text-blue-600 dark:text-blue-400 font-bold hover:underline shrink-0"
+                          >
+                            {t('Змінити', 'Edit')}
+                          </button>
+                        </div>
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ================= STEP 5: IRRIGATION SYSTEM & NORM ================= */}
+                {wizardStep === 5 && (
+                  <div className="space-y-5">
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-black text-gray-900 dark:text-white">
+                        {t('Параметри системи зрошення та розрахунок норми', 'Irrigation system & water norm settings')}
+                      </h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
+                        {t(
+                          'Налаштуйте спосіб поливу, площу поливного сектора, ефективність і продуктивність для розрахунку рекомендованої норми, об’єму води та тривалості поливу.',
+                          'Configure irrigation method, sector area, efficiency, and flow rate to compute recommended water norm, total volume, and duration.'
+                        )}
+                      </p>
+                    </div>
+
+                    {/* Irrigation Method Selector */}
+                    <div className="space-y-2">
+                      <span className="block text-xs font-bold text-gray-700 dark:text-gray-300">
+                        {t('Спосіб зрошення', 'Irrigation method')}
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        {(
+                          [
+                            {
+                              id: 'drip' as IrrigationMethod,
+                              title: t('Краплинне зрошення', 'Drip irrigation'),
+                              eff: '90%',
+                              desc: t('Локальне зволоження смуги', 'Local wetted strip'),
+                            },
+                            {
+                              id: 'sprinkler' as IrrigationMethod,
+                              title: t('Дощування', 'Sprinkler'),
+                              eff: '75%',
+                              desc: t('Зволоження всієї площі', 'Full-area coverage'),
+                            },
+                            {
+                              id: 'surface' as IrrigationMethod,
+                              title: t('Поверхневий полив', 'Surface irrigation'),
+                              eff: '60%',
+                              desc: t('Борозни або напуск', 'Furrow or basin'),
+                            },
+                          ] as const
+                        ).map((opt) => {
+                          const isSelected = activeIrrMethod === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => handleIrrigationMethodChange(opt.id)}
+                              className={`text-left p-3 rounded-xl border transition-colors ${
+                                isSelected
+                                  ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/30 dark:border-blue-500'
+                                  : 'border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700 bg-white dark:bg-gray-900'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-black text-gray-900 dark:text-white">
+                                  {opt.title}
+                                </span>
+                                <span
+                                  className={`text-[11px] font-bold tabular-nums ${
+                                    isSelected
+                                      ? 'text-blue-600 dark:text-blue-400'
+                                      : 'text-gray-500 dark:text-gray-400'
+                                  }`}
+                                >
+                                  η {opt.eff}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-1">
+                                {opt.desc}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Core Sector Parameters */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="irr-sector-id"
+                          className="block text-xs font-bold text-gray-700 dark:text-gray-300"
+                        >
+                          {t('Поливний сектор (ID / назва)', 'Irrigation sector (optional)')}
+                        </label>
+                        <input
+                          id="irr-sector-id"
+                          type="text"
+                          maxLength={64}
+                          value={irrigationSys.sectorId ?? ''}
+                          placeholder={t('Напр.: Сектор 1', 'e.g. Sector 1')}
+                          onChange={(e) =>
+                            updateIrrigationSystem({
+                              sectorId: e.target.value.trim() ? e.target.value : undefined,
+                            })
+                          }
+                          className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 text-xs font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                        />
+                        <p className="text-[10px] text-gray-400 leading-snug">
+                          {t(
+                            'Датчики з однаковою назвою сектора не дублюють об’єм води.',
+                            'Sensors sharing a sector name will not double-count total volume.'
+                          )}
+                        </p>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="irr-area-ha"
+                          className="block text-xs font-bold text-gray-700 dark:text-gray-300"
+                        >
+                          {t('Площа сектора, га', 'Sector area, ha')}
+                        </label>
+                        <input
+                          id="irr-area-ha"
+                          type="number"
+                          min="0.001"
+                          max="10000"
+                          step="0.1"
+                          value={irrigationSys.areaHa ?? ''}
+                          placeholder={t('Напр.: 5.0', 'e.g. 5.0')}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === '') {
+                              updateIrrigationSystem({ areaHa: undefined });
+                              return;
+                            }
+                            const val = Number(raw);
+                            if (Number.isFinite(val) && val > 0) {
+                              updateIrrigationSystem({ areaHa: Math.min(10000, val) });
+                            }
+                          }}
+                          className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="irr-efficiency"
+                            className="block text-xs font-bold text-gray-700 dark:text-gray-300"
+                          >
+                            {t('Ефективність, %', 'Efficiency, %')}
+                          </label>
+                          {Math.abs(activeIrrEfficiency - DEFAULT_IRRIGATION_EFFICIENCY[activeIrrMethod]) >
+                            0.001 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateIrrigationSystem({
+                                  efficiency: DEFAULT_IRRIGATION_EFFICIENCY[activeIrrMethod],
+                                })
+                              }
+                              className="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                            >
+                              {Math.round(DEFAULT_IRRIGATION_EFFICIENCY[activeIrrMethod] * 100)}%
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          id="irr-efficiency"
+                          type="number"
+                          min="10"
+                          max="100"
+                          step="1"
+                          value={Math.round(activeIrrEfficiency * 100)}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === '') {
+                              updateIrrigationSystem({
+                                efficiency: DEFAULT_IRRIGATION_EFFICIENCY[activeIrrMethod],
+                              });
+                              return;
+                            }
+                            const pct = Number(raw);
+                            if (Number.isFinite(pct)) {
+                              const clamped = Math.max(10, Math.min(100, pct));
+                              updateIrrigationSystem({ efficiency: Math.round(clamped) / 100 });
+                            }
+                          }}
+                          className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor="irr-max-dose"
+                          className="block text-xs font-bold text-gray-700 dark:text-gray-300"
+                        >
+                          {t('Макс. разова доза, мм', 'Max single dose, mm')}
+                        </label>
+                        <input
+                          id="irr-max-dose"
+                          type="number"
+                          min="1"
+                          max="500"
+                          step="1"
+                          value={irrigationSys.maxSingleDoseMm ?? ''}
+                          placeholder={t('Без обмеження', 'No limit')}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (raw === '') {
+                              updateIrrigationSystem({ maxSingleDoseMm: undefined });
+                              return;
+                            }
+                            const val = Number(raw);
+                            if (Number.isFinite(val) && val >= 1) {
+                              updateIrrigationSystem({ maxSingleDoseMm: Math.min(500, val) });
+                            }
+                          }}
+                          className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                        />
+                        <p className="text-[10px] text-gray-400 leading-snug">
+                          {t(
+                            'При перевищенні норма розбивається на кілька поливів.',
+                            'Splits gross norm into multiple applications if exceeded.'
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Agronomic vs Relative Mode Moisture / Norm Settings */}
+                    {mode === 'agronomic' ? (
+                      <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-800/40 space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          {/* Target VWC after irrigation */}
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <label
+                                htmlFor="irr-target-vwc"
+                                className="block text-xs font-bold text-gray-700 dark:text-gray-300"
+                              >
+                                {t('Цільова вологість після поливу, % VWC', 'Target moisture after irrigation, % VWC')}
+                              </label>
+                              <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 tabular-nums">
+                                FC = {effectiveSoilThresholds.fc}%
+                              </span>
+                            </div>
+                            <input
+                              id="irr-target-vwc"
+                              type="number"
+                              min={effectiveSoilThresholds.pwp}
+                              max={effectiveSoilThresholds.fc}
+                              step="0.5"
+                              value={irrigationSys.targetVwcPct ?? ''}
+                              placeholder={`${effectiveSoilThresholds.fc} (${t('за замовчуванням = FC', 'default = FC')})`}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                if (raw === '') {
+                                  updateIrrigationSystem({ targetVwcPct: undefined });
+                                  return;
+                                }
+                                const val = Number(raw);
+                                if (Number.isFinite(val)) {
+                                  updateIrrigationSystem({
+                                    targetVwcPct: Math.max(
+                                      0,
+                                      Math.min(effectiveSoilThresholds.fc, val)
+                                    ),
+                                  });
+                                }
+                              }}
+                              className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                            />
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {t(
+                                `Не перевищує НВ (${effectiveSoilThresholds.fc}% VWC). Можна задати нижчу ціль для економного поливу.`,
+                                `Cannot exceed FC (${effectiveSoilThresholds.fc}% VWC). Lower target is allowed.`
+                              )}
+                            </p>
+                          </div>
+
+                          {/* VWC Coverage Basis */}
+                          <div className="space-y-1.5">
+                            <span className="block text-xs font-bold text-gray-700 dark:text-gray-300">
+                              {t('Що відображає датчик VWC', 'VWC sensor coverage basis')}
+                            </span>
+                            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-gray-200/70 dark:bg-gray-900">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateIrrigationSystem({ vwcCoverageBasis: 'local_wetted_zone' })
+                                }
+                                className={`px-2.5 py-2 rounded-lg text-[11px] font-bold transition-colors ${
+                                  activeCoverageBasis === 'local_wetted_zone'
+                                    ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm'
+                                    : 'text-gray-600 dark:text-gray-400'
+                                }`}
+                              >
+                                {t('Локальна зона', 'Local wetted zone')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateIrrigationSystem({ vwcCoverageBasis: 'field_average' })
+                                }
+                                className={`px-2.5 py-2 rounded-lg text-[11px] font-bold transition-colors ${
+                                  activeCoverageBasis === 'field_average'
+                                    ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm'
+                                    : 'text-gray-600 dark:text-gray-400'
+                                }`}
+                              >
+                                {t('Середня по площі', 'Field average')}
+                              </button>
+                            </div>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
+                              {activeCoverageBasis === 'local_wetted_zone'
+                                ? t(
+                                    'Брутто = Нетто × частка зволоження / ефективність.',
+                                    'Gross = Net × wetted fraction / efficiency.'
+                                  )
+                                : t(
+                                    'Частка зволоження не застосовується повторно (Брутто = Нетто / ефективність).',
+                                    'Wetted fraction is not applied again (Gross = Net / efficiency).'
+                                  )}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Wetted Area Fraction (only when local_wetted_zone) */}
+                        {activeCoverageBasis === 'local_wetted_zone' && (
+                          <div className="pt-3 border-t border-gray-200 dark:border-gray-700/70 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                                {t('Частка зволоженої площі', 'Wetted area fraction')}:{' '}
+                                <span className="text-blue-600 dark:text-blue-400 tabular-nums">
+                                  {Math.round(activeWettedResolution.wettedFraction * 100)}%
+                                </span>
+                              </span>
+                              <div className="inline-flex p-0.5 rounded-lg bg-gray-200/80 dark:bg-gray-900 text-[11px] font-bold">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateIrrigationSystem({ wettedFractionMode: 'manual' })
+                                  }
+                                  className={`px-2.5 py-1 rounded-md transition-colors ${
+                                    activeWettedMode === 'manual'
+                                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm'
+                                      : 'text-gray-600 dark:text-gray-400'
+                                  }`}
+                                >
+                                  {t('Вручну (%)', 'Manual (%)')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateIrrigationSystem({ wettedFractionMode: 'geometry' })
+                                  }
+                                  className={`px-2.5 py-1 rounded-md transition-colors ${
+                                    activeWettedMode === 'geometry'
+                                      ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm'
+                                      : 'text-gray-600 dark:text-gray-400'
+                                  }`}
+                                >
+                                  {t('За геометрією смуги', 'From strip geometry')}
+                                </button>
+                              </div>
+                            </div>
+
+                            {activeWettedMode === 'manual' ? (
+                              <div className="max-w-xs space-y-1">
+                                <label
+                                  htmlFor="irr-wetted-pct"
+                                  className="block text-[11px] font-semibold text-gray-500 dark:text-gray-400"
+                                >
+                                  {t('Частка зволоженої площі, % (5–100%)', 'Wetted area fraction, % (5–100%)')}
+                                </label>
+                                <input
+                                  id="irr-wetted-pct"
+                                  type="number"
+                                  min="5"
+                                  max="100"
+                                  step="5"
+                                  value={Math.round(activeWettedResolution.wettedFraction * 100)}
+                                  onChange={(e) => {
+                                    const raw = e.target.value;
+                                    if (raw === '') {
+                                      updateIrrigationSystem({ wettedFraction: undefined });
+                                      return;
+                                    }
+                                    const pct = Number(raw);
+                                    if (Number.isFinite(pct)) {
+                                      const clamped = Math.max(5, Math.min(100, pct));
+                                      updateIrrigationSystem({
+                                        wettedFraction: Math.round(clamped) / 100,
+                                      });
+                                    }
+                                  }}
+                                  className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                                />
+                              </div>
+                            ) : (
+                              <div className="space-y-2">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                  <div className="space-y-1">
+                                    <label
+                                      htmlFor="irr-strip-width"
+                                      className="block text-[11px] font-semibold text-gray-500 dark:text-gray-400"
+                                    >
+                                      {t('Ширина зволоженої смуги, м', 'Wetted strip width, m')}
+                                    </label>
+                                    <input
+                                      id="irr-strip-width"
+                                      type="number"
+                                      min="0.05"
+                                      max="50"
+                                      step="0.05"
+                                      value={irrigationSys.wettedStripWidthM ?? ''}
+                                      placeholder={t('Напр.: 0.5', 'e.g. 0.5')}
+                                      onChange={(e) => {
+                                        const raw = e.target.value;
+                                        if (raw === '') {
+                                          updateIrrigationSystem({ wettedStripWidthM: undefined });
+                                          return;
+                                        }
+                                        const val = Number(raw);
+                                        if (Number.isFinite(val) && val > 0) {
+                                          updateIrrigationSystem({
+                                            wettedStripWidthM: Math.min(50, val),
+                                          });
+                                        }
+                                      }}
+                                      className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                                    />
+                                  </div>
+                                  <div className="space-y-1">
+                                    <label
+                                      htmlFor="irr-line-spacing-geom"
+                                      className="block text-[11px] font-semibold text-gray-500 dark:text-gray-400"
+                                    >
+                                      {t('Крок поливних ліній (міжряддя), м', 'Line spacing (row width), m')}
+                                    </label>
+                                    <input
+                                      id="irr-line-spacing-geom"
+                                      type="number"
+                                      min="0.05"
+                                      max="100"
+                                      step="0.05"
+                                      value={irrigationSys.lineSpacingM ?? ''}
+                                      placeholder={t('Напр.: 1.4', 'e.g. 1.4')}
+                                      onChange={(e) => {
+                                        const raw = e.target.value;
+                                        if (raw === '') {
+                                          updateIrrigationSystem({ lineSpacingM: undefined });
+                                          return;
+                                        }
+                                        const val = Number(raw);
+                                        if (Number.isFinite(val) && val > 0) {
+                                          updateIrrigationSystem({
+                                            lineSpacingM: Math.min(100, val),
+                                          });
+                                        }
+                                      }}
+                                      className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                                    />
+                                  </div>
+                                </div>
+                                {activeWettedResolution.wettedStripOverlap && (
+                                  <div className="flex items-center gap-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 rounded-lg px-3 py-1.5">
+                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                    <span>
+                                      {t(
+                                        'Смуги перекриваються (ширина > крок ліній) — частку зволоження обмежено 100%.',
+                                        'Wetted strips overlap (width > line spacing) — wetted fraction capped at 100%.'
+                                      )}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="p-4 rounded-xl border border-amber-200/80 dark:border-amber-800/50 bg-amber-50/50 dark:bg-amber-950/20 space-y-3">
+                        <div className="flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200">
+                          <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                          <p className="leading-relaxed">
+                            {t(
+                              'У відносному режимі фізична норма поливу з показників датчика не розраховується. Ви можете задати норму вручну (м³/га), щоб обчислити об’єм води та тривалість поливу.',
+                              'In relative mode, physical water norm is never calculated from sensor index. Enter a manual norm (m³/ha) to compute total water volume and duration.'
+                            )}
+                          </p>
+                        </div>
+                        <div className="max-w-xs space-y-1">
+                          <label
+                            htmlFor="irr-manual-norm"
+                            className="block text-xs font-bold text-gray-700 dark:text-gray-300"
+                          >
+                            {t('Ручна норма поливу, м³/га', 'Manual irrigation norm, m³/ha')}
+                          </label>
+                          <input
+                            id="irr-manual-norm"
+                            type="number"
+                            min="0"
+                            max="5000"
+                            step="5"
+                            value={irrigationSys.manualNormM3Ha ?? ''}
+                            placeholder={t('Напр.: 120', 'e.g. 120')}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              if (raw === '') {
+                                updateIrrigationSystem({ manualNormM3Ha: undefined });
+                                return;
+                              }
+                              const val = Number(raw);
+                              if (Number.isFinite(val) && val >= 0) {
+                                updateIrrigationSystem({ manualNormM3Ha: Math.min(5000, val) });
+                              }
+                            }}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Sector Flow Rate (Measured priority + Alternative Drip Calculation) */}
+                    <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-black text-gray-900 dark:text-white">
+                          {t('Продуктивність поливного сектора', 'Sector flow rate')}
+                        </span>
+                        <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 tabular-nums">
+                          {irrigationPreview.flowSource === 'measured'
+                            ? t(`Активна: фактична (${irrigationPreview.flowM3H} м³/год)`, `Active: measured (${irrigationPreview.flowM3H} m³/h)`)
+                            : irrigationPreview.flowSource === 'drip_calculated'
+                            ? t(`Активна: розрахункова (${irrigationPreview.flowM3H} м³/год)`, `Active: drip calculated (${irrigationPreview.flowM3H} m³/h)`)
+                            : t('Не задано (тривалість не обчислюється)', 'Not set (duration unavailable)')}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="irr-flow-m3h"
+                            className="block text-xs font-bold text-gray-700 dark:text-gray-300"
+                          >
+                            {t('Фактична сумарна продуктивність, м³/год', 'Measured total flow rate, m³/h')}
+                          </label>
+                          <input
+                            id="irr-flow-m3h"
+                            type="number"
+                            min="0.01"
+                            max="100000"
+                            step="0.5"
+                            value={irrigationSys.flowM3H ?? ''}
+                            placeholder={t('Напр.: 25.0 (має пріоритет)', 'e.g. 25.0 (takes priority)')}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              if (raw === '') {
+                                updateIrrigationSystem({ flowM3H: undefined });
+                                return;
+                              }
+                              const val = Number(raw);
+                              if (Number.isFinite(val) && val > 0) {
+                                updateIrrigationSystem({ flowM3H: Math.min(100000, val) });
+                              }
+                            }}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                          />
+                          <p className="text-[10px] text-gray-400">
+                            {t(
+                              'Фактична витрата завжди має пріоритет над розрахунковою.',
+                              'Measured flow always takes priority over calculated drip flow.'
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      {activeIrrMethod === 'drip' && (
+                        <div className="pt-3 border-t border-gray-200 dark:border-gray-800 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-gray-600 dark:text-gray-300">
+                              {t(
+                                'Альтернативний розрахунок для краплинного зрошення (якщо фактична витрата не задана)',
+                                'Alternative drip flow calculation (used when measured flow is empty)'
+                              )}
+                            </span>
+                            {activeDripCalc.flowM3HaH !== null && (
+                              <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 tabular-nums">
+                                {activeDripCalc.flowM3HaH} {t('м³/(га·год)', 'm³/(ha·h)')}
+                                {activeDripCalc.flowM3H !== null
+                                  ? ` → ${activeDripCalc.flowM3H} ${t('м³/год', 'm³/h')}`
+                                  : ''}
+                              </span>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="space-y-1">
+                              <label
+                                htmlFor="irr-emitter-flow"
+                                className="block text-[11px] font-semibold text-gray-500 dark:text-gray-400"
+                              >
+                                {t('Витрата крапельниці, л/год', 'Emitter flow, L/h')}
+                              </label>
+                              <input
+                                id="irr-emitter-flow"
+                                type="number"
+                                min="0.05"
+                                max="500"
+                                step="0.1"
+                                value={irrigationSys.emitterFlowLh ?? ''}
+                                placeholder={t('Напр.: 1.6', 'e.g. 1.6')}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  if (raw === '') {
+                                    updateIrrigationSystem({ emitterFlowLh: undefined });
+                                    return;
+                                  }
+                                  const val = Number(raw);
+                                  if (Number.isFinite(val) && val > 0) {
+                                    updateIrrigationSystem({ emitterFlowLh: Math.min(500, val) });
+                                  }
+                                }}
+                                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label
+                                htmlFor="irr-emitter-spacing"
+                                className="block text-[11px] font-semibold text-gray-500 dark:text-gray-400"
+                              >
+                                {t('Крок крапельниць, м', 'Emitter spacing, m')}
+                              </label>
+                              <input
+                                id="irr-emitter-spacing"
+                                type="number"
+                                min="0.05"
+                                max="20"
+                                step="0.05"
+                                value={irrigationSys.emitterSpacingM ?? ''}
+                                placeholder={t('Напр.: 0.3', 'e.g. 0.3')}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  if (raw === '') {
+                                    updateIrrigationSystem({ emitterSpacingM: undefined });
+                                    return;
+                                  }
+                                  const val = Number(raw);
+                                  if (Number.isFinite(val) && val > 0) {
+                                    updateIrrigationSystem({ emitterSpacingM: Math.min(20, val) });
+                                  }
+                                }}
+                                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label
+                                htmlFor="irr-line-spacing-drip"
+                                className="block text-[11px] font-semibold text-gray-500 dark:text-gray-400"
+                              >
+                                {t('Крок поливних ліній, м', 'Line spacing, m')}
+                              </label>
+                              <input
+                                id="irr-line-spacing-drip"
+                                type="number"
+                                min="0.05"
+                                max="100"
+                                step="0.05"
+                                value={irrigationSys.lineSpacingM ?? ''}
+                                placeholder={t('Напр.: 1.4', 'e.g. 1.4')}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  if (raw === '') {
+                                    updateIrrigationSystem({ lineSpacingM: undefined });
+                                    return;
+                                  }
+                                  const val = Number(raw);
+                                  if (Number.isFinite(val) && val > 0) {
+                                    updateIrrigationSystem({ lineSpacingM: Math.min(100, val) });
+                                  }
+                                }}
+                                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Live Recommendation Preview */}
+                    <div className="p-4 rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20 space-y-3 tabular-nums">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-black text-gray-900 dark:text-white">
+                          {t('Попередній розрахунок за поточними даними', 'Live irrigation norm preview')}
+                        </span>
+                        <span
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                            irrigationPreview.confidence === 'verified'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                              : irrigationPreview.confidence === 'indicative'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                              : irrigationPreview.confidence === 'manual'
+                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+                              : 'bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+                          }`}
+                        >
+                          {irrigationPreview.confidenceLabelUk}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                        <div className="bg-white dark:bg-gray-900 rounded-lg p-2.5 border border-gray-200/70 dark:border-gray-800">
+                          <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                            {t('Норма брутто', 'Gross norm')}
+                          </div>
+                          <div className="text-sm font-black text-gray-900 dark:text-white mt-0.5">
+                            {irrigationPreview.grossMm !== null
+                              ? `${irrigationPreview.grossMm.toFixed(1)} ${t('мм', 'mm')}`
+                              : '—'}
+                          </div>
+                          {irrigationPreview.netMm !== null && (
+                            <div className="text-[10px] text-gray-400 mt-0.5">
+                              {t('Нетто:', 'Net:')} {irrigationPreview.netMm.toFixed(1)} {t('мм', 'mm')}
+                            </div>
+                          )}
+                        </div>
+                        <div className="bg-white dark:bg-gray-900 rounded-lg p-2.5 border border-gray-200/70 dark:border-gray-800">
+                          <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                            {t('Норма на гектар', 'Norm per ha')}
+                          </div>
+                          <div className="text-sm font-black text-gray-900 dark:text-white mt-0.5">
+                            {irrigationPreview.irrigationM3Ha !== null
+                              ? `${irrigationPreview.irrigationM3Ha.toFixed(1)} ${t('м³/га', 'm³/ha')}`
+                              : '—'}
+                          </div>
+                        </div>
+                        <div className="bg-white dark:bg-gray-900 rounded-lg p-2.5 border border-gray-200/70 dark:border-gray-800">
+                          <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                            {t('Загальний об’єм', 'Total volume')}
+                          </div>
+                          <div className="text-sm font-black text-gray-900 dark:text-white mt-0.5">
+                            {irrigationPreview.totalVolumeM3 !== null
+                              ? `${irrigationPreview.totalVolumeM3.toFixed(1)} ${t('м³', 'm³')}`
+                              : '—'}
+                          </div>
+                        </div>
+                        <div className="bg-white dark:bg-gray-900 rounded-lg p-2.5 border border-gray-200/70 dark:border-gray-800">
+                          <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                            {t('Тривалість поливу', 'Duration')}
+                          </div>
+                          <div className="text-sm font-black text-gray-900 dark:text-white mt-0.5">
+                            {irrigationPreview.durationFormattedUk ?? '—'}
+                          </div>
+                        </div>
+                      </div>
+
+                      {irrigationPreview.splitApplications > 1 && (
+                        <div className="text-[11px] font-bold text-blue-800 dark:text-blue-200 bg-white/80 dark:bg-gray-900/70 rounded-lg px-3 py-2 border border-blue-200/70 dark:border-blue-800/50">
+                          {t(
+                            `Розбиття дози: ${irrigationPreview.splitApplications} поливи по ${irrigationPreview.perApplicationGrossMm?.toFixed(1)} мм`,
+                            `Split applications: ${irrigationPreview.splitApplications} × ${irrigationPreview.perApplicationGrossMm?.toFixed(1)} mm`
+                          )}
+                          {irrigationPreview.perApplicationVolumeM3 !== null
+                            ? ` (${irrigationPreview.perApplicationVolumeM3.toFixed(1)} ${t('м³', 'm³')}`
+                            : ''}
+                          {irrigationPreview.perApplicationDurationFormattedUk
+                            ? `, ${irrigationPreview.perApplicationDurationFormattedUk}`
+                            : ''}
+                          {irrigationPreview.perApplicationVolumeM3 !== null ? ')' : ''}
+                        </div>
+                      )}
+
+                      {irrigationPreview.reasonUk && (
+                        <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-snug">
+                          {irrigationPreview.reasonUk}
+                        </p>
+                      )}
+
+                      {irrigationPreview.warnings.length > 0 && (
+                        <ul className="space-y-1 text-[11px] text-amber-800 dark:text-amber-300">
+                          {irrigationPreview.warnings.map((w, idx) => (
+                            <li key={idx} className="flex items-start gap-1.5">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                              <span>{w}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   </div>
                 )}
@@ -3252,10 +4378,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                   </button>
 
                   <div className="flex items-center gap-2">
-                    {wizardStep < 4 ? (
+                    {wizardStep < 5 ? (
                       <button
                         type="button"
-                        onClick={() => setWizardStep((prev) => Math.min(4, prev + 1) as WizardStep)}
+                        onClick={() => setWizardStep((prev) => Math.min(5, prev + 1) as WizardStep)}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:opacity-90 text-xs font-bold transition-opacity whitespace-nowrap"
                       >
                         {t('Далі:', 'Next:')} {stationSteps[wizardStep].short}

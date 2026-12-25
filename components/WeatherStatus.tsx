@@ -67,7 +67,10 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
         </div>
         <div className="flex flex-col items-start leading-none pr-1">
           <span className="text-[8px] font-black uppercase text-gray-400 tracking-tighter">ET0</span>
-          <span className="text-xs font-black text-gray-900 dark:text-white">{etData.current.toFixed(2)} <span className="text-[9px] text-gray-400 font-bold">{mmUnit}</span></span>
+          <span className="text-xs font-black text-gray-900 dark:text-white">
+            {etData.current !== null ? etData.current.toFixed(2) : '—'}{' '}
+            <span className="text-[9px] text-gray-400 font-bold">{mmUnit}</span>
+          </span>
         </div>
       </button>
 
@@ -84,7 +87,9 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
             </div>
             <div>
               <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest leading-none mb-1">{t('Прогноз на тиждень', '7-day forecast')}</p>
-              <h3 className="text-2xl font-black text-gray-900 dark:text-white leading-none">ET0: {etData.current.toFixed(2)} {mmUnit}</h3>
+              <h3 className="text-2xl font-black text-gray-900 dark:text-white leading-none">
+                ET0: {etData.current !== null ? `${etData.current.toFixed(2)} ${mmUnit}` : '—'}
+              </h3>
             </div>
           </div>
           <button 
@@ -101,19 +106,28 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
             <p className="text-[12px] font-black uppercase text-gray-500 tracking-wide">{locationLabel}</p>
           </div>
           <div className="px-3 py-1.5 bg-blue-50 dark:bg-blue-900/30 rounded-xl">
-            <p className="text-[11px] font-bold text-blue-700 dark:text-blue-400">{t('Завтра', 'Tomorrow')}: <span className="font-black underline">{etData.tomorrow.toFixed(2)} {mmUnit}</span></p>
+            <p className="text-[11px] font-bold text-blue-700 dark:text-blue-400">
+              {t('Завтра', 'Tomorrow')}:{' '}
+              <span className="font-black underline">
+                {etData.tomorrow !== null ? `${etData.tomorrow.toFixed(2)} ${mmUnit}` : '—'}
+              </span>
+            </p>
           </div>
         </div>
 
         <div className="flex justify-between items-end gap-1.5 h-32 px-1 border-t border-gray-100 dark:border-gray-800 pt-8">
           {etData.weekly.length > 0 ? etData.weekly.map((day, idx) => {
-            const level = getEtLevel(day.value);
-            const height = Math.max(4, Math.min(day.value * 12, 64)); 
+            const numericVal = day.value;
+            const level =
+              numericVal !== null
+                ? getEtLevel(numericVal)
+                : { label: '—', color: 'text-gray-400', bg: 'bg-gray-300 dark:bg-gray-700' };
+            const height = numericVal !== null ? Math.max(4, Math.min(numericVal * 12, 64)) : 4;
             return (
               <div key={day.date} className="flex flex-col items-center flex-1 group relative">
                 <div className="absolute bottom-full mb-1 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-20">
                    <span className="text-[10px] font-black bg-gray-800 text-white px-2 py-1 rounded-md shadow-lg">
-                      {day.value.toFixed(2)}
+                      {numericVal !== null ? numericVal.toFixed(2) : '—'}
                    </span>
                 </div>
                 <div 
@@ -121,7 +135,7 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
                   style={{ height: `${height}px` }}
                 ></div>
                 <span className={`text-[12px] font-black mt-2 leading-none ${level.color}`}>
-                  {day.value.toFixed(1)}
+                  {numericVal !== null ? numericVal.toFixed(1) : '—'}
                 </span>
                 <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase mt-1 tracking-tighter">
                   {idx === 0 ? t('Сьог', 'Today') : formatDay(day.date)}

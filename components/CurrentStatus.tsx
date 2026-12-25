@@ -19,9 +19,11 @@ import { motion } from 'motion/react';
 import type {
   BatteryEvaluation,
   IrrigationForecastResult,
+  IrrigationRecommendationResult,
   MoistureEvaluation,
   MoistureState,
   MultiSensorChartDataPoint,
+  SectorIrrigationSummary,
   SensorCalibration,
   SparklinePoint,
 } from '../types';
@@ -53,6 +55,12 @@ interface CurrentStatusProps {
   sensorLabels: Record<string, string>;
   sensorCalibrations?: Record<string, SensorCalibration>;
   forecastsBySensor?: Record<string, IrrigationForecastResult>;
+  irrigationRecommendationsBySensor?: Record<string, IrrigationRecommendationResult>;
+  sectorIrrigationSummary?: {
+    sectors: SectorIrrigationSummary[];
+    totalFarmVolumeM3: number | null;
+    sharedSectorCount: number;
+  };
   sparkline24hBySensor?: Record<string, SparklinePoint[]>;
   recent24hPointsBySensor?: Record<string, SparklinePoint[]>;
   sparklinePeriodLabel?: string;
@@ -751,6 +759,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   sensorLabels,
   sensorCalibrations,
   forecastsBySensor,
+  irrigationRecommendationsBySensor,
+  sectorIrrigationSummary,
   sparkline24hBySensor,
   recent24hPointsBySensor,
   sparklinePeriodLabel,
@@ -764,6 +774,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   isGrid = false,
 }) => {
   const { lang, t } = useLanguage();
+  const locale = lang === 'en' ? 'en-US' : 'uk-UA';
   const [showExtendedData, setShowExtendedData] = useState(false);
 
   if (!latestDataPoint) return null;
@@ -1159,7 +1170,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     <div className="font-bold text-gray-800 dark:text-gray-100">
                       {evaluation.vwc !== null ? `${formatDecimal(evaluation.vwc, lang)}%` : '—'}
                       <span className="text-gray-400 font-medium">
-                        /{evaluation.thresholdVwc != null ? `${Math.round(evaluation.thresholdVwc)}%` : '—'}
+                        /{evaluation.thresholdVwc != null ? `${formatDecimal(evaluation.thresholdVwc, lang)}%` : '—'}
                       </span>
                     </div>
                   </div>
@@ -1179,6 +1190,80 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* FAO-56 Pre-Irrigation Threshold Extended Details (Req 11) */}
+                {(() => {
+                  const thrMode = forecast?.thresholdMode ?? evaluation.thresholdMode ?? 'static';
+                  const baseAw = forecast?.baseThresholdAwPct ?? evaluation.baseThresholdAwPct;
+                  const adjAw = forecast?.thresholdAwPct ?? evaluation.preIrrigationAwPct ?? preIrrAw;
+                  const basePVal = forecast?.baseP ?? evaluation.baseP;
+                  const adjPVal = forecast?.adjustedP ?? evaluation.adjustedP;
+                  const etcToday =
+                    forecast?.dailyEtcToday !== undefined
+                      ? forecast.dailyEtcToday
+                      : evaluation.forecastDailyEtcMm ?? null;
+                  const reasonText =
+                    forecast?.thresholdAdjustmentReasonUk ?? evaluation.thresholdAdjustmentReasonUk;
+                  const isFallbackStatic = Boolean(
+                    forecast?.thresholdFallbackToStatic ?? evaluation.thresholdFallbackToStatic
+                  );
+                  const modeLabel =
+                    thrMode === 'dynamic'
+                      ? t('Динамічний FAO-56', 'Dynamic FAO-56')
+                      : thrMode === 'static'
+                      ? t('Статичний FAO-56', 'Static FAO-56')
+                      : t('Ручний поріг', 'Manual threshold');
+
+                  return (
+                    <div
+                      className={`rounded-lg px-2.5 py-2 text-[10px] space-y-1 tabular-nums border ${
+                        isFallbackStatic
+                          ? 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200/80 dark:border-amber-900/50'
+                          : 'bg-gray-50/80 dark:bg-gray-800/50 border-gray-200/70 dark:border-gray-700/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-gray-700 dark:text-gray-200">
+                          {t('Поріг поливу', 'Threshold')} · {modeLabel}
+                        </span>
+                        <span className="font-semibold text-gray-500 dark:text-gray-400">
+                          ETc:{' '}
+                          <strong className="text-gray-800 dark:text-gray-100">
+                            {etcToday !== null && etcToday !== undefined
+                              ? `${formatDecimal(etcToday, lang)} ${t('мм/д', 'mm/d')}`
+                              : '—'}
+                          </strong>
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-gray-600 dark:text-gray-300">
+                        <span>
+                          {t('Баз. → скор. AW:', 'Base → adj. AW:')}{' '}
+                          <strong className="text-gray-800 dark:text-gray-100">
+                            {baseAw !== undefined ? `${Math.round(baseAw)}%` : '—'} → {Math.round(adjAw)}%
+                          </strong>
+                        </span>
+                        <span>
+                          p:{' '}
+                          <strong className="text-gray-800 dark:text-gray-100">
+                            {basePVal !== undefined ? basePVal.toFixed(2) : '—'} →{' '}
+                            {adjPVal !== undefined ? adjPVal.toFixed(2) : '—'}
+                          </strong>
+                        </span>
+                      </div>
+                      {reasonText && (
+                        <p
+                          className={`leading-snug ${
+                            isFallbackStatic
+                              ? 'text-amber-800 dark:text-amber-300 font-semibold'
+                              : 'text-gray-500 dark:text-gray-400'
+                          }`}
+                        >
+                          {reasonText}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="text-[10px] text-gray-500 dark:text-gray-400 space-y-0.5 tabular-nums pt-1 border-t border-gray-100 dark:border-gray-800/80">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1257,11 +1342,183 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 );
               })()
             ))}
+
+            {/* Recommended Irrigation Norm, Volume & Duration (Req 16) */}
+            {(() => {
+              const irrRec = irrigationRecommendationsBySensor?.[sensor];
+              if (!irrRec) return null;
+              const matchingSector = sectorIrrigationSummary?.sectors.find((sec) =>
+                sec.sensorKeys.includes(sensor)
+              );
+              const confidenceBadgeClass =
+                irrRec.confidence === 'verified'
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                  : irrRec.confidence === 'indicative'
+                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                  : irrRec.confidence === 'manual'
+                  ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+                  : 'bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
+
+              return (
+                <div className="rounded-lg px-2.5 py-2 text-[10px] space-y-1.5 tabular-nums border bg-blue-50/40 dark:bg-blue-950/20 border-blue-200/70 dark:border-blue-900/50">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="font-bold text-gray-800 dark:text-gray-100 inline-flex items-center gap-1">
+                      <Droplets className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
+                      {t('Норма та тривалість поливу', 'Irrigation norm & duration')}
+                    </span>
+                    <span className={`px-1.5 py-0.5 rounded font-bold text-[9px] ${confidenceBadgeClass}`}>
+                      {irrRec.confidence === 'verified'
+                        ? t('Підтверджений', 'Verified')
+                        : irrRec.confidence === 'indicative'
+                        ? t('Орієнтовний', 'Indicative')
+                        : irrRec.confidence === 'manual'
+                        ? t('Ручна норма', 'Manual')
+                        : t('Недоступний', 'Unavailable')}
+                    </span>
+                  </div>
+
+                  {irrRec.status === 'unavailable' ? (
+                    <p className="text-gray-600 dark:text-gray-400 leading-snug">
+                      {irrRec.reasonUk || irrRec.confidenceLabelUk}
+                    </p>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+                        <div>
+                          <span className="text-gray-500 dark:text-gray-400">{t('Норма (мм):', 'Norm (mm):')} </span>
+                          <strong className="text-gray-900 dark:text-white">
+                            {irrRec.grossMm !== null
+                              ? `${formatDecimal(irrRec.grossMm, lang)} ${t('мм', 'mm')}`
+                              : '—'}
+                          </strong>
+                          {irrRec.netMm !== null && irrRec.grossMm !== null && irrRec.grossMm > 0 && (
+                            <span className="text-gray-400">
+                              {' '}
+                              ({t('нетто', 'net')} {formatDecimal(irrRec.netMm, lang)})
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <span className="text-gray-500 dark:text-gray-400">{t('Норма (м³/га):', 'Norm (m³/ha):')} </span>
+                          <strong className="text-gray-900 dark:text-white">
+                            {irrRec.irrigationM3Ha !== null
+                              ? `${formatDecimal(irrRec.irrigationM3Ha, lang)} ${t('м³/га', 'm³/ha')}`
+                              : '—'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-gray-500 dark:text-gray-400">{t('Об’єм:', 'Volume:')} </span>
+                          <strong className="text-gray-900 dark:text-white">
+                            {irrRec.totalVolumeM3 !== null
+                              ? `${formatDecimal(irrRec.totalVolumeM3, lang)} ${t('м³', 'm³')}`
+                              : '—'}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-gray-500 dark:text-gray-400">{t('Тривалість:', 'Duration:')} </span>
+                          <strong className="text-blue-700 dark:text-blue-400">
+                            {irrRec.durationFormattedUk ?? '—'}
+                          </strong>
+                        </div>
+                      </div>
+
+                      {irrRec.splitApplications > 1 && (
+                        <div className="text-blue-800 dark:text-blue-300 font-semibold leading-snug">
+                          {t(
+                            `Розбиття: ${irrRec.splitApplications} поливи по ${formatDecimal(irrRec.perApplicationGrossMm ?? 0, lang)} мм`,
+                            `Split: ${irrRec.splitApplications} × ${formatDecimal(irrRec.perApplicationGrossMm ?? 0, lang)} mm`
+                          )}
+                          {irrRec.perApplicationDurationFormattedUk
+                            ? ` (${irrRec.perApplicationDurationFormattedUk})`
+                            : ''}
+                        </div>
+                      )}
+
+                      {matchingSector?.isSharedSector && (
+                        <div className="text-gray-500 dark:text-gray-400 leading-snug">
+                          {t(
+                            `Спільний сектор «${matchingSector.sectorName}» (${matchingSector.sensorKeys.length} датчики) — об’єм не дублюється.`,
+                            `Shared sector "${matchingSector.sectorName}" (${matchingSector.sensorKeys.length} sensors) — volume not duplicated.`
+                          )}
+                        </div>
+                      )}
+
+                      {irrRec.forecastRainNoteUk && (
+                        <div className="text-sky-700 dark:text-sky-300 leading-snug">
+                          {irrRec.forecastRainNoteUk}
+                        </div>
+                      )}
+
+                      {irrRec.warnings.length > 0 && (
+                        <div className="text-amber-700 dark:text-amber-300 leading-snug">
+                          {irrRec.warnings[0]}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
 
-        {/* 5. Compact Footer: Period Range + Station Status + Sparkline */}
-        <div className="w-full pt-2.5 mt-auto border-t border-gray-100 dark:border-gray-800 space-y-2">
+        {/* 5. Compact Footer: Forecast Source/Weather + Period Range + Station Status + Sparkline */}
+        <div className="w-full pt-2.5 mt-auto border-t border-gray-100 dark:border-gray-800 space-y-1.5">
+          {!isReadingUnavailable && (isAgronomic ? Boolean(forecast) : true) && (
+            <div className="flex items-center justify-between gap-2 text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
+              <span className="truncate">
+                {isAgronomic && forecast
+                  ? forecast.forecastSource === 'open_meteo_hourly_daily'
+                    ? `${t('Open-Meteo', 'Open-Meteo')} · ${
+                        forecast.forecastConfidence === 'high'
+                          ? t('вис.', 'high')
+                          : forecast.forecastConfidence === 'medium'
+                          ? t('сер.', 'med.')
+                          : t('низьк.', 'low')
+                      }`
+                    : forecast.forecastSource === 'open_meteo_daily'
+                    ? `${t('Open-Meteo (обмеж.)', 'Open-Meteo (lim.)')} · ${
+                        forecast.forecastConfidence === 'low' ? t('низьк.', 'low') : t('сер.', 'med.')
+                      }`
+                    : forecast.forecastSource === 'sensor_dynamics'
+                    ? t('Динаміка 24 год · орієнт.', '24h trend · approx.')
+                    : forecast.forecastSource === 'sensor_only'
+                    ? t('За датчиком', 'By sensor')
+                    : t('Дата поливу невизначена', 'Date undetermined')
+                  : decision.relativeHoursToThreshold !== null
+                  ? t('Динаміка 24 год · орієнт.', '24h trend · approx.')
+                  : t('Дата поливу невизначена', 'Date undetermined')}
+              </span>
+              {isAgronomic && forecast && (
+                <span
+                  className={`shrink-0 ${
+                    forecast.weatherState === 'stale' || forecast.weatherState === 'unavailable'
+                      ? 'text-amber-600/90 dark:text-amber-400/90'
+                      : ''
+                  }`}
+                >
+                  {forecast.weatherState === 'stale'
+                    ? `${t('Погода застар.', 'Stale')}${
+                        forecast.weatherUpdatedAt
+                          ? ` ${new Date(forecast.weatherUpdatedAt).toLocaleTimeString(locale, {
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}`
+                          : ''
+                      }`
+                    : forecast.weatherState === 'unavailable'
+                    ? t('Погода —', 'Weather —')
+                    : forecast.weatherUpdatedAt
+                    ? `${t('Погода', 'Weather')} ${new Date(forecast.weatherUpdatedAt).toLocaleTimeString(
+                        locale,
+                        { hour: '2-digit', minute: '2-digit' }
+                      )}`
+                    : t('Погода ОК', 'Weather OK')}
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
             <div className="min-w-0 truncate">
               <span className="text-gray-400 dark:text-gray-500">{compactPeriodLabel}: </span>
@@ -1324,6 +1581,38 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             />
           </button>
         </div>
+
+        {/* Deduplicated Sector Water Volume Summary when Extended Data is open (Req 18) */}
+        {showExtendedData &&
+          sectorIrrigationSummary &&
+          sectorIrrigationSummary.totalFarmVolumeM3 !== null && (
+            <div className="rounded-xl bg-white dark:bg-gray-900 border border-blue-200/80 dark:border-blue-900/50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+              <div className="flex items-center gap-2 min-w-0">
+                <Droplets className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="font-bold text-gray-800 dark:text-gray-100">
+                  {t('Сумарний об’єм поливу по секторах:', 'Total deduplicated sector volume:')}{' '}
+                  <strong className="text-blue-700 dark:text-blue-400">
+                    {formatDecimal(sectorIrrigationSummary.totalFarmVolumeM3, lang)} {t('м³', 'm³')}
+                  </strong>
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+                {sectorIrrigationSummary.sectors
+                  .filter((sec) => sec.recommendedVolumeM3 !== null)
+                  .map((sec) => (
+                    <span
+                      key={sec.sectorKey}
+                      className="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 font-semibold text-gray-700 dark:text-gray-300"
+                    >
+                      {sec.sectorName}: {formatDecimal(sec.recommendedVolumeM3 ?? 0, lang)} {t('м³', 'm³')}
+                      {sec.isSharedSector
+                        ? ` (${sec.sensorKeys.length} ${t('датч.', 'sens.')})`
+                        : ''}
+                    </span>
+                  ))}
+              </div>
+            </div>
+          )}
 
         {displaySensors.length === 0 ? (
           <div className="w-full rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-8 text-center space-y-3">

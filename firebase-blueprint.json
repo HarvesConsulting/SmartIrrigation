@@ -301,6 +301,11 @@
           "type": "boolean",
           "description": "Whether automatic FAO-56 pre-irrigation threshold is enabled."
         },
+        "thresholdMode": {
+          "type": "string",
+          "description": "Pre-irrigation threshold calculation mode: manual (% AW), static FAO-56, or dynamic FAO-56 adjusted by daily ETc.",
+          "enum": ["manual", "static", "dynamic"]
+        },
         "fieldLat": {
           "type": "number",
           "description": "Optional station-specific field latitude."
@@ -326,6 +331,70 @@
         "batteryCorrection": {
           "type": "number",
           "description": "Battery voltage divider correction factor (e.g., 2.0/2.2)."
+        },
+        "irrigationSectorId": {
+          "type": "string",
+          "description": "Optional irrigation sector identifier for grouping multiple sensors without duplicating total water volume.",
+          "maxLength": 64
+        },
+        "irrigationMethod": {
+          "type": "string",
+          "description": "Irrigation method for this station/sector.",
+          "enum": ["drip", "sprinkler", "surface"]
+        },
+        "irrigationAreaHa": {
+          "type": "number",
+          "description": "Irrigated sector area in hectares (0.001-10000)."
+        },
+        "irrigationTargetVwcPct": {
+          "type": "number",
+          "description": "Target soil moisture after irrigation (% VWC, 0-100, capped at FC)."
+        },
+        "irrigationEfficiency": {
+          "type": "number",
+          "description": "Irrigation application efficiency as fraction (0.1-1.0)."
+        },
+        "irrigationVwcBasis": {
+          "type": "string",
+          "description": "Whether sensor VWC represents local wetted zone or field-wide average moisture.",
+          "enum": ["local_wetted_zone", "field_average"]
+        },
+        "irrigationWettedMode": {
+          "type": "string",
+          "description": "Whether wetted area fraction is specified manually or computed from strip geometry.",
+          "enum": ["manual", "geometry"]
+        },
+        "irrigationWettedFraction": {
+          "type": "number",
+          "description": "Wetted area fraction as decimal (0.05-1.0)."
+        },
+        "irrigationStripWidthM": {
+          "type": "number",
+          "description": "Wetted strip width in meters (0.01-50)."
+        },
+        "irrigationLineSpacingM": {
+          "type": "number",
+          "description": "Irrigation line spacing in meters (0.05-100)."
+        },
+        "irrigationFlowM3H": {
+          "type": "number",
+          "description": "Measured total sector flow rate in m3/h (0.01-100000)."
+        },
+        "irrigationEmitterFlowLh": {
+          "type": "number",
+          "description": "Drip emitter discharge in L/h (0.05-500)."
+        },
+        "irrigationEmitterSpacingM": {
+          "type": "number",
+          "description": "Drip emitter spacing along the lateral in meters (0.05-20)."
+        },
+        "irrigationMaxSingleDoseMm": {
+          "type": "number",
+          "description": "Maximum single-application gross irrigation dose in mm (1-500)."
+        },
+        "irrigationManualNormM3Ha": {
+          "type": "number",
+          "description": "Manual irrigation norm in m3/ha for uncalibrated relative mode (0-5000)."
         },
         "createdAt": {
           "type": "string",

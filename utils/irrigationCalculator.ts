@@ -456,8 +456,8 @@ export const computeIrrigationRecommendation = ({
   const hasCustomTarget = isNonNegativeFinite(sys?.targetVwcPct);
   const targetWasClampedToFc = hasCustomTarget && sys!.targetVwcPct! > fcVwc;
   const targetVwc = hasCustomTarget
-    ? roundTo(clamp(sys!.targetVwcPct!, 0, fcVwc), 1)
-    : roundTo(fcVwc, 1);
+    ? clamp(sys!.targetVwcPct!, 0, fcVwc)
+    : fcVwc;
 
   if (targetWasClampedToFc) {
     warnings.push(
@@ -472,7 +472,9 @@ export const computeIrrigationRecommendation = ({
     !Number.isFinite(pwpVwc) ||
     fcVwc <= pwpVwc ||
     !Number.isFinite(rootDepthCm) ||
-    rootDepthCm <= 0;
+    rootDepthCm <= 0 ||
+    !Number.isFinite(thresholdVwc) || thresholdVwc < pwpVwc || thresholdVwc >= fcVwc;
+  const hasInvalidTarget = !Number.isFinite(targetVwc) || targetVwc <= thresholdVwc || targetVwc > fcVwc;
 
   const isReadingUnavailable =
     isOffline ||
@@ -483,7 +485,7 @@ export const computeIrrigationRecommendation = ({
     evaluation.vwc === null ||
     !Number.isFinite(evaluation.vwc);
 
-  if (hasInvalidCalibration || isReadingUnavailable) {
+  if (hasInvalidCalibration || isReadingUnavailable || hasInvalidTarget) {
     const reasonUk = isOffline
       ? isEn
         ? 'Station is offline — exact irrigation norm cannot be calculated.'
@@ -500,6 +502,10 @@ export const computeIrrigationRecommendation = ({
       ? isEn
         ? 'Invalid soil or sensor calibration — configure valid PWP/FC and sensor points before calculating irrigation norm.'
         : 'Некоректне калібрування датчика або ґрунту — налаштуйте коректні точки PWP/FC для розрахунку норми.'
+      : hasInvalidTarget && !isReadingUnavailable
+      ? isEn
+        ? 'Target moisture must be above the active pre-irrigation threshold and no higher than FC.'
+        : 'Цільова вологість має бути вищою за активний передполивний поріг і не перевищувати НВ (FC).'
       : isEn
       ? 'No valid VWC measurement — irrigation norm is unavailable.'
       : 'Відсутній валідний показник VWC — норма поливу недоступна.';
@@ -567,9 +573,12 @@ export const computeIrrigationRecommendation = ({
     evaluation.state === 'OVERWET';
 
   // Req 4: netMm = max(0, (targetVWC - currentVWC) / 100 * rootDepthCm / 100 * 1000)
-  const rawNetMm = isAtOrAboveFcOrExcess
+  const potentialNet = isAtOrAboveFcOrExcess
     ? 0
     : Math.max(0, ((targetVwc - currentVwc) / 100) * (rootDepthCm / 100) * 1000);
+  const thresholdReached = currentVwc <= thresholdVwc;
+  const potentialGross = potentialNet * effectiveWettedFactor / efficiency;
+  const rawNetMm = thresholdReached ? potentialNet : 0;
   const netMm = roundTo(rawNetMm, 2);
 
   // Req 6 & 7: grossMm = netMm * effectiveWettedFactor / efficiency
@@ -628,6 +637,10 @@ export const computeIrrigationRecommendation = ({
         ? isEn
           ? `Moisture has reached or exceeded FC (${fcVwc}% VWC) — recommended current norm is 0 mm.`
           : `Вологість досягла або перевищила FC (${fcVwc}% VWC) — рекомендована поточна норма дорівнює 0 мм.`
+        : !thresholdReached
+        ? isEn
+          ? `Current moisture (${currentVwc.toFixed(1)}% VWC) is above the irrigation threshold (${thresholdVwc.toFixed(1)}% VWC) — no irrigation now.`
+          : `Поточна вологість (${currentVwc.toFixed(1)}% VWC) вища за передполивний поріг (${thresholdVwc.toFixed(1)}% VWC) — полив зараз не потрібен.`
         : isEn
         ? `Current moisture (${currentVwc.toFixed(1)}% VWC) is at or above target (${targetVwc.toFixed(1)}% VWC) — no irrigation deficit.`
         : `Поточна вологість (${currentVwc.toFixed(1)}% VWC) не нижча за цільову (${targetVwc.toFixed(1)}% VWC) — дефіциту немає.`
@@ -664,6 +677,9 @@ export const computeIrrigationRecommendation = ({
     flowSource: flowRes.flowSource,
     calculatedFlowM3HaH: flowRes.calculatedFlowM3HaH,
     calculatedFlowM3H: flowRes.calculatedFlowM3H,
+    potentialNetMm: roundTo(potentialNet, 2),
+    potentialGrossMm: roundTo(potentialGross, 2),
+    potentialIrrigationM3Ha: roundTo(potentialGross * 10, 1),
     netMm,
     grossMm,
     irrigationM3Ha,
@@ -729,10 +745,34 @@ export const aggregateSectorIrrigationSummaries = (
   let farmVolumeSum = 0;
   let hasAnyVolume = false;
   let sharedSectorCount = 0;
+  let hasConfigurationConflict = false;
 
   groups.forEach((group, sectorKey) => {
     const isSharedSector = group.items.length > 1;
     if (isSharedSector) sharedSectorCount += 1;
+
+    const sharedKeys = ['areaHa', 'flowM3H', 'method', 'efficiency', 'vwcCoverageBasis', 'effectiveWettedFactor', 'maxSingleDoseMm'] as const;
+    const conflict = isSharedSector && sharedKeys.some((key) => {
+      const values = group.items.map(i => i.recommendation[key]).filter(v => v !== null && v !== undefined);
+      return values.some(v => typeof v === 'number' && typeof values[0] === 'number'
+        ? Math.abs(v - values[0]) > 1e-6
+        : v !== values[0]);
+    });
+    if (conflict) {
+      hasConfigurationConflict = true;
+      sectors.push({
+        sectorKey, sectorName: group.sectorName,
+        sensorKeys: group.items.map(i => i.sensorKey),
+        isSharedSector, configurationConflict: true,
+        configurationWarningUk: lang === 'en'
+          ? 'Conflicting irrigation settings in shared sector. Align area, flow, method, efficiency, coverage and maximum dose.'
+          : 'Суперечливі налаштування спільного сектора. Узгодьте площу, витрату, метод, ефективність, покриття та максимальну норму.',
+        areaHa: null, representativeGrossMm: null, representativeM3Ha: null,
+        recommendedVolumeM3: null, representativeDurationHours: null, durationFormattedUk: null,
+        validSensorCount: 0, confidence: 'unavailable',
+      });
+      return;
+    }
 
     const validItems = group.items.filter(
       (item) => !item.recommendation.isExactBlocked && item.recommendation.status !== 'unavailable'
@@ -820,7 +860,7 @@ export const aggregateSectorIrrigationSummaries = (
 
   return {
     sectors,
-    totalFarmVolumeM3: hasAnyVolume ? roundTo(farmVolumeSum, 1) : null,
+    totalFarmVolumeM3: hasAnyVolume && !hasConfigurationConflict ? roundTo(farmVolumeSum, 1) : null,
     sharedSectorCount,
   };
 };

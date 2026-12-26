@@ -272,6 +272,70 @@ service cloud.firestore {
         && isValidStationConfigIrrigation(data);
     }
 
+    // Updates validate the core and only the optional groups affected by the write.
+    // Unchanged optional data was validated when written. This avoids exhausting the
+    // rules expression budget on routine edits to an already configured station.
+    // Creation still validates ALL groups; field allowlists and owner checks stay intact.
+    function isValidStationConfigUpdate(data, userId, enterpriseId) {
+      let changed = data.diff(existing()).affectedKeys();
+      return isValidStationConfigCore(data, userId, enterpriseId)
+        && (!changed.hasAny([
+          'useCustomRange',
+          'airAdc',
+          'dryAdc',
+          'wetAdc',
+          'soilTypeId',
+          'customSoilPwp',
+          'customSoilFc',
+          'customSoilSat',
+          'useExperimentalCurve',
+          'rawSat',
+          'rawFc',
+          'rawPwp',
+          'rawAir',
+          'calibrationVerified'
+        ]) || isValidStationConfigCalibration(data))
+        && (!changed.hasAny([
+          'cropId',
+          'stageId',
+          'cultivationType',
+          'isNurseryMode',
+          'plantingDate',
+          'vegetationDays',
+          'autoStage',
+          'rootDepthCm',
+          'customP',
+          'customKc',
+          'customSoilFactor',
+          'greenhouseFactor',
+          'autoThreshold',
+          'thresholdMode',
+          'fieldLat',
+          'fieldLon',
+          'fieldLabel',
+          'allowableDepletionPct',
+          'cropName',
+          'batteryCorrection'
+        ]) || isValidStationConfigAgro(data))
+        && (!changed.hasAny([
+          'irrigationSectorId',
+          'irrigationMethod',
+          'irrigationAreaHa',
+          'irrigationTargetVwcPct',
+          'irrigationEfficiency',
+          'irrigationVwcBasis',
+          'irrigationWettedMode',
+          'irrigationWettedFraction',
+          'irrigationStripWidthM',
+          'irrigationLineSpacingM',
+          'irrigationFlowM3H',
+          'irrigationEmitterFlowLh',
+          'irrigationEmitterSpacingM',
+          'irrigationMaxSingleDoseMm',
+          'irrigationManualNormM3Ha'
+        ]) || isValidStationConfigIrrigation(data));
+    }
+
     function isValidLoginActivity(data, userId) {
       let keys = data.keys();
       return keys.hasAll([
@@ -448,7 +512,7 @@ service cloud.firestore {
             && isValidId(userId)
             && isValidId(enterpriseId)
             && isValidId(stationDocId)
-            && isValidStationConfig(incoming(), userId, enterpriseId)
+            && isValidStationConfigUpdate(incoming(), userId, enterpriseId)
             && existing().ownerId == request.auth.uid
             && incoming().ownerId == existing().ownerId
             && incoming().enterpriseId == existing().enterpriseId

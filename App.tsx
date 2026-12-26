@@ -283,7 +283,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
   const [isWeatherExpanded, setIsWeatherExpanded] = useState(false);
   const [isChartView, setIsChartView] = useState(false);
-  const [chartViewMode, setChartViewMode] = useState<'moisture' | 'temperature' | 'forecast'>('moisture');
+  const [chartViewMode, setChartViewMode] = useState<'forecast' | 'moisture' | 'temperature'>('forecast');
   const [forecastFocusSensor, setForecastFocusSensor] = useState<string | null>(null);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     const saved = localStorage.getItem(THEME_KEY);
@@ -2192,16 +2192,6 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-gray-100 dark:border-gray-800/80">
                     <div className="flex items-center gap-1 flex-wrap">
                       <button
-                        onClick={() => setChartViewMode('moisture')}
-                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
-                          chartViewMode === 'moisture'
-                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
-                            : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-                        }`}
-                      >
-                        {t('Вологість', 'Moisture')}
-                      </button>
-                      <button
                         onClick={() => setChartViewMode('forecast')}
                         className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
                           chartViewMode === 'forecast'
@@ -2210,6 +2200,16 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                         }`}
                       >
                         {t('Прогноз поливу', 'Irrigation Forecast')}
+                      </button>
+                      <button
+                        onClick={() => setChartViewMode('moisture')}
+                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
+                          chartViewMode === 'moisture'
+                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                        }`}
+                      >
+                        {t('Вологість', 'Moisture')}
                       </button>
                       <button
                         onClick={() => setChartViewMode('temperature')}
@@ -2231,24 +2231,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   </div>
 
                   <div className="flex-1 min-h-0 w-full">
-                    {chartViewMode === 'moisture' ? (
-                      <SoilMoistureChart
-                        data={processedData}
-                        selectedSensors={chartSensors}
-                        zoomDomain={zoomDomain}
-                        setZoomDomain={setZoomDomain}
-                        colors={chartColors}
-                        sensorLabels={sensorLabels}
-                        preIrrigationThresholds={preIrrigationThresholds}
-                        sensorCalibrations={sensorCalibrations}
-                        forecastsBySensor={forecastsBySensor}
-                        dynamicContextBySensor={todayDynamicContextBySensor}
-                        periodLabel={activePeriodLabel}
-                        disableForecastLine={isHistoricalCustomRange}
-                        isLoadingPeriod={isPeriodLoading}
-                        onResetTimeRange={() => onTimeRangeChange('all')}
-                      />
-                    ) : chartViewMode === 'forecast' && activeForecastSensor && forecastsBySensor[activeForecastSensor] ? (
+                    {chartViewMode === 'forecast' && activeForecastSensor && forecastsBySensor[activeForecastSensor] ? (
                       <IrrigationForecastPanel
                         sensorName={activeForecastSensor}
                         sensorTitle={formatLocalizedSensorTitle(
@@ -2272,7 +2255,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                         onSelectSensor={(sensorId) => setForecastFocusSensor(sensorId)}
                         onOpenConfig={() => setIsConfigModalOpen(true)}
                       />
-                    ) : (
+                    ) : chartViewMode === 'temperature' ? (
                       <TemperatureChart
                         data={processedData}
                         selectedSensors={chartSensors}
@@ -2281,6 +2264,23 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                         colors={chartColors}
                         sensorLabels={sensorLabels}
                         periodLabel={activePeriodLabel}
+                        isLoadingPeriod={isPeriodLoading}
+                        onResetTimeRange={() => onTimeRangeChange('all')}
+                      />
+                    ) : (
+                      <SoilMoistureChart
+                        data={processedData}
+                        selectedSensors={chartSensors}
+                        zoomDomain={zoomDomain}
+                        setZoomDomain={setZoomDomain}
+                        colors={chartColors}
+                        sensorLabels={sensorLabels}
+                        preIrrigationThresholds={preIrrigationThresholds}
+                        sensorCalibrations={sensorCalibrations}
+                        forecastsBySensor={forecastsBySensor}
+                        dynamicContextBySensor={todayDynamicContextBySensor}
+                        periodLabel={activePeriodLabel}
+                        disableForecastLine={isHistoricalCustomRange}
                         isLoadingPeriod={isPeriodLoading}
                         onResetTimeRange={() => onTimeRangeChange('all')}
                       />

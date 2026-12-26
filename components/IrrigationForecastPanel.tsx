@@ -566,97 +566,6 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
             </div>
           </div>
 
-          {/* Extended FAO-56 Threshold Breakdown Strip (Req 11) */}
-          <div
-            className={`rounded-2xl border px-3.5 py-2.5 space-y-1.5 text-xs tabular-nums ${
-              forecast.thresholdFallbackToStatic
-                ? 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200/80 dark:border-amber-900/50'
-                : 'bg-gray-50/70 dark:bg-gray-800/40 border-gray-200 dark:border-gray-800'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-black uppercase tracking-wide text-gray-700 dark:text-gray-200">
-                {t('Параметри порогу', 'Threshold parameters')} · {thresholdModeLabel}
-              </span>
-              <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                {t('Прогнозна добова ETc:', 'Projected daily ETc:')}{' '}
-                <strong className="text-gray-900 dark:text-white">
-                  {forecast.dailyEtcToday !== null
-                    ? `${forecast.dailyEtcToday.toFixed(2)} ${t('мм/д', 'mm/d')}`
-                    : '—'}
-                </strong>
-              </span>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-              <div>
-                <span className="text-gray-500 dark:text-gray-400">{t('Базовий поріг AW:', 'Base AW threshold:')} </span>
-                <strong className="text-gray-900 dark:text-white">
-                  {forecast.baseThresholdAwPct !== undefined ? `${forecast.baseThresholdAwPct.toFixed(0)}%` : '—'}
-                </strong>
-              </div>
-              <div>
-                <span className="text-gray-500 dark:text-gray-400">{t('Скоригований AW:', 'Adjusted AW:')} </span>
-                <strong className="text-blue-700 dark:text-blue-400">
-                  {forecast.thresholdAwPct !== undefined ? `${forecast.thresholdAwPct.toFixed(0)}%` : '—'}
-                </strong>
-              </div>
-              <div>
-                <span className="text-gray-500 dark:text-gray-400">{t('Базовий p:', 'Base p:')} </span>
-                <strong className="text-gray-900 dark:text-white">
-                  {forecast.baseP !== undefined ? forecast.baseP.toFixed(2) : '—'}
-                </strong>
-              </div>
-              <div>
-                <span className="text-gray-500 dark:text-gray-400">{t('Скоригований p:', 'Adjusted p:')} </span>
-                <strong className="text-blue-700 dark:text-blue-400">
-                  {forecast.adjustedP.toFixed(2)}
-                </strong>
-              </div>
-            </div>
-            {forecast.thresholdAdjustmentReasonUk && (
-              <p
-                className={`text-[11px] leading-snug ${
-                  forecast.thresholdFallbackToStatic
-                    ? 'text-amber-800 dark:text-amber-300 font-semibold'
-                    : 'text-gray-600 dark:text-gray-400'
-                }`}
-              >
-                {t('Причина:', 'Reason:')} {forecast.thresholdAdjustmentReasonUk}
-              </p>
-            )}
-          </div>
-
-          {/* Recommendation + Alerts */}
-          <div className={`rounded-2xl border p-3.5 sm:p-4 space-y-2 ${statusStyle.surface}`}>
-            <div className="flex items-start gap-2.5">
-              {forecast.status === 'ok' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-              ) : forecast.status === 'rain_expected' ? (
-                <CloudRain className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
-              ) : (
-                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              )}
-              <div className="space-y-1 min-w-0">
-                <div className="text-xs font-black uppercase tracking-wide text-gray-900 dark:text-white">
-                  {t('Рекомендація', 'Recommendation')}
-                </div>
-                <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-200 leading-relaxed">
-                  {forecast.recommendationUk}
-                </p>
-              </div>
-            </div>
-
-            {forecast.alerts.length > 0 && (
-              <div className="pt-2 border-t border-gray-200/70 dark:border-gray-700/60 space-y-1">
-                {forecast.alerts.map((alert, idx) => (
-                  <p key={idx} className="text-[11px] font-medium text-gray-600 dark:text-gray-300">
-                    • {alert}
-                  </p>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* Irrigation Norm, Volume & Duration Panel (Req 16) */}
           {irrigationRecommendation && (
             <div className="rounded-2xl border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20 p-3.5 sm:p-4 space-y-3 tabular-nums">
@@ -1071,6 +980,97 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Extended FAO-56 Threshold Breakdown Strip (Req 11) */}
+          <div
+            className={`rounded-2xl border px-3.5 py-2.5 space-y-1.5 text-xs tabular-nums ${
+              forecast.thresholdFallbackToStatic
+                ? 'bg-amber-50/70 dark:bg-amber-950/25 border-amber-200/80 dark:border-amber-900/50'
+                : 'bg-gray-50/70 dark:bg-gray-800/40 border-gray-200 dark:border-gray-800'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wide text-gray-700 dark:text-gray-200">
+                {t('Параметри порогу', 'Threshold parameters')} · {thresholdModeLabel}
+              </span>
+              <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                {t('Прогнозна добова ETc:', 'Projected daily ETc:')}{' '}
+                <strong className="text-gray-900 dark:text-white">
+                  {forecast.dailyEtcToday !== null
+                    ? `${forecast.dailyEtcToday.toFixed(2)} ${t('мм/д', 'mm/d')}`
+                    : '—'}
+                </strong>
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <div>
+                <span className="text-gray-500 dark:text-gray-400">{t('Базовий поріг AW:', 'Base AW threshold:')} </span>
+                <strong className="text-gray-900 dark:text-white">
+                  {forecast.baseThresholdAwPct !== undefined ? `${forecast.baseThresholdAwPct.toFixed(0)}%` : '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-gray-500 dark:text-gray-400">{t('Скоригований AW:', 'Adjusted AW:')} </span>
+                <strong className="text-blue-700 dark:text-blue-400">
+                  {forecast.thresholdAwPct !== undefined ? `${forecast.thresholdAwPct.toFixed(0)}%` : '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-gray-500 dark:text-gray-400">{t('Базовий p:', 'Base p:')} </span>
+                <strong className="text-gray-900 dark:text-white">
+                  {forecast.baseP !== undefined ? forecast.baseP.toFixed(2) : '—'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-gray-500 dark:text-gray-400">{t('Скоригований p:', 'Adjusted p:')} </span>
+                <strong className="text-blue-700 dark:text-blue-400">
+                  {forecast.adjustedP.toFixed(2)}
+                </strong>
+              </div>
+            </div>
+            {forecast.thresholdAdjustmentReasonUk && (
+              <p
+                className={`text-[11px] leading-snug ${
+                  forecast.thresholdFallbackToStatic
+                    ? 'text-amber-800 dark:text-amber-300 font-semibold'
+                    : 'text-gray-600 dark:text-gray-400'
+                }`}
+              >
+                {t('Причина:', 'Reason:')} {forecast.thresholdAdjustmentReasonUk}
+              </p>
+            )}
+          </div>
+
+          {/* Recommendation + Alerts */}
+          <div className={`rounded-2xl border p-3.5 sm:p-4 space-y-2 ${statusStyle.surface}`}>
+            <div className="flex items-start gap-2.5">
+              {forecast.status === 'ok' ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+              ) : forecast.status === 'rain_expected' ? (
+                <CloudRain className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              )}
+              <div className="space-y-1 min-w-0">
+                <div className="text-xs font-black uppercase tracking-wide text-gray-900 dark:text-white">
+                  {t('Рекомендація', 'Recommendation')}
+                </div>
+                <p className="text-xs sm:text-sm text-gray-700 dark:text-gray-200 leading-relaxed">
+                  {forecast.recommendationUk}
+                </p>
+              </div>
+            </div>
+
+            {forecast.alerts.length > 0 && (
+              <div className="pt-2 border-t border-gray-200/70 dark:border-gray-700/60 space-y-1">
+                {forecast.alerts.map((alert, idx) => (
+                  <p key={idx} className="text-[11px] font-medium text-gray-600 dark:text-gray-300">
+                    • {alert}
+                  </p>
+                ))}
+              </div>
+            )}
           </div>
         </>
       )}

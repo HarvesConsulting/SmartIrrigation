@@ -961,10 +961,10 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
         onClick={() => onSensorFocus?.(sensor)}
-        className={`group relative flex flex-col gap-3.5 p-4 rounded-2xl transition-all duration-150 border text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 ${
+        className={`group relative flex flex-col gap-3.5 p-4 sm:p-5 rounded-2xl transition-all duration-150 border text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 ${
           isGrid
-            ? 'w-[296px] max-w-full min-h-[388px] shrink-0 bg-white dark:bg-gray-900 border-gray-200/90 dark:border-gray-800 hover:border-green-400/80 dark:hover:border-green-700 shadow-sm hover:shadow-md'
-            : `flex-shrink-0 snap-center w-[296px] max-w-full ${
+            ? 'w-full min-h-[388px] bg-white dark:bg-gray-900 border-gray-200/90 dark:border-gray-800 hover:border-green-400/80 dark:hover:border-green-700 shadow-sm hover:shadow-md'
+            : `flex-shrink-0 snap-center min-w-[260px] sm:min-w-[300px] ${
                 isActive
                   ? 'bg-white dark:bg-gray-800 shadow-md border-green-400 dark:border-green-700 z-20'
                   : 'bg-white/75 dark:bg-gray-800/75 opacity-70 hover:opacity-100 border-gray-200 dark:border-gray-700'
@@ -1649,7 +1649,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             )}
           </div>
         ) : (
-          <div className="flex flex-wrap items-stretch gap-4 w-full">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-4 w-full">
             {displaySensors.map(renderCard)}
           </div>
         )}

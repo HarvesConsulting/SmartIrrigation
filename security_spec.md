@@ -5,7 +5,7 @@
    - `/users/{userId}` contains PII (`email`, `displayName`, `photoURL`) and preferences. Only the verified owner (`request.auth.uid == userId && request.auth.token.email_verified == true`) may `get`, `create`, `update`, or `delete` their own profile. Collection-wide `list` on `/users` is strictly forbidden.
 2. **Master Gate Relational Integrity**:
    - Every `/users/{userId}/enterprises/{enterpriseId}` document can only exist if `/users/{userId}` exists and `ownerId == userId == request.auth.uid`.
-   - Every `/users/{userId}/enterprises/{enterpriseId}/stations/{stationDocId}` document can only exist if both `/users/{userId}` and `/users/{userId}/enterprises/{enterpriseId}` exist and `ownerId == userId == request.auth.uid` and `enterpriseId` matches the parent path.
+   - Every `/users/{userId}/enterprises/{enterpriseId}/stations/{stationDocId}` and `/users/{userId}/enterprises/{enterpriseId}/irrigationConfigs/{stationDocId}` document can only exist if both `/users/{userId}` and `/users/{userId}/enterprises/{enterpriseId}` exist and `ownerId == userId == request.auth.uid` and `enterpriseId` matches the parent path.
 3. **Immutable Ownership & Temporal Integrity**:
    - `uid`, `ownerId`, `id`, `enterpriseId`, and `createdAt` are immutable after creation.
    - `createdAt` must equal `request.time` on `create`; `updatedAt` must equal `request.time` on both `create` and `update`.

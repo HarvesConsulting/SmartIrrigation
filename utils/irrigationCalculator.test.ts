@@ -50,14 +50,19 @@ const makeAgroEval = (
   vwc: number,
   overrides: Partial<MoistureEvaluation> = {}
 ): MoistureEvaluation => ({
+  rawAdc: 1450,
   mode: 'agronomic',
   model: 'SEN0308',
+  modelName: 'DFRobot SEN0308',
   index: null,
   vwc,
   awPercent: Math.round(((vwc - 12) / (27 - 12)) * 100),
   state: vwc > 27 ? 'OVERWET' : vwc < 18 ? 'DRY' : 'OPTIMAL',
   labelUk: 'Тест',
   colorClass: 'text-emerald-600',
+  badgeBgClass: 'bg-emerald-50',
+  descriptionUk: 'Тестовий стан вологості',
+  needsWatering: vwc < 21,
   calibrationVerified: true,
   soilThresholds: { pwp: 12, fc: 27, sat: 45 },
   rootDepthCm: 40,
@@ -434,14 +439,19 @@ describe('irrigationCalculator — norm, volume, duration & safety rules', () =>
 
   it('never calculates physical water norm in relative mode, but supports manualNormM3Ha', () => {
     const relativeEval: MoistureEvaluation = {
+      rawAdc: 1950,
       mode: 'relative',
       model: 'SEN0308',
+      modelName: 'DFRobot SEN0308',
       index: 38,
       vwc: null,
       awPercent: null,
       state: 'DRY',
       labelUk: 'Низька вологість',
       colorClass: 'text-red-600',
+      badgeBgClass: 'bg-red-50',
+      descriptionUk: 'Потребує поливу',
+      needsWatering: true,
     };
 
     // Without manualNormM3Ha -> unavailable, no sensor-derived physical norm

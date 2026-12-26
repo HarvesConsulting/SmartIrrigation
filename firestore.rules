@@ -169,21 +169,6 @@ service cloud.firestore {
           'allowableDepletionPct',
           'cropName',
           'batteryCorrection',
-          'irrigationSectorId',
-          'irrigationMethod',
-          'irrigationAreaHa',
-          'irrigationTargetVwcPct',
-          'irrigationEfficiency',
-          'irrigationVwcBasis',
-          'irrigationWettedMode',
-          'irrigationWettedFraction',
-          'irrigationStripWidthM',
-          'irrigationLineSpacingM',
-          'irrigationFlowM3H',
-          'irrigationEmitterFlowLh',
-          'irrigationEmitterSpacingM',
-          'irrigationMaxSingleDoseMm',
-          'irrigationManualNormM3Ha',
           'createdAt',
           'updatedAt'
         ])
@@ -247,29 +232,69 @@ service cloud.firestore {
         && (!('batteryCorrection' in d) || (d.batteryCorrection is number && d.batteryCorrection >= 0.1 && d.batteryCorrection <= 3.0));
     }
 
-    function isValidStationConfigIrrigation(d) {
-      return (!('irrigationSectorId' in d) || (d.irrigationSectorId is string && d.irrigationSectorId.size() <= 64))
-        && (!('irrigationMethod' in d) || d.irrigationMethod in ['drip', 'sprinkler', 'surface'])
-        && (!('irrigationAreaHa' in d) || (d.irrigationAreaHa is number && d.irrigationAreaHa >= 0.001 && d.irrigationAreaHa <= 10000))
-        && (!('irrigationTargetVwcPct' in d) || (d.irrigationTargetVwcPct is number && d.irrigationTargetVwcPct >= 0 && d.irrigationTargetVwcPct <= 100))
-        && (!('irrigationEfficiency' in d) || (d.irrigationEfficiency is number && d.irrigationEfficiency >= 0.1 && d.irrigationEfficiency <= 1.0))
-        && (!('irrigationVwcBasis' in d) || d.irrigationVwcBasis in ['local_wetted_zone', 'field_average'])
-        && (!('irrigationWettedMode' in d) || d.irrigationWettedMode in ['manual', 'geometry'])
-        && (!('irrigationWettedFraction' in d) || (d.irrigationWettedFraction is number && d.irrigationWettedFraction >= 0.05 && d.irrigationWettedFraction <= 1.0))
-        && (!('irrigationStripWidthM' in d) || (d.irrigationStripWidthM is number && d.irrigationStripWidthM >= 0.01 && d.irrigationStripWidthM <= 50))
-        && (!('irrigationLineSpacingM' in d) || (d.irrigationLineSpacingM is number && d.irrigationLineSpacingM >= 0.05 && d.irrigationLineSpacingM <= 100))
-        && (!('irrigationFlowM3H' in d) || (d.irrigationFlowM3H is number && d.irrigationFlowM3H >= 0.01 && d.irrigationFlowM3H <= 100000))
-        && (!('irrigationEmitterFlowLh' in d) || (d.irrigationEmitterFlowLh is number && d.irrigationEmitterFlowLh >= 0.05 && d.irrigationEmitterFlowLh <= 500))
-        && (!('irrigationEmitterSpacingM' in d) || (d.irrigationEmitterSpacingM is number && d.irrigationEmitterSpacingM >= 0.05 && d.irrigationEmitterSpacingM <= 20))
-        && (!('irrigationMaxSingleDoseMm' in d) || (d.irrigationMaxSingleDoseMm is number && d.irrigationMaxSingleDoseMm >= 1 && d.irrigationMaxSingleDoseMm <= 500))
-        && (!('irrigationManualNormM3Ha' in d) || (d.irrigationManualNormM3Ha is number && d.irrigationManualNormM3Ha >= 0 && d.irrigationManualNormM3Ha <= 5000));
-    }
-
     function isValidStationConfig(data, userId, enterpriseId) {
       return isValidStationConfigCore(data, userId, enterpriseId)
         && isValidStationConfigCalibration(data)
-        && isValidStationConfigAgro(data)
-        && isValidStationConfigIrrigation(data);
+        && isValidStationConfigAgro(data);
+    }
+
+    function isValidStationIrrigationConfig(d, userId, enterpriseId, stationDocId) {
+      let keys = d.keys();
+      return keys.hasAll([
+          'ownerId',
+          'enterpriseId',
+          'stationDocId',
+          'sensorKey',
+          'createdAt',
+          'updatedAt'
+        ])
+        && keys.hasOnly([
+          'ownerId',
+          'enterpriseId',
+          'stationDocId',
+          'sensorKey',
+          'sectorId',
+          'method',
+          'areaHa',
+          'targetVwcPct',
+          'efficiency',
+          'vwcCoverageBasis',
+          'wettedFractionMode',
+          'wettedFraction',
+          'wettedStripWidthM',
+          'lineSpacingM',
+          'flowM3H',
+          'emitterFlowLh',
+          'emitterSpacingM',
+          'maxSingleDoseMm',
+          'manualNormM3Ha',
+          'createdAt',
+          'updatedAt'
+        ])
+        && d.ownerId == userId
+        && d.ownerId == request.auth.uid
+        && d.enterpriseId == enterpriseId
+        && d.stationDocId == stationDocId
+        && d.sensorKey is string
+        && d.sensorKey.size() >= 1
+        && d.sensorKey.size() <= 100
+        && (!('sectorId' in d) || (d.sectorId is string && d.sectorId.size() <= 64))
+        && (!('method' in d) || d.method in ['drip', 'sprinkler', 'surface'])
+        && (!('areaHa' in d) || (d.areaHa is number && d.areaHa >= 0.001 && d.areaHa <= 10000))
+        && (!('targetVwcPct' in d) || (d.targetVwcPct is number && d.targetVwcPct >= 0 && d.targetVwcPct <= 100))
+        && (!('efficiency' in d) || (d.efficiency is number && d.efficiency >= 0.1 && d.efficiency <= 1.0))
+        && (!('vwcCoverageBasis' in d) || d.vwcCoverageBasis in ['local_wetted_zone', 'field_average'])
+        && (!('wettedFractionMode' in d) || d.wettedFractionMode in ['manual', 'geometry'])
+        && (!('wettedFraction' in d) || (d.wettedFraction is number && d.wettedFraction >= 0.05 && d.wettedFraction <= 1.0))
+        && (!('wettedStripWidthM' in d) || (d.wettedStripWidthM is number && d.wettedStripWidthM >= 0.01 && d.wettedStripWidthM <= 50))
+        && (!('lineSpacingM' in d) || (d.lineSpacingM is number && d.lineSpacingM >= 0.05 && d.lineSpacingM <= 100))
+        && (!('flowM3H' in d) || (d.flowM3H is number && d.flowM3H >= 0.01 && d.flowM3H <= 100000))
+        && (!('emitterFlowLh' in d) || (d.emitterFlowLh is number && d.emitterFlowLh >= 0.05 && d.emitterFlowLh <= 500))
+        && (!('emitterSpacingM' in d) || (d.emitterSpacingM is number && d.emitterSpacingM >= 0.05 && d.emitterSpacingM <= 20))
+        && (!('maxSingleDoseMm' in d) || (d.maxSingleDoseMm is number && d.maxSingleDoseMm >= 1 && d.maxSingleDoseMm <= 500))
+        && (!('manualNormM3Ha' in d) || (d.manualNormM3Ha is number && d.manualNormM3Ha >= 0 && d.manualNormM3Ha <= 5000))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
     }
 
     function isValidLoginActivity(data, userId) {
@@ -454,63 +479,139 @@ service cloud.firestore {
             && incoming().enterpriseId == existing().enterpriseId
             && incoming().createdAt == existing().createdAt
             && incoming().updatedAt == request.time
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'sensorKey',
+                'stationId',
+                'label',
+                'isSelected',
+                'preIrrigationThreshold',
+                'model',
+                'mode',
+                'useCustomRange',
+                'airAdc',
+                'dryAdc',
+                'wetAdc',
+                'soilTypeId',
+                'customSoilPwp',
+                'customSoilFc',
+                'customSoilSat',
+                'useExperimentalCurve',
+                'rawSat',
+                'rawFc',
+                'rawPwp',
+                'rawAir',
+                'calibrationVerified',
+                'cropId',
+                'stageId',
+                'cultivationType',
+                'isNurseryMode',
+                'plantingDate',
+                'vegetationDays',
+                'autoStage',
+                'rootDepthCm',
+                'customP',
+                'customKc',
+                'customSoilFactor',
+                'greenhouseFactor',
+                'autoThreshold',
+                'thresholdMode',
+                'fieldLat',
+                'fieldLon',
+                'fieldLabel',
+                'allowableDepletionPct',
+                'cropName',
+                'batteryCorrection',
+                'updatedAt'
+              ])
+              || (
+                // One-time migration cleanup: delete legacy top-level irrigation* keys moved to /irrigationConfigs
+                incoming().diff(existing()).addedKeys().size() == 0
+                && incoming().diff(existing()).changedKeys().hasOnly(['updatedAt'])
+                && incoming().diff(existing()).removedKeys().hasOnly([
+                  'irrigationSectorId',
+                  'irrigationMethod',
+                  'irrigationAreaHa',
+                  'irrigationTargetVwcPct',
+                  'irrigationEfficiency',
+                  'irrigationVwcBasis',
+                  'irrigationWettedMode',
+                  'irrigationWettedFraction',
+                  'irrigationStripWidthM',
+                  'irrigationLineSpacingM',
+                  'irrigationFlowM3H',
+                  'irrigationEmitterFlowLh',
+                  'irrigationEmitterSpacingM',
+                  'irrigationMaxSingleDoseMm',
+                  'irrigationManualNormM3Ha'
+                ])
+              )
+            )
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow delete: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && existing().ownerId == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+        }
+
+        // =====================================================================
+        // Collection 3b: /users/{userId}/enterprises/{enterpriseId}/irrigationConfigs/{stationDocId}
+        // =====================================================================
+        match /irrigationConfigs/{stationDocId} {
+          allow get: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && (resource == null || (existing().ownerId == request.auth.uid && existing().enterpriseId == enterpriseId))
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          // Pillar 8: Secure List Query + Pillar 1: Master Gate
+          allow list: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && existing().ownerId == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow create: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && isValidStationIrrigationConfig(incoming(), userId, enterpriseId, stationDocId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow update: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && isValidStationIrrigationConfig(incoming(), userId, enterpriseId, stationDocId)
+            && existing().ownerId == request.auth.uid
+            && incoming().ownerId == existing().ownerId
+            && incoming().enterpriseId == existing().enterpriseId
+            && incoming().stationDocId == existing().stationDocId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'sensorKey',
-              'stationId',
-              'label',
-              'isSelected',
-              'preIrrigationThreshold',
-              'model',
-              'mode',
-              'useCustomRange',
-              'airAdc',
-              'dryAdc',
-              'wetAdc',
-              'soilTypeId',
-              'customSoilPwp',
-              'customSoilFc',
-              'customSoilSat',
-              'useExperimentalCurve',
-              'rawSat',
-              'rawFc',
-              'rawPwp',
-              'rawAir',
-              'calibrationVerified',
-              'cropId',
-              'stageId',
-              'cultivationType',
-              'isNurseryMode',
-              'plantingDate',
-              'vegetationDays',
-              'autoStage',
-              'rootDepthCm',
-              'customP',
-              'customKc',
-              'customSoilFactor',
-              'greenhouseFactor',
-              'autoThreshold',
-              'thresholdMode',
-              'fieldLat',
-              'fieldLon',
-              'fieldLabel',
-              'allowableDepletionPct',
-              'cropName',
-              'batteryCorrection',
-              'irrigationSectorId',
-              'irrigationMethod',
-              'irrigationAreaHa',
-              'irrigationTargetVwcPct',
-              'irrigationEfficiency',
-              'irrigationVwcBasis',
-              'irrigationWettedMode',
-              'irrigationWettedFraction',
-              'irrigationStripWidthM',
-              'irrigationLineSpacingM',
-              'irrigationFlowM3H',
-              'irrigationEmitterFlowLh',
-              'irrigationEmitterSpacingM',
-              'irrigationMaxSingleDoseMm',
-              'irrigationManualNormM3Ha',
+              'sectorId',
+              'method',
+              'areaHa',
+              'targetVwcPct',
+              'efficiency',
+              'vwcCoverageBasis',
+              'wettedFractionMode',
+              'wettedFraction',
+              'wettedStripWidthM',
+              'lineSpacingM',
+              'flowM3H',
+              'emitterFlowLh',
+              'emitterSpacingM',
+              'maxSingleDoseMm',
+              'manualNormM3Ha',
               'updatedAt'
             ])
             && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));

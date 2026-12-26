@@ -22,6 +22,7 @@ import type {
   EnterpriseConfig,
   InterpretationMode,
   IrrigationMethod,
+  IrrigationSystemSettings,
   SensorCalibration,
   SensorModel,
   ThresholdMode,
@@ -339,9 +340,29 @@ export const saveUserEnterprise = async (
 export const deleteUserEnterprise = async (uid: string, enterpriseId: string): Promise<void> => {
   const safeId = sanitizeId(enterpriseId, 'ent');
   const stationsPath = `users/${uid}/enterprises/${safeId}/stations`;
+  const irrigationPath = `users/${uid}/enterprises/${safeId}/irrigationConfigs`;
   const enterprisePath = `users/${uid}/enterprises/${safeId}`;
+  const DELETE_CONCURRENCY = 8;
 
-  // 1. Delete child stations first while parent enterprise exists (Master Gate requirement)
+  // 1a. Delete child irrigation configs first while parent enterprise exists (Master Gate requirement)
+  try {
+    const irrQuery = query(
+      collection(db, 'users', uid, 'enterprises', safeId, 'irrigationConfigs'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+    const irrSnaps = await getDocs(irrQuery);
+    if (!irrSnaps.empty) {
+      for (let i = 0; i < irrSnaps.docs.length; i += DELETE_CONCURRENCY) {
+        const chunk = irrSnaps.docs.slice(i, i + DELETE_CONCURRENCY);
+        await Promise.all(chunk.map((irrDoc) => deleteDoc(irrDoc.ref)));
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, irrigationPath);
+  }
+
+  // 1b. Delete child stations while parent enterprise exists (Master Gate requirement)
   try {
     const stationsQuery = query(
       collection(db, 'users', uid, 'enterprises', safeId, 'stations'),
@@ -350,7 +371,6 @@ export const deleteUserEnterprise = async (uid: string, enterpriseId: string): P
     );
     const stationSnaps = await getDocs(stationsQuery);
     if (!stationSnaps.empty) {
-      const DELETE_CONCURRENCY = 8;
       for (let i = 0; i < stationSnaps.docs.length; i += DELETE_CONCURRENCY) {
         const chunk = stationSnaps.docs.slice(i, i + DELETE_CONCURRENCY);
         await Promise.all(chunk.map((stationDoc) => deleteDoc(stationDoc.ref)));
@@ -371,7 +391,98 @@ export const deleteUserEnterprise = async (uid: string, enterpriseId: string): P
 // ============================================================================
 // Station Configuration Operations (/users/{userId}/enterprises/{enterpriseId}/stations/{stationDocId})
 // ============================================================================
-const stationDocToCalibration = (data: Record<string, unknown>): SensorCalibration => {
+const irrigationDocToSettings = (
+  data: Record<string, unknown> | undefined
+): IrrigationSystemSettings | undefined => {
+  if (!data) return undefined;
+
+  const settings: IrrigationSystemSettings = {
+    ...(typeof data.sectorId === 'string' && data.sectorId ? { sectorId: data.sectorId } : {}),
+    ...(data.method === 'drip' || data.method === 'sprinkler' || data.method === 'surface'
+      ? { method: data.method as IrrigationMethod }
+      : {}),
+    ...(typeof data.areaHa === 'number' ? { areaHa: data.areaHa } : {}),
+    ...(typeof data.targetVwcPct === 'number' ? { targetVwcPct: data.targetVwcPct } : {}),
+    ...(typeof data.efficiency === 'number' ? { efficiency: data.efficiency } : {}),
+    ...(data.vwcCoverageBasis === 'local_wetted_zone' ||
+    data.vwcCoverageBasis === 'field_average'
+      ? { vwcCoverageBasis: data.vwcCoverageBasis as VwcCoverageBasis }
+      : {}),
+    ...(data.wettedFractionMode === 'manual' || data.wettedFractionMode === 'geometry'
+      ? { wettedFractionMode: data.wettedFractionMode as WettedFractionMode }
+      : {}),
+    ...(typeof data.wettedFraction === 'number' ? { wettedFraction: data.wettedFraction } : {}),
+    ...(typeof data.wettedStripWidthM === 'number'
+      ? { wettedStripWidthM: data.wettedStripWidthM }
+      : {}),
+    ...(typeof data.lineSpacingM === 'number' ? { lineSpacingM: data.lineSpacingM } : {}),
+    ...(typeof data.flowM3H === 'number' ? { flowM3H: data.flowM3H } : {}),
+    ...(typeof data.emitterFlowLh === 'number' ? { emitterFlowLh: data.emitterFlowLh } : {}),
+    ...(typeof data.emitterSpacingM === 'number' ? { emitterSpacingM: data.emitterSpacingM } : {}),
+    ...(typeof data.maxSingleDoseMm === 'number' ? { maxSingleDoseMm: data.maxSingleDoseMm } : {}),
+    ...(typeof data.manualNormM3Ha === 'number' ? { manualNormM3Ha: data.manualNormM3Ha } : {}),
+  };
+
+  return Object.keys(settings).length > 0 ? settings : undefined;
+};
+
+const legacyStationIrrigationToSettings = (
+  data: Record<string, unknown>
+): IrrigationSystemSettings | undefined => {
+  const settings: IrrigationSystemSettings = {
+    ...(typeof data.irrigationSectorId === 'string' && data.irrigationSectorId
+      ? { sectorId: data.irrigationSectorId }
+      : {}),
+    ...(data.irrigationMethod === 'drip' ||
+    data.irrigationMethod === 'sprinkler' ||
+    data.irrigationMethod === 'surface'
+      ? { method: data.irrigationMethod as IrrigationMethod }
+      : {}),
+    ...(typeof data.irrigationAreaHa === 'number' ? { areaHa: data.irrigationAreaHa } : {}),
+    ...(typeof data.irrigationTargetVwcPct === 'number'
+      ? { targetVwcPct: data.irrigationTargetVwcPct }
+      : {}),
+    ...(typeof data.irrigationEfficiency === 'number'
+      ? { efficiency: data.irrigationEfficiency }
+      : {}),
+    ...(data.irrigationVwcBasis === 'local_wetted_zone' ||
+    data.irrigationVwcBasis === 'field_average'
+      ? { vwcCoverageBasis: data.irrigationVwcBasis as VwcCoverageBasis }
+      : {}),
+    ...(data.irrigationWettedMode === 'manual' || data.irrigationWettedMode === 'geometry'
+      ? { wettedFractionMode: data.irrigationWettedMode as WettedFractionMode }
+      : {}),
+    ...(typeof data.irrigationWettedFraction === 'number'
+      ? { wettedFraction: data.irrigationWettedFraction }
+      : {}),
+    ...(typeof data.irrigationStripWidthM === 'number'
+      ? { wettedStripWidthM: data.irrigationStripWidthM }
+      : {}),
+    ...(typeof data.irrigationLineSpacingM === 'number'
+      ? { lineSpacingM: data.irrigationLineSpacingM }
+      : {}),
+    ...(typeof data.irrigationFlowM3H === 'number' ? { flowM3H: data.irrigationFlowM3H } : {}),
+    ...(typeof data.irrigationEmitterFlowLh === 'number'
+      ? { emitterFlowLh: data.irrigationEmitterFlowLh }
+      : {}),
+    ...(typeof data.irrigationEmitterSpacingM === 'number'
+      ? { emitterSpacingM: data.irrigationEmitterSpacingM }
+      : {}),
+    ...(typeof data.irrigationMaxSingleDoseMm === 'number'
+      ? { maxSingleDoseMm: data.irrigationMaxSingleDoseMm }
+      : {}),
+    ...(typeof data.irrigationManualNormM3Ha === 'number'
+      ? { manualNormM3Ha: data.irrigationManualNormM3Ha }
+      : {}),
+  };
+
+  return Object.keys(settings).length > 0 ? settings : undefined;
+};
+
+const stationDocToCalibration = (
+  data: Record<string, unknown>,
+  irrigationDocData?: Record<string, unknown>
+): SensorCalibration => {
   const cal: SensorCalibration = {
     stationId: typeof data.stationId === 'string' ? data.stationId : undefined,
     model: data.model === 'V1.2' || data.model === 'SEN0308' ? (data.model as SensorModel) : 'SEN0308',
@@ -493,70 +604,10 @@ const stationDocToCalibration = (data: Record<string, unknown>): SensorCalibrati
     cal.batteryCorrection = data.batteryCorrection;
   }
 
-  const hasIrrigationSystem =
-    typeof data.irrigationSectorId === 'string' ||
-    typeof data.irrigationMethod === 'string' ||
-    typeof data.irrigationAreaHa === 'number' ||
-    typeof data.irrigationTargetVwcPct === 'number' ||
-    typeof data.irrigationEfficiency === 'number' ||
-    typeof data.irrigationVwcBasis === 'string' ||
-    typeof data.irrigationWettedMode === 'string' ||
-    typeof data.irrigationWettedFraction === 'number' ||
-    typeof data.irrigationStripWidthM === 'number' ||
-    typeof data.irrigationLineSpacingM === 'number' ||
-    typeof data.irrigationFlowM3H === 'number' ||
-    typeof data.irrigationEmitterFlowLh === 'number' ||
-    typeof data.irrigationEmitterSpacingM === 'number' ||
-    typeof data.irrigationMaxSingleDoseMm === 'number' ||
-    typeof data.irrigationManualNormM3Ha === 'number';
-
-  if (hasIrrigationSystem) {
-    cal.irrigationSystem = {
-      ...(typeof data.irrigationSectorId === 'string' && data.irrigationSectorId
-        ? { sectorId: data.irrigationSectorId }
-        : {}),
-      ...(data.irrigationMethod === 'drip' ||
-      data.irrigationMethod === 'sprinkler' ||
-      data.irrigationMethod === 'surface'
-        ? { method: data.irrigationMethod as IrrigationMethod }
-        : {}),
-      ...(typeof data.irrigationAreaHa === 'number' ? { areaHa: data.irrigationAreaHa } : {}),
-      ...(typeof data.irrigationTargetVwcPct === 'number'
-        ? { targetVwcPct: data.irrigationTargetVwcPct }
-        : {}),
-      ...(typeof data.irrigationEfficiency === 'number'
-        ? { efficiency: data.irrigationEfficiency }
-        : {}),
-      ...(data.irrigationVwcBasis === 'local_wetted_zone' ||
-      data.irrigationVwcBasis === 'field_average'
-        ? { vwcCoverageBasis: data.irrigationVwcBasis as VwcCoverageBasis }
-        : {}),
-      ...(data.irrigationWettedMode === 'manual' || data.irrigationWettedMode === 'geometry'
-        ? { wettedFractionMode: data.irrigationWettedMode as WettedFractionMode }
-        : {}),
-      ...(typeof data.irrigationWettedFraction === 'number'
-        ? { wettedFraction: data.irrigationWettedFraction }
-        : {}),
-      ...(typeof data.irrigationStripWidthM === 'number'
-        ? { wettedStripWidthM: data.irrigationStripWidthM }
-        : {}),
-      ...(typeof data.irrigationLineSpacingM === 'number'
-        ? { lineSpacingM: data.irrigationLineSpacingM }
-        : {}),
-      ...(typeof data.irrigationFlowM3H === 'number' ? { flowM3H: data.irrigationFlowM3H } : {}),
-      ...(typeof data.irrigationEmitterFlowLh === 'number'
-        ? { emitterFlowLh: data.irrigationEmitterFlowLh }
-        : {}),
-      ...(typeof data.irrigationEmitterSpacingM === 'number'
-        ? { emitterSpacingM: data.irrigationEmitterSpacingM }
-        : {}),
-      ...(typeof data.irrigationMaxSingleDoseMm === 'number'
-        ? { maxSingleDoseMm: data.irrigationMaxSingleDoseMm }
-        : {}),
-      ...(typeof data.irrigationManualNormM3Ha === 'number'
-        ? { manualNormM3Ha: data.irrigationManualNormM3Ha }
-        : {}),
-    };
+  const resolvedIrrigation =
+    irrigationDocToSettings(irrigationDocData) ?? legacyStationIrrigationToSettings(data);
+  if (resolvedIrrigation) {
+    cal.irrigationSystem = resolvedIrrigation;
   }
 
   return cal;
@@ -598,6 +649,9 @@ const OPTIONAL_STATION_KEYS = [
   'allowableDepletionPct',
   'cropName',
   'batteryCorrection',
+] as const;
+
+const LEGACY_IRRIGATION_STATION_KEYS = [
   'irrigationSectorId',
   'irrigationMethod',
   'irrigationAreaHa',
@@ -614,6 +668,134 @@ const OPTIONAL_STATION_KEYS = [
   'irrigationMaxSingleDoseMm',
   'irrigationManualNormM3Ha',
 ] as const;
+
+const IRRIGATION_CONFIG_OPTIONAL_KEYS = [
+  'sectorId',
+  'method',
+  'areaHa',
+  'targetVwcPct',
+  'efficiency',
+  'vwcCoverageBasis',
+  'wettedFractionMode',
+  'wettedFraction',
+  'wettedStripWidthM',
+  'lineSpacingM',
+  'flowM3H',
+  'emitterFlowLh',
+  'emitterSpacingM',
+  'maxSingleDoseMm',
+  'manualNormM3Ha',
+] as const;
+
+const extractSanitizedIrrigationValues = (
+  irr: IrrigationSystemSettings | undefined
+): Record<string, unknown> => {
+  const values: Record<string, unknown> = {};
+  if (!irr) return values;
+
+  const sectorId = sanitizeString(irr.sectorId, 64);
+  if (sectorId) values.sectorId = sectorId;
+  if (irr.method === 'drip' || irr.method === 'sprinkler' || irr.method === 'surface') {
+    values.method = irr.method;
+  }
+  const areaHa = clampNumber(irr.areaHa, 0.001, 10000);
+  if (areaHa !== undefined) values.areaHa = areaHa;
+  const targetVwcPct = clampNumber(irr.targetVwcPct, 0, 100);
+  if (targetVwcPct !== undefined) values.targetVwcPct = targetVwcPct;
+  const efficiency = clampNumber(irr.efficiency, 0.1, 1.0);
+  if (efficiency !== undefined) values.efficiency = efficiency;
+  if (irr.vwcCoverageBasis === 'local_wetted_zone' || irr.vwcCoverageBasis === 'field_average') {
+    values.vwcCoverageBasis = irr.vwcCoverageBasis;
+  }
+  if (irr.wettedFractionMode === 'manual' || irr.wettedFractionMode === 'geometry') {
+    values.wettedFractionMode = irr.wettedFractionMode;
+  }
+  const wettedFraction = clampNumber(irr.wettedFraction, 0.05, 1.0);
+  if (wettedFraction !== undefined) values.wettedFraction = wettedFraction;
+  const wettedStripWidthM = clampNumber(irr.wettedStripWidthM, 0.01, 50);
+  if (wettedStripWidthM !== undefined) values.wettedStripWidthM = wettedStripWidthM;
+  const lineSpacingM = clampNumber(irr.lineSpacingM, 0.05, 100);
+  if (lineSpacingM !== undefined) values.lineSpacingM = lineSpacingM;
+  const flowM3H = clampNumber(irr.flowM3H, 0.01, 100000);
+  if (flowM3H !== undefined) values.flowM3H = flowM3H;
+  const emitterFlowLh = clampNumber(irr.emitterFlowLh, 0.05, 500);
+  if (emitterFlowLh !== undefined) values.emitterFlowLh = emitterFlowLh;
+  const emitterSpacingM = clampNumber(irr.emitterSpacingM, 0.05, 20);
+  if (emitterSpacingM !== undefined) values.emitterSpacingM = emitterSpacingM;
+  const maxSingleDoseMm = clampNumber(irr.maxSingleDoseMm, 1, 500);
+  if (maxSingleDoseMm !== undefined) values.maxSingleDoseMm = maxSingleDoseMm;
+  const manualNormM3Ha = clampNumber(irr.manualNormM3Ha, 0, 5000);
+  if (manualNormM3Ha !== undefined) values.manualNormM3Ha = manualNormM3Ha;
+
+  return values;
+};
+
+const buildIrrigationConfigPayload = (
+  uid: string,
+  enterpriseId: string,
+  stationDocId: string,
+  sensorKey: string,
+  optionalValues: Record<string, unknown>,
+  existingData: Record<string, unknown> | null
+): Record<string, unknown | FieldValue> => {
+  const isUpdate = existingData !== null;
+  const safeSensorKey = (sanitizeString(sensorKey, 100) || 'Sensor').slice(0, 100);
+
+  const base: Record<string, unknown | FieldValue> = {
+    sensorKey: safeSensorKey,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (!isUpdate) {
+    base.ownerId = uid;
+    base.enterpriseId = enterpriseId;
+    base.stationDocId = stationDocId;
+    base.createdAt = serverTimestamp();
+  }
+
+  if (isUpdate && existingData) {
+    IRRIGATION_CONFIG_OPTIONAL_KEYS.forEach((key) => {
+      if (key in optionalValues) {
+        base[key] = optionalValues[key];
+      } else if (key in existingData) {
+        base[key] = deleteField();
+      }
+    });
+  } else {
+    Object.entries(optionalValues).forEach(([key, val]) => {
+      base[key] = val;
+    });
+  }
+
+  return base;
+};
+
+const isIrrigationConfigUnchanged = (
+  payload: Record<string, unknown | FieldValue>,
+  existingData: Record<string, unknown>
+): boolean => {
+  if (existingData.sensorKey !== payload.sensorKey) {
+    return false;
+  }
+  for (const key of IRRIGATION_CONFIG_OPTIONAL_KEYS) {
+    const hasInPayload = key in payload;
+    const hasInExisting = key in existingData;
+    if (!hasInPayload && !hasInExisting) {
+      continue;
+    }
+    if (!hasInPayload || !hasInExisting) {
+      return false;
+    }
+    const nextVal = payload[key];
+    if (typeof nextVal === 'object' && nextVal !== null) {
+      return false;
+    }
+    if (existingData[key] !== nextVal) {
+      return false;
+    }
+  }
+  return true;
+};
 
 const buildStationPayload = (
   uid: string,
@@ -748,41 +930,6 @@ const buildStationPayload = (
   const batteryCorrection = clampNumber(cal?.batteryCorrection, 0.1, 3.0);
   if (batteryCorrection !== undefined) optionalValues.batteryCorrection = batteryCorrection;
 
-  const irr = cal?.irrigationSystem;
-  const irrSectorId = sanitizeString(irr?.sectorId, 64);
-  if (irrSectorId) optionalValues.irrigationSectorId = irrSectorId;
-  if (irr?.method === 'drip' || irr?.method === 'sprinkler' || irr?.method === 'surface') {
-    optionalValues.irrigationMethod = irr.method;
-  }
-  const irrAreaHa = clampNumber(irr?.areaHa, 0.001, 10000);
-  if (irrAreaHa !== undefined) optionalValues.irrigationAreaHa = irrAreaHa;
-  const irrTargetVwc = clampNumber(irr?.targetVwcPct, 0, 100);
-  if (irrTargetVwc !== undefined) optionalValues.irrigationTargetVwcPct = irrTargetVwc;
-  const irrEfficiency = clampNumber(irr?.efficiency, 0.1, 1.0);
-  if (irrEfficiency !== undefined) optionalValues.irrigationEfficiency = irrEfficiency;
-  if (irr?.vwcCoverageBasis === 'local_wetted_zone' || irr?.vwcCoverageBasis === 'field_average') {
-    optionalValues.irrigationVwcBasis = irr.vwcCoverageBasis;
-  }
-  if (irr?.wettedFractionMode === 'manual' || irr?.wettedFractionMode === 'geometry') {
-    optionalValues.irrigationWettedMode = irr.wettedFractionMode;
-  }
-  const irrWettedFraction = clampNumber(irr?.wettedFraction, 0.05, 1.0);
-  if (irrWettedFraction !== undefined) optionalValues.irrigationWettedFraction = irrWettedFraction;
-  const irrStripWidthM = clampNumber(irr?.wettedStripWidthM, 0.01, 50);
-  if (irrStripWidthM !== undefined) optionalValues.irrigationStripWidthM = irrStripWidthM;
-  const irrLineSpacingM = clampNumber(irr?.lineSpacingM, 0.05, 100);
-  if (irrLineSpacingM !== undefined) optionalValues.irrigationLineSpacingM = irrLineSpacingM;
-  const irrFlowM3H = clampNumber(irr?.flowM3H, 0.01, 100000);
-  if (irrFlowM3H !== undefined) optionalValues.irrigationFlowM3H = irrFlowM3H;
-  const irrEmitterFlowLh = clampNumber(irr?.emitterFlowLh, 0.05, 500);
-  if (irrEmitterFlowLh !== undefined) optionalValues.irrigationEmitterFlowLh = irrEmitterFlowLh;
-  const irrEmitterSpacingM = clampNumber(irr?.emitterSpacingM, 0.05, 20);
-  if (irrEmitterSpacingM !== undefined) optionalValues.irrigationEmitterSpacingM = irrEmitterSpacingM;
-  const irrMaxSingleDoseMm = clampNumber(irr?.maxSingleDoseMm, 1, 500);
-  if (irrMaxSingleDoseMm !== undefined) optionalValues.irrigationMaxSingleDoseMm = irrMaxSingleDoseMm;
-  const irrManualNormM3Ha = clampNumber(irr?.manualNormM3Ha, 0, 5000);
-  if (irrManualNormM3Ha !== undefined) optionalValues.irrigationManualNormM3Ha = irrManualNormM3Ha;
-
   if (isUpdate && existingData) {
     OPTIONAL_STATION_KEYS.forEach((key) => {
       if (key in optionalValues) {
@@ -801,7 +948,8 @@ const buildStationPayload = (
 };
 
 const snapshotToStationsBundle = (
-  docs: Array<{ id: string; data: () => Record<string, unknown> }>
+  docs: Array<{ id: string; data: () => Record<string, unknown> }>,
+  irrigationDocsMap?: Map<string, Record<string, unknown>>
 ): EnterpriseStationsBundle => {
   const selectedSensors: string[] = [];
   const sensorLabels: Record<string, string> = {};
@@ -824,7 +972,7 @@ const snapshotToStationsBundle = (
     if (typeof data.preIrrigationThreshold === 'number') {
       preIrrigationThresholds[sensorKey] = data.preIrrigationThreshold;
     }
-    sensorCalibrations[sensorKey] = stationDocToCalibration(data);
+    sensorCalibrations[sensorKey] = stationDocToCalibration(data, irrigationDocsMap?.get(d.id));
   });
 
   return {
@@ -844,28 +992,40 @@ export const subscribeEnterpriseStations = (
   onError?: (err: Error) => void
 ): Unsubscribe => {
   const safeEntId = sanitizeId(enterpriseId, 'ent');
-  const path = `users/${uid}/enterprises/${safeEntId}/stations`;
-  const q = query(
+  const stationsPath = `users/${uid}/enterprises/${safeEntId}/stations`;
+  const irrigationPath = `users/${uid}/enterprises/${safeEntId}/irrigationConfigs`;
+
+  const stationsQuery = query(
     collection(db, 'users', uid, 'enterprises', safeEntId, 'stations'),
     where('ownerId', '==', uid),
     limit(100)
   );
+  const irrigationQuery = query(
+    collection(db, 'users', uid, 'enterprises', safeEntId, 'irrigationConfigs'),
+    where('ownerId', '==', uid),
+    limit(100)
+  );
 
-  return onSnapshot(
-    q,
+  let latestStationDocs: Array<{ id: string; data: () => Record<string, unknown> }> | null = null;
+  let latestIrrigationMap = new Map<string, Record<string, unknown>>();
+
+  const emitCombined = () => {
+    if (latestStationDocs === null) return;
+    onUpdate(snapshotToStationsBundle(latestStationDocs, latestIrrigationMap));
+  };
+
+  const unsubStations = onSnapshot(
+    stationsQuery,
     (snap) => {
-      onUpdate(
-        snapshotToStationsBundle(
-          snap.docs.map((d) => ({
-            id: d.id,
-            data: () => d.data() as Record<string, unknown>,
-          }))
-        )
-      );
+      latestStationDocs = snap.docs.map((d) => ({
+        id: d.id,
+        data: () => d.data() as Record<string, unknown>,
+      }));
+      emitCombined();
     },
     (error) => {
       try {
-        handleFirestoreError(error, OperationType.LIST, path);
+        handleFirestoreError(error, OperationType.LIST, stationsPath);
       } catch (wrapped) {
         if (onError && wrapped instanceof Error) {
           onError(wrapped);
@@ -873,6 +1033,32 @@ export const subscribeEnterpriseStations = (
       }
     }
   );
+
+  const unsubIrrigation = onSnapshot(
+    irrigationQuery,
+    (snap) => {
+      const nextMap = new Map<string, Record<string, unknown>>();
+      snap.docs.forEach((d) => {
+        nextMap.set(d.id, d.data() as Record<string, unknown>);
+      });
+      latestIrrigationMap = nextMap;
+      emitCombined();
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.LIST, irrigationPath);
+      } catch (wrapped) {
+        if (onError && wrapped instanceof Error) {
+          onError(wrapped);
+        }
+      }
+    }
+  );
+
+  return () => {
+    unsubStations();
+    unsubIrrigation();
+  };
 };
 
 export const loadEnterpriseStations = async (
@@ -880,23 +1066,36 @@ export const loadEnterpriseStations = async (
   enterpriseId: string
 ): Promise<EnterpriseStationsBundle> => {
   const safeEntId = sanitizeId(enterpriseId, 'ent');
-  const path = `users/${uid}/enterprises/${safeEntId}/stations`;
+  const stationsPath = `users/${uid}/enterprises/${safeEntId}/stations`;
 
   try {
-    const q = query(
+    const stationsQuery = query(
       collection(db, 'users', uid, 'enterprises', safeEntId, 'stations'),
       where('ownerId', '==', uid),
       limit(100)
     );
-    const snap = await getDocs(q);
+    const irrigationQuery = query(
+      collection(db, 'users', uid, 'enterprises', safeEntId, 'irrigationConfigs'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+    const [stationsSnap, irrigationSnap] = await Promise.all([
+      getDocs(stationsQuery),
+      getDocs(irrigationQuery),
+    ]);
+    const irrigationMap = new Map<string, Record<string, unknown>>();
+    irrigationSnap.docs.forEach((d) => {
+      irrigationMap.set(d.id, d.data() as Record<string, unknown>);
+    });
     return snapshotToStationsBundle(
-      snap.docs.map((d) => ({
+      stationsSnap.docs.map((d) => ({
         id: d.id,
         data: () => d.data() as Record<string, unknown>,
-      }))
+      })),
+      irrigationMap
     );
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+    handleFirestoreError(error, OperationType.LIST, stationsPath);
   }
 };
 
@@ -977,6 +1176,7 @@ export const saveEnterpriseStations = async (
 
   const runTask = async (): Promise<Set<string>> => {
     const collectionPath = `users/${uid}/enterprises/${safeEntId}/stations`;
+    const irrigationCollectionPath = `users/${uid}/enterprises/${safeEntId}/irrigationConfigs`;
 
     const rawKeys = Array.from(
       new Set([
@@ -1008,26 +1208,40 @@ export const saveEnterpriseStations = async (
     }
 
     let existingDocsMap = new Map<string, Record<string, unknown>>();
+    let existingIrrigationMap = new Map<string, Record<string, unknown>>();
     try {
-      // Fetch current docs to detect unchanged stations and avoid set-vs-update mismatch on createdAt
-      const existingSnap = await getDocs(
-        query(
-          collection(db, 'users', uid, 'enterprises', safeEntId, 'stations'),
-          where('ownerId', '==', uid),
-          limit(100)
-        )
-      );
+      // Fetch current station + irrigation docs to detect unchanged entries and avoid set-vs-update mismatch
+      const [existingSnap, existingIrrSnap] = await Promise.all([
+        getDocs(
+          query(
+            collection(db, 'users', uid, 'enterprises', safeEntId, 'stations'),
+            where('ownerId', '==', uid),
+            limit(100)
+          )
+        ),
+        getDocs(
+          query(
+            collection(db, 'users', uid, 'enterprises', safeEntId, 'irrigationConfigs'),
+            where('ownerId', '==', uid),
+            limit(100)
+          )
+        ),
+      ]);
       existingDocsMap = new Map<string, Record<string, unknown>>();
       existingSnap.docs.forEach((d) => {
         existingDocsMap.set(d.id, d.data() as Record<string, unknown>);
+      });
+      existingIrrigationMap = new Map<string, Record<string, unknown>>();
+      existingIrrSnap.docs.forEach((d) => {
+        existingIrrigationMap.set(d.id, d.data() as Record<string, unknown>);
       });
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, collectionPath);
     }
 
     const updatedIds = new Set<string>(existingDocsMap.keys());
-    // Persist only new or changed stations as individual writes (parallelized in chunks)
-    // so each document gets its own full 1,000-expression security-rules evaluation budget
+    // Persist only new or changed stations & irrigationConfigs as individual writes (parallelized in chunks)
+    // so each document stays well under Firestore's 1,000-expression security-rules evaluation budget
     const WRITE_CONCURRENCY = 6;
 
     for (let i = 0; i < entries.length; i += WRITE_CONCURRENCY) {
@@ -1035,14 +1249,43 @@ export const saveEnterpriseStations = async (
       await Promise.all(
         chunk.map(async ([docId, sensorKey]) => {
           const docPath = `${collectionPath}/${docId}`;
+          const irrDocPath = `${irrigationCollectionPath}/${docId}`;
           const ref = doc(db, 'users', uid, 'enterprises', safeEntId, 'stations', docId);
-          const existingData = existingDocsMap.get(docId) ?? null;
+          const irrRef = doc(db, 'users', uid, 'enterprises', safeEntId, 'irrigationConfigs', docId);
+          let existingData = existingDocsMap.get(docId) ?? null;
+          const existingIrrData = existingIrrigationMap.get(docId) ?? null;
           const isSelected = params.selectedSensors.includes(sensorKey);
           const threshold =
             params.preIrrigationThresholds[sensorKey] ?? DEFAULT_PRE_IRRIGATION_LEVEL;
           const label = params.sensorLabels[sensorKey];
           const cal = params.sensorCalibrations[sensorKey];
 
+          // 1. One-time cleanup if legacy top-level irrigation* keys exist on the station document
+          if (existingData !== null) {
+            const legacyCleanupPatch: Record<string, FieldValue> = {};
+            let hasLegacyKeys = false;
+            for (const legacyKey of LEGACY_IRRIGATION_STATION_KEYS) {
+              if (legacyKey in existingData) {
+                legacyCleanupPatch[legacyKey] = deleteField();
+                hasLegacyKeys = true;
+              }
+            }
+            if (hasLegacyKeys) {
+              legacyCleanupPatch.updatedAt = serverTimestamp();
+              try {
+                await updateDoc(ref, legacyCleanupPatch);
+                const cleanedCopy = { ...existingData };
+                for (const legacyKey of LEGACY_IRRIGATION_STATION_KEYS) {
+                  delete cleanedCopy[legacyKey];
+                }
+                existingData = cleanedCopy;
+              } catch (error) {
+                handleFirestoreError(error, OperationType.UPDATE, docPath);
+              }
+            }
+          }
+
+          // 2. Save core + calibration + agronomic station config to /stations/{docId}
           const payload = buildStationPayload(
             uid,
             safeEntId,
@@ -1054,43 +1297,14 @@ export const saveEnterpriseStations = async (
             existingData
           );
 
-          if (existingData !== null && isStationPayloadUnchanged(payload, existingData)) {
-            return;
-          }
-
-          try {
-            if (existingData !== null) {
-              try {
-                await updateDoc(ref, payload);
-              } catch (updateErr) {
-                if (getFirebaseErrorCode(updateErr) === 'not-found') {
-                  const createPayload = buildStationPayload(
-                    uid,
-                    safeEntId,
-                    sensorKey,
-                    isSelected,
-                    threshold,
-                    label,
-                    cal,
-                    null
-                  );
-                  await setDoc(ref, createPayload);
-                  updatedIds.add(docId);
-                } else {
-                  throw updateErr;
-                }
-              }
-            } else {
-              try {
-                await setDoc(ref, payload);
-                updatedIds.add(docId);
-              } catch (createErr) {
-                if (getFirebaseErrorCode(createErr) === 'permission-denied') {
-                  // Recover cleanly if document was created concurrently on another device/tab
-                  const freshSnap = await getDoc(ref);
-                  if (freshSnap.exists()) {
-                    const freshData = freshSnap.data() as Record<string, unknown>;
-                    const updatePayload = buildStationPayload(
+          if (existingData === null || !isStationPayloadUnchanged(payload, existingData)) {
+            try {
+              if (existingData !== null) {
+                try {
+                  await updateDoc(ref, payload);
+                } catch (updateErr) {
+                  if (getFirebaseErrorCode(updateErr) === 'not-found') {
+                    const createPayload = buildStationPayload(
                       uid,
                       safeEntId,
                       sensorKey,
@@ -1098,24 +1312,132 @@ export const saveEnterpriseStations = async (
                       threshold,
                       label,
                       cal,
-                      freshData
+                      null
                     );
-                    if (!isStationPayloadUnchanged(updatePayload, freshData)) {
-                      await updateDoc(ref, updatePayload);
-                    }
+                    await setDoc(ref, createPayload);
                     updatedIds.add(docId);
-                    return;
+                  } else {
+                    throw updateErr;
                   }
                 }
-                throw createErr;
+              } else {
+                try {
+                  await setDoc(ref, payload);
+                  updatedIds.add(docId);
+                } catch (createErr) {
+                  if (getFirebaseErrorCode(createErr) === 'permission-denied') {
+                    // Recover cleanly if document was created concurrently on another device/tab
+                    const freshSnap = await getDoc(ref);
+                    if (freshSnap.exists()) {
+                      const freshData = freshSnap.data() as Record<string, unknown>;
+                      const updatePayload = buildStationPayload(
+                        uid,
+                        safeEntId,
+                        sensorKey,
+                        isSelected,
+                        threshold,
+                        label,
+                        cal,
+                        freshData
+                      );
+                      if (!isStationPayloadUnchanged(updatePayload, freshData)) {
+                        await updateDoc(ref, updatePayload);
+                      }
+                      updatedIds.add(docId);
+                    } else {
+                      throw createErr;
+                    }
+                  } else {
+                    throw createErr;
+                  }
+                }
+              }
+            } catch (error) {
+              handleFirestoreError(
+                error,
+                existingData !== null ? OperationType.UPDATE : OperationType.CREATE,
+                docPath
+              );
+            }
+          }
+
+          // 3. Save dedicated irrigation system settings to /irrigationConfigs/{docId}
+          const irrOptionalValues = extractSanitizedIrrigationValues(cal?.irrigationSystem);
+          const hasIrrValues = Object.keys(irrOptionalValues).length > 0;
+
+          if (hasIrrValues) {
+            const irrPayload = buildIrrigationConfigPayload(
+              uid,
+              safeEntId,
+              docId,
+              sensorKey,
+              irrOptionalValues,
+              existingIrrData
+            );
+            if (
+              existingIrrData === null ||
+              !isIrrigationConfigUnchanged(irrPayload, existingIrrData)
+            ) {
+              try {
+                if (existingIrrData !== null) {
+                  try {
+                    await updateDoc(irrRef, irrPayload);
+                  } catch (updateErr) {
+                    if (getFirebaseErrorCode(updateErr) === 'not-found') {
+                      const createIrrPayload = buildIrrigationConfigPayload(
+                        uid,
+                        safeEntId,
+                        docId,
+                        sensorKey,
+                        irrOptionalValues,
+                        null
+                      );
+                      await setDoc(irrRef, createIrrPayload);
+                    } else {
+                      throw updateErr;
+                    }
+                  }
+                } else {
+                  try {
+                    await setDoc(irrRef, irrPayload);
+                  } catch (createErr) {
+                    if (getFirebaseErrorCode(createErr) === 'permission-denied') {
+                      const freshIrrSnap = await getDoc(irrRef);
+                      if (freshIrrSnap.exists()) {
+                        const freshIrrData = freshIrrSnap.data() as Record<string, unknown>;
+                        const updateIrrPayload = buildIrrigationConfigPayload(
+                          uid,
+                          safeEntId,
+                          docId,
+                          sensorKey,
+                          irrOptionalValues,
+                          freshIrrData
+                        );
+                        if (!isIrrigationConfigUnchanged(updateIrrPayload, freshIrrData)) {
+                          await updateDoc(irrRef, updateIrrPayload);
+                        }
+                      } else {
+                        throw createErr;
+                      }
+                    } else {
+                      throw createErr;
+                    }
+                  }
+                }
+              } catch (error) {
+                handleFirestoreError(
+                  error,
+                  existingIrrData !== null ? OperationType.UPDATE : OperationType.CREATE,
+                  irrDocPath
+                );
               }
             }
-          } catch (error) {
-            handleFirestoreError(
-              error,
-              existingData !== null ? OperationType.UPDATE : OperationType.CREATE,
-              docPath
-            );
+          } else if (existingIrrData !== null) {
+            try {
+              await deleteDoc(irrRef);
+            } catch (error) {
+              handleFirestoreError(error, OperationType.DELETE, irrDocPath);
+            }
           }
         })
       );

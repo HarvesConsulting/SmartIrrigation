@@ -59,7 +59,7 @@ import LoginScreen from './components/LoginScreen';
 import UserProfileMenu from './components/UserProfileMenu';
 import LoginStatsModal from './components/LoginStatsModal';
 import EmptyFarmOnboarding from './components/EmptyFarmOnboarding';
-import FarmOverviewBar from './components/FarmOverviewBar';
+import DashboardSidebar from './components/DashboardSidebar';
 import { isAdminEmail } from './services/loginStatsService';
 import { DEFAULT_PRE_IRRIGATION_LEVEL } from './constants/irrigation';
 import {
@@ -1874,12 +1874,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       : chartSensors[0] || sensorColumns[0] || '';
 
   return (
-    <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-hidden">
+    <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-clip">
       {!isChartView ? (
         <>
           {/* White Top Bar */}
-          <header className="w-full bg-white dark:bg-gray-900 border-b border-gray-200/90 dark:border-gray-800 shadow-sm">
-            <div className="w-full max-w-7xl mx-auto px-4 py-3.5 sm:py-4 flex items-center justify-between gap-2 sm:gap-3">
+          <header className="sticky top-0 z-30 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-b border-gray-200/90 dark:border-gray-800 shadow-sm">
+            <div className="w-full max-w-[1600px] mx-auto px-4 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-sm shrink-0">
                   <Droplets className="w-5 h-5" strokeWidth={2.5} />
@@ -1926,24 +1926,29 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
             </div>
           </header>
 
-          {activeEnterprise && !firestoreError && !fetchError && (
-            <FarmOverviewBar
-              sensorColumns={sensorColumns}
-              sensorLabels={sensorLabels}
-              sensorCalibrations={sensorCalibrations}
-              preIrrigationThresholds={preIrrigationThresholds}
-              latestDataPoint={latestEvaluatedPoint}
-              forecastsBySensor={forecastsBySensor}
-              recent24hPointsBySensor={recent24hPointsBySensor}
-              errorSensors={sensorStatus.error}
-              offlineSensors={sensorStatus.offline}
-              activeFilter={overviewFilter}
-              onSelectFilter={setOverviewFilter}
-              isLoading={isLoading}
-            />
-          )}
+          <div className="w-full max-w-[1600px] mx-auto px-4 pt-4 pb-24 sm:pt-5 sm:pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col lg:flex-row items-start gap-4 lg:gap-5">
+            {activeEnterprise && !firestoreError && !fetchError && (
+              <DashboardSidebar
+                sensorColumns={sensorColumns}
+                sensorLabels={sensorLabels}
+                sensorCalibrations={sensorCalibrations}
+                preIrrigationThresholds={preIrrigationThresholds}
+                latestDataPoint={latestEvaluatedPoint}
+                forecastsBySensor={forecastsBySensor}
+                todayDynamicContextBySensor={todayDynamicContextBySensor}
+                recent24hPointsBySensor={recent24hPointsBySensor}
+                errorSensors={sensorStatus.error}
+                offlineSensors={sensorStatus.offline}
+                activeFilter={overviewFilter}
+                onSelectFilter={setOverviewFilter}
+                etData={etData}
+                location={location}
+                onLocationChange={handleLocationChange}
+                isLoading={isLoading}
+              />
+            )}
 
-          <div className="w-full max-w-7xl px-4 pt-4 pb-24 sm:pt-6 sm:pb-32 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col items-center">
+            <main className="flex-1 min-w-0 w-full flex flex-col items-center">
             {isDemoMode && (
               <div className="w-full mb-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 px-4 py-3 space-y-2 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2107,6 +2112,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 />
               </div>
             )}
+            </main>
           </div>
         </>
       ) : (

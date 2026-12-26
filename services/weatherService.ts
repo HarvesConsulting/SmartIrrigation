@@ -4,12 +4,21 @@ import type {
   WeatherForecastState,
 } from '../types';
 
+export interface CurrentWeatherSnapshot {
+  temperatureC: number | null;
+  relativeHumidityPct: number | null;
+  windSpeedKmh: number | null;
+  weatherCode: number | null;
+  time?: string;
+}
+
 export interface ETData {
   current: number | null;
   tomorrow: number | null;
   weekly: { date: string; value: number | null }[];
   dailyForecast: DailyWeatherForecast[];
   hourlyForecast: HourlyWeatherForecast[];
+  currentWeather?: CurrentWeatherSnapshot | null;
   timezone?: string;
   utcOffsetSeconds?: number;
   unit: string;
@@ -32,7 +41,7 @@ export interface WeatherValidationResult {
   sanitizedData: ETData | null;
 }
 
-const WEATHER_CACHE_PREFIX = 'smart_irrigation_weather_v4_';
+const WEATHER_CACHE_PREFIX = 'smart_irrigation_weather_v5_';
 export const WEATHER_FRESH_TTL_MS = 30 * 60 * 1000; // <= 30 min: fresh
 export const WEATHER_CACHED_TTL_MS = 6 * 60 * 60 * 1000; // 30 min – 6 h: cached
 export const WEATHER_STALE_TTL_MS = 24 * 60 * 60 * 1000; // 6 h – 24 h: stale; > 24 h: unavailable
@@ -329,6 +338,31 @@ export const validateWeatherData = (
     value: d.et0,
   }));
 
+  const rawCurrent = data.currentWeather;
+  const sanitizedCurrentWeather: CurrentWeatherSnapshot | null = rawCurrent
+    ? {
+        temperatureC:
+          rawCurrent.temperatureC !== null &&
+          typeof rawCurrent.temperatureC === 'number' &&
+          Number.isFinite(rawCurrent.temperatureC) &&
+          rawCurrent.temperatureC >= -80 &&
+          rawCurrent.temperatureC <= 70
+            ? rawCurrent.temperatureC
+            : null,
+        relativeHumidityPct:
+          rawCurrent.relativeHumidityPct !== null &&
+          typeof rawCurrent.relativeHumidityPct === 'number' &&
+          Number.isFinite(rawCurrent.relativeHumidityPct) &&
+          rawCurrent.relativeHumidityPct >= 0 &&
+          rawCurrent.relativeHumidityPct <= 100
+            ? rawCurrent.relativeHumidityPct
+            : null,
+        windSpeedKmh: parseValidNonNegative(rawCurrent.windSpeedKmh),
+        weatherCode: parseValidNonNegative(rawCurrent.weatherCode),
+        time: typeof rawCurrent.time === 'string' ? rawCurrent.time : undefined,
+      }
+    : null;
+
   const sanitizedData: ETData = {
     ...data,
     current: sanitizedDaily[0]?.et0 ?? null,
@@ -336,6 +370,7 @@ export const validateWeatherData = (
     weekly,
     dailyForecast: sanitizedDaily,
     hourlyForecast: sanitizedHourly,
+    currentWeather: sanitizedCurrentWeather,
     timezone: validTimezone,
     utcOffsetSeconds: validOffset,
     weatherState: ageState,
@@ -500,12 +535,32 @@ export const parseOpenMeteoResponse = (data: any, nowMs: number = Date.now()): E
       ? data.utc_offset_seconds
       : undefined;
 
+  const rawCurrentTemp = parseValidFinite(data?.current?.temperature_2m);
+  const rawCurrentHumidity = parseValidNonNegative(data?.current?.relative_humidity_2m);
+  const rawCurrentWind = parseValidNonNegative(data?.current?.wind_speed_10m);
+  const rawCurrentCode = parseValidNonNegative(data?.current?.weather_code);
+  const currentWeather: CurrentWeatherSnapshot | null =
+    rawCurrentTemp !== null || rawCurrentHumidity !== null || rawCurrentWind !== null
+      ? {
+          temperatureC:
+            rawCurrentTemp !== null && rawCurrentTemp >= -80 && rawCurrentTemp <= 70
+              ? rawCurrentTemp
+              : null,
+          relativeHumidityPct:
+            rawCurrentHumidity !== null ? Math.min(100, rawCurrentHumidity) : null,
+          windSpeedKmh: rawCurrentWind,
+          weatherCode: rawCurrentCode,
+          time: typeof data?.current?.time === 'string' ? data.current.time : undefined,
+        }
+      : null;
+
   const rawResult: ETData = {
     current: dailyForecast[0]?.et0 ?? null,
     tomorrow: dailyForecast[1]?.et0 ?? null,
     weekly: dailyForecast.map((d) => ({ date: d.date, value: d.et0 })),
     dailyForecast,
     hourlyForecast,
+    currentWeather,
     timezone,
     utcOffsetSeconds,
     unit: data.daily_units?.et0_fao_evapotranspiration || 'мм',
@@ -552,6 +607,7 @@ export const fetchET0Data = async (
   const longitude = lon.toFixed(4);
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}` +
+    `&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m` +
     `&daily=et0_fao_evapotranspiration,precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min,shortwave_radiation_sum,sunrise,sunset` +
     `&hourly=et0_fao_evapotranspiration,precipitation,precipitation_probability` +
     `&forecast_days=7&timezone=auto`;

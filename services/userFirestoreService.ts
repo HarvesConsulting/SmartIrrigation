@@ -421,6 +421,12 @@ const irrigationDocToSettings = (
     ...(typeof data.emitterSpacingM === 'number' ? { emitterSpacingM: data.emitterSpacingM } : {}),
     ...(typeof data.maxSingleDoseMm === 'number' ? { maxSingleDoseMm: data.maxSingleDoseMm } : {}),
     ...(typeof data.manualNormM3Ha === 'number' ? { manualNormM3Ha: data.manualNormM3Ha } : {}),
+    ...(typeof data.localEtShareAlpha === 'number'
+      ? { localEtShareAlpha: data.localEtShareAlpha }
+      : {}),
+    ...(typeof data.localEtShareCalibrated === 'boolean'
+      ? { localEtShareCalibrated: data.localEtShareCalibrated }
+      : {}),
   };
 
   return Object.keys(settings).length > 0 ? settings : undefined;
@@ -685,6 +691,8 @@ const IRRIGATION_CONFIG_OPTIONAL_KEYS = [
   'emitterSpacingM',
   'maxSingleDoseMm',
   'manualNormM3Ha',
+  'localEtShareAlpha',
+  'localEtShareCalibrated',
 ] as const;
 
 const extractSanitizedIrrigationValues = (
@@ -726,6 +734,11 @@ const extractSanitizedIrrigationValues = (
   if (maxSingleDoseMm !== undefined) values.maxSingleDoseMm = maxSingleDoseMm;
   const manualNormM3Ha = clampNumber(irr.manualNormM3Ha, 0, 5000);
   if (manualNormM3Ha !== undefined) values.manualNormM3Ha = manualNormM3Ha;
+  const localEtShareAlpha = clampNumber(irr.localEtShareAlpha, 0.05, 1.0);
+  if (localEtShareAlpha !== undefined) values.localEtShareAlpha = localEtShareAlpha;
+  if (typeof irr.localEtShareCalibrated === 'boolean') {
+    values.localEtShareCalibrated = irr.localEtShareCalibrated;
+  }
 
   return values;
 };

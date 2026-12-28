@@ -115,6 +115,10 @@ export interface IrrigationSystemSettings {
   maxSingleDoseMm?: number;
   /** Optional manual irrigation norm (m³/ha) used in relative (uncalibrated) mode */
   manualNormM3Ha?: number;
+  /** Advanced (drip / local_wetted_zone): fraction of total crop ETc drawn from modeled local wetted zone (alpha in [0.05, 1.0]); defaults to fw (neutral) */
+  localEtShareAlpha?: number;
+  /** True once localEtShareAlpha has been calibrated/verified from field drying history or agronomic validation */
+  localEtShareCalibrated?: boolean;
 }
 
 export interface IrrigationRecommendationResult {
@@ -142,11 +146,23 @@ export interface IrrigationRecommendationResult {
   flowSource: 'measured' | 'drip_calculated' | 'missing';
   calculatedFlowM3HaH: number | null;
   calculatedFlowM3H: number | null;
+  /** Local root-zone water deficit to target moisture (mm), even when irrigation is not yet triggered */
+  localDeficitMm: number | null;
+  /** Potential local root-zone deficit (mm) to reach target moisture */
   potentialNetMm?: number;
+  /** Potential field-level net replenishment (mm = potentialNetMm × effectiveWettedFactor) */
+  potentialFieldNetMm?: number;
+  /** Potential gross delivery norm (mm = potentialFieldNetMm / efficiency) */
   potentialGrossMm?: number;
+  /** Potential gross delivery norm per hectare (m³/ha = potentialGrossMm × 10) */
   potentialIrrigationM3Ha?: number;
+  /** Current recommended local net water need (mm; 0 when irrigation is not triggered) */
   netMm: number | null;
+  /** Current recommended field-level net norm (mm = netMm × effectiveWettedFactor; 0 when not triggered) */
+  fieldNetMm: number | null;
+  /** Current recommended gross application norm accounting for efficiency (mm = fieldNetMm / efficiency) */
   grossMm: number | null;
+  /** Current recommended irrigation norm per hectare (m³/ha = grossMm × 10, or manual norm) */
   irrigationM3Ha: number | null;
   totalVolumeM3: number | null;
   durationHours: number | null;
@@ -383,6 +399,14 @@ export interface WaterBalanceDay {
   precipitationRaw: number | null; // mm
   precipitationProb: number | null; // %
   effectiveRain: number | null; // mm (0 for greenhouse, null if unavailable/limited)
+  /** FAO-56 water stress coefficient Ks in [0, 1] applied to potential ETc */
+  ks?: number;
+  /** Field-basis actual evapotranspiration ET_actual = ETc × Ks (mm) */
+  etActual?: number | null;
+  /** Effective evapotranspiration applied to modeled zone (ET_local = ET_actual × alpha / fw for local drip; equals etActual for field_average) */
+  etLocal?: number | null;
+  /** Deep percolation / gravitational drainage losses above FC during this step (mm) */
+  drainageMm?: number;
   waterRemainingMm: number; // W_i (mm above that day's threshold; <= 0 triggers irrigation)
   projectedVwc: number; // % VWC
   projectedAwPct: number; // % AW
@@ -481,6 +505,22 @@ export interface IrrigationForecastResult {
   cropName: string;
   stageName: string;
   soilName: string;
+  /** Spatial water balance basis ('field_average' | 'local_wetted_zone') */
+  spatialModel?: VwcCoverageBasis;
+  /** Effective wetted fraction fw used in spatial model (1.0 for field_average; [0.05..1.0] for local_wetted_zone) */
+  wettedFraction?: number;
+  /** Fraction of total crop ETc assigned to modeled local wetted zone (alpha; equals fw in neutral scenario, 1.0 in field_average) */
+  localEtShareAlpha?: number;
+  /** Source of alpha: 'field_full' | 'neutral_fw' | 'manual' | 'calibrated' */
+  localEtShareSource?: 'field_full' | 'neutral_fw' | 'manual' | 'calibrated';
+  /** True when alpha has been calibrated/verified (or field_average is used) */
+  localEtShareCalibrated?: boolean;
+  /** Effective ET scaling factor applied to modeled zone (alpha / fw for local_wetted_zone; 1.0 for field_average) */
+  localEtMultiplier?: number;
+  /** True when forecast should be treated as indicative (uncalibrated alpha, unverified sensor calibration, limited weather, etc.) */
+  isIndicativeForecast?: boolean;
+  /** Localized list of factors currently limiting forecast confidence */
+  confidenceReasonsUk?: string[];
   /** Current measured state of the station (separated from projected forecast days) */
   currentState: WaterBalanceDay | null;
   /** Projected calendar forecast days only (index 0 = remainder of today, 1 = tomorrow, 2 = day after tomorrow...) */

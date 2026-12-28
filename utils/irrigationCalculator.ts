@@ -236,8 +236,8 @@ const getConfidenceLabel = (level: IrrigationConfidenceLevel, lang: Language): s
         : 'Орієнтовний (калібрування не підтверджено)';
     case 'manual':
       return lang === 'en'
-        ? 'Manual norm (relative mode)'
-        : 'Ручна норма (відносний режим)';
+        ? 'Manual norm (user-defined, relative mode)'
+        : 'Ручна норма (задана користувачем, відносний режим)';
     case 'unavailable':
     default:
       return lang === 'en'
@@ -341,7 +341,9 @@ export const computeIrrigationRecommendation = ({
         flowSource: flowRes.flowSource,
         calculatedFlowM3HaH: flowRes.calculatedFlowM3HaH,
         calculatedFlowM3H: flowRes.calculatedFlowM3H,
+        localDeficitMm: null,
         netMm: null,
+        fieldNetMm: null,
         grossMm: null,
         irrigationM3Ha: null,
         totalVolumeM3: null,
@@ -404,8 +406,8 @@ export const computeIrrigationRecommendation = ({
       isIndicative: false,
       isExactBlocked: false,
       reasonUk: isEn
-        ? `Manual irrigation norm (${manualNorm} m³/ha) is used because the station runs in relative index mode.`
-        : `Використовується ручна норма поливу (${manualNorm} м³/га), оскільки станція працює у відносному режимі.`,
+        ? `User-defined manual irrigation norm (${manualNorm} m³/ha) is used because the station runs in relative index mode.`
+        : `Використовується ручна норма поливу, задана користувачем (${manualNorm} м³/га), оскільки станція працює у відносному режимі.`,
       method,
       sectorId,
       vwcCoverageBasis,
@@ -424,7 +426,9 @@ export const computeIrrigationRecommendation = ({
       flowSource: flowRes.flowSource,
       calculatedFlowM3HaH: flowRes.calculatedFlowM3HaH,
       calculatedFlowM3H: flowRes.calculatedFlowM3H,
+      localDeficitMm: null,
       netMm: null,
+      fieldNetMm: null,
       grossMm: null,
       irrigationM3Ha: manualNorm,
       totalVolumeM3,
@@ -535,7 +539,9 @@ export const computeIrrigationRecommendation = ({
       flowSource: flowRes.flowSource,
       calculatedFlowM3HaH: flowRes.calculatedFlowM3HaH,
       calculatedFlowM3H: flowRes.calculatedFlowM3H,
+      localDeficitMm: null,
       netMm: null,
+      fieldNetMm: null,
       grossMm: null,
       irrigationM3Ha: null,
       totalVolumeM3: null,
@@ -572,17 +578,23 @@ export const computeIrrigationRecommendation = ({
     evaluation.state === 'SATURATED' ||
     evaluation.state === 'OVERWET';
 
-  // Req 4: netMm = max(0, (targetVWC - currentVWC) / 100 * rootDepthCm / 100 * 1000)
+  // Req 4: Net_mm = max(0, (targetVWC - currentVWC) / 100 * rootDepthCm * 10)
   const potentialNet = isAtOrAboveFcOrExcess
     ? 0
     : Math.max(0, ((targetVwc - currentVwc) / 100) * (rootDepthCm / 100) * 1000);
+  const potentialFieldNet = potentialNet * effectiveWettedFactor;
+  const potentialGross = potentialFieldNet / efficiency;
+
   const thresholdReached = currentVwc <= thresholdVwc;
-  const potentialGross = potentialNet * effectiveWettedFactor / efficiency;
   const rawNetMm = thresholdReached ? potentialNet : 0;
   const netMm = roundTo(rawNetMm, 2);
 
-  // Req 6 & 7: grossMm = netMm * effectiveWettedFactor / efficiency
-  const rawGrossMm = netMm <= 0 ? 0 : (rawNetMm * effectiveWettedFactor) / efficiency;
+  // Field_net_mm = Net_mm * effectiveWettedFactor (never applied twice)
+  const rawFieldNetMm = thresholdReached ? rawNetMm * effectiveWettedFactor : 0;
+  const fieldNetMm = roundTo(rawFieldNetMm, 2);
+
+  // Gross_mm = Field_net_mm / efficiency
+  const rawGrossMm = rawFieldNetMm <= 0 ? 0 : rawFieldNetMm / efficiency;
   const grossMm = roundTo(rawGrossMm, 2);
 
   // Req 8: irrigationM3Ha = grossMm * 10; totalVolumeM3 = irrigationM3Ha * areaHa; durationHours = totalVolumeM3 / flowM3H
@@ -677,10 +689,13 @@ export const computeIrrigationRecommendation = ({
     flowSource: flowRes.flowSource,
     calculatedFlowM3HaH: flowRes.calculatedFlowM3HaH,
     calculatedFlowM3H: flowRes.calculatedFlowM3H,
+    localDeficitMm: roundTo(potentialNet, 2),
     potentialNetMm: roundTo(potentialNet, 2),
+    potentialFieldNetMm: roundTo(potentialFieldNet, 2),
     potentialGrossMm: roundTo(potentialGross, 2),
     potentialIrrigationM3Ha: roundTo(potentialGross * 10, 1),
     netMm,
+    fieldNetMm,
     grossMm,
     irrigationM3Ha,
     totalVolumeM3,
@@ -864,3 +879,112 @@ export const aggregateSectorIrrigationSummaries = (
     sharedSectorCount,
   };
 };
+
+/**
+ * Formats a unified textual irrigation recommendation by combining the forecast model's
+ * scheduling decision with the single-source-of-truth norm/volume/duration from
+ * `computeIrrigationRecommendation`.
+ *
+ * Guarantees:
+ * - When irrigation is needed now (`irrigate_now`), the text ALWAYS cites the exact
+ *   adjusted gross norm (mm & m³/ha), total volume (if area is set), and duration
+ *   (if flow is set) from `recommendation` — never an unadjusted local root-zone deficit.
+ * - When irrigation is NOT needed now (`ok`, `irrigate_soon`, `rain_expected`, etc.),
+ *   never presents current deficit as the norm for a future irrigation date.
+ */
+export const formatUnifiedRecommendationText = (
+  forecast: IrrigationForecastResult,
+  recommendation: IrrigationRecommendationResult | null | undefined,
+  lang: Language = 'ua'
+): string => {
+  const isEn = lang === 'en';
+
+  if (forecast.status === 'irrigate_now') {
+    const vwcStr =
+      forecast.currentVwc !== null ? `${forecast.currentVwc.toFixed(1)}%` : '—';
+    const thrStr = `${forecast.thresholdVwc.toFixed(1)}%`;
+
+    if (
+      recommendation &&
+      recommendation.status === 'ready' &&
+      recommendation.grossMm !== null &&
+      recommendation.irrigationM3Ha !== null
+    ) {
+      const normLabel = recommendation.isIndicative
+        ? isEn
+          ? 'indicative application norm'
+          : 'орієнтовна норма подачі'
+        : isEn
+        ? 'recommended application norm'
+        : 'рекомендована норма подачі';
+
+      const parts: string[] = [
+        `${normLabel} ${recommendation.grossMm.toFixed(2)} ${isEn ? 'mm' : 'мм'} (${recommendation.irrigationM3Ha.toFixed(1)} ${isEn ? 'm³/ha' : 'м³/га'})`,
+      ];
+
+      if (recommendation.totalVolumeM3 !== null) {
+        parts.push(
+          isEn
+            ? `total volume ${recommendation.totalVolumeM3.toFixed(1)} m³`
+            : `загальний об’єм ${recommendation.totalVolumeM3.toFixed(1)} м³`
+        );
+      }
+
+      if (recommendation.durationFormattedUk) {
+        parts.push(
+          isEn
+            ? `duration ~${recommendation.durationFormattedUk}`
+            : `тривалість ~${recommendation.durationFormattedUk}`
+        );
+      }
+
+      const indicativeSuffix = recommendation.isIndicative
+        ? isEn
+          ? ' (calibration unverified).'
+          : ' (калібрування не підтверджено).'
+        : '.';
+
+      return isEn
+        ? `Soil moisture (${vwcStr} VWC) is at or below the pre-irrigation threshold (${thrStr} VWC). Irrigate today: ${parts.join(', ')}${indicativeSuffix}`
+        : `Вологість (${vwcStr} VWC) досягла або нижча за передполивний поріг (${thrStr} VWC). Рекомендується провести полив сьогодні: ${parts.join(', ')}${indicativeSuffix}`;
+    }
+
+    if (
+      recommendation &&
+      recommendation.status === 'manual_norm' &&
+      recommendation.irrigationM3Ha !== null
+    ) {
+      const parts: string[] = [
+        isEn
+          ? `user-defined manual norm ${recommendation.irrigationM3Ha.toFixed(1)} m³/ha`
+          : `ручна норма користувача ${recommendation.irrigationM3Ha.toFixed(1)} м³/га`,
+      ];
+      if (recommendation.totalVolumeM3 !== null) {
+        parts.push(
+          isEn
+            ? `total volume ${recommendation.totalVolumeM3.toFixed(1)} m³`
+            : `загальний об’єм ${recommendation.totalVolumeM3.toFixed(1)} м³`
+        );
+      }
+      if (recommendation.durationFormattedUk) {
+        parts.push(
+          isEn
+            ? `duration ~${recommendation.durationFormattedUk}`
+            : `тривалість ~${recommendation.durationFormattedUk}`
+        );
+      }
+      return isEn
+        ? `Soil moisture (${vwcStr} VWC) is at or below the pre-irrigation threshold (${thrStr} VWC). Irrigate today using ${parts.join(', ')}.`
+        : `Вологість (${vwcStr} VWC) досягла або нижча за передполивний поріг (${thrStr} VWC). Рекомендується провести полив сьогодні: ${parts.join(', ')}.`;
+    }
+
+    if (recommendation?.reasonUk) {
+      return isEn
+        ? `Soil moisture (${vwcStr} VWC) is at or below the pre-irrigation threshold (${thrStr} VWC). Irrigate today. ${recommendation.reasonUk}`
+        : `Вологість (${vwcStr} VWC) досягла або нижча за передполивний поріг (${thrStr} VWC). Рекомендується провести полив сьогодні. ${recommendation.reasonUk}`;
+    }
+  }
+
+  return forecast.recommendationUk;
+};
+

@@ -103,8 +103,8 @@ const Controls: React.FC<ControlsProps> = ({
                 {t('Панель керування', 'Control panel')}
             </button>
 
-            <div className={`fixed bottom-0 left-0 right-0 z-40 w-full bg-white dark:bg-black backdrop-blur-xl border-t border-gray-300 dark:border-gray-800 px-4 py-3 sm:py-4 shadow-[0_-20px_50px_-15px_rgba(0,0,0,0.3)] transition-transform duration-300 ${isManuallyVisible ? 'translate-y-0' : '[@media(orientation:landscape)_and_(max-height:500px)]:translate-y-full'}`}>
-                <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 relative">
+            <div className={`fixed bottom-0 left-0 right-0 z-40 w-full bg-white dark:bg-black backdrop-blur-xl border-t border-gray-300 dark:border-gray-800 px-2.5 sm:px-4 py-2.5 sm:py-3.5 shadow-[0_-20px_50px_-15px_rgba(0,0,0,0.3)] transition-transform duration-300 ${isManuallyVisible ? 'translate-y-0' : '[@media(orientation:landscape)_and_(max-height:500px)]:translate-y-full'}`}>
+                <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-4 relative">
                     {/* Close Button for Landscape */}
                     <button 
                         onClick={() => setIsManuallyVisible(false)}
@@ -113,12 +113,12 @@ const Controls: React.FC<ControlsProps> = ({
                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
                 
-                <div className="flex items-center gap-1 sm:gap-4">
+                <div className="flex items-center justify-between sm:justify-start w-full sm:w-auto gap-0.5 sm:gap-3">
                     {/* Combined Sandwich Menu */}
                     <div className="relative" ref={sandwichMenuRef}>
                         <button 
                             onClick={() => setIsSandwichMenuOpen(!isSandwichMenuOpen)}
-                            className={`p-2.5 rounded-xl transition-all duration-200 ${isSandwichMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
+                            className={`min-w-[40px] min-h-[40px] p-2 sm:p-2.5 rounded-xl flex items-center justify-center transition-all duration-200 ${isSandwichMenuOpen ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
                             title={t('Меню', 'Menu')}
                         >
                             {isSandwichMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -217,10 +217,10 @@ const Controls: React.FC<ControlsProps> = ({
                     {/* Configuration Button -> Opens Configuration Modal */}
                     <button 
                         onClick={onOpenConfig}
-                        className="px-3 py-2 rounded-xl flex items-center gap-2 transition-all duration-200 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
+                        className="min-h-[40px] px-2 sm:px-3 py-2 rounded-xl flex items-center gap-1.5 sm:gap-2 transition-all duration-200 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
                         title={t('Конфігурація та калібрування датчиків', 'Sensor configuration & calibration')}
                     >
-                        <ChartIcon className="w-5 h-5" />
+                        <ChartIcon className="w-5 h-5 shrink-0" />
                         <span className="text-xs font-black hidden sm:block uppercase tracking-tight">{t('Конфігурація', 'Configuration')}</span>
                         {selectedSensors.length > 0 && (
                             <span className="text-[10px] font-black px-1.5 rounded-full bg-blue-600 text-white">
@@ -241,11 +241,11 @@ const Controls: React.FC<ControlsProps> = ({
                         variant="dock"
                     />
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-0.5 sm:gap-1">
                         <button 
                             onClick={onRefresh}
                             disabled={isRefreshing}
-                            className={`p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-all ${isRefreshing ? 'animate-spin opacity-50' : ''}`}
+                            className={`min-w-[40px] min-h-[40px] p-2 sm:p-2.5 rounded-xl flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-all ${isRefreshing ? 'animate-spin opacity-50' : ''}`}
                             title={t('Оновити дані', 'Refresh data')}
                         >
                             <RefreshIcon className="w-5 h-5" />
@@ -253,7 +253,7 @@ const Controls: React.FC<ControlsProps> = ({
 
                         <button 
                             onClick={onToggleDarkMode}
-                            className={`p-2.5 rounded-xl transition-all ${isDarkMode ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
+                            className={`min-w-[40px] min-h-[40px] p-2 sm:p-2.5 rounded-xl flex items-center justify-center transition-all ${isDarkMode ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30' : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
                             title={isDarkMode ? t('Увімкнути світлу тему', 'Switch to light theme') : t('Увімкнути темну тему', 'Switch to dark theme')}
                         >
                             {isDarkMode ? (
@@ -270,7 +270,7 @@ const Controls: React.FC<ControlsProps> = ({
                         {zoomDomain && (
                             <button 
                                 onClick={onZoomReset}
-                                className="p-2.5 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all"
+                                className="min-w-[40px] min-h-[40px] p-2 sm:p-2.5 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all"
                                 title={t('Скинути масштаб', 'Reset zoom')}
                             >
                                 <ZoomResetIcon className="w-5 h-5" />

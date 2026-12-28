@@ -452,6 +452,14 @@
           "type": "number",
           "description": "Manual irrigation norm in m3/ha for uncalibrated relative mode (0-5000)."
         },
+        "localEtShareAlpha": {
+          "type": "number",
+          "description": "Optional share of crop ETc extracted from the modeled local wetted zone (0.05-1.0, defaults to fw when omitted)."
+        },
+        "localEtShareCalibrated": {
+          "type": "boolean",
+          "description": "Whether localEtShareAlpha was verified or calibrated from local drying history."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

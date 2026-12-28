@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronDown,
+  Clock,
   CloudRain,
   Droplets,
   Gauge,
@@ -15,6 +17,7 @@ import {
 } from 'lucide-react';
 import type {
   IrrigationForecastResult,
+  IrrigationRecommendationResult,
   MoistureEvaluation,
   MultiSensorChartDataPoint,
   SensorCalibration,
@@ -25,6 +28,7 @@ import type { ETData } from '../services/weatherService';
 import type { LocationState } from '../App';
 import { evaluateMoisture } from '../utils/moistureModel';
 import {
+  classifyStationOverviewCategory,
   evaluateIrrigationDecision,
   formatFieldCardHeading,
   type FarmOverviewFilter,
@@ -39,6 +43,7 @@ interface DashboardSidebarProps {
   preIrrigationThresholds: Record<string, number>;
   latestDataPoint: MultiSensorChartDataPoint | null;
   forecastsBySensor: Record<string, IrrigationForecastResult>;
+  irrigationRecommendationsBySensor?: Record<string, IrrigationRecommendationResult>;
   todayDynamicContextBySensor: Record<string, DynamicThresholdContext>;
   recent24hPointsBySensor?: Record<string, SparklinePoint[]>;
   errorSensors: Set<string>;
@@ -93,6 +98,7 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   preIrrigationThresholds,
   latestDataPoint,
   forecastsBySensor,
+  irrigationRecommendationsBySensor,
   todayDynamicContextBySensor,
   recent24hPointsBySensor,
   errorSensors,
@@ -112,11 +118,11 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     const total = sensorColumns.length;
     const offlineNames: string[] = [];
     const delayedNames: string[] = [];
-    const needsIrrigationNames: string[] = [];
-    let irrigateNowCount = 0;
-    let prepareCount = 0;
-    const optimalNames: string[] = [];
+    const irrigateNowNames: string[] = [];
+    const prepareNames: string[] = [];
+    const noIrrigationNames: string[] = [];
     const overwetNames: string[] = [];
+    const noDataNames: string[] = [];
 
     if (total === 0 || !latestDataPoint) {
       return {
@@ -124,11 +130,11 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         online: 0,
         offlineNames,
         delayedNames,
-        needsIrrigationNames,
-        irrigateNowCount,
-        prepareCount,
-        optimalNames,
+        irrigateNowNames,
+        prepareNames,
+        noIrrigationNames,
         overwetNames,
+        noDataNames,
       };
     }
 
@@ -155,15 +161,14 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
       if (isOffline) {
         offlineNames.push(shortSensorName);
-        return;
-      }
-      if (isError) {
+      } else if (isError) {
         delayedNames.push(shortSensorName);
       }
 
       const decision = evaluateIrrigationDecision({
         evaluation,
         forecast,
+        irrigationRecommendation: irrigationRecommendationsBySensor?.[sensor] ?? null,
         threshold,
         recentPoints: recent24hPointsBySensor?.[sensor],
         isOffline,
@@ -171,16 +176,24 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         lang,
       });
 
-      if (decision.code === 'irrigate_now') {
-        irrigateNowCount += 1;
-        needsIrrigationNames.push(shortSensorName);
-      } else if (decision.code === 'prepare') {
-        prepareCount += 1;
-        needsIrrigationNames.push(shortSensorName);
-      } else if (decision.code === 'no_irrigation') {
-        optimalNames.push(shortSensorName);
-      } else if (decision.code === 'overwet') {
-        overwetNames.push(shortSensorName);
+      // Strictly mutually exclusive classification (zero double-counting, zero hidden stations)
+      const category = classifyStationOverviewCategory(decision.code);
+      switch (category) {
+        case 'irrigate_now':
+          irrigateNowNames.push(shortSensorName);
+          break;
+        case 'prepare':
+          prepareNames.push(shortSensorName);
+          break;
+        case 'no_irrigation':
+          noIrrigationNames.push(shortSensorName);
+          break;
+        case 'overwet':
+          overwetNames.push(shortSensorName);
+          break;
+        case 'no_data':
+          noDataNames.push(shortSensorName);
+          break;
       }
     });
 
@@ -191,11 +204,11 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       online,
       offlineNames,
       delayedNames,
-      needsIrrigationNames,
-      irrigateNowCount,
-      prepareCount,
-      optimalNames,
+      irrigateNowNames,
+      prepareNames,
+      noIrrigationNames,
       overwetNames,
+      noDataNames,
     };
   }, [
     sensorColumns,
@@ -204,6 +217,7 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     preIrrigationThresholds,
     latestDataPoint,
     forecastsBySensor,
+    irrigationRecommendationsBySensor,
     todayDynamicContextBySensor,
     recent24hPointsBySensor,
     errorSensors,
@@ -315,32 +329,34 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
   const onlineSubtitle =
     summary.offlineNames.length === 0 && summary.delayedNames.length === 0
-      ? t('Усі станції працюють', 'All stations active')
+      ? t('Усі станції на зв’язку', 'All stations online')
       : summary.offlineNames.length > 0
-      ? `${t('Офлайн', 'Offline')}: ${formatSensorList(summary.offlineNames, 2)}`
+      ? `${t('Не на зв’язку', 'Offline')}: ${formatSensorList(summary.offlineNames, 2)}`
       : `${t('Затримка', 'Delayed')}: ${formatSensorList(summary.delayedNames, 2)}`;
 
-  const needsSubtitle =
-    summary.needsIrrigationNames.length === 0
-      ? t('За поточними статусами', 'Based on current statuses')
-      : summary.irrigateNowCount > 0 && summary.prepareCount > 0
-      ? t(
-          `${summary.irrigateNowCount} зараз · ${summary.prepareCount} скоро`,
-          `${summary.irrigateNowCount} now · ${summary.prepareCount} soon`
-        )
-      : prefixSensors(
-          summary.needsIrrigationNames,
-          t('За поточними статусами', 'Based on current statuses')
-        );
+  const irrigateNowSubtitle = prefixSensors(
+    summary.irrigateNowNames,
+    t('Немає полів для поливу сьогодні', 'No fields needing irrigation today')
+  );
 
-  const optimalSubtitle = prefixSensors(
-    summary.optimalNames,
+  const prepareSubtitle = prefixSensors(
+    summary.prepareNames,
+    t('Немає полів на черзі', 'No fields approaching threshold')
+  );
+
+  const noIrrigationSubtitle = prefixSensors(
+    summary.noIrrigationNames,
     t('Немає станцій у нормі', 'No stations in range')
   );
 
   const overwetSubtitle = prefixSensors(
     summary.overwetNames,
     t('Перезволоження немає', 'No excess moisture')
+  );
+
+  const noDataSubtitle = prefixSensors(
+    summary.noDataNames,
+    t('Усі дані актуальні', 'All readings up to date')
   );
 
   const handleToggle = (target: FarmOverviewFilter) => {
@@ -351,7 +367,7 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     onSelectFilter(activeFilter === target ? 'all' : target);
   };
 
-  const statusItems: {
+  const categoryItems: {
     id: FarmOverviewFilter;
     label: string;
     value: string;
@@ -361,62 +377,56 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     activeClass: string;
   }[] = [
     {
-      id: 'all',
-      label: t('Станції онлайн', 'Stations online'),
-      value: `${summary.online}/${summary.total}`,
-      subtitle: onlineSubtitle,
-      icon: (
-        <Radio
-          className={`w-4 h-4 shrink-0 ${
-            summary.offlineNames.length > 0
-              ? 'text-red-500'
-              : summary.delayedNames.length > 0
-              ? 'text-amber-500'
-              : 'text-emerald-600 dark:text-emerald-400'
-          }`}
-        />
-      ),
-      valueClass:
-        summary.offlineNames.length > 0
-          ? 'text-red-600 dark:text-red-400'
-          : 'text-gray-900 dark:text-white',
-      activeClass:
-        'bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-300/90 dark:border-emerald-700/70',
-    },
-    {
-      id: 'needs_irrigation',
-      label: t('Потребують поливу', 'Need irrigation'),
-      value: String(summary.needsIrrigationNames.length),
-      subtitle: needsSubtitle,
+      id: 'irrigate_now',
+      label: t('Потрібен полив', 'Irrigation needed'),
+      value: String(summary.irrigateNowNames.length),
+      subtitle: irrigateNowSubtitle,
       icon: (
         <Droplets
           className={`w-4 h-4 shrink-0 ${
-            summary.irrigateNowCount > 0
-              ? 'text-red-500'
-              : summary.prepareCount > 0
-              ? 'text-amber-500'
+            summary.irrigateNowNames.length > 0
+              ? 'text-red-600 dark:text-red-400'
               : 'text-gray-400 dark:text-gray-500'
           }`}
         />
       ),
       valueClass:
-        summary.irrigateNowCount > 0
+        summary.irrigateNowNames.length > 0
           ? 'text-red-600 dark:text-red-400'
-          : summary.prepareCount > 0
-          ? 'text-amber-600 dark:text-amber-400'
           : 'text-gray-900 dark:text-white',
       activeClass:
-        'bg-red-50/80 dark:bg-red-950/35 border-red-300/90 dark:border-red-700/70',
+        'bg-red-50/90 dark:bg-red-950/35 border-red-300/90 dark:border-red-700/70',
     },
     {
-      id: 'optimal',
-      label: t('Оптимальна вологість', 'Optimal moisture'),
-      value: String(summary.optimalNames.length),
-      subtitle: optimalSubtitle,
+      id: 'prepare',
+      label: t('Скоро потрібен полив', 'Irrigate soon'),
+      value: String(summary.prepareNames.length),
+      subtitle: prepareSubtitle,
+      icon: (
+        <Clock
+          className={`w-4 h-4 shrink-0 ${
+            summary.prepareNames.length > 0
+              ? 'text-amber-600 dark:text-amber-400'
+              : 'text-gray-400 dark:text-gray-500'
+          }`}
+        />
+      ),
+      valueClass:
+        summary.prepareNames.length > 0
+          ? 'text-amber-700 dark:text-amber-400'
+          : 'text-gray-900 dark:text-white',
+      activeClass:
+        'bg-amber-50/90 dark:bg-amber-950/35 border-amber-300/90 dark:border-amber-700/70',
+    },
+    {
+      id: 'no_irrigation',
+      label: t('Полив не потрібен', 'No irrigation needed'),
+      value: String(summary.noIrrigationNames.length),
+      subtitle: noIrrigationSubtitle,
       icon: <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />,
       valueClass: 'text-emerald-700 dark:text-emerald-400',
       activeClass:
-        'bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-300/90 dark:border-emerald-700/70',
+        'bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-300/90 dark:border-emerald-700/70',
     },
     {
       id: 'overwet',
@@ -429,7 +439,28 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           ? 'text-sky-700 dark:text-sky-400'
           : 'text-gray-900 dark:text-white',
       activeClass:
-        'bg-sky-50/80 dark:bg-sky-950/35 border-sky-300/90 dark:border-sky-700/70',
+        'bg-sky-50/90 dark:bg-sky-950/35 border-sky-300/90 dark:border-sky-700/70',
+    },
+    {
+      id: 'no_data',
+      label: t('Немає актуальних даних', 'No current data'),
+      value: String(summary.noDataNames.length),
+      subtitle: noDataSubtitle,
+      icon: (
+        <AlertTriangle
+          className={`w-4 h-4 shrink-0 ${
+            summary.noDataNames.length > 0
+              ? 'text-gray-600 dark:text-gray-300'
+              : 'text-gray-400 dark:text-gray-500'
+          }`}
+        />
+      ),
+      valueClass:
+        summary.noDataNames.length > 0
+          ? 'text-gray-800 dark:text-gray-200'
+          : 'text-gray-500 dark:text-gray-400',
+      activeClass:
+        'bg-gray-100/95 dark:bg-gray-800 border-gray-300 dark:border-gray-600',
     },
   ];
 
@@ -485,11 +516,11 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           </div>
 
           {isLoading && summary.total === 0 ? (
-            <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
-              {[0, 1, 2, 3].map((idx) => (
+            <div className="space-y-2">
+              {[0, 1, 2, 3, 4].map((idx) => (
                 <div
                   key={idx}
-                  className="h-[58px] rounded-xl bg-gray-100/80 dark:bg-gray-800/70 animate-pulse"
+                  className="h-[54px] rounded-xl bg-gray-100/80 dark:bg-gray-800/70 animate-pulse"
                 />
               ))}
             </div>
@@ -498,47 +529,90 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               {t('Датчики ще не підключено.', 'No sensors connected yet.')}
             </p>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
-              {statusItems.map((item) => {
-                const isSelected = activeFilter === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleToggle(item.id)}
-                    aria-pressed={isSelected}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl border transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer ${
-                      isSelected
-                        ? item.activeClass
-                        : 'border-transparent bg-gray-50/80 dark:bg-gray-800/45 hover:bg-gray-100/90 dark:hover:bg-gray-800/80'
+            <div className="space-y-2">
+              {/* Online Summary / Reset to All Button */}
+              <button
+                type="button"
+                onClick={() => handleToggle('all')}
+                aria-pressed={activeFilter === 'all'}
+                className={`w-full min-h-[48px] text-left px-3 py-2.5 rounded-xl border transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer ${
+                  activeFilter === 'all'
+                    ? 'bg-emerald-50/80 dark:bg-emerald-950/35 border-emerald-300/90 dark:border-emerald-700/70'
+                    : 'border-gray-200/70 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-800/45 hover:bg-gray-100/90 dark:hover:bg-gray-800/80'
+                }`}
+                title={t('Показати всі станції господарства', 'Show all farm stations')}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Radio
+                      className={`w-4 h-4 shrink-0 ${
+                        summary.offlineNames.length > 0
+                          ? 'text-red-500'
+                          : summary.delayedNames.length > 0
+                          ? 'text-amber-500'
+                          : 'text-emerald-600 dark:text-emerald-400'
+                      }`}
+                    />
+                    <span className="text-xs font-bold text-gray-800 dark:text-gray-100 truncate">
+                      {t('Станції онлайн', 'Stations online')}
+                    </span>
+                  </div>
+                  <span
+                    className={`text-base font-black leading-none tracking-tight tabular-nums shrink-0 ${
+                      summary.offlineNames.length > 0
+                        ? 'text-red-600 dark:text-red-400'
+                        : 'text-gray-900 dark:text-white'
                     }`}
-                    title={
-                      item.id === 'all'
-                        ? t('Показати всі станції', 'Show all stations')
-                        : isSelected
-                        ? t('Скинути фільтр і показати всі станції', 'Clear filter and show all stations')
-                        : t('Фільтрувати станції за цим статусом', 'Filter stations by this status')
-                    }
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        {item.icon}
-                        <span className="text-xs font-semibold text-gray-700 dark:text-gray-200 truncate">
-                          {item.label}
+                    {summary.online}/{summary.total}
+                  </span>
+                </div>
+                <p className="mt-1 pl-6 text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate tabular-nums">
+                  {onlineSubtitle}
+                </p>
+              </button>
+
+              {/* 5 Mutually Exclusive Farmer-Priority Categories */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5">
+                {categoryItems.map((item) => {
+                  const isSelected = activeFilter === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleToggle(item.id)}
+                      aria-pressed={isSelected}
+                      className={`w-full min-h-[48px] text-left px-3 py-2 rounded-xl border transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer ${
+                        isSelected
+                          ? item.activeClass
+                          : 'border-transparent bg-gray-50/80 dark:bg-gray-800/45 hover:bg-gray-100/90 dark:hover:bg-gray-800/80'
+                      }`}
+                      title={
+                        isSelected
+                          ? t('Скинути фільтр і показати всі станції', 'Clear filter and show all stations')
+                          : t('Фільтрувати станції за цим статусом', 'Filter stations by this status')
+                      }
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {item.icon}
+                          <span className="text-xs font-semibold text-gray-700 dark:text-gray-200 truncate">
+                            {item.label}
+                          </span>
+                        </div>
+                        <span
+                          className={`text-base font-black leading-none tracking-tight tabular-nums shrink-0 ${item.valueClass}`}
+                        >
+                          {item.value}
                         </span>
                       </div>
-                      <span
-                        className={`text-base font-black leading-none tracking-tight tabular-nums shrink-0 ${item.valueClass}`}
-                      >
-                        {item.value}
-                      </span>
-                    </div>
-                    <p className="mt-1 pl-6 text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate tabular-nums">
-                      {item.subtitle}
-                    </p>
-                  </button>
-                );
-              })}
+                      <p className="mt-0.5 pl-6 text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate tabular-nums">
+                        {item.subtitle}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
         </section>
@@ -623,7 +697,9 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             >
               <div className="flex items-center gap-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                 <Sun className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                <span className="truncate">{etcSummary.hasEtc ? 'ETc' : 'ET₀'}</span>
+                <span className="truncate">
+                  {etcSummary.hasEtc ? t('Витрата/д', 'Daily use') : t('Випар./д', 'Evap./d')}
+                </span>
               </div>
               <div className="mt-1.5 flex items-baseline gap-0.5 min-w-0">
                 <span className="text-base font-black text-gray-900 dark:text-white leading-none tabular-nums truncate">
@@ -632,8 +708,8 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               </div>
               <span className="mt-1 text-[10px] font-medium text-gray-500 dark:text-gray-400 truncate tabular-nums">
                 {etcSummary.hasEtc
-                  ? `${t('мм/д', 'mm/d')} · ET₀ ${etData?.current !== null && etData?.current !== undefined ? formatNum(etData.current, lang, 1) : '—'}`
-                  : t('мм/добу', 'mm/day')}
+                  ? `${t('мм/д', 'mm/d')} · ETc`
+                  : `${t('мм/д', 'mm/d')} · ET₀`}
               </span>
             </div>
 

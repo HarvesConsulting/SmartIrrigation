@@ -49,7 +49,7 @@ import Controls from './components/Controls';
 import CurrentStatus from './components/CurrentStatus';
 import InstructionsModal from './components/InstructionsModal';
 import EnterpriseModal from './components/EnterpriseModal';
-import ConfigurationModal, { ConfigSavePayload } from './components/ConfigurationModal';
+import ConfigurationModal, { ConfigSavePayload, type WizardStep } from './components/ConfigurationModal';
 import TimeRangePicker, {
   formatCustomRangeShort,
   toLocalDateInputValue,
@@ -70,7 +70,10 @@ import {
 } from './utils/moistureModel';
 import {
   evaluateIrrigationDecision,
+  getStationPriorityRank,
+  matchesOverviewFilter,
   type FarmOverviewFilter,
+  type StationSortMode,
 } from './utils/irrigationDecision';
 import {
   calculateDailyEtc,
@@ -251,6 +254,26 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
   const [selectedSensors, setSelectedSensors] = useState<string[]>([]);
   const [overviewFilter, setOverviewFilter] = useState<FarmOverviewFilter>('all');
+  const [sortMode, setSortMode] = useState<StationSortMode>(() => {
+    try {
+      const saved = localStorage.getItem('smart_irrigation_sort_mode_v1');
+      if (saved === 'priority' || saved === 'default') return saved;
+    } catch {
+      // Ignore storage access failures
+    }
+    return 'priority';
+  });
+  const handleToggleSortMode = useCallback(() => {
+    setSortMode((prev) => {
+      const next: StationSortMode = prev === 'priority' ? 'default' : 'priority';
+      try {
+        localStorage.setItem('smart_irrigation_sort_mode_v1', next);
+      } catch {
+        // Ignore storage write errors
+      }
+      return next;
+    });
+  }, []);
   const [timeRange, setTimeRange] = useState<TimeRange>(() => profile.timeRange || '24h');
   const [customDateRange, setCustomDateRange] = useState<CustomDateRange | null>(null);
   const [preIrrigationThresholds, setPreIrrigationThresholds] = useState<Record<string, number>>({});
@@ -281,6 +304,14 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
   const [isEnterpriseModalOpen, setIsEnterpriseModalOpen] = useState(false);
   const [isConfigModalOpen, setIsConfigModalOpen] = useState(false);
+  const [configTarget, setConfigTarget] = useState<{ sensor: string | null; step: WizardStep }>({
+    sensor: null,
+    step: 1,
+  });
+  const handleOpenConfigModal = useCallback((sensor: string | null = null, step: WizardStep = 1) => {
+    setConfigTarget({ sensor, step });
+    setIsConfigModalOpen(true);
+  }, []);
   const [isWeatherExpanded, setIsWeatherExpanded] = useState(false);
   const [isChartView, setIsChartView] = useState(false);
   const [chartViewMode, setChartViewMode] = useState<'forecast' | 'moisture' | 'temperature'>('forecast');
@@ -1830,8 +1861,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   const latestEvaluatedPoint = latestEvaluatedPoints[latestEvaluatedPoints.length - 1] || null;
 
   const filteredDashboardSensors = useMemo(() => {
-    if (overviewFilter === 'all' || !latestEvaluatedPoint) return sensorColumns;
-    return sensorColumns.filter((sensor) => {
+    if (!latestEvaluatedPoint) return sensorColumns;
+
+    const evaluated = sensorColumns.map((sensor, originalIndex) => {
       const rawAdc = Number(latestEvaluatedPoint[`raw_${sensor}`] ?? latestEvaluatedPoint[sensor]);
       const isMissing = isNaN(rawAdc);
       const isOffline = Boolean(isMissing || sensorStatus.offline.has(sensor));
@@ -1844,16 +1876,37 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       const decision = evaluateIrrigationDecision({
         evaluation,
         forecast: forecastsBySensor[sensor],
+        irrigationRecommendation: irrigationRecommendationsBySensor[sensor] ?? null,
         threshold,
         recentPoints: recent24hPointsBySensor[sensor],
         isOffline,
         isError,
         lang,
       });
-      return decision.overviewGroup === overviewFilter;
+      return {
+        sensor,
+        originalIndex,
+        decision,
+        priorityRank: getStationPriorityRank(decision.code),
+      };
     });
+
+    const filtered = evaluated.filter((item) =>
+      matchesOverviewFilter(item.decision, overviewFilter)
+    );
+
+    if (sortMode === 'priority') {
+      filtered.sort((a, b) =>
+        a.priorityRank !== b.priorityRank
+          ? a.priorityRank - b.priorityRank
+          : a.originalIndex - b.originalIndex
+      );
+    }
+
+    return filtered.map((item) => item.sensor);
   }, [
     overviewFilter,
+    sortMode,
     latestEvaluatedPoint,
     sensorColumns,
     sensorStatus.offline,
@@ -1862,6 +1915,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     preIrrigationThresholds,
     todayDynamicContextBySensor,
     forecastsBySensor,
+    irrigationRecommendationsBySensor,
     recent24hPointsBySensor,
     lang,
   ]);
@@ -1879,36 +1933,36 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         <>
           {/* White Top Bar */}
           <header className="sticky top-0 z-30 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-b border-gray-200/90 dark:border-gray-800 shadow-sm">
-            <div className="w-full max-w-[1600px] mx-auto px-4 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3">
+              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-sm shrink-0">
                   <Droplets className="w-5 h-5" strokeWidth={2.5} />
                 </div>
-                <h1 className="text-base sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate whitespace-nowrap">
+                <h1 className="text-[15px] sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate whitespace-nowrap">
                   {t('Розумний полив', 'Smart Irrigation')}
                 </h1>
               </div>
 
-              <div className="flex items-center gap-2 min-w-0 shrink-0">
-                <LanguageSwitcher />
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
+                <LanguageSwitcher compact />
                 {activeEnterprise && (
                   <button
                     onClick={openEnterpriseListModal}
-                    className="flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-900 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[140px] sm:max-w-[220px]"
+                    className="min-h-[40px] flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-900 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[116px] sm:max-w-[220px]"
                     title={t('Обрати або додати підприємство (Google Таблицю)', 'Select or add a farm (Google Sheet)')}
                   >
                     <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span className="text-xs font-black truncate">
                       {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
                     </span>
-                    <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
+                    <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 shrink-0" />
                   </button>
                 )}
                 {canViewLoginStats && (
                   <button
                     type="button"
                     onClick={() => setIsLoginStatsOpen(true)}
-                    className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-800 dark:text-gray-100 shadow-sm transition-all active:scale-95"
+                    className="min-h-[40px] flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-800 dark:text-gray-100 shadow-sm transition-all active:scale-95"
                     title={t('Статистика входу унікальних користувачів', 'Unique user login statistics')}
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-600 dark:text-emerald-400 shrink-0"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>
@@ -1921,12 +1975,13 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   enterpriseCount={enterprises.length}
                   onOpenEnterprises={openEnterpriseListModal}
                   onOpenLoginStats={canViewLoginStats ? () => setIsLoginStatsOpen(true) : undefined}
+                  compact
                 />
               </div>
             </div>
           </header>
 
-          <div className="w-full max-w-[1600px] mx-auto px-4 pt-4 pb-24 sm:pt-5 sm:pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col lg:flex-row items-start gap-4 lg:gap-5">
+          <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 pt-3.5 pb-24 sm:pt-5 sm:pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col lg:flex-row items-start gap-4 lg:gap-5">
             {activeEnterprise && !firestoreError && !fetchError && (
               <DashboardSidebar
                 sensorColumns={sensorColumns}
@@ -1935,6 +1990,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 preIrrigationThresholds={preIrrigationThresholds}
                 latestDataPoint={latestEvaluatedPoint}
                 forecastsBySensor={forecastsBySensor}
+                irrigationRecommendationsBySensor={irrigationRecommendationsBySensor}
                 todayDynamicContextBySensor={todayDynamicContextBySensor}
                 recent24hPointsBySensor={recent24hPointsBySensor}
                 errorSensors={sensorStatus.error}
@@ -2108,6 +2164,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   onSensorFocus={handleFocusSensor}
                   onResetView={() => setSelectedSensors([...sensorColumns])}
                   onClearFilter={() => setOverviewFilter('all')}
+                  sortMode={sortMode}
+                  onToggleSortMode={handleToggleSortMode}
+                  onOpenSensorConfig={(sensor) => handleOpenConfigModal(sensor, 5)}
                   isGrid={true}
                 />
               </div>
@@ -2117,15 +2176,16 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         </>
       ) : (
         <>
-          <header className="fixed top-0 left-0 right-0 z-30 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200/90 dark:border-gray-800 px-4 py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
+          <header className="fixed top-0 left-0 right-0 z-30 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200/90 dark:border-gray-800 px-3 sm:px-4 py-2.5 sm:py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
             <div className="w-full max-w-7xl flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <button
                   onClick={handleBackToCards}
-                  className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 font-black uppercase text-xs hover:bg-gray-100 dark:hover:bg-gray-700 transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
+                  className="min-h-[40px] flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 font-black text-xs hover:bg-gray-100 dark:hover:bg-gray-700 transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
-                  <span className="hidden xs:inline sm:inline">{t('Назад до датчиків', 'Back to sensors')}</span>
+                  <span className="hidden sm:inline">{t('Назад до полів', 'Back to fields')}</span>
+                  <span className="sm:hidden">{t('Назад', 'Back')}</span>
                 </button>
                 <TimeRangePicker
                   timeRange={timeRange}
@@ -2183,40 +2243,49 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
             </div>
           </header>
 
-          <main className="w-full flex-grow p-2 pt-20 sm:pt-24 pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex justify-center max-w-7xl">
+          <main className="w-full flex-grow px-2.5 sm:px-4 pt-18 sm:pt-22 pb-24 sm:pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex justify-center max-w-7xl">
             {isLoading && data.length === 0 ? (
               <Loader />
             ) : (
               <div className="w-full">
-                <div className="bg-white dark:bg-gray-900 p-3 sm:p-4 rounded-[2rem] shadow-2xl border border-gray-300 dark:border-gray-800 relative overflow-hidden transition-all h-[calc(100vh-170px)] [@media(orientation:landscape)_and_(max-height:500px)]:h-[calc(100vh-80px)] min-h-[420px] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[300px] flex flex-col gap-2">
-                  <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-gray-100 dark:border-gray-800/80">
-                    <div className="flex items-center gap-1 flex-wrap">
+                <div
+                  className={`bg-white dark:bg-gray-900 p-3 sm:p-4 rounded-[1.75rem] sm:rounded-[2rem] shadow-2xl border border-gray-300 dark:border-gray-800 relative transition-all flex flex-col gap-2.5 ${
+                    chartViewMode === 'forecast'
+                      ? 'min-h-[500px] lg:h-[calc(100vh-170px)] lg:overflow-hidden'
+                      : 'h-[calc(100dvh-165px)] sm:h-[calc(100vh-170px)] overflow-hidden min-h-[420px] [@media(orientation:landscape)_and_(max-height:500px)]:h-[calc(100vh-80px)] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[300px]'
+                  }`}
+                >
+                  <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap pb-2.5 border-b border-gray-100 dark:border-gray-800/80">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <button
+                        type="button"
                         onClick={() => setChartViewMode('forecast')}
-                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
+                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black tracking-tight transition-all ${
                           chartViewMode === 'forecast'
                             ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
-                            : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
                         }`}
                       >
-                        {t('Прогноз поливу', 'Irrigation Forecast')}
+                        {t('Прогноз поливу', 'Irrigation forecast')}
                       </button>
                       <button
+                        type="button"
                         onClick={() => setChartViewMode('moisture')}
-                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
+                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black tracking-tight transition-all ${
                           chartViewMode === 'moisture'
                             ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
-                            : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
                         }`}
                       >
                         {t('Вологість', 'Moisture')}
                       </button>
                       <button
+                        type="button"
                         onClick={() => setChartViewMode('temperature')}
-                        className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all ${
+                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black tracking-tight transition-all ${
                           chartViewMode === 'temperature'
                             ? 'bg-orange-600 text-white shadow-sm shadow-orange-500/25'
-                            : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
                         }`}
                       >
                         {t('Температура', 'Temperature')}
@@ -2224,7 +2293,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                     </div>
 
                     {activePeriodLabel && (
-                      <span className="text-[11px] font-semibold text-gray-400 dark:text-gray-500 tabular-nums">
+                      <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 tabular-nums">
                         {activePeriodLabel}
                       </span>
                     )}
@@ -2253,7 +2322,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                           title: formatLocalizedSensorTitle(s, sensorLabels[s], lang),
                         }))}
                         onSelectSensor={(sensorId) => setForecastFocusSensor(sensorId)}
-                        onOpenConfig={() => setIsConfigModalOpen(true)}
+                        onOpenConfig={() => handleOpenConfigModal(activeForecastSensor, 5)}
                       />
                     ) : chartViewMode === 'temperature' ? (
                       <TemperatureChart
@@ -2311,7 +2380,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           location={location}
           onLocationChange={handleLocationChange}
           onOpenInstructions={() => setIsInstructionsOpen(true)}
-          onOpenConfig={() => setIsConfigModalOpen(true)}
+          onOpenConfig={() => handleOpenConfigModal(null, 1)}
           onOpenEnterprises={openEnterpriseListModal}
           activeEnterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
           lastUpdated={lastUpdated}
@@ -2351,6 +2420,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           etData={etData}
           stationWeatherCache={stationWeatherCache}
           isDemoMode={isDemoMode}
+          initialSensor={configTarget.sensor}
+          initialStep={configTarget.step}
         />
       )}
 

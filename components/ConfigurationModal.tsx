@@ -127,9 +127,11 @@ interface ConfigurationModalProps {
   etData?: ETData | null;
   stationWeatherCache?: Record<string, ETData>;
   isDemoMode?: boolean;
+  initialSensor?: string | null;
+  initialStep?: WizardStep;
 }
 
-type WizardStep = 1 | 2 | 3 | 4 | 5;
+export type WizardStep = 1 | 2 | 3 | 4 | 5;
 
 const CORE_SOIL_IDS = new Set(['sand', 'sandy_loam', 'loam', 'clay_loam', 'clay', 'peat_mix']);
 
@@ -243,6 +245,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   etData = null,
   stationWeatherCache = {},
   isDemoMode = false,
+  initialSensor = null,
+  initialStep = 1,
 }) => {
   const { lang, t } = useLanguage();
   const [activeSensor, setActiveSensor] = useState<string>(sensorColumns[0] || '');
@@ -271,10 +275,11 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       setIsDirty(false);
       setIsSaving(false);
       setSaveError(null);
-      setActiveSensor((prev) =>
-        prev && sensorColumns.includes(prev) ? prev : selectedSensors[0] || sensorColumns[0] || ''
-      );
-      setWizardStep(1);
+      setActiveSensor((prev) => {
+        if (initialSensor && sensorColumns.includes(initialSensor)) return initialSensor;
+        return prev && sensorColumns.includes(prev) ? prev : selectedSensors[0] || sensorColumns[0] || '';
+      });
+      setWizardStep(initialStep ?? 1);
       setCalibrationTab('sensor');
       setShowAdvancedAgro(false);
       setShowBatteryTable(false);
@@ -287,7 +292,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       document.body.style.overflow = 'unset';
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  }, [isOpen, initialSensor, initialStep]);
 
   const currentSensor = useMemo(() => {
     if (activeSensor && sensorColumns.includes(activeSensor)) return activeSensor;
@@ -4058,6 +4063,128 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                 )}
                               </div>
                             )}
+
+                            {/* Optional Collapsed Advanced Water Balance Parameters (alpha) */}
+                            {(() => {
+                              const fwVal = activeWettedResolution.wettedFraction;
+                              const customAlpha =
+                                typeof irrigationSys.localEtShareAlpha === 'number' &&
+                                Number.isFinite(irrigationSys.localEtShareAlpha)
+                                  ? irrigationSys.localEtShareAlpha
+                                  : null;
+                              const effectiveAlpha = customAlpha ?? fwVal;
+                              const multiplier = fwVal > 0 ? effectiveAlpha / fwVal : 1;
+                              return (
+                                <details className="pt-2 border-t border-gray-200/80 dark:border-gray-700/70 group">
+                                  <summary className="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white select-none">
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <span className="text-gray-400 group-open:rotate-90 transition-transform inline-block">▸</span>
+                                      {t(
+                                        'Розширені параметри водного балансу (α)',
+                                        'Advanced water balance parameters (α)'
+                                      )}
+                                    </span>
+                                    <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 tabular-nums">
+                                      {customAlpha !== null
+                                        ? `α = ${Math.round(customAlpha * 100)}% (×${multiplier.toFixed(2)})${
+                                            irrigationSys.localEtShareCalibrated
+                                              ? t(' · калібр.', ' · cal.')
+                                              : ''
+                                          }`
+                                        : t(
+                                            `α = fw (${Math.round(fwVal * 100)}%, нейтрально)`,
+                                            `α = fw (${Math.round(fwVal * 100)}%, neutral)`
+                                          )}
+                                    </span>
+                                  </summary>
+                                  <div className="mt-2.5 p-3 rounded-xl bg-white/90 dark:bg-gray-900/80 border border-gray-200/80 dark:border-gray-700/70 space-y-2.5">
+                                    <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
+                                      {t(
+                                        'Частка загального водоспоживання культури ETc, яка забирається з локальної зони зволоження (спрощена адаптація для краплинного зрошення, не повна модель FAO-56). За замовчуванням α = fw (нейтральний режим).',
+                                        'Share of total crop ETc extracted from the modeled local wetted zone (simplified drip adaptation, not full FAO-56). Defaults to neutral α = fw.'
+                                      )}
+                                    </p>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                                      <div className="space-y-1">
+                                        <div className="flex items-center justify-between gap-2">
+                                          <label
+                                            htmlFor="irr-local-alpha-pct"
+                                            className="block text-[11px] font-semibold text-gray-600 dark:text-gray-300"
+                                          >
+                                            {t('Частка локального ET (α), %', 'Local ET share (α), %')}
+                                          </label>
+                                          {customAlpha !== null && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                updateIrrigationSystem({
+                                                  localEtShareAlpha: undefined,
+                                                  localEtShareCalibrated: false,
+                                                })
+                                              }
+                                              className="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                                            >
+                                              {t('Скинути до fw', 'Reset to fw')}
+                                            </button>
+                                          )}
+                                        </div>
+                                        <input
+                                          id="irr-local-alpha-pct"
+                                          type="number"
+                                          min="5"
+                                          max="100"
+                                          step="5"
+                                          value={customAlpha !== null ? Math.round(customAlpha * 100) : ''}
+                                          placeholder={t(
+                                            `За замовч.: ${Math.round(fwVal * 100)}% (= fw)`,
+                                            `Default: ${Math.round(fwVal * 100)}% (= fw)`
+                                          )}
+                                          onChange={(e) => {
+                                            const raw = e.target.value;
+                                            if (raw === '') {
+                                              updateIrrigationSystem({ localEtShareAlpha: undefined });
+                                              return;
+                                            }
+                                            const pct = Number(raw);
+                                            if (Number.isFinite(pct)) {
+                                              const clamped = Math.max(5, Math.min(100, pct));
+                                              updateIrrigationSystem({
+                                                localEtShareAlpha: Math.round(clamped) / 100,
+                                              });
+                                            }
+                                          }}
+                                          className="w-full px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                                        />
+                                      </div>
+                                      <div className="text-[11px] text-gray-600 dark:text-gray-300 tabular-nums pb-1.5">
+                                        {t('Локальний множник ET:', 'Local ET multiplier:')}{' '}
+                                        <strong className="text-gray-900 dark:text-white">
+                                          α / fw = ×{multiplier.toFixed(2)}
+                                        </strong>
+                                      </div>
+                                    </div>
+                                    <label className="inline-flex items-start gap-2 cursor-pointer text-[11px] text-gray-700 dark:text-gray-300 select-none">
+                                      <input
+                                        type="checkbox"
+                                        checked={Boolean(irrigationSys.localEtShareCalibrated)}
+                                        onChange={(e) =>
+                                          updateIrrigationSystem({
+                                            localEtShareCalibrated: e.target.checked,
+                                          })
+                                        }
+                                        className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                      />
+                                      <span>
+                                        {t(
+                                          'Коефіцієнт α перевірено / відкалібровано за історією висихання датчика',
+                                          'Coefficient α verified / calibrated from sensor drying history'
+                                        )}
+                                      </span>
+                                    </label>
+                                  </div>
+                                </details>
+                              );
+                            })()}
                           </div>
                         )}
                       </div>
@@ -4292,16 +4419,22 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                         <div className="bg-white dark:bg-gray-900 rounded-lg p-2.5 border border-gray-200/70 dark:border-gray-800">
                           <div className="text-[10px] text-gray-500 dark:text-gray-400">
-                            {t('Норма брутто', 'Gross norm')}
+                            {t('Норма подачі (брутто)', 'Gross delivery norm')}
                           </div>
                           <div className="text-sm font-black text-gray-900 dark:text-white mt-0.5">
                             {irrigationPreview.grossMm !== null
-                              ? `${irrigationPreview.grossMm.toFixed(1)} ${t('мм', 'mm')}`
+                              ? `${irrigationPreview.grossMm > 0 ? irrigationPreview.grossMm.toFixed(2) : '0.0'} ${t('мм', 'mm')}`
                               : '—'}
                           </div>
-                          {irrigationPreview.netMm !== null && (
-                            <div className="text-[10px] text-gray-400 mt-0.5">
-                              {t('Нетто:', 'Net:')} {irrigationPreview.netMm.toFixed(1)} {t('мм', 'mm')}
+                          {irrigationPreview.fieldNetMm !== null && (
+                            <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">
+                              {t('По полю:', 'Field net:')} {irrigationPreview.fieldNetMm.toFixed(1)} {t('мм', 'mm')}
+                              {irrigationPreview.localDeficitMm !== null && irrigationPreview.localDeficitMm > 0 && (
+                                <>
+                                  {' · '}
+                                  {t('Лок. дефіцит:', 'Local:')} {irrigationPreview.localDeficitMm.toFixed(1)} {t('мм', 'mm')}
+                                </>
+                              )}
                             </div>
                           )}
                         </div>
@@ -4334,6 +4467,23 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           </div>
                         </div>
                       </div>
+
+                      {irrigationPreview.status === 'no_deficit' &&
+                        (irrigationPreview.potentialGrossMm ?? 0) > 0 && (
+                          <p className="text-[11px] text-gray-600 dark:text-gray-300 leading-snug">
+                            {t(
+                              'Потенційне поповнення до цілі (полив ще не потрібен):',
+                              'Potential replenishment to target (irrigation not needed yet):'
+                            )}{' '}
+                            {t('лок. дефіцит', 'local')}{' '}
+                            {(irrigationPreview.potentialNetMm ?? 0).toFixed(1)} {t('мм', 'mm')} ·{' '}
+                            {t('чиста по полю', 'field net')}{' '}
+                            {(irrigationPreview.potentialFieldNetMm ?? 0).toFixed(1)} {t('мм', 'mm')} ·{' '}
+                            {t('подача', 'gross')}{' '}
+                            {(irrigationPreview.potentialGrossMm ?? 0).toFixed(2)} {t('мм', 'mm')} (
+                            {(irrigationPreview.potentialIrrigationM3Ha ?? 0).toFixed(1)} {t('м³/га', 'm³/ha')})
+                          </p>
+                        )}
 
                       {irrigationPreview.splitApplications > 1 && (
                         <div className="text-[11px] font-bold text-blue-800 dark:text-blue-200 bg-white/80 dark:bg-gray-900/70 rounded-lg px-3 py-2 border border-blue-200/70 dark:border-blue-800/50">

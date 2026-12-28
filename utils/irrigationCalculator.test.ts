@@ -5,9 +5,12 @@ import {
   calculateDripSystemFlow,
   computeIrrigationRecommendation,
   formatIrrigationDuration,
+  formatUnifiedRecommendationText,
   resolveSectorFlowRate,
   resolveWettedFraction,
 } from './irrigationCalculator';
+import { computeIrrigationForecast } from './waterBalance';
+import { evaluateIrrigationDecision } from './irrigationDecision';
 import type {
   IrrigationForecastResult,
   MoistureEvaluation,
@@ -615,3 +618,491 @@ describe('irrigation trigger and shared sector safeguards', () => {
     }
   });
 });
+
+describe('cross-module consistency & control example (Demo Sensor #4)', () => {
+  const makeControlCalibration = (overrides: Partial<SensorCalibration> = {}): SensorCalibration => ({
+    stationId: '4',
+    model: 'SEN0308',
+    mode: 'agronomic',
+    soilTypeId: 'clay_loam',
+    customSoilThresholds: { pwp: 12, fc: 30, sat: 48 },
+    agronomicPoints: {
+      rawAir: 2800,
+      rawPwp: 2200,
+      rawFc: 1400,
+      rawSat: 1000,
+      verified: true,
+    },
+    agronomicSettings: {
+      cropId: 'tomato',
+      stageId: 'mid',
+      cultivationType: 'open_field',
+      rootDepthCm: 40,
+      thresholdMode: 'static',
+      autoThreshold: true,
+    },
+    irrigationSystem: {
+      sectorId: 'Сектор 4',
+      method: 'drip',
+      areaHa: 1,
+      targetVwcPct: 30,
+      efficiency: 0.9,
+      vwcCoverageBasis: 'local_wetted_zone',
+      wettedFractionMode: 'manual',
+      wettedFraction: 0.5,
+      flowM3H: 20,
+    },
+    ...overrides,
+  });
+
+  const makeControlEval = (
+    vwc: number,
+    overrides: Partial<MoistureEvaluation> = {}
+  ): MoistureEvaluation => ({
+    rawAdc: 1950,
+    mode: 'agronomic',
+    model: 'SEN0308',
+    modelName: 'DFRobot SEN0308',
+    index: null,
+    vwc,
+    awPercent: Math.round(((vwc - 12) / (30 - 12)) * 100),
+    state: vwc > 30 ? 'OVERWET' : vwc <= 22.8 ? 'DRY' : 'OPTIMAL',
+    labelUk: 'Тест',
+    colorClass: 'text-red-600',
+    badgeBgClass: 'bg-red-50',
+    descriptionUk: 'Тест',
+    needsWatering: vwc <= 22.8,
+    calibrationVerified: true,
+    soilThresholds: { pwp: 12, fc: 30, sat: 48 },
+    rootDepthCm: 40,
+    thresholdVwc: 22.8,
+    ...overrides,
+  });
+
+  it('matches the exact control case across calculator, forecast, decision, unified text (UA/EN), and sector summary', () => {
+    // Control example:
+    // VWC = 13.9%, FC = 30%, target = FC (30%), Zr = 40 cm, wetted = 0.5, efficiency = 0.9, area = 1 ha, flow = 20 m³/h
+    // Expected:
+    // - Local deficit (Net_mm): 64.4 mm
+    // - Field net norm (Field_net_mm): 32.2 mm
+    // - Gross delivery norm (Gross_mm): 35.78 mm
+    // - Recommended norm (Irrigation_m3_ha): 357.8 m³/ha
+    // - Total volume (Volume_m3): 357.8 m³
+    // - Duration: ~17 h 53 min (17 год 53 хв)
+    const cal = makeControlCalibration();
+    const evalObj = makeControlEval(13.9);
+
+    const forecastUa = computeIrrigationForecast({
+      evaluation: evalObj,
+      calibration: cal,
+      lang: 'ua',
+    });
+    const recUa = computeIrrigationRecommendation({
+      evaluation: evalObj,
+      calibration: cal,
+      forecast: forecastUa,
+      lang: 'ua',
+    });
+    const decisionUa = evaluateIrrigationDecision({
+      evaluation: evalObj,
+      forecast: forecastUa,
+      irrigationRecommendation: recUa,
+      isOffline: false,
+      isError: false,
+      lang: 'ua',
+    });
+    const unifiedTextUa = formatUnifiedRecommendationText(forecastUa, recUa, 'ua');
+
+    const sectorSummaryUa = aggregateSectorIrrigationSummaries(
+      [{ sensorKey: 'Датчик 4', label: 'Поле №4', recommendation: recUa }],
+      'ua'
+    );
+
+    // 1. Exact calculator values
+    expect(recUa.status).toBe('ready');
+    expect(recUa.localDeficitMm).toBeCloseTo(64.4, 2);
+    expect(recUa.netMm).toBeCloseTo(64.4, 2);
+    expect(recUa.fieldNetMm).toBeCloseTo(32.2, 2);
+    expect(recUa.grossMm).toBeCloseTo(35.78, 2);
+    expect(recUa.irrigationM3Ha).toBeCloseTo(357.8, 1);
+    expect(recUa.totalVolumeM3).toBeCloseTo(357.8, 1);
+    expect(recUa.durationHours).toBeCloseTo(17.89, 2);
+    expect(recUa.durationFormattedUk).toBe('17 год 53 хв');
+
+    // 2. Forecast model determines need & date ONLY — never outputs unadjusted 644 m³/ha
+    expect(forecastUa.status).toBe('irrigate_now');
+    expect(forecastUa.recommendationUk).not.toContain('644');
+
+    // 3. Decision summary uses calculator as single source of truth
+    expect(decisionUa.code).toBe('irrigate_now');
+    expect(decisionUa.recommendedDoseMm).toBe(recUa.grossMm);
+    expect(decisionUa.recommendedDoseM3Ha).toBe(recUa.irrigationM3Ha);
+    expect(decisionUa.recommendedDoseM3Ha).not.toBe(644);
+
+    // 4. Unified recommendation text matches calculator exactly (UA & EN)
+    expect(unifiedTextUa).toContain('35.78 мм');
+    expect(unifiedTextUa).toContain('357.8 м³/га');
+    expect(unifiedTextUa).toContain('357.8 м³');
+    expect(unifiedTextUa).toContain('17 год 53 хв');
+    expect(unifiedTextUa).not.toContain('644');
+
+    const forecastEn = computeIrrigationForecast({
+      evaluation: evalObj,
+      calibration: cal,
+      lang: 'en',
+    });
+    const recEn = computeIrrigationRecommendation({
+      evaluation: evalObj,
+      calibration: cal,
+      forecast: forecastEn,
+      lang: 'en',
+    });
+    const unifiedTextEn = formatUnifiedRecommendationText(forecastEn, recEn, 'en');
+    expect(recEn.durationFormattedUk).toBe('17 h 53 min');
+    expect(unifiedTextEn).toContain('35.78 mm');
+    expect(unifiedTextEn).toContain('357.8 m³/ha');
+    expect(unifiedTextEn).toContain('357.8 m³');
+    expect(unifiedTextEn).toContain('17 h 53 min');
+    expect(unifiedTextEn).not.toContain('644');
+
+    // 5. Sector summary matches calculator identically
+    expect(sectorSummaryUa.sectors).toHaveLength(1);
+    expect(sectorSummaryUa.sectors[0].representativeGrossMm).toBeCloseTo(35.78, 2);
+    expect(sectorSummaryUa.sectors[0].representativeM3Ha).toBeCloseTo(357.8, 1);
+    expect(sectorSummaryUa.sectors[0].recommendedVolumeM3).toBeCloseTo(357.8, 1);
+    expect(sectorSummaryUa.sectors[0].durationFormattedUk).toBe('17 год 53 хв');
+    expect(sectorSummaryUa.totalFarmVolumeM3).toBeCloseTo(357.8, 1);
+  });
+
+  it('computes full-area (solid) wetting with effectiveWettedFactor = 1 and consistent cross-module outputs', () => {
+    const cal = makeControlCalibration({
+      irrigationSystem: {
+        method: 'sprinkler',
+        areaHa: 2,
+        targetVwcPct: 30,
+        efficiency: 0.75,
+        vwcCoverageBasis: 'field_average',
+        wettedFractionMode: 'manual',
+        wettedFraction: 0.5, // Must be ignored for field_average
+        flowM3H: 40,
+      },
+    });
+    const evalObj = makeControlEval(13.9);
+    const forecast = computeIrrigationForecast({ evaluation: evalObj, calibration: cal, lang: 'ua' });
+    const rec = computeIrrigationRecommendation({ evaluation: evalObj, calibration: cal, forecast, lang: 'ua' });
+    const decision = evaluateIrrigationDecision({
+      evaluation: evalObj,
+      forecast,
+      irrigationRecommendation: rec,
+      isOffline: false,
+      isError: false,
+      lang: 'ua',
+    });
+
+    // Net_mm = 64.4, Field_net_mm = 64.4 (wettedFactor = 1), Gross_mm = 64.4 / 0.75 = 85.87 mm -> 858.7 m³/ha
+    expect(rec.effectiveWettedFactor).toBe(1);
+    expect(rec.localDeficitMm).toBeCloseTo(64.4, 2);
+    expect(rec.fieldNetMm).toBeCloseTo(64.4, 2);
+    expect(rec.grossMm).toBeCloseTo(85.87, 2);
+    expect(rec.irrigationM3Ha).toBeCloseTo(858.7, 1);
+    expect(rec.totalVolumeM3).toBeCloseTo(1717.3, 1);
+    expect(decision.recommendedDoseMm).toBe(rec.grossMm);
+    expect(decision.recommendedDoseM3Ha).toBe(rec.irrigationM3Ha);
+  });
+
+  it('keeps current norm = 0 above threshold and never reports current deficit as future irrigation norm', () => {
+    const cal = makeControlCalibration();
+    // VWC = 26.0% > resolved FAO-56 threshold (~24.6%), below FC 30%
+    // Local deficit = 16 mm, field net = 8 mm, potential gross = 8.89 mm (88.9 m³/ha)
+    const evalObj = makeControlEval(26.0, {
+      state: 'OPTIMAL',
+      needsWatering: false,
+      thresholdVwc: 24.6,
+    });
+    const forecast = computeIrrigationForecast({
+      evaluation: evalObj,
+      calibration: cal,
+      measurementTimestamp: Date.parse('2026-07-01T08:00:00Z'),
+      timeZone: 'UTC',
+      dailyForecast: [
+        { date: '2026-07-01', et0: 6, precipitationSum: 0, precipitationProbabilityMax: 0, tempMax: 30, tempMin: 18, shortwaveRadiationSum: 22 },
+        { date: '2026-07-02', et0: 6, precipitationSum: 0, precipitationProbabilityMax: 0, tempMax: 31, tempMin: 19, shortwaveRadiationSum: 22 },
+      ],
+      hourlyForecast: Array.from({ length: 24 }, (_, idx) => ({
+        time: idx === 23 ? '2026-07-02T00:00' : `2026-07-01T${String(idx + 1).padStart(2, '0')}:00`,
+        et0: 0.25,
+        precipitation: 0,
+        precipitationProbability: 0,
+      })),
+      weatherState: 'fresh',
+      lang: 'ua',
+    });
+
+    const rec = computeIrrigationRecommendation({
+      evaluation: evalObj,
+      calibration: cal,
+      forecast,
+      lang: 'ua',
+    });
+    const decision = evaluateIrrigationDecision({
+      evaluation: evalObj,
+      forecast,
+      irrigationRecommendation: rec,
+      isOffline: false,
+      isError: false,
+      lang: 'ua',
+    });
+    const unifiedText = formatUnifiedRecommendationText(forecast, rec, 'ua');
+
+    // Forecast predicts irrigation soon (future), NOT immediate
+    expect(forecast.status).toBe('irrigate_soon');
+    expect(decision.code).toBe('prepare');
+
+    // Current recommended norm MUST be 0 while potential replenishment is tracked separately
+    expect(rec.status).toBe('no_deficit');
+    expect(rec.netMm).toBe(0);
+    expect(rec.fieldNetMm).toBe(0);
+    expect(rec.grossMm).toBe(0);
+    expect(rec.irrigationM3Ha).toBe(0);
+    expect(rec.localDeficitMm).toBeCloseTo(16, 2);
+    expect(rec.potentialNetMm).toBeCloseTo(16, 2);
+    expect(rec.potentialFieldNetMm).toBeCloseTo(8, 2);
+    expect(rec.potentialGrossMm).toBeCloseTo(8.89, 2);
+    expect(rec.potentialIrrigationM3Ha).toBeCloseTo(88.9, 1);
+
+    // Even when forecast triggers 'prepare' (future irrigation), decision & text must NOT output current deficit as future norm
+    expect(decision.recommendedDoseMm).toBeNull();
+    expect(decision.recommendedDoseM3Ha).toBeNull();
+    expect(unifiedText).not.toContain('88.9');
+    expect(unifiedText).not.toContain('160');
+  });
+
+  it('returns 0 for both current norm and potential replenishment at FC and above FC', () => {
+    const cal = makeControlCalibration();
+    for (const vwc of [30, 35.5]) {
+      const evalObj = makeControlEval(vwc, { state: vwc > 30 ? 'OVERWET' : 'OPTIMAL' });
+      const rec = computeIrrigationRecommendation({ evaluation: evalObj, calibration: cal, lang: 'ua' });
+      expect(rec.status).toBe('no_deficit');
+      expect(rec.localDeficitMm).toBe(0);
+      expect(rec.netMm).toBe(0);
+      expect(rec.fieldNetMm).toBe(0);
+      expect(rec.grossMm).toBe(0);
+      expect(rec.irrigationM3Ha).toBe(0);
+      expect(rec.potentialGrossMm).toBe(0);
+      expect(rec.potentialIrrigationM3Ha).toBe(0);
+    }
+  });
+
+  it('blocks numeric automatic recommendations for stale/delayed sensor readings', () => {
+    const cal = makeControlCalibration();
+    const evalObj = makeControlEval(13.9);
+    const forecast = computeIrrigationForecast({
+      evaluation: evalObj,
+      calibration: cal,
+      isError: true,
+      lang: 'ua',
+    });
+    const rec = computeIrrigationRecommendation({
+      evaluation: evalObj,
+      calibration: cal,
+      forecast,
+      isError: true,
+      lang: 'ua',
+    });
+    const decision = evaluateIrrigationDecision({
+      evaluation: evalObj,
+      forecast,
+      irrigationRecommendation: rec,
+      isOffline: false,
+      isError: true,
+      lang: 'ua',
+    });
+
+    expect(rec.status).toBe('unavailable');
+    expect(rec.isExactBlocked).toBe(true);
+    expect(rec.localDeficitMm).toBeNull();
+    expect(rec.netMm).toBeNull();
+    expect(rec.fieldNetMm).toBeNull();
+    expect(rec.grossMm).toBeNull();
+    expect(rec.irrigationM3Ha).toBeNull();
+    expect(rec.totalVolumeM3).toBeNull();
+    expect(rec.durationHours).toBeNull();
+    expect(decision.recommendedDoseMm).toBeNull();
+    expect(decision.recommendedDoseM3Ha).toBeNull();
+  });
+
+  it('omits total volume when area is missing and omits duration when flow is missing', () => {
+    const evalObj = makeControlEval(13.9);
+
+    // 1. Missing area & missing flow
+    const noAreaCal = makeControlCalibration({
+      irrigationSystem: {
+        method: 'drip',
+        targetVwcPct: 30,
+        efficiency: 0.9,
+        vwcCoverageBasis: 'local_wetted_zone',
+        wettedFractionMode: 'manual',
+        wettedFraction: 0.5,
+      },
+    });
+    const forecast = computeIrrigationForecast({ evaluation: evalObj, calibration: noAreaCal, lang: 'ua' });
+    const noAreaRec = computeIrrigationRecommendation({
+      evaluation: evalObj,
+      calibration: noAreaCal,
+      forecast,
+      lang: 'ua',
+    });
+    expect(noAreaRec.grossMm).toBeCloseTo(35.78, 2);
+    expect(noAreaRec.irrigationM3Ha).toBeCloseTo(357.8, 1);
+    expect(noAreaRec.totalVolumeM3).toBeNull();
+    expect(noAreaRec.durationHours).toBeNull();
+    expect(noAreaRec.durationFormattedUk).toBeNull();
+    const noAreaText = formatUnifiedRecommendationText(forecast, noAreaRec, 'ua');
+    expect(noAreaText).toContain('357.8 м³/га');
+    expect(noAreaText).not.toContain('загальний об’єм');
+    expect(noAreaText).not.toContain('тривалість');
+
+    // 2. Area present, flow missing
+    const noFlowCal = makeControlCalibration({
+      irrigationSystem: {
+        method: 'drip',
+        areaHa: 1,
+        targetVwcPct: 30,
+        efficiency: 0.9,
+        vwcCoverageBasis: 'local_wetted_zone',
+        wettedFractionMode: 'manual',
+        wettedFraction: 0.5,
+      },
+    });
+    const noFlowRec = computeIrrigationRecommendation({
+      evaluation: evalObj,
+      calibration: noFlowCal,
+      forecast,
+      lang: 'ua',
+    });
+    expect(noFlowRec.totalVolumeM3).toBeCloseTo(357.8, 1);
+    expect(noFlowRec.durationHours).toBeNull();
+    expect(noFlowRec.durationFormattedUk).toBeNull();
+    const noFlowText = formatUnifiedRecommendationText(forecast, noFlowRec, 'ua');
+    expect(noFlowText).toContain('357.8 м³');
+    expect(noFlowText).not.toContain('тривалість');
+  });
+
+  it('clearly flags indicative recommendations when calibration is unverified', () => {
+    const unverifiedCal = makeControlCalibration({
+      agronomicPoints: {
+        rawAir: 2800,
+        rawPwp: 2200,
+        rawFc: 1400,
+        rawSat: 1000,
+        verified: false,
+      },
+    });
+    const unverifiedEval = makeControlEval(13.9, { calibrationVerified: false });
+    const forecast = computeIrrigationForecast({
+      evaluation: unverifiedEval,
+      calibration: unverifiedCal,
+      lang: 'ua',
+    });
+    const rec = computeIrrigationRecommendation({
+      evaluation: unverifiedEval,
+      calibration: unverifiedCal,
+      forecast,
+      lang: 'ua',
+    });
+    const text = formatUnifiedRecommendationText(forecast, rec, 'ua');
+
+    expect(rec.confidence).toBe('indicative');
+    expect(rec.isIndicative).toBe(true);
+    expect(rec.irrigationM3Ha).toBeCloseTo(357.8, 1);
+    expect(text).toContain('орієнтовна');
+    expect(text).toContain('калібрування не підтверджено');
+    expect(text).toContain('357.8 м³/га');
+  });
+
+  it('aggregates multiple sensors in the same irrigation sector without duplicating volume', () => {
+    const sharedSys = {
+      sectorId: 'Сектор 4',
+      method: 'drip' as const,
+      areaHa: 2,
+      targetVwcPct: 30,
+      efficiency: 0.9,
+      vwcCoverageBasis: 'local_wetted_zone' as const,
+      wettedFractionMode: 'manual' as const,
+      wettedFraction: 0.5,
+      flowM3H: 20,
+    };
+    const calA = makeControlCalibration({ stationId: '4A', irrigationSystem: sharedSys });
+    const calB = makeControlCalibration({ stationId: '4B', irrigationSystem: sharedSys });
+
+    // Sensor A: VWC = 13.9% -> gross = 35.78 mm, 357.8 m³/ha
+    // Sensor B: VWC = 18.0% -> net = 48 mm, fieldNet = 24 mm, gross = 26.67 mm, 266.7 m³/ha
+    // Avg m³/ha = (357.8 + 266.7) / 2 = 312.25 -> 312.3 m³/ha × 2 ha = 624.6 m³ (deduplicated)
+    const recA = computeIrrigationRecommendation({ evaluation: makeControlEval(13.9), calibration: calA });
+    const recB = computeIrrigationRecommendation({ evaluation: makeControlEval(18.0), calibration: calB });
+
+    const summary = aggregateSectorIrrigationSummaries([
+      { sensorKey: 'Датчик 4A', label: 'Сектор 4A', recommendation: recA },
+      { sensorKey: 'Датчик 4B', label: 'Сектор 4B', recommendation: recB },
+    ]);
+
+    expect(summary.sharedSectorCount).toBe(1);
+    expect(summary.sectors).toHaveLength(1);
+    expect(summary.sectors[0].representativeM3Ha).toBeCloseTo(312.3, 1);
+    expect(summary.sectors[0].recommendedVolumeM3).toBeCloseTo(624.6, 1);
+    expect(summary.totalFarmVolumeM3).toBeCloseTo(624.6, 1);
+  });
+
+  it('supports user-defined manual norm in relative mode consistently across calculator and decision', () => {
+    const relEval: MoistureEvaluation = {
+      rawAdc: 1950,
+      mode: 'relative',
+      model: 'SEN0308',
+      modelName: 'DFRobot SEN0308',
+      index: 35,
+      vwc: null,
+      awPercent: null,
+      state: 'DRY',
+      labelUk: 'Низька вологість',
+      colorClass: 'text-red-600',
+      badgeBgClass: 'bg-red-50',
+      descriptionUk: 'Потребує поливу',
+      needsWatering: true,
+    };
+    const relCal: SensorCalibration = {
+      stationId: '9',
+      model: 'SEN0308',
+      mode: 'relative',
+      irrigationSystem: {
+        method: 'drip',
+        areaHa: 1.5,
+        flowM3H: 15,
+        manualNormM3Ha: 120,
+      },
+    };
+    const rec = computeIrrigationRecommendation({ evaluation: relEval, calibration: relCal, lang: 'ua' });
+    const decision = evaluateIrrigationDecision({
+      evaluation: relEval,
+      irrigationRecommendation: rec,
+      threshold: 50,
+      isOffline: false,
+      isError: false,
+      lang: 'ua',
+    });
+
+    expect(rec.status).toBe('manual_norm');
+    expect(rec.confidence).toBe('manual');
+    expect(rec.confidenceLabelUk).toContain('задана користувачем');
+    expect(rec.localDeficitMm).toBeNull();
+    expect(rec.netMm).toBeNull();
+    expect(rec.fieldNetMm).toBeNull();
+    expect(rec.grossMm).toBeNull();
+    expect(rec.irrigationM3Ha).toBe(120);
+    expect(rec.totalVolumeM3).toBe(180);
+    expect(rec.durationHours).toBe(12);
+    expect(decision.code).toBe('irrigate_now');
+    expect(decision.recommendedDoseMm).toBeNull();
+    expect(decision.recommendedDoseM3Ha).toBe(120);
+  });
+});
+

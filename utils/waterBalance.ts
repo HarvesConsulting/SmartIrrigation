@@ -8,11 +8,13 @@ import {
   GreenhouseType,
   HourlyWeatherForecast,
   IrrigationForecastResult,
+  IrrigationMethod,
   MoistureEvaluation,
   SensorCalibration,
   SoilThresholds,
   SparklinePoint,
   ThresholdMode,
+  VwcCoverageBasis,
   WaterBalanceDay,
   WeatherForecastState,
 } from '../types';
@@ -595,26 +597,481 @@ export const calculateDailyEtc = (
   return parseFloat(Math.max(0, safeOutdoorEt0 * kc * effectiveKgh).toFixed(2));
 };
 
+export const MIN_SPATIAL_FRACTION = 0.05;
+export const MAX_SPATIAL_FRACTION = 1.0;
+
+const SPATIAL_DEFAULT_WETTED_FRACTION: Record<IrrigationMethod, number> = {
+  drip: 0.5,
+  sprinkler: 1.0,
+  surface: 1.0,
+};
+
+const SPATIAL_DEFAULT_COVERAGE_BASIS: Record<IrrigationMethod, VwcCoverageBasis> = {
+  drip: 'local_wetted_zone',
+  sprinkler: 'field_average',
+  surface: 'field_average',
+};
+
+const roundDecimals = (val: number, digits: number): number => {
+  const factor = Math.pow(10, digits);
+  return Math.round(val * factor) / factor;
+};
+
 /**
- * Plant-available water reserve above pre-irrigation threshold in mm (FAO-56):
- *   W = ((min(θ_current, FC) - θ_threshold) / 100) × Zr(m) × 1000
- * Water above Field Capacity (FC) is gravitational water that drains out within 12–48 h
- * and is not counted as storable reserve.
+ * Plant-available water reserve above pre-irrigation threshold in mm:
+ *   W = ((effectiveVwc - θ_threshold) / 100) × Zr(cm) × 10
+ * - Water above Field Capacity (FC) is gravitational drainage and is not counted as storable reserve.
+ * - When pwpVwc is provided, effectiveVwc is floored at PWP so readings below PWP do not create
+ *   an unbounded negative plant-available water reserve (while actual measured VWC stays unchanged).
  */
 export const calculateWaterReserveMm = (
   currentVwc: number,
   thresholdVwc: number,
   rootDepthCm: number,
-  fcVwc?: number
+  fcVwc?: number,
+  pwpVwc?: number
 ): number => {
-  const effectiveVwc = fcVwc !== undefined ? Math.min(currentVwc, fcVwc) : currentVwc;
-  const zrMeters = rootDepthCm / 100;
-  const reserve = ((effectiveVwc - thresholdVwc) / 100) * zrMeters * 1000;
+  let effectiveVwc = fcVwc !== undefined ? Math.min(currentVwc, fcVwc) : currentVwc;
+  if (pwpVwc !== undefined && Number.isFinite(pwpVwc)) {
+    effectiveVwc = Math.max(pwpVwc, effectiveVwc);
+  }
+  const reserve = ((effectiveVwc - thresholdVwc) / 100) * rootDepthCm * 10;
   return parseFloat(reserve.toFixed(1));
 };
 
+export interface WaterStressResult {
+  /** Total Available Water in root zone: TAW = (FC - PWP) / 100 * Zr_cm * 10 (mm) */
+  tawMm: number;
+  /** Readily Available Water: RAW = TAW * p (mm) */
+  rawMm: number;
+  /** Current root-zone water depletion relative to FC: Dr (mm, >= 0) */
+  depletionMm: number;
+  /** FAO-56 water stress coefficient Ks clamped to [0, 1] */
+  ks: number;
+  /** True when Dr > RAW (Ks < 1) */
+  isStressed: boolean;
+  /** True when Dr >= TAW (VWC <= PWP, Ks === 0) */
+  isWiltingDepleted: boolean;
+}
+
 /**
- * Estimates effective precipitation (mm) reaching the root zone.
+ * Computes FAO-56 water stress coefficient Ks for a uniform root zone (and as an
+ * approximation for local wetted zones):
+ * - Dr <= RAW:          Ks = 1
+ * - RAW < Dr < TAW:     Ks = (TAW - Dr) / (TAW - RAW)
+ * - Dr >= TAW (<= PWP): Ks = 0
+ * Strictly clamped to [0, 1].
+ */
+export const calculateWaterStressKs = (params: {
+  currentVwc: number;
+  fcVwc: number;
+  pwpVwc: number;
+  rootDepthCm: number;
+  p: number;
+}): WaterStressResult => {
+  const { currentVwc, fcVwc, pwpVwc, rootDepthCm, p } = params;
+  const safeSpan = Math.max(0, fcVwc - pwpVwc);
+  const safeZr = Math.max(0, rootDepthCm);
+  const safeP = Math.max(0, Math.min(1, Number.isFinite(p) ? p : 0.4));
+
+  const tawMm = (safeSpan / 100) * safeZr * 10;
+  const rawMm = Math.max(0, Math.min(tawMm, tawMm * safeP));
+  const storableVwc = Math.min(currentVwc, fcVwc);
+  const depletionMm = Math.max(0, ((fcVwc - storableVwc) / 100) * safeZr * 10);
+
+  let ks: number;
+  if (tawMm <= 0) {
+    ks = 0;
+  } else if (depletionMm <= rawMm + 1e-9) {
+    ks = 1;
+  } else if (depletionMm >= tawMm - 1e-9) {
+    ks = 0;
+  } else {
+    const denom = tawMm - rawMm;
+    ks = denom > 0 ? Math.max(0, Math.min(1, (tawMm - depletionMm) / denom)) : 0;
+  }
+
+  return {
+    tawMm: roundDecimals(tawMm, 2),
+    rawMm: roundDecimals(rawMm, 2),
+    depletionMm: roundDecimals(depletionMm, 2),
+    ks: roundDecimals(ks, 4),
+    isStressed: ks < 0.9999,
+    isWiltingDepleted: ks <= 0.0001,
+  };
+};
+
+export interface ResolvedSpatialBalanceParams {
+  vwcCoverageBasis: VwcCoverageBasis;
+  irrigationMethod: IrrigationMethod;
+  /** Effective wetted fraction fw in [0.05, 1.0] (1.0 for field_average) */
+  fw: number;
+  /** True when fw is explicitly configured (or full-area field_average) */
+  fwExplicitlyDefined: boolean;
+  /** True when provided fw was out of valid bounds and fell back */
+  fwWasInvalid: boolean;
+  /** Fraction of total crop ETc drawn from modeled local wetted zone (alpha in [0.05, 1.0]; 1.0 for field_average) */
+  alpha: number;
+  /** How alpha was determined */
+  alphaSource: 'field_full' | 'neutral_fw' | 'manual' | 'calibrated';
+  /** True when alpha has been calibrated/verified (always true for field_average) */
+  alphaCalibrated: boolean;
+  /** True when provided alpha was out of valid bounds and fell back to neutral fw */
+  alphaWasInvalid: boolean;
+  /** Effective ET scaling factor = (local_wetted_zone ? alpha / fw : 1.0) */
+  localEtMultiplier: number;
+}
+
+/**
+ * Resolves spatial water balance parameters (`vwcCoverageBasis`, `fw`, `alpha`)
+ * without conflating `fw` (wetted fraction) and `alpha` (share of crop ETc drawn
+ * from the modeled local wetted zone).
+ *
+ * Guarantees:
+ * - Never sets `alpha = 1` automatically for drip fields; neutral default is `alpha = fw`.
+ * - For `field_average`, `fw = 1`, `alpha = 1`, `localEtMultiplier = 1` (never double-applies wetted fraction).
+ * - Invalid `fw` or `alpha` (<= 0, > 1, NaN) never cause division by zero or NaN.
+ */
+export const resolveSpatialWaterBalanceParams = (
+  calibration?: SensorCalibration
+): ResolvedSpatialBalanceParams => {
+  const sys = calibration?.irrigationSystem;
+  const irrigationMethod: IrrigationMethod =
+    sys?.method === 'sprinkler' || sys?.method === 'surface' ? sys.method : 'drip';
+
+  const vwcCoverageBasis: VwcCoverageBasis =
+    sys?.vwcCoverageBasis === 'local_wetted_zone' || sys?.vwcCoverageBasis === 'field_average'
+      ? sys.vwcCoverageBasis
+      : SPATIAL_DEFAULT_COVERAGE_BASIS[irrigationMethod];
+
+  if (vwcCoverageBasis === 'field_average') {
+    return {
+      vwcCoverageBasis: 'field_average',
+      irrigationMethod,
+      fw: 1.0,
+      fwExplicitlyDefined: true,
+      fwWasInvalid: false,
+      alpha: 1.0,
+      alphaSource: 'field_full',
+      alphaCalibrated: true,
+      alphaWasInvalid: false,
+      localEtMultiplier: 1.0,
+    };
+  }
+
+  // Local wetted zone (drip / localized irrigation)
+  let fw = SPATIAL_DEFAULT_WETTED_FRACTION[irrigationMethod] ?? 0.5;
+  let fwExplicitlyDefined = false;
+  let fwWasInvalid = false;
+
+  if (sys?.wettedFractionMode === 'geometry') {
+    const strip = sys.wettedStripWidthM;
+    const spacing = sys.lineSpacingM;
+    if (
+      typeof strip === 'number' &&
+      Number.isFinite(strip) &&
+      strip > 0 &&
+      typeof spacing === 'number' &&
+      Number.isFinite(spacing) &&
+      spacing > 0
+    ) {
+      const ratio = strip / spacing;
+      if (ratio < MIN_SPATIAL_FRACTION) {
+        fwWasInvalid = true;
+        fw = MIN_SPATIAL_FRACTION;
+      } else {
+        fw = roundDecimals(Math.min(MAX_SPATIAL_FRACTION, ratio), 3);
+        fwExplicitlyDefined = true;
+      }
+    } else if (strip !== undefined || spacing !== undefined) {
+      fwWasInvalid = true;
+    }
+  } else if (sys?.wettedFraction !== undefined && sys.wettedFraction !== null) {
+    const rawFw = sys.wettedFraction;
+    if (
+      typeof rawFw === 'number' &&
+      Number.isFinite(rawFw) &&
+      rawFw >= MIN_SPATIAL_FRACTION &&
+      rawFw <= MAX_SPATIAL_FRACTION
+    ) {
+      fw = roundDecimals(rawFw, 3);
+      fwExplicitlyDefined = true;
+    } else {
+      fwWasInvalid = true;
+      fw = SPATIAL_DEFAULT_WETTED_FRACTION[irrigationMethod] ?? 0.5;
+    }
+  }
+
+  // Separate alpha (share of crop ETc extracted from modeled local wetted zone) from fw.
+  // Neutral default is alpha = fw (NEVER alpha = 1 automatically!).
+  let alpha = fw;
+  let alphaSource: ResolvedSpatialBalanceParams['alphaSource'] = 'neutral_fw';
+  let alphaCalibrated = false;
+  let alphaWasInvalid = false;
+
+  if (sys?.localEtShareAlpha !== undefined && sys.localEtShareAlpha !== null) {
+    const rawAlpha = sys.localEtShareAlpha;
+    if (
+      typeof rawAlpha === 'number' &&
+      Number.isFinite(rawAlpha) &&
+      rawAlpha >= MIN_SPATIAL_FRACTION &&
+      rawAlpha <= MAX_SPATIAL_FRACTION
+    ) {
+      alpha = roundDecimals(rawAlpha, 3);
+      alphaCalibrated = Boolean(sys.localEtShareCalibrated);
+      alphaSource = alphaCalibrated ? 'calibrated' : 'manual';
+    } else {
+      alphaWasInvalid = true;
+      alpha = fw;
+      alphaSource = 'neutral_fw';
+      alphaCalibrated = false;
+    }
+  } else if (sys?.localEtShareCalibrated === true) {
+    alphaCalibrated = true;
+    alphaSource = 'calibrated';
+  }
+
+  const localEtMultiplier = roundDecimals(alpha / fw, 4);
+
+  return {
+    vwcCoverageBasis: 'local_wetted_zone',
+    irrigationMethod,
+    fw,
+    fwExplicitlyDefined,
+    fwWasInvalid,
+    alpha,
+    alphaSource,
+    alphaCalibrated,
+    alphaWasInvalid,
+    localEtMultiplier,
+  };
+};
+
+export interface WaterBalanceStepInput {
+  currentVwc: number;
+  fcVwc: number;
+  pwpVwc: number;
+  rootDepthCm: number;
+  /** Depletion fraction p used for RAW and water stress Ks */
+  p: number;
+  /** Potential crop ETc on field basis (mm) for this time step */
+  etcMm: number;
+  /** Effective precipitation reaching the soil surface (mm, field basis; NEVER divided by fw) */
+  effectiveRainMm: number;
+  /** Net field-basis irrigation applied during this step (mm, default 0; always 0 in "without irrigation" forecast) */
+  netFieldIrrigationMm?: number;
+  /** How netFieldIrrigationMm is physically distributed ('local_drip' applies I_field_net / fw; 'full_area' applies I_field_net directly) */
+  irrigationDistribution?: 'local_drip' | 'full_area';
+  /** Spatial model basis */
+  vwcCoverageBasis: VwcCoverageBasis;
+  /** Wetted fraction fw in [0.05, 1.0] (only used when vwcCoverageBasis === 'local_wetted_zone') */
+  fw?: number;
+  /** Local ET share alpha in [0.05, 1.0] (only used when vwcCoverageBasis === 'local_wetted_zone'; defaults to fw) */
+  alpha?: number;
+  /** Optional explicit pre-irrigation threshold VWC (%) for waterRemainingToThresholdMm calculation */
+  thresholdVwc?: number;
+}
+
+export interface WaterBalanceStepResult {
+  vwcCoverageBasis: VwcCoverageBasis;
+  fw: number;
+  alpha: number;
+  tawMm: number;
+  rawMm: number;
+  depletionMm: number;
+  ks: number;
+  isStressed: boolean;
+  /** Field-basis actual ET: ET_actual = ETc × Ks (mm) */
+  etActualMm: number;
+  /** ET applied to modeled zone: ET_actual (field_average) or ET_actual × alpha / fw (local_wetted_zone) (mm) */
+  etAppliedMm: number;
+  /** Effective rain applied to modeled zone (mm; identical to field-surface P_eff, never divided by fw) */
+  rainAppliedMm: number;
+  /** Effective net irrigation applied to modeled zone (mm) */
+  irrigationAppliedMm: number;
+  /** Gravitational drainage / deep percolation losses above FC (mm on step spatial basis) */
+  drainageMm: number;
+  /** Change in VWC relative to storable starting VWC (% VWC) */
+  deltaVwcPct: number;
+  /** Unrounded next VWC (% VWC) for chaining multi-day projections accurately */
+  rawNextVwc: number;
+  /** Rounded next VWC (% VWC, 2 decimals) */
+  nextVwc: number;
+  /** Reserve above thresholdVwc (mm, floored at PWP) */
+  waterRemainingToThresholdMm: number;
+}
+
+/**
+ * Pure single-step water balance engine separating field-wide (`field_average`) and
+ * localized drip (`local_wetted_zone`) spatial models with FAO-56 water stress Ks
+ * and gravitational drainage DP above FC.
+ *
+ * - `field_average`:
+ *     ET_actual = ETc × Ks
+ *     W_next = W_current + P_eff + I_net - ET_actual - DP
+ * - `local_wetted_zone`:
+ *     ET_local = ET_actual × alpha / fw
+ *     P_local_eff = P_eff (rain falls over full open field; never divided by fw)
+ *     I_local_net = (irrigationDistribution === 'local_drip') ? I_field_net / fw : I_field_net
+ *     Delta_VWC = (P_local_eff + I_local_net - ET_local - DP_local) / (Zr_cm × 10) × 100
+ *     VWC_next = VWC_start + Delta_VWC
+ */
+export const computeWaterBalanceStep = (
+  input: WaterBalanceStepInput
+): WaterBalanceStepResult => {
+  const {
+    currentVwc,
+    fcVwc,
+    pwpVwc,
+    rootDepthCm,
+    p,
+    etcMm,
+    effectiveRainMm,
+    netFieldIrrigationMm = 0,
+    irrigationDistribution,
+    vwcCoverageBasis,
+    thresholdVwc,
+  } = input;
+
+  const safeZr = Math.max(1, Number.isFinite(rootDepthCm) ? rootDepthCm : 40);
+  const depthMm = safeZr * 10;
+  const safeEtc = Number.isFinite(etcMm) ? Math.max(0, etcMm) : 0;
+  const safeRain = Number.isFinite(effectiveRainMm) ? Math.max(0, effectiveRainMm) : 0;
+  const safeIrrField = Number.isFinite(netFieldIrrigationMm) ? Math.max(0, netFieldIrrigationMm) : 0;
+
+  const isLocal = vwcCoverageBasis === 'local_wetted_zone';
+  const safeFw = !isLocal
+    ? 1.0
+    : typeof input.fw === 'number' &&
+      Number.isFinite(input.fw) &&
+      input.fw >= MIN_SPATIAL_FRACTION &&
+      input.fw <= MAX_SPATIAL_FRACTION
+    ? input.fw
+    : 0.5;
+  const safeAlpha = !isLocal
+    ? 1.0
+    : typeof input.alpha === 'number' &&
+      Number.isFinite(input.alpha) &&
+      input.alpha >= MIN_SPATIAL_FRACTION &&
+      input.alpha <= MAX_SPATIAL_FRACTION
+    ? input.alpha
+    : safeFw;
+
+  // Gravitational excess above FC drains out in simplified daily water balance
+  const startVwc = Math.min(currentVwc, fcVwc);
+  const initialDrainageMm = Math.max(0, ((currentVwc - fcVwc) / 100) * depthMm);
+
+  // FAO-56 water stress Ks at start of step
+  const stress = calculateWaterStressKs({
+    currentVwc: startVwc,
+    fcVwc,
+    pwpVwc,
+    rootDepthCm: safeZr,
+    p,
+  });
+
+  const etActualMm = safeEtc * stress.ks;
+  const etAppliedMm = isLocal ? (etActualMm * safeAlpha) / safeFw : etActualMm;
+  // Rain falls on the whole open field surface — NEVER divide P_eff by fw
+  const rainAppliedMm = safeRain;
+
+  // Only localized drip irrigation concentrates into fw; full-area irrigation is NEVER divided by fw
+  const effectiveDistribution =
+    irrigationDistribution ?? (isLocal ? 'local_drip' : 'full_area');
+  const irrigationAppliedMm =
+    isLocal && effectiveDistribution === 'local_drip'
+      ? safeIrrField / safeFw
+      : safeIrrField;
+
+  const netWaterBeforeDrainageMm = rainAppliedMm + irrigationAppliedMm - etAppliedMm;
+  const rawUncappedVwc = startVwc + (netWaterBeforeDrainageMm / depthMm) * 100;
+
+  let stepDrainageMm = 0;
+  let rawNextVwc = rawUncappedVwc;
+  if (rawUncappedVwc > fcVwc) {
+    stepDrainageMm = ((rawUncappedVwc - fcVwc) / 100) * depthMm;
+    rawNextVwc = fcVwc;
+  } else if (startVwc >= pwpVwc && rawUncappedVwc < pwpVwc) {
+    // Plant transpiration cannot extract available water below PWP
+    rawNextVwc = pwpVwc;
+  }
+  // Note: if startVwc < pwpVwc (measured below PWP), Ks = 0 -> etAppliedMm = 0, so rawNextVwc >= startVwc
+  // without artificially replacing the actual measurement when rain/irrigation is absent.
+
+  const totalDrainageMm = initialDrainageMm + stepDrainageMm;
+  const deltaVwcPct = rawNextVwc - startVwc;
+  const nextVwc = roundDecimals(rawNextVwc, 2);
+
+  const effectiveThresholdVwc =
+    thresholdVwc !== undefined && Number.isFinite(thresholdVwc)
+      ? thresholdVwc
+      : fcVwc - Math.max(0, Math.min(1, p)) * Math.max(0, fcVwc - pwpVwc);
+  const waterRemainingToThresholdMm = calculateWaterReserveMm(
+    rawNextVwc,
+    effectiveThresholdVwc,
+    safeZr,
+    fcVwc,
+    pwpVwc
+  );
+
+  return {
+    vwcCoverageBasis,
+    fw: roundDecimals(safeFw, 3),
+    alpha: roundDecimals(safeAlpha, 3),
+    tawMm: stress.tawMm,
+    rawMm: stress.rawMm,
+    depletionMm: stress.depletionMm,
+    ks: stress.ks,
+    isStressed: stress.isStressed,
+    etActualMm: roundDecimals(etActualMm, 2),
+    etAppliedMm: roundDecimals(etAppliedMm, 2),
+    rainAppliedMm: roundDecimals(rainAppliedMm, 2),
+    irrigationAppliedMm: roundDecimals(irrigationAppliedMm, 2),
+    drainageMm: roundDecimals(totalDrainageMm, 2),
+    deltaVwcPct: roundDecimals(deltaVwcPct, 3),
+    rawNextVwc,
+    nextVwc,
+    waterRemainingToThresholdMm,
+  };
+};
+
+/**
+ * Prospective calibration helper for estimating local ET share `alpha` from a
+ * rain-free, irrigation-free, post-drainage drying interval:
+ *   observedLocalLossMm = (observedVwcDropPct / 100) × Zr_cm × 10
+ *   alpha = clamp((observedLocalLossMm / etActualMm) × fw, 0.05, 1.0)
+ */
+export const estimateAlphaFromDryingHistory = (params: {
+  observedVwcDropPct: number;
+  rootDepthCm: number;
+  etActualMm: number;
+  fw: number;
+}): number | null => {
+  const { observedVwcDropPct, rootDepthCm, etActualMm, fw } = params;
+  if (
+    !Number.isFinite(observedVwcDropPct) ||
+    observedVwcDropPct <= 0 ||
+    !Number.isFinite(rootDepthCm) ||
+    rootDepthCm <= 0 ||
+    !Number.isFinite(etActualMm) ||
+    etActualMm <= 0 ||
+    !Number.isFinite(fw) ||
+    fw < MIN_SPATIAL_FRACTION ||
+    fw > MAX_SPATIAL_FRACTION
+  ) {
+    return null;
+  }
+  const observedLocalLossMm = (observedVwcDropPct / 100) * rootDepthCm * 10;
+  const rawAlpha = (observedLocalLossMm / etActualMm) * fw;
+  return roundDecimals(
+    Math.max(MIN_SPATIAL_FRACTION, Math.min(MAX_SPATIAL_FRACTION, rawAlpha)),
+    3
+  );
+};
+
+/**
+ * Heuristic estimate of effective precipitation (mm) reaching the root zone.
+ * Note: this is a simplified operational heuristic, not a full physical infiltration model.
  * - Greenhouse: 0 mm (rain does not replenish covered soil directly).
  * - Open field: ignores light drizzle (<2 mm) or low probability (<35%); applies 80% effectiveness.
  */
@@ -1039,6 +1496,7 @@ export const computeIrrigationForecast = ({
 }: ForecastInput): IrrigationForecastResult => {
   const isEn = lang === 'en';
   const agro = resolveStationAgronomics(calibration, manualThresholdAwPct);
+  const spatial = resolveSpatialWaterBalanceParams(calibration);
   const localizedCropName = getLocalizedCropName(agro.cropId, lang, calibration?.cropName);
   const localizedStageName = getLocalizedStageName(agro.cropId, agro.stageId, lang, agro.isNurseryMode);
   const localizedSoilName = getLocalizedSoilName(agro.soilId, lang);
@@ -1050,6 +1508,15 @@ export const computeIrrigationForecast = ({
   const measurementTsMs = normalizeMeasurementTimestampMs(measurementTimestamp) ?? nowMs;
   const fieldNow = resolveFieldLocalDateTime(measurementTsMs, timeZone, utcOffsetSeconds);
   const todayIso = fieldNow.isoDate;
+
+  const spatialMeta = {
+    spatialModel: spatial.vwcCoverageBasis,
+    wettedFraction: spatial.fw,
+    localEtShareAlpha: spatial.alpha,
+    localEtShareSource: spatial.alphaSource,
+    localEtShareCalibrated: spatial.alphaCalibrated,
+    localEtMultiplier: spatial.localEtMultiplier,
+  };
 
   const alerts: string[] = [];
 
@@ -1070,6 +1537,38 @@ export const computeIrrigationForecast = ({
     alerts.push(isEn
       ? `Greenhouse: ${formula}. Soil sensor temperature is diagnostic only; outdoor rain excluded (P_eff = 0).`
       : `Теплиця: ${formula}. Температура ґрунту лише для діагностики; зовнішні опади не враховуються (P_еф = 0).`);
+  }
+
+  if (spatial.fwWasInvalid) {
+    alerts.push(
+      isEn
+        ? `Invalid wetted area fraction fw detected — safe fallback fw = ${Math.round(spatial.fw * 100)}% applied.`
+        : `Виявлено некоректну частку зволожуваної площі fw — застосовано безпечне значення fw = ${Math.round(spatial.fw * 100)}%.`
+    );
+  }
+  if (spatial.alphaWasInvalid) {
+    alerts.push(
+      isEn
+        ? `Invalid local ET share α detected — reset to neutral default α = fw (${spatial.alpha.toFixed(2)}).`
+        : `Виявлено некоректний коефіцієнт локального водоспоживання α — скинуто до нейтрального α = fw (${spatial.alpha.toFixed(2)}).`
+    );
+  }
+  if ((calibration?.mode || 'relative') === 'agronomic' && spatial.vwcCoverageBasis === 'local_wetted_zone') {
+    const fwPct = Math.round(spatial.fw * 100);
+    const alphaPct = Math.round(spatial.alpha * 100);
+    if (!spatial.alphaCalibrated) {
+      alerts.push(
+        isEn
+          ? `Simplified local drip water-balance adaptation (not full FAO-56): sensor tracks wetted strip (fw = ${fwPct}%, α = ${alphaPct}%, ×${spatial.localEtMultiplier.toFixed(2)}). Forecast is indicative until α is calibrated from local drying history.`
+          : `Спрощена локальна адаптація водного балансу для краплинного зрошення (не повна модель FAO-56): датчик у зоні зволоження (fw = ${fwPct}%, α = ${alphaPct}%, ×${spatial.localEtMultiplier.toFixed(2)}). Прогноз є орієнтовним до калібрування α за фактичною динамікою висихання.`
+      );
+    } else {
+      alerts.push(
+        isEn
+          ? `Simplified local drip water-balance adaptation (fw = ${fwPct}%, calibrated α = ${alphaPct}%, local ET factor ×${spatial.localEtMultiplier.toFixed(2)}).`
+          : `Спрощена локальна адаптація водного балансу для краплинного зрошення (fw = ${fwPct}%, калібрований α = ${alphaPct}%, множник локального ET ×${spatial.localEtMultiplier.toFixed(2)}).`
+      );
+    }
   }
 
   // Align daily forecast with field local calendar date (skip past dates before todayIso)
@@ -1256,6 +1755,13 @@ export const computeIrrigationForecast = ({
       adjustedP: agro.baseP,
       kc: agro.kc,
       ...greenhouseMeta,
+      ...spatialMeta,
+      isIndicativeForecast: true,
+      confidenceReasonsUk: [
+        isEn
+          ? 'Station is in relative mode without physical VWC calibration'
+          : 'Станція у відносному режимі без фізичного калібрування VWC',
+      ],
       sensorTempC: validSensorTempC,
       rootDepthCm: agro.rootDepthCm,
       cultivationType: agro.cultivationType,
@@ -1366,6 +1872,9 @@ export const computeIrrigationForecast = ({
       adjustedP: todayThreshold.adjustedP,
       kc: agro.kc,
       ...greenhouseMeta,
+      ...spatialMeta,
+      isIndicativeForecast: true,
+      confidenceReasonsUk: [reason],
       sensorTempC: validSensorTempC,
       rootDepthCm: agro.rootDepthCm,
       cultivationType: agro.cultivationType,
@@ -1388,22 +1897,42 @@ export const computeIrrigationForecast = ({
   }
 
   const currentVwc = evaluation.vwc;
-  const zrMeters = agro.rootDepthCm / 100;
   const initialReserveMm = calculateWaterReserveMm(
     currentVwc,
     todayThreshold.thresholdVwc,
     agro.rootDepthCm,
-    agro.soilThresholds.fc
+    agro.soilThresholds.fc,
+    agro.soilThresholds.pwp
   );
-  const initialReserveM3Ha = parseFloat((initialReserveMm * 10).toFixed(0));
+  // In local drip mode, local reserve mm applies only to wetted fraction fw when converted to field-equivalent m3/ha
+  const fieldAreaFactor = spatial.vwcCoverageBasis === 'local_wetted_zone' ? spatial.fw : 1;
+  const initialReserveM3Ha = parseFloat((initialReserveMm * fieldAreaFactor * 10).toFixed(0));
   const thresholdAlreadyReached = initialReserveMm <= 0;
+
+  const initialStress = calculateWaterStressKs({
+    currentVwc: Math.min(currentVwc, agro.soilThresholds.fc),
+    fcVwc: agro.soilThresholds.fc,
+    pwpVwc: agro.soilThresholds.pwp,
+    rootDepthCm: agro.rootDepthCm,
+    p: todayThreshold.adjustedP,
+  });
+  const initialDrainageMm = roundDecimals(
+    Math.max(0, ((currentVwc - agro.soilThresholds.fc) / 100) * agro.rootDepthCm * 10),
+    2
+  );
 
   if (currentVwc > agro.soilThresholds.fc + 0.1) {
     const excessVwc = parseFloat((currentVwc - agro.soilThresholds.fc).toFixed(1));
     alerts.push(
       isEn
-        ? `Moisture above FC (+${excessVwc}% VWC — gravitational drainage): only water retained up to FC (${initialReserveMm.toFixed(1)} mm) is counted as reserve.`
-        : `Вологість вище FC (+${excessVwc}% VWC — гравітаційний дренаж): у запасі води враховано лише утримувану вологу до FC (${initialReserveMm.toFixed(1)} мм).`
+        ? `Moisture above FC (+${excessVwc}% VWC — gravitational drainage ${initialDrainageMm.toFixed(1)} mm): only water retained up to FC (${initialReserveMm.toFixed(1)} mm) is counted as reserve.`
+        : `Вологість вище FC (+${excessVwc}% VWC — гравітаційний дренаж ${initialDrainageMm.toFixed(1)} мм): у запасі води враховано лише утримувану вологу до FC (${initialReserveMm.toFixed(1)} мм).`
+    );
+  } else if (currentVwc < agro.soilThresholds.pwp - 0.1) {
+    alerts.push(
+      isEn
+        ? `Measured moisture (${currentVwc.toFixed(1)}% VWC) is below wilting point PWP (${agro.soilThresholds.pwp}% VWC): plant-available water is fully depleted (Ks = 0).`
+        : `Виміряна вологість (${currentVwc.toFixed(1)}% VWC) нижча за точку в’янення PWP (${agro.soilThresholds.pwp}% VWC): доступна рослинам волога вичерпана (Ks = 0).`
     );
   }
 
@@ -1420,6 +1949,10 @@ export const computeIrrigationForecast = ({
     effectiveEt0: null,
     etc: null,
     dailyEtcFull: fullDailyEtcToday,
+    ks: initialStress.ks,
+    etActual: null,
+    etLocal: null,
+    drainageMm: initialDrainageMm,
     dayBaseP: todayThreshold.baseP,
     dayAdjustedP: todayThreshold.adjustedP,
     dayThresholdAwPct: todayThreshold.thresholdAwPct,
@@ -1441,7 +1974,7 @@ export const computeIrrigationForecast = ({
     measurementTsMs + Math.max(60_000, Math.round((1440 - fieldNow.minutesOfDay) * 60_000));
 
   const forecastDays: WaterBalanceDay[] = [];
-  // Track physically conserved soil water content (capped at FC) so per-day dynamic thresholds compare against true VWC
+  // Track physically conserved soil water content (capped at FC; actual measured VWC preserved if < PWP)
   let runningEffectiveVwc = Math.min(currentVwc, agro.soilThresholds.fc);
   let firstIrrigationDayIndex: number | null = thresholdAlreadyReached ? 0 : null;
   let firstIrrigationDate: string | null = thresholdAlreadyReached ? todayIso : null;
@@ -1449,6 +1982,7 @@ export const computeIrrigationForecast = ({
   let remainingEtcToday: number | null = null;
   let todayForecastLimited = false;
   let hasMissingDailyWeatherValues = false;
+  let anyLocalStressTriggered = initialStress.isStressed;
 
   const hasValidFutureDaily = futureDailyEntriesAll.some(([, d]) => isValidDailyWeatherValues(d));
   const hasUsableWeatherData =
@@ -1537,21 +2071,25 @@ export const computeIrrigationForecast = ({
 
     remainingEtcToday = remEtc;
 
-    const deltaVwcToday = ((remEffectiveRain - remEtc) / (zrMeters * 1000)) * 100;
-    runningEffectiveVwc = Math.min(agro.soilThresholds.fc, runningEffectiveVwc + deltaVwcToday);
+    const todayStep = computeWaterBalanceStep({
+      currentVwc: runningEffectiveVwc,
+      fcVwc: agro.soilThresholds.fc,
+      pwpVwc: agro.soilThresholds.pwp,
+      rootDepthCm: agro.rootDepthCm,
+      p: todayThreshold.adjustedP,
+      etcMm: remEtc,
+      effectiveRainMm: remEffectiveRain,
+      netFieldIrrigationMm: 0,
+      vwcCoverageBasis: spatial.vwcCoverageBasis,
+      fw: spatial.fw,
+      alpha: spatial.alpha,
+      thresholdVwc: todayThreshold.thresholdVwc,
+    });
+    runningEffectiveVwc = todayStep.rawNextVwc;
+    if (todayStep.isStressed) anyLocalStressTriggered = true;
 
-    const dayWaterRemainingMm = calculateWaterReserveMm(
-      runningEffectiveVwc,
-      todayThreshold.thresholdVwc,
-      agro.rootDepthCm,
-      agro.soilThresholds.fc
-    );
-    const projectedVwc = parseFloat(
-      Math.max(
-        agro.soilThresholds.pwp * 0.5,
-        Math.min(agro.soilThresholds.sat, runningEffectiveVwc)
-      ).toFixed(1)
-    );
+    const dayWaterRemainingMm = todayStep.waterRemainingToThresholdMm;
+    const projectedVwc = todayStep.nextVwc;
     const projectedAwPct = calculateAvailableWaterPct(projectedVwc, agro.soilThresholds);
     const needsIrrigation = dayWaterRemainingMm <= 0;
 
@@ -1573,6 +2111,10 @@ export const computeIrrigationForecast = ({
       effectiveEt0: null,
       etc: remEtc,
       dailyEtcFull: manualEtc,
+      ks: todayStep.ks,
+      etActual: todayStep.etActualMm,
+      etLocal: todayStep.etAppliedMm,
+      drainageMm: todayStep.drainageMm,
       dayBaseP: todayThreshold.baseP,
       dayAdjustedP: todayThreshold.adjustedP,
       dayThresholdAwPct: todayThreshold.thresholdAwPct,
@@ -1626,21 +2168,25 @@ export const computeIrrigationForecast = ({
         lang,
       });
 
-      const deltaVwc = ((effectiveRain - manualEtc) / (zrMeters * 1000)) * 100;
-      runningEffectiveVwc = Math.min(agro.soilThresholds.fc, runningEffectiveVwc + deltaVwc);
+      const dayStep = computeWaterBalanceStep({
+        currentVwc: runningEffectiveVwc,
+        fcVwc: agro.soilThresholds.fc,
+        pwpVwc: agro.soilThresholds.pwp,
+        rootDepthCm: agro.rootDepthCm,
+        p: dayThreshold.adjustedP,
+        etcMm: manualEtc,
+        effectiveRainMm: effectiveRain,
+        netFieldIrrigationMm: 0,
+        vwcCoverageBasis: spatial.vwcCoverageBasis,
+        fw: spatial.fw,
+        alpha: spatial.alpha,
+        thresholdVwc: dayThreshold.thresholdVwc,
+      });
+      runningEffectiveVwc = dayStep.rawNextVwc;
+      if (dayStep.isStressed) anyLocalStressTriggered = true;
 
-      const dayWaterRemainingMm = calculateWaterReserveMm(
-        runningEffectiveVwc,
-        dayThreshold.thresholdVwc,
-        agro.rootDepthCm,
-        agro.soilThresholds.fc
-      );
-      const projectedVwc = parseFloat(
-        Math.max(
-          agro.soilThresholds.pwp * 0.5,
-          Math.min(agro.soilThresholds.sat, runningEffectiveVwc)
-        ).toFixed(1)
-      );
+      const dayWaterRemainingMm = dayStep.waterRemainingToThresholdMm;
+      const projectedVwc = dayStep.nextVwc;
       const projectedAwPct = calculateAvailableWaterPct(projectedVwc, agro.soilThresholds);
       const needsIrrigationDay = dayWaterRemainingMm <= 0;
 
@@ -1661,6 +2207,10 @@ export const computeIrrigationForecast = ({
         effectiveEt0: null,
         etc: manualEtc,
         dailyEtcFull: manualEtc,
+        ks: dayStep.ks,
+        etActual: dayStep.etActualMm,
+        etLocal: dayStep.etAppliedMm,
+        drainageMm: dayStep.drainageMm,
         dayBaseP: dayThreshold.baseP,
         dayAdjustedP: dayThreshold.adjustedP,
         dayThresholdAwPct: dayThreshold.thresholdAwPct,
@@ -1764,21 +2314,25 @@ export const computeIrrigationForecast = ({
 
       remainingEtcToday = remEtc;
 
-      const deltaVwcToday = ((remEffectiveRain - remEtc) / (zrMeters * 1000)) * 100;
-      runningEffectiveVwc = Math.min(agro.soilThresholds.fc, runningEffectiveVwc + deltaVwcToday);
+      const todayStep = computeWaterBalanceStep({
+        currentVwc: runningEffectiveVwc,
+        fcVwc: agro.soilThresholds.fc,
+        pwpVwc: agro.soilThresholds.pwp,
+        rootDepthCm: agro.rootDepthCm,
+        p: todayThreshold.adjustedP,
+        etcMm: remEtc,
+        effectiveRainMm: remEffectiveRain,
+        netFieldIrrigationMm: 0,
+        vwcCoverageBasis: spatial.vwcCoverageBasis,
+        fw: spatial.fw,
+        alpha: spatial.alpha,
+        thresholdVwc: todayThreshold.thresholdVwc,
+      });
+      runningEffectiveVwc = todayStep.rawNextVwc;
+      if (todayStep.isStressed) anyLocalStressTriggered = true;
 
-      const dayWaterRemainingMm = calculateWaterReserveMm(
-        runningEffectiveVwc,
-        todayThreshold.thresholdVwc,
-        agro.rootDepthCm,
-        agro.soilThresholds.fc
-      );
-      const projectedVwc = parseFloat(
-        Math.max(
-          agro.soilThresholds.pwp * 0.5,
-          Math.min(agro.soilThresholds.sat, runningEffectiveVwc)
-        ).toFixed(1)
-      );
+      const dayWaterRemainingMm = todayStep.waterRemainingToThresholdMm;
+      const projectedVwc = todayStep.nextVwc;
       const projectedAwPct = calculateAvailableWaterPct(projectedVwc, agro.soilThresholds);
       const needsIrrigation = dayWaterRemainingMm <= 0;
 
@@ -1800,6 +2354,10 @@ export const computeIrrigationForecast = ({
         effectiveEt0: remEffectiveEt0,
         etc: remEtc,
         dailyEtcFull: fullDailyEtcToday,
+        ks: todayStep.ks,
+        etActual: todayStep.etActualMm,
+        etLocal: todayStep.etAppliedMm,
+        drainageMm: todayStep.drainageMm,
         dayBaseP: todayThreshold.baseP,
         dayAdjustedP: todayThreshold.adjustedP,
         dayThresholdAwPct: todayThreshold.thresholdAwPct,
@@ -1837,6 +2395,10 @@ export const computeIrrigationForecast = ({
         effectiveEt0: null,
         etc: null,
         dailyEtcFull: fullDailyEtcToday,
+        ks: initialStress.ks,
+        etActual: null,
+        etLocal: null,
+        drainageMm: 0,
         dayBaseP: todayThreshold.baseP,
         dayAdjustedP: todayThreshold.adjustedP,
         dayThresholdAwPct: todayThreshold.thresholdAwPct,
@@ -1908,21 +2470,25 @@ export const computeIrrigationForecast = ({
         lang,
       });
 
-      const deltaVwc = ((effectiveRain - etc) / (zrMeters * 1000)) * 100;
-      runningEffectiveVwc = Math.min(agro.soilThresholds.fc, runningEffectiveVwc + deltaVwc);
+      const dayStep = computeWaterBalanceStep({
+        currentVwc: runningEffectiveVwc,
+        fcVwc: agro.soilThresholds.fc,
+        pwpVwc: agro.soilThresholds.pwp,
+        rootDepthCm: agro.rootDepthCm,
+        p: dayThreshold.adjustedP,
+        etcMm: etc,
+        effectiveRainMm: effectiveRain,
+        netFieldIrrigationMm: 0,
+        vwcCoverageBasis: spatial.vwcCoverageBasis,
+        fw: spatial.fw,
+        alpha: spatial.alpha,
+        thresholdVwc: dayThreshold.thresholdVwc,
+      });
+      runningEffectiveVwc = dayStep.rawNextVwc;
+      if (dayStep.isStressed) anyLocalStressTriggered = true;
 
-      const dayWaterRemainingMm = calculateWaterReserveMm(
-        runningEffectiveVwc,
-        dayThreshold.thresholdVwc,
-        agro.rootDepthCm,
-        agro.soilThresholds.fc
-      );
-      const projectedVwc = parseFloat(
-        Math.max(
-          agro.soilThresholds.pwp * 0.5,
-          Math.min(agro.soilThresholds.sat, runningEffectiveVwc)
-        ).toFixed(1)
-      );
+      const dayWaterRemainingMm = dayStep.waterRemainingToThresholdMm;
+      const projectedVwc = dayStep.nextVwc;
       const projectedAwPct = calculateAvailableWaterPct(projectedVwc, agro.soilThresholds);
       const needsIrrigation = dayWaterRemainingMm <= 0;
 
@@ -1943,6 +2509,10 @@ export const computeIrrigationForecast = ({
         effectiveEt0,
         etc,
         dailyEtcFull: etc,
+        ks: dayStep.ks,
+        etActual: dayStep.etActualMm,
+        etLocal: dayStep.etAppliedMm,
+        drainageMm: dayStep.drainageMm,
         dayBaseP: dayThreshold.baseP,
         dayAdjustedP: dayThreshold.adjustedP,
         dayThresholdAwPct: dayThreshold.thresholdAwPct,
@@ -1966,6 +2536,14 @@ export const computeIrrigationForecast = ({
         greenhouseTempC: agro.cultivationType === 'greenhouse' ? validSensorTempC : null,
       });
     }
+  }
+
+  if (spatial.vwcCoverageBasis === 'local_wetted_zone' && anyLocalStressTriggered) {
+    alerts.push(
+      isEn
+        ? 'Water stress factor Ks < 1 is approximated from local wetted-zone moisture — local dryness around the sensor does not prove full depletion of the entire root zone.'
+        : 'Коефіцієнт водного стресу Ks < 1 оцінено за локальною вологістю у зоні зволоження — підсихання біля датчика є наближенням і не означає повного виснаження всієї кореневої зони.'
+    );
   }
 
   // Weather alerts based ONLY on valid non-limited future/remaining forecast days (never past rain, never greenhouse rain!)
@@ -2065,12 +2643,42 @@ export const computeIrrigationForecast = ({
   let forecastConfidence: ForecastConfidence = 'none';
   let forecastAvailability: ForecastAvailability = 'unavailable';
 
-  // Determine source, confidence, and independent availability
+  // 6-factor confidence evaluation (weather availability alone NEVER yields 'high' confidence)
+  const hasVerifiedCalibration = Boolean(
+    evaluation.calibrationVerified ?? calibration?.agronomicPoints?.verified
+  );
+  const hasDefinedRootDepth = Boolean(
+    calibration?.agronomicSettings?.rootDepthCm ||
+      calibration?.agronomicSettings?.stageId ||
+      agro.isAutoStage
+  );
+  const confidenceReasonsUk: string[] = [];
+
+  const capConfidence = (maxLevel: ForecastConfidence) => {
+    const order: Record<ForecastConfidence, number> = {
+      none: 0,
+      low: 1,
+      medium: 2,
+      high: 3,
+    };
+    if (order[forecastConfidence] > order[maxLevel]) {
+      forecastConfidence = maxLevel;
+    }
+  };
+
+  // Determine source, base confidence, and independent availability
   if (usingManualEtc) {
     forecastSource = 'manual_etc';
     forecastAvailability = 'available';
     forecastConfidence =
       agro.cultivationType === 'greenhouse' || isWeatherFreshOrCached ? 'high' : 'medium';
+    if (agro.cultivationType === 'open_field' && !isWeatherFreshOrCached) {
+      confidenceReasonsUk.push(
+        isEn
+          ? 'Manual ETc active without fresh rainfall forecast'
+          : 'Активна ручна ETc без свіжого прогнозу опадів'
+      );
+    }
   } else if (weatherForecastAvailable) {
     forecastSource = todayForecastLimited ? 'open_meteo_daily' : 'open_meteo_hourly_daily';
     forecastAvailability =
@@ -2079,50 +2687,147 @@ export const computeIrrigationForecast = ({
       forecastConfidence = 'high';
     } else if (effectiveWeatherState === 'cached' && todayForecastLimited) {
       forecastConfidence = 'low';
+      confidenceReasonsUk.push(
+        isEn
+          ? 'Cached weather with missing hourly data for today'
+          : 'Кешовані погодні дані та відсутній погодинний прогноз на сьогодні'
+      );
     } else {
       forecastConfidence = 'medium';
+      if (effectiveWeatherState === 'cached') {
+        confidenceReasonsUk.push(
+          isEn ? 'Using cached weather forecast' : 'Використано кешований прогноз погоди'
+        );
+      }
+      if (todayForecastLimited || hasMissingDailyWeatherValues) {
+        confidenceReasonsUk.push(
+          isEn
+            ? 'Incomplete weather data for part of forecast horizon'
+            : 'Неповні погодні дані на частину горизонту прогнозу'
+        );
+      }
     }
 
     // Protected cultivation (greenhouse) confidence & accuracy modifiers (Req 6, 13)
     if (agro.cultivationType === 'greenhouse') {
       if (agro.greenhouseType === 'heated') {
-        // Heated greenhouse relying on outdoor ET0 has limited forecast accuracy
         forecastConfidence = 'low';
         forecastAvailability = 'limited';
+        confidenceReasonsUk.push(
+          isEn
+            ? 'Heated greenhouse using outdoor ET₀'
+            : 'Опалювана теплиця на основі зовнішньої ET₀'
+        );
       } else if (!agro.greenhouseFactorCalibrated && !agro.kcIncludesGreenhouseAdjustment) {
-        // Uncalibrated experimental K_gh cannot claim high confidence
-        if (forecastConfidence === 'high') {
-          forecastConfidence = 'medium';
-        }
+        capConfidence('medium');
+        confidenceReasonsUk.push(
+          isEn
+            ? `Greenhouse factor K_gh (${agro.greenhouseFactor.toFixed(2)}) is not calibrated`
+            : `Коефіцієнт теплиці K_gh (${agro.greenhouseFactor.toFixed(2)}) не відкалібровано`
+        );
       }
     }
   } else if (fallbackReliable) {
     forecastSource = 'sensor_dynamics';
     forecastConfidence = 'low';
     forecastAvailability = 'fallback';
+    confidenceReasonsUk.push(
+      isEn
+        ? 'Estimated from 24h sensor drying trend without weather forecast'
+        : 'Орієнтовна оцінка за 24-год динамікою датчика без прогнозу погоди'
+    );
   } else if (thresholdAlreadyReached) {
     forecastSource = 'sensor_only';
-    forecastConfidence = 'high';
+    forecastConfidence = hasVerifiedCalibration ? 'high' : 'medium';
     forecastAvailability = 'unavailable';
+    if (!hasVerifiedCalibration) {
+      confidenceReasonsUk.push(
+        isEn
+          ? 'Sensor calibration is not verified'
+          : 'Калібрування датчика не підтверджено'
+      );
+    }
   } else {
     forecastSource = 'none';
     forecastConfidence = 'none';
     forecastAvailability = 'unavailable';
+    confidenceReasonsUk.push(
+      isEn
+        ? 'Valid weather forecast and drying trend are unavailable'
+        : 'Немає валідного прогнозу погоди та стійкої динаміки висихання'
+    );
   }
 
+  // Apply remaining agronomic & spatial factors to active forecast calculations
+  if (usingManualEtc || weatherForecastAvailable) {
+    if (spatial.fwWasInvalid || spatial.alphaWasInvalid) {
+      capConfidence('low');
+      confidenceReasonsUk.push(
+        isEn
+          ? 'Invalid fw or α parameter corrected with safe fallback'
+          : 'Некоректні значення fw або α замінено на безпечні'
+      );
+    }
+    if (!hasVerifiedCalibration) {
+      capConfidence('medium');
+      confidenceReasonsUk.push(
+        isEn
+          ? 'Sensor calibration is not verified'
+          : 'Калібрування датчика не підтверджено'
+      );
+    }
+    if (!hasDefinedRootDepth) {
+      capConfidence('medium');
+      confidenceReasonsUk.push(
+        isEn
+          ? 'Root zone depth uses default estimate'
+          : 'Глибина кореневої зони задана за типовим значенням'
+      );
+    }
+    if (spatial.vwcCoverageBasis === 'local_wetted_zone') {
+      if (!spatial.fwExplicitlyDefined) {
+        capConfidence('medium');
+        confidenceReasonsUk.push(
+          isEn
+            ? `Wetted fraction fw (${Math.round(spatial.fw * 100)}%) uses default value`
+            : `Частка зволожуваної площі fw (${Math.round(spatial.fw * 100)}%) задана за замовчуванням`
+        );
+      }
+      if (!spatial.alphaCalibrated) {
+        capConfidence('medium');
+        confidenceReasonsUk.push(
+          isEn
+            ? `Local ET share α (${spatial.alpha.toFixed(2)}) is not calibrated`
+            : `Коефіцієнт локального водоспоживання α (${spatial.alpha.toFixed(2)}) не відкалібрований`
+        );
+      }
+    }
+  }
+
+  const isIndicativeForecast =
+    forecastConfidence !== 'high' ||
+    !hasVerifiedCalibration ||
+    (spatial.vwcCoverageBasis === 'local_wetted_zone' &&
+      (!spatial.alphaCalibrated || !spatial.fwExplicitlyDefined));
+
+  const reservePairText =
+    spatial.vwcCoverageBasis === 'local_wetted_zone'
+      ? isEn
+        ? `${initialReserveMm.toFixed(1)} mm local / ${initialReserveM3Ha} m³/ha field equiv.`
+        : `${initialReserveMm.toFixed(1)} мм лок. / ${initialReserveM3Ha} м³/га по полю`
+      : isEn
+      ? `${initialReserveMm.toFixed(1)} mm / ${initialReserveM3Ha} m³/ha`
+      : `${initialReserveMm.toFixed(1)} мм / ${initialReserveM3Ha} м³/га`;
+
   if (thresholdAlreadyReached) {
-    // Priority: live sensor reading ALWAYS determines immediate irrigation need regardless of weather
+    // Priority: live sensor reading ALWAYS determines immediate irrigation need regardless of weather.
+    // The forecast model determines need & timing only — exact application norm comes solely from computeIrrigationRecommendation.
     status = 'irrigate_now';
     statusLabelUk = isEn ? 'Irrigation needed' : 'Потрібен полив';
     nextIrrigationLabelUk = isEn ? 'Today' : 'Сьогодні';
-    const deficitMm = Math.abs(initialReserveMm);
-    const refillToFcMm = Math.max(
-      deficitMm,
-      calculateWaterReserveMm(agro.soilThresholds.fc, currentVwc, agro.rootDepthCm)
-    );
     recommendationUk = isEn
-      ? `Soil moisture (${currentVwc.toFixed(1)}%) is already below the pre-irrigation threshold (${todayThreshold.thresholdVwc.toFixed(1)}%). Irrigate today (estimated refill to FC: ~${refillToFcMm.toFixed(0)} mm / ${(refillToFcMm * 10).toFixed(0)} m³/ha).`
-      : `Вологість (${currentVwc.toFixed(1)}%) уже нижча за передполивний поріг (${todayThreshold.thresholdVwc.toFixed(1)}%). Рекомендується провести полив сьогодні (орієнтовне поповнення до FC: ~${refillToFcMm.toFixed(0)} мм / ${(refillToFcMm * 10).toFixed(0)} м³/га).`;
+      ? `Soil moisture (${currentVwc.toFixed(1)}% VWC) is at or below the pre-irrigation threshold (${todayThreshold.thresholdVwc.toFixed(1)}% VWC). Irrigate today using the calculated irrigation system norm.`
+      : `Вологість (${currentVwc.toFixed(1)}% VWC) досягла або нижча за передполивний поріг (${todayThreshold.thresholdVwc.toFixed(1)}% VWC). Рекомендується провести полив сьогодні відповідно до розрахованої норми зрошення.`;
   } else if (!forecastReady) {
     if (fallbackReliable && fallbackHoursToThreshold !== null) {
       nextIrrigationLabelUk = formatApproxFallbackDuration(fallbackHoursToThreshold, lang);
@@ -2158,8 +2863,8 @@ export const computeIrrigationForecast = ({
       firstIrrigationDate = null;
       firstIrrigationDayIndex = null;
       recommendationUk = isEn
-        ? `Current water reserve above threshold is ${initialReserveMm.toFixed(1)} mm (${initialReserveM3Ha} m³/ha). Valid weather forecast is ${effectiveWeatherState === 'stale' ? 'stale' : 'unavailable'}, and 24h sensor drying trend is insufficient or unstable — irrigation date cannot be determined.`
-        : `Поточний запас вологи до порогу — ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га). Прогноз погоди ${effectiveWeatherState === 'stale' ? 'застарілий' : 'недоступний'}, а даних висихання датчика за 24 год недостатньо або тенденція нестабільна — дата поливу невизначена.`;
+        ? `Current water reserve above threshold is ${reservePairText}. Valid weather forecast is ${effectiveWeatherState === 'stale' ? 'stale' : 'unavailable'}, and 24h sensor drying trend is insufficient or unstable — irrigation date cannot be determined.`
+        : `Поточний запас вологи до порогу — ${reservePairText}. Прогноз погоди ${effectiveWeatherState === 'stale' ? 'застарілий' : 'недоступний'}, а даних висихання датчика за 24 год недостатньо або тенденція нестабільна — дата поливу невизначена.`;
     }
   } else if (reachesThresholdLaterToday) {
     status = 'irrigate_soon';
@@ -2167,20 +2872,20 @@ export const computeIrrigationForecast = ({
       ? 'Prepare to irrigate today'
       : 'Підготуйтеся до поливу сьогодні';
     recommendationUk = isEn
-      ? `Water reserve above threshold is ${initialReserveMm.toFixed(1)} mm (${initialReserveM3Ha} m³/ha), but remaining daytime ETc (${remainingEtcToday !== null ? `${remainingEtcToday.toFixed(1)} mm` : '—'}) is projected to reach the threshold before the end of today.`
-      : `Запас вологи до порогу — ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га), однак за прогнозом залишку доби (ETc ${remainingEtcToday !== null ? `${remainingEtcToday.toFixed(1)} мм` : '—'}) поріг буде досягнутий до кінця сьогоднішньої доби. Підготуйтеся до поливу сьогодні.`;
+      ? `Water reserve above threshold is ${reservePairText}, but remaining daytime ETc (${remainingEtcToday !== null ? `${remainingEtcToday.toFixed(1)} mm` : '—'}) is projected to reach the threshold before the end of today.`
+      : `Запас вологи до порогу — ${reservePairText}, однак за прогнозом залишку доби (ETc ${remainingEtcToday !== null ? `${remainingEtcToday.toFixed(1)} мм` : '—'}) поріг буде досягнутий до кінця сьогоднішньої доби. Підготуйтеся до поливу сьогодні.`;
   } else if (firstIrrigationDayIndex === 1) {
     status = 'irrigate_soon';
     statusLabelUk = isEn ? 'Irrigate soon' : 'Скоро полив';
     recommendationUk = isEn
-      ? `Water reserve above threshold is ${initialReserveMm.toFixed(1)} mm (${initialReserveM3Ha} m³/ha). Plan irrigation for tomorrow (${firstIrrigationDate ? formatShortIsoDate(firstIrrigationDate, 'en') : ''}). Forecast updates automatically with new sensor readings.`
-      : `Запас вологи до порогу — ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га). Заплануйте полив на завтра (${firstIrrigationDate ? formatShortIsoDate(firstIrrigationDate, 'ua') : ''}). Прогноз автоматично уточнюється після оновлення даних станції.`;
+      ? `Water reserve above threshold is ${reservePairText}. Plan irrigation for tomorrow (${firstIrrigationDate ? formatShortIsoDate(firstIrrigationDate, 'en') : ''}). Forecast updates automatically with new sensor readings.`
+      : `Запас вологи до порогу — ${reservePairText}. Заплануйте полив на завтра (${firstIrrigationDate ? formatShortIsoDate(firstIrrigationDate, 'ua') : ''}). Прогноз автоматично уточнюється після оновлення даних станції.`;
   } else if (heavyRainDay && (firstIrrigationDayIndex === null || firstIrrigationDayIndex > 3)) {
     status = 'rain_expected';
     statusLabelUk = isEn ? 'Rain expected' : 'Очікується дощ';
     recommendationUk = isEn
-      ? `Water reserve is ${initialReserveMm.toFixed(1)} mm (${initialReserveM3Ha} m³/ha) and effective rainfall is forecast in the coming days. You may defer irrigation and re-check soil moisture after rain.`
-      : `Запас вологи становить ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га), а найближчими днями прогнозуються ефективні опади. Полив можна відкласти й перевірити фактичну вологість після дощу.`;
+      ? `Water reserve is ${reservePairText} and effective rainfall is forecast in the coming days. You may defer irrigation and re-check soil moisture after rain.`
+      : `Запас вологи становить ${reservePairText}, а найближчими днями прогнозуються ефективні опади. Полив можна відкласти й перевірити фактичну вологість після дощу.`;
   } else if (firstIrrigationDayIndex !== null) {
     status = 'ok';
     statusLabelUk =
@@ -2200,12 +2905,12 @@ export const computeIrrigationForecast = ({
       ? ` (${formatShortIsoDate(firstIrrigationDate, lang)})`
       : '';
     recommendationUk = isEn
-      ? `Schedule irrigation ${nextPhrase}${datePart}. Water reserve above threshold is ${initialReserveMm.toFixed(1)} mm (${initialReserveM3Ha} m³/ha).${
+      ? `Schedule irrigation ${nextPhrase}${datePart}. Water reserve above threshold is ${reservePairText}.${
           agro.cultivationType === 'greenhouse' && agro.greenhouseType === 'heated' && !usingManualEtc
             ? ' Note: heated greenhouse forecast based on outdoor ET₀ has limited accuracy — consider entering manual daily ETc.'
             : ' Forecast updates automatically as sensor and weather data refresh.'
         }`
-      : `Запланувати полив ${nextPhrase}${datePart}. Запас води до порогу — ${initialReserveMm.toFixed(1)} мм (${initialReserveM3Ha} м³/га).${
+      : `Запланувати полив ${nextPhrase}${datePart}. Запас води до порогу — ${reservePairText}.${
           agro.cultivationType === 'greenhouse' && agro.greenhouseType === 'heated' && !usingManualEtc
             ? ' Увага: прогноз для опалюваної теплиці за зовнішньою ET₀ має обмежену точність — рекомендуємо задати ручну добову ETc.'
             : ' Прогноз уточнюється після кожного оновлення станції та погоди.'
@@ -2228,8 +2933,8 @@ export const computeIrrigationForecast = ({
       ? formatShortIsoDate(forecastHorizonEndDate, lang)
       : '';
     recommendationUk = isEn
-      ? `Available water reserve (${initialReserveMm.toFixed(1)} mm / ${initialReserveM3Ha} m³/ha) is sufficient through ${horizonLabel} without irrigation under the current ${usingManualEtc ? 'manual ETc' : 'weather'} forecast.`
-      : `Запасу доступної вологи (${initialReserveMm.toFixed(1)} мм / ${initialReserveM3Ha} м³/га) достатньо щонайменше до ${horizonLabel} без поливу за поточного ${usingManualEtc ? 'ручного прогнозу ETc' : 'прогнозу погоди'}.`;
+      ? `Available water reserve (${reservePairText}) is sufficient through ${horizonLabel} without irrigation under the current ${usingManualEtc ? 'manual ETc' : 'weather'} forecast.`
+      : `Запасу доступної вологи (${reservePairText}) достатньо щонайменше до ${horizonLabel} без поливу за поточного ${usingManualEtc ? 'ручного прогнозу ETc' : 'прогнозу погоди'}.`;
   }
 
   return {
@@ -2270,6 +2975,9 @@ export const computeIrrigationForecast = ({
     adjustedP: todayThreshold.adjustedP,
     kc: agro.kc,
     ...greenhouseMeta,
+    ...spatialMeta,
+    isIndicativeForecast,
+    confidenceReasonsUk,
     sensorTempC: validSensorTempC,
     rootDepthCm: agro.rootDepthCm,
     cultivationType: agro.cultivationType,

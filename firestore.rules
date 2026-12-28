@@ -268,6 +268,8 @@ service cloud.firestore {
           'emitterSpacingM',
           'maxSingleDoseMm',
           'manualNormM3Ha',
+          'localEtShareAlpha',
+          'localEtShareCalibrated',
           'createdAt',
           'updatedAt'
         ])
@@ -293,6 +295,8 @@ service cloud.firestore {
         && (!('emitterSpacingM' in d) || (d.emitterSpacingM is number && d.emitterSpacingM >= 0.05 && d.emitterSpacingM <= 20))
         && (!('maxSingleDoseMm' in d) || (d.maxSingleDoseMm is number && d.maxSingleDoseMm >= 1 && d.maxSingleDoseMm <= 500))
         && (!('manualNormM3Ha' in d) || (d.manualNormM3Ha is number && d.manualNormM3Ha >= 0 && d.manualNormM3Ha <= 5000))
+        && (!('localEtShareAlpha' in d) || (d.localEtShareAlpha is number && d.localEtShareAlpha >= 0.05 && d.localEtShareAlpha <= 1.0))
+        && (!('localEtShareCalibrated' in d) || d.localEtShareCalibrated is bool)
         && d.createdAt is timestamp
         && d.updatedAt is timestamp;
     }
@@ -612,6 +616,8 @@ service cloud.firestore {
               'emitterSpacingM',
               'maxSingleDoseMm',
               'manualNormM3Ha',
+              'localEtShareAlpha',
+              'localEtShareCalibrated',
               'updatedAt'
             ])
             && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));

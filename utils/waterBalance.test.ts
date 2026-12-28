@@ -8,9 +8,14 @@ import type {
 } from '../types';
 import {
   calculateDynamicFao56Threshold,
+  calculateWaterReserveMm,
+  calculateWaterStressKs,
   computeIrrigationForecast,
   computeTodayHourlyRemainder,
+  computeWaterBalanceStep,
+  estimateAlphaFromDryingHistory,
   resolveFieldLocalDateTime,
+  resolveSpatialWaterBalanceParams,
   resolveStationAgronomics,
   resolveThresholdMode,
 } from './waterBalance';
@@ -1297,5 +1302,584 @@ describe('FAO-56 dynamic pre-irrigation threshold', () => {
     expect(relForecast.thresholdDynamicApplied).toBe(false);
   });
 });
+
+describe('Stage 2: Spatial Water Balance Model, Drip Adaptation, Ks Stress & Confidence', () => {
+  // Control Test 1: field_average
+  // VWC = 26%, FC = 30%, PWP = 15%, Zr = 40 cm, ETc = 5 mm, P_eff = 2 mm, Ks = 1, I = 0
+  // Delta = (2 - 5) / 400 * 100 = -0.75% -> VWC_next = 25.25%
+  it('Control Test 1 (field_average): computes exact VWC_next = 25.25% with zero wetted-fraction distortion', () => {
+    const step = computeWaterBalanceStep({
+      currentVwc: 26,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+      etcMm: 5,
+      effectiveRainMm: 2,
+      netFieldIrrigationMm: 0,
+      vwcCoverageBasis: 'field_average',
+      fw: 0.5, // must be ignored in field_average
+      alpha: 0.8, // must be ignored in field_average
+    });
+
+    expect(step.vwcCoverageBasis).toBe('field_average');
+    expect(step.fw).toBe(1);
+    expect(step.alpha).toBe(1);
+    expect(step.ks).toBe(1);
+    expect(step.etActualMm).toBe(5);
+    expect(step.etAppliedMm).toBe(5);
+    expect(step.rainAppliedMm).toBe(2);
+    expect(step.drainageMm).toBe(0);
+    expect(step.nextVwc).toBe(25.25);
+
+    // Also verify end-to-end through computeIrrigationForecast
+    const cal: SensorCalibration = {
+      mode: 'agronomic',
+      soilTypeId: 'loam',
+      customSoilThresholds: { pwp: 15, fc: 30, sat: 46 },
+      agronomicPoints: { rawPwp: 1500, rawFc: 2500, verified: true },
+      agronomicSettings: {
+        cropId: 'tomato',
+        stageId: 'mid',
+        autoStage: false,
+        cultivationType: 'open_field',
+        rootDepthCm: 40,
+        customP: 0.4,
+        customKc: 1.0,
+        customSoilFactor: 1.0,
+        thresholdMode: 'static',
+      },
+      irrigationSystem: {
+        method: 'sprinkler',
+        vwcCoverageBasis: 'field_average',
+        wettedFraction: 0.5, // stale leftover must be ignored in field_average
+      },
+    };
+    const nowMs = new Date('2026-06-15T23:59:00+03:00').getTime();
+    const forecast = computeIrrigationForecast({
+      evaluation: { ...makeEvaluation(26, cal), calibrationVerified: true },
+      calibration: cal,
+      dailyForecast: [
+        { date: '2026-06-15', et0: 5, precipitationSum: 0, precipitationProbabilityMax: 0, tempMax: 27, tempMin: 15, shortwaveRadiationSum: null },
+        // precip = 2.5 mm at 80% prob -> calculateEffectiveRainMm = 2.5 * 0.8 * 1.0 = 2.0 mm
+        { date: '2026-06-16', et0: 5, precipitationSum: 2.5, precipitationProbabilityMax: 80, tempMax: 27, tempMin: 15, shortwaveRadiationSum: null },
+      ],
+      hourlyForecast: buildHourlyDay('2026-06-15', '2026-06-16', {
+        et0ByHourEnd: { 24: 0 },
+        precipByHourEnd: { 24: { mm: 0, prob: 0 } },
+      }),
+      weatherState: 'fresh',
+      weatherUpdatedAt: nowMs - 5 * 60_000,
+      nowMs,
+      measurementTimestamp: nowMs,
+      timeZone: FIELD_TZ,
+      lang: 'ua',
+    });
+
+    expect(forecast.spatialModel).toBe('field_average');
+    expect(forecast.wettedFraction).toBe(1);
+    expect(forecast.localEtShareAlpha).toBe(1);
+    expect(forecast.forecastDays[1].etc).toBe(5);
+    expect(forecast.forecastDays[1].effectiveRain).toBe(2);
+    expect(forecast.forecastDays[1].ks).toBe(1);
+    expect(forecast.forecastDays[1].projectedVwc).toBe(25.25);
+  });
+
+  // Control Test 2: local_wetted_zone with fw = 0.5, alpha = 0.8
+  // ET_local = 5 * 0.8 / 0.5 = 8 mm; P_local_eff = 2 mm (rain NOT divided by fw)
+  // Delta = (2 - 8) / 400 * 100 = -1.5% -> VWC_next = 24.5%
+  it('Control Test 2 (local_wetted_zone, fw=0.5, alpha=0.8): computes ET_local=8 mm and exact VWC_next=24.5%', () => {
+    const step = computeWaterBalanceStep({
+      currentVwc: 26,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+      etcMm: 5,
+      effectiveRainMm: 2,
+      netFieldIrrigationMm: 0,
+      vwcCoverageBasis: 'local_wetted_zone',
+      fw: 0.5,
+      alpha: 0.8,
+    });
+
+    expect(step.vwcCoverageBasis).toBe('local_wetted_zone');
+    expect(step.fw).toBe(0.5);
+    expect(step.alpha).toBe(0.8);
+    expect(step.ks).toBe(1);
+    expect(step.etActualMm).toBe(5);
+    expect(step.etAppliedMm).toBe(8);
+    expect(step.rainAppliedMm).toBe(2);
+    expect(step.drainageMm).toBe(0);
+    expect(step.nextVwc).toBe(24.5);
+
+    // End-to-end through computeIrrigationForecast
+    const cal: SensorCalibration = {
+      mode: 'agronomic',
+      soilTypeId: 'loam',
+      customSoilThresholds: { pwp: 15, fc: 30, sat: 46 },
+      agronomicPoints: { rawPwp: 1500, rawFc: 2500, verified: true },
+      agronomicSettings: {
+        cropId: 'tomato',
+        stageId: 'mid',
+        autoStage: false,
+        cultivationType: 'open_field',
+        rootDepthCm: 40,
+        customP: 0.4,
+        customKc: 1.0,
+        customSoilFactor: 1.0,
+        thresholdMode: 'static',
+      },
+      irrigationSystem: {
+        method: 'drip',
+        vwcCoverageBasis: 'local_wetted_zone',
+        wettedFractionMode: 'manual',
+        wettedFraction: 0.5,
+        localEtShareAlpha: 0.8,
+        localEtShareCalibrated: true,
+      },
+    };
+    const nowMs = new Date('2026-06-15T23:59:00+03:00').getTime();
+    const forecast = computeIrrigationForecast({
+      evaluation: { ...makeEvaluation(26, cal), calibrationVerified: true },
+      calibration: cal,
+      dailyForecast: [
+        { date: '2026-06-15', et0: 5, precipitationSum: 0, precipitationProbabilityMax: 0, tempMax: 27, tempMin: 15, shortwaveRadiationSum: null },
+        { date: '2026-06-16', et0: 5, precipitationSum: 2.5, precipitationProbabilityMax: 80, tempMax: 27, tempMin: 15, shortwaveRadiationSum: null },
+      ],
+      hourlyForecast: buildHourlyDay('2026-06-15', '2026-06-16', {
+        et0ByHourEnd: { 24: 0 },
+        precipByHourEnd: { 24: { mm: 0, prob: 0 } },
+      }),
+      weatherState: 'fresh',
+      weatherUpdatedAt: nowMs - 5 * 60_000,
+      nowMs,
+      measurementTimestamp: nowMs,
+      timeZone: FIELD_TZ,
+      lang: 'ua',
+    });
+
+    expect(forecast.spatialModel).toBe('local_wetted_zone');
+    expect(forecast.wettedFraction).toBe(0.5);
+    expect(forecast.localEtShareAlpha).toBe(0.8);
+    expect(forecast.localEtMultiplier).toBe(1.6);
+    expect(forecast.forecastDays[1].etLocal).toBe(8);
+    expect(forecast.forecastDays[1].projectedVwc).toBe(24.5);
+  });
+
+  // Control Test 3: Neutral drip scenario (fw = 0.5, alpha = 0.5 and omitted alpha)
+  // ET_local = 5 * 0.5 / 0.5 = 5 mm -> VWC_next = 25.25% (matches field_average; NEVER defaults alpha = 1)
+  it('Control Test 3 (neutral drip scenario fw=0.5, alpha=0.5 or omitted): matches field_average 25.25% and never defaults alpha=1', () => {
+    const explicitNeutral = computeWaterBalanceStep({
+      currentVwc: 26,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+      etcMm: 5,
+      effectiveRainMm: 2,
+      vwcCoverageBasis: 'local_wetted_zone',
+      fw: 0.5,
+      alpha: 0.5,
+    });
+    expect(explicitNeutral.etAppliedMm).toBe(5);
+    expect(explicitNeutral.nextVwc).toBe(25.25);
+
+    const omittedAlpha = computeWaterBalanceStep({
+      currentVwc: 26,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+      etcMm: 5,
+      effectiveRainMm: 2,
+      vwcCoverageBasis: 'local_wetted_zone',
+      fw: 0.5,
+    });
+    expect(omittedAlpha.alpha).toBe(0.5); // NEVER 1.0!
+    expect(omittedAlpha.etAppliedMm).toBe(5);
+    expect(omittedAlpha.nextVwc).toBe(25.25);
+
+    const resolvedDefault = resolveSpatialWaterBalanceParams({
+      mode: 'agronomic',
+      irrigationSystem: {
+        method: 'drip',
+        vwcCoverageBasis: 'local_wetted_zone',
+        wettedFraction: 0.35,
+      },
+    });
+    expect(resolvedDefault.fw).toBe(0.35);
+    expect(resolvedDefault.alpha).toBe(0.35);
+    expect(resolvedDefault.alphaSource).toBe('neutral_fw');
+    expect(resolvedDefault.localEtMultiplier).toBe(1);
+    expect(resolvedDefault.alphaCalibrated).toBe(false);
+  });
+
+  it('matches field_average identically when local_wetted_zone has fw=1 and alpha=1', () => {
+    const fieldStep = computeWaterBalanceStep({
+      currentVwc: 25,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 50,
+      p: 0.4,
+      etcMm: 6,
+      effectiveRainMm: 0,
+      vwcCoverageBasis: 'field_average',
+    });
+    const localFullStep = computeWaterBalanceStep({
+      currentVwc: 25,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 50,
+      p: 0.4,
+      etcMm: 6,
+      effectiveRainMm: 0,
+      vwcCoverageBasis: 'local_wetted_zone',
+      fw: 1.0,
+      alpha: 1.0,
+    });
+    expect(localFullStep.nextVwc).toBe(fieldStep.nextVwc);
+    expect(localFullStep.etAppliedMm).toBe(fieldStep.etAppliedMm);
+    expect(localFullStep.drainageMm).toBe(fieldStep.drainageMm);
+    expect(localFullStep.waterRemainingToThresholdMm).toBe(fieldStep.waterRemainingToThresholdMm);
+  });
+
+  it('handles zero rain, heavy rain with deep percolation drainage DP above FC, and never divides rain by fw', () => {
+    // Zero rain
+    const dryStep = computeWaterBalanceStep({
+      currentVwc: 26,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+      etcMm: 4,
+      effectiveRainMm: 0,
+      vwcCoverageBasis: 'field_average',
+    });
+    expect(dryStep.nextVwc).toBe(25);
+    expect(dryStep.drainageMm).toBe(0);
+
+    // Heavy rain (25 mm) in drip mode (fw = 0.5, alpha = 0.5):
+    // Start 28% VWC, FC 30% -> 8 mm room to FC. ET_local = 3 mm, Rain = 25 mm (NOT 25/0.5 = 50 mm!).
+    // Net = +22 mm -> 8 mm fills to FC (30%), DP = 14 mm.
+    const heavyRainDrip = computeWaterBalanceStep({
+      currentVwc: 28,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+      etcMm: 3,
+      effectiveRainMm: 25,
+      vwcCoverageBasis: 'local_wetted_zone',
+      fw: 0.5,
+      alpha: 0.5,
+    });
+    expect(heavyRainDrip.rainAppliedMm).toBe(25);
+    expect(heavyRainDrip.nextVwc).toBe(30);
+    expect(heavyRainDrip.drainageMm).toBe(14);
+
+    // Overwet above FC at start (currentVwc = 34%, FC = 30%, Zr = 40cm -> 16 mm initial gravitational drainage)
+    const overwetStep = computeWaterBalanceStep({
+      currentVwc: 34,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+      etcMm: 4,
+      effectiveRainMm: 0,
+      vwcCoverageBasis: 'field_average',
+    });
+    expect(overwetStep.drainageMm).toBe(16);
+    expect(overwetStep.nextVwc).toBe(29); // starts from FC=30%, loses 4 mm = -1% VWC
+  });
+
+  it('computes FAO-56 water stress Ks accurately across non-stressed, linear stress, and below-PWP regimes', () => {
+    // FC = 30, PWP = 15, Zr = 40 cm -> TAW = 60 mm; p = 0.4 -> RAW = 24 mm (threshold VWC = 24%)
+    const noStress = calculateWaterStressKs({
+      currentVwc: 26, // Dr = 16 mm <= 24 mm
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+    });
+    expect(noStress.tawMm).toBe(60);
+    expect(noStress.rawMm).toBe(24);
+    expect(noStress.depletionMm).toBe(16);
+    expect(noStress.ks).toBe(1);
+    expect(noStress.isStressed).toBe(false);
+
+    // At threshold (Dr = RAW = 24 mm): Ks = 1
+    const atThreshold = calculateWaterStressKs({
+      currentVwc: 24,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+    });
+    expect(atThreshold.ks).toBe(1);
+    expect(atThreshold.isStressed).toBe(false);
+
+    // Halfway between threshold (24%) and PWP (15%): VWC = 19.5% -> Dr = 42 mm
+    // Ks = (60 - 42) / (60 - 24) = 18 / 36 = 0.5
+    const midStress = calculateWaterStressKs({
+      currentVwc: 19.5,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+    });
+    expect(midStress.ks).toBe(0.5);
+    expect(midStress.isStressed).toBe(true);
+
+    // Verify ET_actual slows down by Ks = 0.5 in balance step
+    const stressedStep = computeWaterBalanceStep({
+      currentVwc: 19.5,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+      etcMm: 6,
+      effectiveRainMm: 0,
+      vwcCoverageBasis: 'field_average',
+    });
+    expect(stressedStep.ks).toBe(0.5);
+    expect(stressedStep.etActualMm).toBe(3); // 6 * 0.5
+    expect(stressedStep.nextVwc).toBe(18.75); // 19.5 - (3/400)*100
+
+    // At or below PWP (13% < 15%): Ks = 0, ET_actual = 0, measured VWC not overwritten
+    const belowPwp = computeWaterBalanceStep({
+      currentVwc: 13,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+      etcMm: 6,
+      effectiveRainMm: 0,
+      vwcCoverageBasis: 'field_average',
+    });
+    expect(belowPwp.ks).toBe(0);
+    expect(belowPwp.etActualMm).toBe(0);
+    expect(belowPwp.nextVwc).toBe(13);
+
+    // Plant-available water reserve floored at PWP (never unbounded negative below PWP)
+    const reserveAtPwp = calculateWaterReserveMm(15, 24, 40, 30, 15);
+    const reserveBelowPwp = calculateWaterReserveMm(10, 24, 40, 30, 15);
+    expect(reserveBelowPwp).toBe(reserveAtPwp);
+  });
+
+  it('prevents double-counting of wetted fraction across irrigation vs forecast and round-trips drip irrigation cleanly', () => {
+    // Drip: local deficit = 20 mm (25% -> 30% over 40 cm), fw = 0.5 -> field net irrigation = 10 mm.
+    // Applying field net I = 10 mm with local_drip distribution concentrates 10 / 0.5 = 20 mm locally -> back to 30% FC!
+    const dripRefill = computeWaterBalanceStep({
+      currentVwc: 25,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+      etcMm: 0,
+      effectiveRainMm: 0,
+      netFieldIrrigationMm: 10,
+      irrigationDistribution: 'local_drip',
+      vwcCoverageBasis: 'local_wetted_zone',
+      fw: 0.5,
+      alpha: 0.5,
+    });
+    expect(dripRefill.irrigationAppliedMm).toBe(20);
+    expect(dripRefill.nextVwc).toBe(30);
+
+    // Full-area irrigation applied to a local sensor does NOT divide by fw
+    const fullAreaRefill = computeWaterBalanceStep({
+      currentVwc: 25,
+      fcVwc: 30,
+      pwpVwc: 15,
+      rootDepthCm: 40,
+      p: 0.4,
+      etcMm: 0,
+      effectiveRainMm: 0,
+      netFieldIrrigationMm: 10,
+      irrigationDistribution: 'full_area',
+      vwcCoverageBasis: 'local_wetted_zone',
+      fw: 0.5,
+      alpha: 0.5,
+    });
+    expect(fullAreaRefill.irrigationAppliedMm).toBe(10);
+    expect(fullAreaRefill.nextVwc).toBe(27.5);
+  });
+
+  it('handles invalid fw and alpha safely without NaN/Infinity and lowers forecast confidence to low', () => {
+    for (const badVal of [0, -0.5, 1.5, Number.NaN]) {
+      const resolved = resolveSpatialWaterBalanceParams({
+        mode: 'agronomic',
+        irrigationSystem: {
+          method: 'drip',
+          vwcCoverageBasis: 'local_wetted_zone',
+          wettedFraction: badVal,
+          localEtShareAlpha: badVal,
+        },
+      });
+      expect(Number.isFinite(resolved.fw)).toBe(true);
+      expect(resolved.fw).toBeGreaterThanOrEqual(0.05);
+      expect(resolved.fw).toBeLessThanOrEqual(1);
+      expect(Number.isFinite(resolved.alpha)).toBe(true);
+      expect(resolved.fwWasInvalid).toBe(true);
+      expect(resolved.alphaWasInvalid).toBe(true);
+      expect(Number.isFinite(resolved.localEtMultiplier)).toBe(true);
+    }
+
+    const badCal: SensorCalibration = {
+      mode: 'agronomic',
+      soilTypeId: 'loam',
+      agronomicPoints: { rawPwp: 1500, rawFc: 2500, verified: true },
+      agronomicSettings: {
+        cropId: 'tomato',
+        stageId: 'mid',
+        autoStage: false,
+        cultivationType: 'open_field',
+        rootDepthCm: 40,
+      },
+      irrigationSystem: {
+        method: 'drip',
+        vwcCoverageBasis: 'local_wetted_zone',
+        wettedFraction: 0,
+        localEtShareAlpha: 1.8,
+      },
+    };
+    const nowMs = new Date('2026-06-15T12:00:00+03:00').getTime();
+    const res = computeIrrigationForecast({
+      evaluation: { ...makeEvaluation(27, badCal), calibrationVerified: true },
+      calibration: badCal,
+      dailyForecast: buildDailyHorizon(['2026-06-15', '2026-06-16', '2026-06-17']),
+      hourlyForecast: buildHourlyDay('2026-06-15', '2026-06-16'),
+      weatherState: 'fresh',
+      weatherUpdatedAt: nowMs - 5 * 60_000,
+      nowMs,
+      measurementTimestamp: nowMs,
+      timeZone: FIELD_TZ,
+      lang: 'ua',
+    });
+
+    expect(res.forecastConfidence).toBe('low');
+    expect(res.isIndicativeForecast).toBe(true);
+    expect(res.forecastDays.every((d) => Number.isFinite(d.projectedVwc))).toBe(true);
+    expect(res.alerts.some((a) => a.includes('fw'))).toBe(true);
+  });
+
+  it('enforces 6-factor confidence: fresh weather alone never grants high confidence without verified calibration and calibrated local alpha', () => {
+    const nowMs = new Date('2026-06-15T12:00:00+03:00').getTime();
+    const daily = buildDailyHorizon(['2026-06-15', '2026-06-16', '2026-06-17']);
+    const hourly = buildHourlyDay('2026-06-15', '2026-06-16');
+
+    // 1. Fresh weather + unverified calibration -> medium (indicative), NEVER high
+    const unverifiedFieldCal: SensorCalibration = {
+      mode: 'agronomic',
+      soilTypeId: 'loam',
+      agronomicPoints: { rawPwp: 1500, rawFc: 2500, verified: false },
+      agronomicSettings: { cropId: 'tomato', stageId: 'mid', cultivationType: 'open_field', rootDepthCm: 40 },
+      irrigationSystem: { method: 'sprinkler', vwcCoverageBasis: 'field_average' },
+    };
+    const unverifiedRes = computeIrrigationForecast({
+      evaluation: { ...makeEvaluation(27, unverifiedFieldCal), calibrationVerified: false },
+      calibration: unverifiedFieldCal,
+      dailyForecast: daily,
+      hourlyForecast: hourly,
+      weatherState: 'fresh',
+      weatherUpdatedAt: nowMs - 5 * 60_000,
+      nowMs,
+      measurementTimestamp: nowMs,
+      timeZone: FIELD_TZ,
+    });
+    expect(unverifiedRes.forecastConfidence).toBe('medium');
+    expect(unverifiedRes.isIndicativeForecast).toBe(true);
+
+    // 2. Fresh weather + verified calibration + field_average + defined Zr -> high
+    const verifiedFieldCal: SensorCalibration = {
+      ...unverifiedFieldCal,
+      agronomicPoints: { rawPwp: 1500, rawFc: 2500, verified: true },
+    };
+    const verifiedFieldRes = computeIrrigationForecast({
+      evaluation: { ...makeEvaluation(27, verifiedFieldCal), calibrationVerified: true },
+      calibration: verifiedFieldCal,
+      dailyForecast: daily,
+      hourlyForecast: hourly,
+      weatherState: 'fresh',
+      weatherUpdatedAt: nowMs - 5 * 60_000,
+      nowMs,
+      measurementTimestamp: nowMs,
+      timeZone: FIELD_TZ,
+    });
+    expect(verifiedFieldRes.forecastConfidence).toBe('high');
+    expect(verifiedFieldRes.isIndicativeForecast).toBe(false);
+
+    // 3. Fresh weather + verified calibration + drip local_wetted_zone + uncalibrated alpha -> medium (indicative)
+    const uncalDripCal: SensorCalibration = {
+      ...verifiedFieldCal,
+      irrigationSystem: {
+        method: 'drip',
+        vwcCoverageBasis: 'local_wetted_zone',
+        wettedFraction: 0.5,
+      },
+    };
+    const uncalDripRes = computeIrrigationForecast({
+      evaluation: { ...makeEvaluation(27, uncalDripCal), calibrationVerified: true },
+      calibration: uncalDripCal,
+      dailyForecast: daily,
+      hourlyForecast: hourly,
+      weatherState: 'fresh',
+      weatherUpdatedAt: nowMs - 5 * 60_000,
+      nowMs,
+      measurementTimestamp: nowMs,
+      timeZone: FIELD_TZ,
+    });
+    expect(uncalDripRes.forecastConfidence).toBe('medium');
+    expect(uncalDripRes.isIndicativeForecast).toBe(true);
+
+    // 4. Fresh weather + verified calibration + drip local_wetted_zone + explicit fw + calibrated alpha -> high
+    const calDripCal: SensorCalibration = {
+      ...verifiedFieldCal,
+      irrigationSystem: {
+        method: 'drip',
+        vwcCoverageBasis: 'local_wetted_zone',
+        wettedFraction: 0.5,
+        localEtShareAlpha: 0.75,
+        localEtShareCalibrated: true,
+      },
+    };
+    const calDripRes = computeIrrigationForecast({
+      evaluation: { ...makeEvaluation(27, calDripCal), calibrationVerified: true },
+      calibration: calDripCal,
+      dailyForecast: daily,
+      hourlyForecast: hourly,
+      weatherState: 'fresh',
+      weatherUpdatedAt: nowMs - 5 * 60_000,
+      nowMs,
+      measurementTimestamp: nowMs,
+      timeZone: FIELD_TZ,
+    });
+    expect(calDripRes.forecastConfidence).toBe('high');
+    expect(calDripRes.isIndicativeForecast).toBe(false);
+  });
+
+  it('estimates local ET share alpha prospectively from rain-free drying history', () => {
+    // 2.0% VWC drop over 40 cm = 8.0 mm local loss; field ET_actual = 5.0 mm; fw = 0.5 -> alpha = (8 / 5) * 0.5 = 0.8
+    const estimated = estimateAlphaFromDryingHistory({
+      observedVwcDropPct: 2.0,
+      rootDepthCm: 40,
+      etActualMm: 5.0,
+      fw: 0.5,
+    });
+    expect(estimated).toBe(0.8);
+
+    // Invalid inputs return null safely
+    expect(
+      estimateAlphaFromDryingHistory({
+        observedVwcDropPct: 0,
+        rootDepthCm: 40,
+        etActualMm: 5.0,
+        fw: 0.5,
+      })
+    ).toBeNull();
+  });
+});
+
 
 

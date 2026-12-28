@@ -1,6 +1,7 @@
 import type { Language } from '../contexts/LanguageContext';
 import type {
   IrrigationForecastResult,
+  IrrigationRecommendationResult,
   MoistureEvaluation,
   SensorCalibration,
   SparklinePoint,
@@ -17,11 +18,20 @@ export type IrrigationDecisionCode =
   | 'offline'
   | 'sensor_issue';
 
+export type FarmOverviewCategory =
+  | 'irrigate_now'
+  | 'prepare'
+  | 'no_irrigation'
+  | 'overwet'
+  | 'no_data';
+
 export type FarmOverviewFilter =
   | 'all'
+  | FarmOverviewCategory
   | 'needs_irrigation'
-  | 'optimal'
-  | 'overwet';
+  | 'optimal';
+
+export type StationSortMode = 'priority' | 'default';
 
 export type DynamicsReliabilityReason =
   | 'threshold_reached'
@@ -72,9 +82,9 @@ export interface IrrigationDecisionSummary {
   overviewGroup: 'needs_irrigation' | 'optimal' | 'overwet' | 'issue';
   title: string;
   subtitle: string;
-  /** Recommended irrigation dose in mm (agronomic mode only, when soil is below FC) */
+  /** Recommended gross irrigation dose in mm sourced solely from computeIrrigationRecommendation (only when irrigate_now) */
   recommendedDoseMm: number | null;
-  /** Recommended irrigation dose in m³/ha (= mm * 10) */
+  /** Recommended irrigation norm in m³/ha sourced solely from computeIrrigationRecommendation (only when irrigate_now) */
   recommendedDoseM3Ha: number | null;
   /** Localized short answer to "When to irrigate?" */
   whenLabel: string | null;
@@ -430,13 +440,23 @@ const localizeForecastNextLabel = (
 export const evaluateIrrigationDecision = (params: {
   evaluation: MoistureEvaluation;
   forecast?: IrrigationForecastResult;
+  irrigationRecommendation?: IrrigationRecommendationResult | null;
   threshold?: number;
   recentPoints?: SparklinePoint[];
   isOffline: boolean;
   isError: boolean;
   lang: Language;
 }): IrrigationDecisionSummary => {
-  const { evaluation, forecast, threshold, recentPoints, isOffline, isError, lang } = params;
+  const {
+    evaluation,
+    forecast,
+    irrigationRecommendation,
+    threshold,
+    recentPoints,
+    isOffline,
+    isError,
+    lang,
+  } = params;
   const isEn = lang === 'en';
   const isAgronomic = evaluation.mode === 'agronomic';
 
@@ -532,23 +552,28 @@ export const evaluateIrrigationDecision = (params: {
         )
       : null;
 
-  // Compute recommended net irrigation dose (mm & m³/ha) to restore root zone to Field Capacity
+  // Single source of truth: recommended application norm comes ONLY from computeIrrigationRecommendation.
+  // Never derive an unadjusted local-deficit dose independently.
   let recommendedDoseMm: number | null = null;
   let recommendedDoseM3Ha: number | null = null;
   if (
-    isAgronomic &&
-    evaluation.vwc !== null &&
-    evaluation.soilThresholds &&
-    evaluation.rootDepthCm
+    irrigationRecommendation &&
+    !irrigationRecommendation.isExactBlocked &&
+    irrigationRecommendation.status === 'ready' &&
+    irrigationRecommendation.grossMm !== null &&
+    irrigationRecommendation.grossMm > 0 &&
+    irrigationRecommendation.irrigationM3Ha !== null
   ) {
-    const deficitVwc = evaluation.soilThresholds.fc - evaluation.vwc;
-    if (deficitVwc > 0.3) {
-      const mm = parseFloat(((deficitVwc / 100) * evaluation.rootDepthCm * 10).toFixed(1));
-      if (mm > 0) {
-        recommendedDoseMm = mm;
-        recommendedDoseM3Ha = Math.round(mm * 10);
-      }
-    }
+    recommendedDoseMm = irrigationRecommendation.grossMm;
+    recommendedDoseM3Ha = irrigationRecommendation.irrigationM3Ha;
+  } else if (
+    irrigationRecommendation &&
+    irrigationRecommendation.status === 'manual_norm' &&
+    irrigationRecommendation.irrigationM3Ha !== null &&
+    irrigationRecommendation.irrigationM3Ha > 0
+  ) {
+    recommendedDoseMm = null;
+    recommendedDoseM3Ha = irrigationRecommendation.irrigationM3Ha;
   }
 
   const whenLabel =
@@ -716,8 +741,10 @@ export const evaluateIrrigationDecision = (params: {
         : isEn
         ? 'Approaching pre-irrigation threshold'
         : 'Наближення до передполивного порогу',
-      recommendedDoseMm,
-      recommendedDoseM3Ha,
+      // Irrigation is projected for the future (threshold not yet reached):
+      // never report current deficit as the recommended future irrigation norm.
+      recommendedDoseMm: null,
+      recommendedDoseM3Ha: null,
       whenLabel:
         hasValidWeatherForecast
           ? whenLabel
@@ -925,3 +952,92 @@ export const detectRecentIrrigationReaction = (
         : `Реакція на зволоження: ${deltaStr} за ${durationStr} (${timeAgoStr})`,
   };
 };
+
+/**
+ * Maps every existing IrrigationDecisionCode into one of 5 mutually exclusive
+ * farmer-priority categories so sidebar counts always sum to 100% of stations
+ * with zero double-counting and zero hidden fields.
+ */
+export const classifyStationOverviewCategory = (
+  code: IrrigationDecisionCode
+): FarmOverviewCategory => {
+  switch (code) {
+    case 'irrigate_now':
+      return 'irrigate_now';
+    case 'prepare':
+      return 'prepare';
+    case 'no_irrigation':
+      return 'no_irrigation';
+    case 'overwet':
+      return 'overwet';
+    case 'offline':
+    case 'sensor_issue':
+    default:
+      return 'no_data';
+  }
+};
+
+/**
+ * Checks whether an evaluated station decision matches the currently selected
+ * farm overview filter (supports both new 5-category filters and legacy aliases).
+ */
+export const matchesOverviewFilter = (
+  decision: Pick<IrrigationDecisionSummary, 'code'>,
+  filter: FarmOverviewFilter
+): boolean => {
+  if (filter === 'all') return true;
+  if (filter === 'needs_irrigation') {
+    return decision.code === 'irrigate_now' || decision.code === 'prepare';
+  }
+  if (filter === 'optimal') {
+    return decision.code === 'no_irrigation';
+  }
+  return classifyStationOverviewCategory(decision.code) === filter;
+};
+
+/**
+ * Returns farmer attention priority rank (lower = higher priority on dashboard).
+ */
+export const getStationPriorityRank = (code: IrrigationDecisionCode): number => {
+  switch (code) {
+    case 'irrigate_now':
+      return 0;
+    case 'prepare':
+      return 1;
+    case 'sensor_issue':
+      return 2;
+    case 'offline':
+      return 3;
+    case 'overwet':
+      return 4;
+    case 'no_irrigation':
+    default:
+      return 5;
+  }
+};
+
+/**
+ * Farmer-friendly primary status label mapped strictly from existing IrrigationDecisionCode.
+ */
+export const getFarmerStatusLabel = (
+  code: IrrigationDecisionCode,
+  lang: Language
+): string => {
+  const isEn = lang === 'en';
+  switch (code) {
+    case 'irrigate_now':
+      return isEn ? 'Irrigation needed today' : 'Потрібен полив сьогодні';
+    case 'prepare':
+      return isEn ? 'Prepare to irrigate' : 'Підготуйтеся до поливу';
+    case 'no_irrigation':
+      return isEn ? 'No irrigation needed' : 'Полив не потрібен';
+    case 'overwet':
+      return isEn ? 'Excess moisture' : 'Надлишок вологи';
+    case 'offline':
+      return isEn ? 'Station offline' : 'Станція не на зв’язку';
+    case 'sensor_issue':
+    default:
+      return isEn ? 'Insufficient data' : 'Недостатньо даних';
+  }
+};
+

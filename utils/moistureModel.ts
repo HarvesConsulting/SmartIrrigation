@@ -677,7 +677,8 @@ export const evaluateMoisture = (
       soilWater.vwc,
       agro.thresholdVwc,
       agro.rootDepthCm,
-      soilThresholds.fc
+      soilThresholds.fc,
+      soilThresholds.pwp
     );
 
     return {

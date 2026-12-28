@@ -7,9 +7,16 @@ interface WeatherStatusProps {
   locationLabel: string;
   isExpanded: boolean;
   onToggle: (expanded: boolean) => void;
+  isDemoMode?: boolean;
 }
 
-const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, isExpanded, onToggle }) => {
+const WeatherStatus: React.FC<WeatherStatusProps> = ({
+  etData,
+  locationLabel,
+  isExpanded,
+  onToggle,
+  isDemoMode = false,
+}) => {
   const { locale, t } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -150,7 +157,11 @@ const WeatherStatus: React.FC<WeatherStatusProps> = ({ etData, locationLabel, is
         </div>
         
         <div className="mt-5 pt-4 border-t border-gray-50 dark:border-gray-800 flex justify-center">
-            <p className="text-[9px] text-gray-300 dark:text-gray-600 font-black uppercase tracking-widest">{t('Дані: Open-Meteo FAO ET0', 'Data: Open-Meteo FAO ET0')}</p>
+            <p className="text-[9px] text-gray-400 dark:text-gray-500 font-black uppercase tracking-widest">
+              {isDemoMode
+                ? t('Модельна погода · Липень 2027 (FAO ET0)', 'Modeled weather · July 2027 (FAO ET0)')
+                : t('Дані: Open-Meteo FAO ET0', 'Data: Open-Meteo FAO ET0')}
+            </p>
         </div>
       </div>
     </div>

@@ -4,7 +4,7 @@ import { RefreshIcon } from './icons/RefreshIcon';
 import { ZoomResetIcon } from './icons/ZoomResetIcon';
 import { ChartIcon } from './icons/ChartIcon';
 import { BookOpenIcon } from './icons/BookOpenIcon';
-import { Menu, X, Bell, BellOff, Volume2, VolumeX, Building2 } from 'lucide-react';
+import { Menu, X, Bell, BellOff, Volume2, VolumeX, Building2, Sparkles } from 'lucide-react';
 import WeatherStatus from './WeatherStatus';
 import { ETData } from '../services/weatherService';
 import { NotificationManager } from './NotificationManager';
@@ -30,6 +30,7 @@ interface ControlsProps {
     onLocationChange: (loc: LocationState) => void;
     onOpenInstructions: () => void;
     onOpenConfig: () => void;
+    onOpenQuickSetup?: () => void;
     onOpenEnterprises: () => void;
     activeEnterpriseName: string;
     lastUpdated: Date | null;
@@ -39,6 +40,7 @@ interface ControlsProps {
     isWeatherExpanded: boolean;
     onToggleWeather: (expanded: boolean) => void;
     latestData: any;
+    isDemoMode?: boolean;
 }
 
 const UKRAINE_CITIES = [
@@ -68,6 +70,7 @@ const Controls: React.FC<ControlsProps> = ({
     onLocationChange,
     onOpenInstructions,
     onOpenConfig,
+    onOpenQuickSetup,
     onOpenEnterprises,
     activeEnterpriseName,
     lastUpdated,
@@ -76,7 +79,8 @@ const Controls: React.FC<ControlsProps> = ({
     etData,
     isWeatherExpanded,
     onToggleWeather,
-    latestData
+    latestData,
+    isDemoMode = false,
 }) => {
     const { lang, locale, t } = useLanguage();
     const [isSandwichMenuOpen, setIsSandwichMenuOpen] = useState(false);
@@ -127,19 +131,45 @@ const Controls: React.FC<ControlsProps> = ({
                         {isSandwichMenuOpen && (
                             <div className="absolute bottom-full left-0 mb-4 w-64 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 z-50 overflow-hidden">
                                 {/* Enterprise Section */}
-                                <div className="p-1 border-b border-gray-50 dark:border-gray-700">
-                                    <button 
-                                        onClick={() => { onOpenEnterprises(); setIsSandwichMenuOpen(false); }}
-                                        className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all group"
-                                    >
-                                        <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all shrink-0">
-                                            <Building2 className="w-4 h-4" />
+                                <div className="p-1 border-b border-gray-50 dark:border-gray-700 space-y-1">
+                                    {isDemoMode ? (
+                                        <div className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200">
+                                            <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                                                <Building2 className="w-4 h-4" />
+                                            </div>
+                                            <div className="text-left min-w-0">
+                                                <span className="text-xs font-black uppercase tracking-tight block">{t('Демо-господарство', 'Demo farm')}</span>
+                                                <span className="text-[10px] font-bold opacity-80 truncate block">{activeEnterpriseName}</span>
+                                            </div>
                                         </div>
-                                        <div className="text-left min-w-0">
-                                            <span className="text-xs font-black uppercase tracking-tight block">{t('Підприємство', 'Farm')}</span>
-                                            <span className="text-[10px] font-bold text-gray-400 truncate block">{activeEnterpriseName}</span>
-                                        </div>
-                                    </button>
+                                    ) : (
+                                        <button 
+                                            onClick={() => { onOpenEnterprises(); setIsSandwichMenuOpen(false); }}
+                                            className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all group"
+                                        >
+                                            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all shrink-0">
+                                                <Building2 className="w-4 h-4" />
+                                            </div>
+                                            <div className="text-left min-w-0">
+                                                <span className="text-xs font-black uppercase tracking-tight block">{t('Підприємство', 'Farm')}</span>
+                                                <span className="text-[10px] font-bold text-gray-400 truncate block">{activeEnterpriseName}</span>
+                                            </div>
+                                        </button>
+                                    )}
+                                    {onOpenQuickSetup && (
+                                        <button
+                                            onClick={() => { onOpenQuickSetup(); setIsSandwichMenuOpen(false); }}
+                                            className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all group"
+                                        >
+                                            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-all shrink-0">
+                                                <Sparkles className="w-4 h-4" />
+                                            </div>
+                                            <div className="text-left min-w-0">
+                                                <span className="text-xs font-black tracking-tight block">{t('Швидке налаштування', 'Quick setup')}</span>
+                                                <span className="text-[10px] font-medium text-gray-400 truncate block">{t('Покроковий майстер поля', 'Step-by-step field wizard')}</span>
+                                            </div>
+                                        </button>
+                                    )}
                                 </div>
 
                                 {/* Notifications Section */}
@@ -183,20 +213,22 @@ const Controls: React.FC<ControlsProps> = ({
                                 </div>
 
                                 {/* Location Section */}
-                                <div className="px-4 py-2 border-b border-gray-50 dark:border-gray-700">
-                                    <p className="text-[9px] font-black uppercase text-gray-400 mb-2 tracking-widest">{t('Локація', 'Location')}</p>
-                                    <div className="grid grid-cols-2 gap-1">
-                                        {UKRAINE_CITIES.map(city => (
-                                            <button
-                                                key={city.label}
-                                                onClick={() => { onLocationChange(city); }}
-                                                className={`px-2 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all ${location.label === city.label ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-50 dark:bg-gray-900 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'}`}
-                                            >
-                                                {getLocalizedCityName(city.label, lang)}
-                                            </button>
-                                        ))}
+                                {!isDemoMode && (
+                                    <div className="px-4 py-2 border-b border-gray-50 dark:border-gray-700">
+                                        <p className="text-[9px] font-black uppercase text-gray-400 mb-2 tracking-widest">{t('Локація', 'Location')}</p>
+                                        <div className="grid grid-cols-2 gap-1">
+                                            {UKRAINE_CITIES.map(city => (
+                                                <button
+                                                    key={city.label}
+                                                    onClick={() => { onLocationChange(city); }}
+                                                    className={`px-2 py-1.5 rounded-lg text-[10px] font-black uppercase transition-all ${location.label === city.label ? 'bg-blue-600 text-white shadow-md' : 'bg-gray-50 dark:bg-gray-900 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'}`}
+                                                >
+                                                    {getLocalizedCityName(city.label, lang)}
+                                                </button>
+                                            ))}
+                                        </div>
                                     </div>
-                                </div>
+                                )}
 
                                 {/* Info Section */}
                                 <div className="p-1">
@@ -282,6 +314,7 @@ const Controls: React.FC<ControlsProps> = ({
                             locationLabel={getLocalizedCityName(location.label, lang)} 
                             isExpanded={isWeatherExpanded}
                             onToggle={onToggleWeather}
+                            isDemoMode={isDemoMode}
                         />
                     </div>
                 </div>
@@ -289,9 +322,11 @@ const Controls: React.FC<ControlsProps> = ({
                 <div className="flex items-center gap-4">
                     {lastUpdated && (
                         <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-gray-50 dark:bg-gray-900 rounded-full border border-gray-100 dark:border-gray-800">
-                            <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
+                            <div className={`w-2 h-2 rounded-full ${isDemoMode ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`}></div>
                             <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                                {t('ОНОВЛЕНО', 'UPDATED')}: {lastUpdated.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                {isDemoMode
+                                  ? t('МОДЕЛЬ: 15.07.2027 12:00', 'MODELED: 15.07.2027 12:00')
+                                  : `${t('ОНОВЛЕНО', 'UPDATED')}: ${lastUpdated.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`}
                             </span>
                         </div>
                     )}

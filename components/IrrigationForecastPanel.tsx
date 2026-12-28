@@ -43,6 +43,8 @@ interface IrrigationForecastPanelProps {
   availableSensors?: { id: string; title: string }[];
   onSelectSensor?: (sensorId: string) => void;
   onOpenConfig?: () => void;
+  isDemoMode?: boolean;
+  demoSimulatorSlot?: React.ReactNode;
 }
 
 const formatIsoToShort = (iso: string | null, locale: string): string => {
@@ -284,6 +286,8 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
   availableSensors,
   onSelectSensor,
   onOpenConfig,
+  isDemoMode = false,
+  demoSimulatorSlot = null,
 }) => {
   const { lang, locale, t } = useLanguage();
   const [showDetailedCalc, setShowDetailedCalc] = useState(false);
@@ -346,6 +350,10 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
   const sourceLabel =
     forecast.forecastSource === 'manual_etc'
       ? t('Ручна добова ETc', 'Manual daily ETc')
+      : isDemoMode &&
+        (forecast.forecastSource === 'open_meteo_hourly_daily' ||
+          forecast.forecastSource === 'open_meteo_daily')
+      ? t('Модельна погода (Липень 2027, погодинно + 7 дн.)', 'Modeled weather (July 2027, hourly + 7d)')
       : forecast.forecastSource === 'open_meteo_hourly_daily'
       ? t('Open-Meteo (погодинний + добовий)', 'Open-Meteo (hourly + daily)')
       : forecast.forecastSource === 'open_meteo_daily'
@@ -690,6 +698,8 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
             )}
           </div>
 
+          {demoSimulatorSlot}
+
           {/* 3. MIDDLE: Moisture Forecast Chart + Compact Weather Forecast Strip */}
           <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3.5 sm:p-4 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -827,7 +837,11 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                     {t('Прогноз погоди та водоспоживання', 'Weather & daily water use forecast')}
                   </span>
                   <span className="text-[11px] text-gray-400 dark:text-gray-500 tabular-nums">
-                    {weatherTimeLabel ? `${t('Оновлено', 'Updated')} ${weatherTimeLabel}` : ''}
+                    {isDemoMode
+                      ? t('Модельна погода · 15.07.2027', 'Modeled weather · 15.07.2027')
+                      : weatherTimeLabel
+                      ? `${t('Оновлено', 'Updated')} ${weatherTimeLabel}`
+                      : ''}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 tabular-nums">

@@ -41,7 +41,15 @@ import type {
   IrrigationSystemSettings,
   VwcCoverageBasis,
   WettedFractionMode,
+  SharedFarmProfile,
+  SharedFieldPassport,
+  SharedFieldSeason,
 } from '../types';
+import SharedFieldPicker, {
+  type CreateSharedFieldRequest,
+  type CreateSharedSeasonRequest,
+} from './SharedFieldPicker';
+import { applySharedFieldToStationConfig } from '../utils/harvestFieldMapping';
 import {
   DEFAULT_IRRIGATION_EFFICIENCY,
   DEFAULT_WETTED_FRACTION_BY_METHOD,
@@ -129,6 +137,17 @@ interface ConfigurationModalProps {
   isDemoMode?: boolean;
   initialSensor?: string | null;
   initialStep?: WizardStep;
+  draftOverride?: ConfigSavePayload | null;
+  onSwitchToQuick?: (currentDraft: ConfigSavePayload, currentSensor: string) => void;
+  sharedFarms?: SharedFarmProfile[];
+  sharedFields?: SharedFieldPassport[];
+  sharedSeasons?: SharedFieldSeason[];
+  sharedSyncUnavailable?: boolean;
+  preferredSharedFarmId?: string;
+  onCreateSharedField?: (
+    request: CreateSharedFieldRequest
+  ) => Promise<{ field: SharedFieldPassport; season: SharedFieldSeason }>;
+  onCreateSharedSeason?: (request: CreateSharedSeasonRequest) => Promise<SharedFieldSeason>;
 }
 
 export type WizardStep = 1 | 2 | 3 | 4 | 5;
@@ -247,6 +266,15 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   isDemoMode = false,
   initialSensor = null,
   initialStep = 1,
+  draftOverride = null,
+  onSwitchToQuick,
+  sharedFarms = [],
+  sharedFields = [],
+  sharedSeasons = [],
+  sharedSyncUnavailable = false,
+  preferredSharedFarmId,
+  onCreateSharedField,
+  onCreateSharedSeason,
 }) => {
   const { lang, t } = useLanguage();
   const [activeSensor, setActiveSensor] = useState<string>(sensorColumns[0] || '');
@@ -268,11 +296,19 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   // Sync draft state only when modal opens so typing & wizard edits remain instant
   useEffect(() => {
     if (isOpen) {
-      setDraftSelected(selectedSensors);
-      setDraftLabels(sensorLabels);
-      setDraftThresholds(preIrrigationThresholds);
-      setDraftCalibrations(sensorCalibrations);
-      setIsDirty(false);
+      if (draftOverride) {
+        setDraftSelected(draftOverride.selectedSensors);
+        setDraftLabels(draftOverride.sensorLabels);
+        setDraftThresholds(draftOverride.preIrrigationThresholds);
+        setDraftCalibrations(draftOverride.sensorCalibrations);
+        setIsDirty(true);
+      } else {
+        setDraftSelected(selectedSensors);
+        setDraftLabels(sensorLabels);
+        setDraftThresholds(preIrrigationThresholds);
+        setDraftCalibrations(sensorCalibrations);
+        setIsDirty(false);
+      }
       setIsSaving(false);
       setSaveError(null);
       setActiveSensor((prev) => {
@@ -292,7 +328,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       document.body.style.overflow = 'unset';
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialSensor, initialStep]);
+  }, [isOpen, initialSensor, initialStep, draftOverride]);
 
   const currentSensor = useMemo(() => {
     if (activeSensor && sensorColumns.includes(activeSensor)) return activeSensor;
@@ -1089,14 +1125,74 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-9 h-9 flex items-center justify-center text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors shrink-0"
-            aria-label={t('Закрити без збереження', 'Close without saving')}
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {onSwitchToQuick && sensorColumns.length > 0 && (
+              <div
+                className="hidden md:inline-flex items-center p-1 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80"
+                role="tablist"
+                aria-label={t('Режим налаштування', 'Setup mode')}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  onClick={() =>
+                    onSwitchToQuick(
+                      {
+                        selectedSensors: draftSelected,
+                        sensorLabels: draftLabels,
+                        preIrrigationThresholds: draftThresholds,
+                        sensorCalibrations: draftCalibrations,
+                      },
+                      currentSensor
+                    )
+                  }
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  {t('Швидке', 'Quick')}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  className="px-3 py-1.5 rounded-lg bg-white dark:bg-gray-900 text-blue-700 dark:text-blue-400 font-bold text-xs shadow-sm whitespace-nowrap"
+                >
+                  {t('Професійне', 'Professional')}
+                </button>
+              </div>
+            )}
+
+            {onSwitchToQuick && sensorColumns.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  onSwitchToQuick(
+                    {
+                      selectedSensors: draftSelected,
+                      sensorLabels: draftLabels,
+                      preIrrigationThresholds: draftThresholds,
+                      sensorCalibrations: draftCalibrations,
+                    },
+                    currentSensor
+                  )
+                }
+                className="md:hidden min-h-[38px] px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                {t('Швидке', 'Quick')}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-9 h-9 flex items-center justify-center text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-colors shrink-0"
+              aria-label={t('Закрити без збереження', 'Close without saving')}
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </header>
 
         {/* Body: Master-Detail Split */}
@@ -2481,6 +2577,65 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                   {/* ================= STEP 1: FIELD / GREENHOUSE (+ NURSERY), CROP, PLANTING DATE & AUTO STAGE ================= */}
                   {wizardStep === 1 && (
                     <div className="space-y-5">
+                      {/* 0. Shared Harvest Consulting Field Passport */}
+                      {onCreateSharedField && currentSensor && (
+                        <SharedFieldPicker
+                          compact
+                          isDemoMode={isDemoMode}
+                          isUnavailable={sharedSyncUnavailable}
+                          sharedFarms={sharedFarms}
+                          sharedFields={sharedFields}
+                          sharedSeasons={sharedSeasons}
+                          activeLink={draftCalibrations[currentSensor]?.sharedFieldLink}
+                          preferredFarmId={preferredSharedFarmId}
+                          defaultFarmName={enterpriseName}
+                          allCalibrations={draftCalibrations}
+                          stationContext={{
+                            sensorKey: currentSensor,
+                            stationLabel: draftLabels[currentSensor],
+                            calibration: draftCalibrations[currentSensor],
+                            areaHa: draftCalibrations[currentSensor]?.irrigationSystem?.areaHa,
+                            cropId: draftCalibrations[currentSensor]?.agronomicSettings?.cropId,
+                            hybridName: draftCalibrations[currentSensor]?.sharedFieldLink?.hybridName,
+                            plantingDate:
+                              draftCalibrations[currentSensor]?.agronomicSettings?.plantingDate,
+                            cultivationType:
+                              draftCalibrations[currentSensor]?.agronomicSettings?.cultivationType,
+                            soilTypeId: draftCalibrations[currentSensor]?.soilTypeId,
+                            irrigationMethod:
+                              draftCalibrations[currentSensor]?.irrigationSystem?.method,
+                            lat: draftCalibrations[currentSensor]?.agronomicSettings?.fieldCoords?.lat,
+                            lon: draftCalibrations[currentSensor]?.agronomicSettings?.fieldCoords?.lon,
+                            region:
+                              draftCalibrations[currentSensor]?.agronomicSettings?.fieldCoords?.label,
+                          }}
+                          onSelectExistingField={(field, season) => {
+                            const merged = applySharedFieldToStationConfig({
+                              field,
+                              season,
+                              existingCalibration: draftCalibrations[currentSensor],
+                              existingLabel: draftLabels[currentSensor],
+                              isExplicitSelection: true,
+                            });
+                            setDraftLabels((prev) => ({ ...prev, [currentSensor]: merged.label }));
+                            setDraftCalibrations((prev) => ({
+                              ...prev,
+                              [currentSensor]: merged.calibration,
+                            }));
+                            setIsDirty(true);
+                          }}
+                          onCreateSharedField={onCreateSharedField}
+                          onCreateSharedSeason={onCreateSharedSeason}
+                          onUnlinkField={() => {
+                            handleUpdateCalibration(currentSensor, (cal) => {
+                              const next = { ...cal };
+                              delete next.sharedFieldLink;
+                              return next;
+                            });
+                          }}
+                        />
+                      )}
+
                       {/* 1. Primary Choice: Field vs Greenhouse */}
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">

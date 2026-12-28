@@ -2,7 +2,11 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, createGoogleProvider } from '../firebase';
 import { ensureUserProfile, type UserProfileData } from '../services/userFirestoreService';
-import { clearLoginTrackingSession, recordUserLogin } from '../services/loginStatsService';
+import {
+  clearLoginTrackingSession,
+  recordDemoFunnelEvent,
+  recordUserLogin,
+} from '../services/loginStatsService';
 
 const DEMO_MODE_STORAGE_KEY = 'smart_irrigation_demo_mode_v1';
 const SAVED_ACCOUNTS_STORAGE_KEY = 'smart_irrigation_saved_accounts_v1';
@@ -208,6 +212,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const enterDemoMode = useCallback(() => {
     setAuthError(null);
     setIsDemoMode(true);
+    recordDemoFunnelEvent('demo_visit');
     try {
       sessionStorage.setItem(DEMO_MODE_STORAGE_KEY, '1');
     } catch {

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef, startTransition } from 'react';
-import { Building2, ChevronDown, Droplets, AlertTriangle, RefreshCw, Eye, LogIn, LogOut } from 'lucide-react';
+import { Building2, ChevronDown, Droplets, AlertTriangle, RefreshCw, Sparkles, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
   getRecentSheetData,
@@ -40,7 +40,28 @@ import type {
   SectorIrrigationSummary,
   MoistureEvaluation,
   SparklinePoint,
+  SharedFarmProfile,
+  SharedFieldPassport,
+  SharedFieldSeason,
 } from './types';
+import {
+  ensureDefaultSharedFarm,
+  saveSharedFarmProfile,
+  saveSharedFieldPassport,
+  saveSharedFieldSeason,
+  subscribeSharedFarms,
+  subscribeSharedFields,
+  subscribeSharedFieldSeasons,
+} from './services/harvestSharedFieldsService';
+import {
+  applySharedFieldToStationConfig,
+  extractSharedUpdatesFromStation,
+  pickPreferredSeasonForField,
+} from './utils/harvestFieldMapping';
+import type {
+  CreateSharedFieldRequest,
+  CreateSharedSeasonRequest,
+} from './components/SharedFieldPicker';
 import SoilMoistureChart from './components/SoilMoistureChart';
 import TemperatureChart from './components/TemperatureChart';
 import IrrigationForecastPanel from './components/IrrigationForecastPanel';
@@ -50,6 +71,7 @@ import CurrentStatus from './components/CurrentStatus';
 import InstructionsModal from './components/InstructionsModal';
 import EnterpriseModal from './components/EnterpriseModal';
 import ConfigurationModal, { ConfigSavePayload, type WizardStep } from './components/ConfigurationModal';
+import QuickSetupWizard from './components/QuickSetupWizard';
 import TimeRangePicker, {
   formatCustomRangeShort,
   toLocalDateInputValue,
@@ -60,8 +82,28 @@ import UserProfileMenu from './components/UserProfileMenu';
 import LoginStatsModal from './components/LoginStatsModal';
 import EmptyFarmOnboarding from './components/EmptyFarmOnboarding';
 import DashboardSidebar from './components/DashboardSidebar';
-import { isAdminEmail } from './services/loginStatsService';
+import DemoModeBanner from './components/DemoModeBanner';
+import DemoIrrigationSimulator from './components/DemoIrrigationSimulator';
+import DemoProductInfoCard from './components/DemoProductInfoCard';
+import { isAdminEmail, recordDemoFunnelEvent } from './services/loginStatsService';
+import {
+  applySimulatedIrrigationToDemoRows,
+  createInitialDemoFarmBundle,
+  DEMO_FARM_ENTERPRISE,
+  DEMO_FARM_LOCATION,
+  DEMO_REFERENCE_NOW_MS,
+  type DemoSimulatedIrrigationEvent,
+} from './services/demoFarmService';
 import { DEFAULT_PRE_IRRIGATION_LEVEL } from './constants/irrigation';
+import {
+  buildQuickSetupDraftFromStation,
+  clearQuickSetupDraft,
+  detectUnconfiguredStations,
+  findAnyUnfinishedDraftForEnterprise,
+  isAutoSetupDismissed,
+  markAutoSetupDismissed,
+  type QuickSetupDraft,
+} from './utils/quickSetupHelper';
 import {
   evaluateMoisture,
   DEFAULT_ENTERPRISE_STATION_CALIBRATIONS,
@@ -191,12 +233,16 @@ export interface LocationState {
 }
 
 const DEFAULT_LOCATION: LocationState = { lat: 51.6578, lon: 24.5264, label: 'Ратне' };
+const DEMO_WELCOME_TIP_STORAGE_KEY = 'smart_irrigation_demo_welcome_tip_v1';
 
 const DEMO_PROFILE: UserProfileData = {
   uid: 'demo',
   email: '',
   displayName: 'Demo',
-  activeEnterpriseId: DEFAULT_ENTERPRISE.id,
+  activeEnterpriseId: DEMO_FARM_ENTERPRISE.id,
+  locationLat: DEMO_FARM_LOCATION.lat,
+  locationLon: DEMO_FARM_LOCATION.lon,
+  locationLabel: DEMO_FARM_LOCATION.label,
   timeRange: '24h',
 };
 
@@ -214,24 +260,46 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   const { lang, setLang, t } = useLanguage();
   const { signInWithGoogle, exitDemoMode, authLoading, authError } = useAuth();
 
+  const initialDemoBundle = useMemo(
+    () => (isDemoMode ? createInitialDemoFarmBundle() : null),
+    [isDemoMode]
+  );
+
   const [enterprises, setEnterprises] = useState<EnterpriseConfig[]>(() =>
-    isDemoMode ? [DEFAULT_ENTERPRISE] : []
+    isDemoMode && initialDemoBundle ? [initialDemoBundle.enterprise] : []
   );
   const [enterprisesLoaded, setEnterprisesLoaded] = useState<boolean>(() => isDemoMode);
-  const [activeEnterpriseId, setActiveEnterpriseId] = useState<string>(
-    () => (isDemoMode ? DEFAULT_ENTERPRISE.id : profile.activeEnterpriseId || '')
+  const [activeEnterpriseId, setActiveEnterpriseId] = useState<string>(() =>
+    isDemoMode && initialDemoBundle
+      ? initialDemoBundle.enterprise.id
+      : profile.activeEnterpriseId || ''
   );
   const [enterpriseModalInitialMode, setEnterpriseModalInitialMode] = useState<'list' | 'form'>('list');
   const [isLoginStatsOpen, setIsLoginStatsOpen] = useState<boolean>(false);
   const canViewLoginStats = !isDemoMode && isAdminEmail(user?.email);
   const [isOnboardingBusy, setIsOnboardingBusy] = useState<boolean>(false);
   const [isAutoBindingBrowserData, setIsAutoBindingBrowserData] = useState<boolean>(false);
+
+  // Harvest Consulting Ecosystem Shared Fields (disabled completely in Demo Mode)
+  const [sharedFarms, setSharedFarms] = useState<SharedFarmProfile[]>([]);
+  const [sharedFields, setSharedFields] = useState<SharedFieldPassport[]>([]);
+  const [sharedSeasons, setSharedSeasons] = useState<SharedFieldSeason[]>([]);
+  const [sharedSyncUnavailable, setSharedSyncUnavailable] = useState<boolean>(false);
   const [firestoreError, setFirestoreError] = useState<string | null>(null);
   const existingStationDocIdsRef = useRef<Set<string>>(new Set());
-  const stationsLoadedForRef = useRef<string | null>(null);
-  const sensorColumnsRef = useRef<string[]>([]);
+  const [existingStationDocIds, setExistingStationDocIds] = useState<Set<string>>(() => new Set());
+  const [stationsBundleLoadedFor, setStationsBundleLoadedFor] = useState<string | null>(() =>
+    isDemoMode && initialDemoBundle ? initialDemoBundle.enterprise.id : null
+  );
+  const stationsLoadedForRef = useRef<string | null>(
+    isDemoMode && initialDemoBundle ? initialDemoBundle.enterprise.id : null
+  );
+  const sensorColumnsRef = useRef<string[]>(
+    isDemoMode && initialDemoBundle ? [...initialDemoBundle.sensorColumns] : []
+  );
   const hasSyncedInitialLangRef = useRef<boolean>(false);
   const autoBindAttemptedRef = useRef<boolean>(false);
+  const autoSetupTriggeredForRef = useRef<string | null>(null);
   const prevLangRef = useRef(lang);
 
   const activeEnterprise = useMemo<EnterpriseConfig | null>(
@@ -239,20 +307,32 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     [enterprises, activeEnterpriseId]
   );
 
-  const [data, setData] = useState<SheetRow[]>([]);
-  const [sensorColumns, setSensorColumns] = useState<string[]>([]);
-  const [dateColumn, setDateColumn] = useState<string>('');
+  const [data, setData] = useState<SheetRow[]>(() =>
+    isDemoMode && initialDemoBundle ? initialDemoBundle.rows : []
+  );
+  const [sensorColumns, setSensorColumns] = useState<string[]>(() =>
+    isDemoMode && initialDemoBundle ? [...initialDemoBundle.sensorColumns] : []
+  );
+  const [dateColumn, setDateColumn] = useState<string>(() =>
+    isDemoMode && initialDemoBundle ? initialDemoBundle.dateCol : ''
+  );
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [sheetDateBounds, setSheetDateBounds] = useState<SheetDateBounds | null>(null);
+  const [sheetDateBounds, setSheetDateBounds] = useState<SheetDateBounds | null>(() =>
+    isDemoMode && initialDemoBundle ? initialDemoBundle.dateBounds : null
+  );
   const [historicalWideData, setHistoricalWideData] = useState<{ rows: SheetRow[]; dateCol: string } | null>(null);
   const [isPeriodLoading, setIsPeriodLoading] = useState<boolean>(false);
   const historicalCacheRef = useRef<Map<string, { rows: SheetRow[]; dateCol: string }>>(new Map());
-  const rawRowCountRef = useRef<number>(0);
+  const rawRowCountRef = useRef<number>(
+    isDemoMode && initialDemoBundle ? initialDemoBundle.rows.length : 0
+  );
   const fetchAbortRef = useRef<AbortController | null>(null);
-  const hasLoadedDataRef = useRef<boolean>(false);
-  const lastFetchTimeRef = useRef<number>(0);
+  const hasLoadedDataRef = useRef<boolean>(Boolean(isDemoMode && initialDemoBundle));
+  const lastFetchTimeRef = useRef<number>(isDemoMode ? DEMO_REFERENCE_NOW_MS : 0);
 
-  const [selectedSensors, setSelectedSensors] = useState<string[]>([]);
+  const [selectedSensors, setSelectedSensors] = useState<string[]>(() =>
+    isDemoMode && initialDemoBundle ? [...initialDemoBundle.sensorColumns] : []
+  );
   const [overviewFilter, setOverviewFilter] = useState<FarmOverviewFilter>('all');
   const [sortMode, setSortMode] = useState<StationSortMode>(() => {
     try {
@@ -276,11 +356,33 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   }, []);
   const [timeRange, setTimeRange] = useState<TimeRange>(() => profile.timeRange || '24h');
   const [customDateRange, setCustomDateRange] = useState<CustomDateRange | null>(null);
-  const [preIrrigationThresholds, setPreIrrigationThresholds] = useState<Record<string, number>>({});
-  const [sensorLabels, setSensorLabels] = useState<Record<string, string>>({});
-  const [sensorCalibrations, setSensorCalibrations] = useState<Record<string, SensorCalibration>>({});
+  const [preIrrigationThresholds, setPreIrrigationThresholds] = useState<Record<string, number>>(() =>
+    isDemoMode && initialDemoBundle ? { ...initialDemoBundle.preIrrigationThresholds } : {}
+  );
+  const [sensorLabels, setSensorLabels] = useState<Record<string, string>>(() =>
+    isDemoMode && initialDemoBundle ? { ...initialDemoBundle.sensorLabels } : {}
+  );
+  const [sensorCalibrations, setSensorCalibrations] = useState<Record<string, SensorCalibration>>(() =>
+    isDemoMode && initialDemoBundle ? { ...initialDemoBundle.sensorCalibrations } : {}
+  );
+  const [demoSimulatedEvents, setDemoSimulatedEvents] = useState<
+    Record<string, DemoSimulatedIrrigationEvent>
+  >({});
+  const [demoSimulatedTotalCount, setDemoSimulatedTotalCount] = useState<number>(0);
+  const [demoConfigModified, setDemoConfigModified] = useState<boolean>(false);
+  const [showDemoWelcomeTip, setShowDemoWelcomeTip] = useState<boolean>(() => {
+    if (!isDemoMode) return false;
+    try {
+      return sessionStorage.getItem(DEMO_WELCOME_TIP_STORAGE_KEY) !== 'dismissed';
+    } catch {
+      return true;
+    }
+  });
 
   const [location, setLocation] = useState<LocationState>(() => {
+    if (isDemoMode) {
+      return DEMO_FARM_LOCATION;
+    }
     if (
       typeof profile.locationLat === 'number' &&
       typeof profile.locationLon === 'number' &&
@@ -296,9 +398,13 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   });
 
   const [zoomDomain, setZoomDomain] = useState<ZoomDomain>(null);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(() =>
+    isDemoMode ? new Date(DEMO_REFERENCE_NOW_MS) : null
+  );
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [etData, setEtData] = useState<ETData | null>(null);
+  const [etData, setEtData] = useState<ETData | null>(() =>
+    isDemoMode && initialDemoBundle ? initialDemoBundle.weather : null
+  );
   const [stationWeatherCache, setStationWeatherCache] = useState<Record<string, ETData>>({});
   const [, setIsWeatherLoading] = useState(false);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
@@ -308,10 +414,60 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     sensor: null,
     step: 1,
   });
+  const [proDraftOverride, setProDraftOverride] = useState<ConfigSavePayload | null>(null);
+  const [isQuickSetupOpen, setIsQuickSetupOpen] = useState(false);
+  const [quickSetupInitialSensor, setQuickSetupInitialSensor] = useState<string | null>(null);
+  const [quickSetupResumeDraft, setQuickSetupResumeDraft] = useState<QuickSetupDraft | null>(null);
+  const [quickSetupBaseBundle, setQuickSetupBaseBundle] = useState<ConfigSavePayload | null>(null);
+  const [draftVersion, setDraftVersion] = useState(0);
+  const [dismissedUnconfiguredBanner, setDismissedUnconfiguredBanner] = useState(false);
+
   const handleOpenConfigModal = useCallback((sensor: string | null = null, step: WizardStep = 1) => {
+    setProDraftOverride(null);
     setConfigTarget({ sensor, step });
     setIsConfigModalOpen(true);
   }, []);
+
+  const handleOpenQuickSetup = useCallback(
+    (sensor: string | null = null, resume: QuickSetupDraft | null = null) => {
+      setQuickSetupBaseBundle(null);
+      setQuickSetupInitialSensor(sensor);
+      setQuickSetupResumeDraft(resume);
+      setIsQuickSetupOpen(true);
+    },
+    []
+  );
+
+  const handleSwitchQuickToPro = useCallback(
+    (mergedDraft: ConfigSavePayload, focusSensor: string, step: WizardStep = 1) => {
+      setIsQuickSetupOpen(false);
+      setProDraftOverride(mergedDraft);
+      setConfigTarget({ sensor: focusSensor || null, step });
+      setIsConfigModalOpen(true);
+    },
+    []
+  );
+
+  const handleSwitchProToQuick = useCallback(
+    (currentProDraft: ConfigSavePayload, currentSensor: string) => {
+      const targetSensor = currentSensor || sensorColumnsRef.current[0] || '';
+      const nextQuickDraft = targetSensor
+        ? buildQuickSetupDraftFromStation({
+            sensorKey: targetSensor,
+            calibration: currentProDraft.sensorCalibrations[targetSensor],
+            label: currentProDraft.sensorLabels[targetSensor],
+            enterpriseLocation: location,
+          })
+        : null;
+      setIsConfigModalOpen(false);
+      setProDraftOverride(null);
+      setQuickSetupBaseBundle(currentProDraft);
+      setQuickSetupInitialSensor(targetSensor || null);
+      setQuickSetupResumeDraft(nextQuickDraft);
+      setIsQuickSetupOpen(true);
+    },
+    [location]
+  );
   const [isWeatherExpanded, setIsWeatherExpanded] = useState(false);
   const [isChartView, setIsChartView] = useState(false);
   const [chartViewMode, setChartViewMode] = useState<'forecast' | 'moisture' | 'temperature'>('forecast');
@@ -356,7 +512,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   // Subscribe to this user's private enterprises collection (skipped in demo mode)
   useEffect(() => {
     if (isDemoMode || !user) {
-      setEnterprises((prev) => (prev.length > 0 ? prev : [DEFAULT_ENTERPRISE]));
+      setEnterprises((prev) => (prev.length > 0 ? prev : [DEMO_FARM_ENTERPRISE]));
       setEnterprisesLoaded(true);
       setFirestoreError(null);
       return;
@@ -431,12 +587,94 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     };
   }, [enterprises.length, enterprisesLoaded, hasLegacyData, isDemoMode, user]);
 
+  // Subscribe in real time to shared Harvest Consulting farms, fields & seasons
+  // (strictly skipped in Demo Mode so demo never accesses real Firestore data)
+  useEffect(() => {
+    if (isDemoMode || !user) {
+      setSharedFarms([]);
+      setSharedFields([]);
+      setSharedSeasons([]);
+      setSharedSyncUnavailable(false);
+      return;
+    }
+
+    setSharedSyncUnavailable(false);
+    const onSharedErr = (err: Error) => {
+      console.warn('Harvest Consulting shared fields unavailable, continuing autonomously:', err.message);
+      setSharedSyncUnavailable(true);
+    };
+
+    const unsubFarms = subscribeSharedFarms(user.uid, setSharedFarms, onSharedErr);
+    const unsubFields = subscribeSharedFields(user.uid, setSharedFields, onSharedErr);
+    const unsubSeasons = subscribeSharedFieldSeasons(user.uid, setSharedSeasons, onSharedErr);
+
+    return () => {
+      unsubFarms();
+      unsubFields();
+      unsubSeasons();
+    };
+  }, [isDemoMode, user]);
+
+  // Live inbound sync: when a shared field passport or season changes in Crop Protection /
+  // Disease Forecaster / Fertilizer Calculator, reflect shared attributes into linked stations
+  // without altering SEN0308 ADC calibrations or sector hydraulics.
+  useEffect(() => {
+    if (isDemoMode || !user || sharedFields.length === 0) return;
+
+    const fieldsById = new Map(sharedFields.map((f) => [f.id, f]));
+    const seasonsByFieldId = new Map<string, SharedFieldSeason[]>();
+    sharedSeasons.forEach((s) => {
+      const list = seasonsByFieldId.get(s.fieldId) || [];
+      list.push(s);
+      seasonsByFieldId.set(s.fieldId, list);
+    });
+
+    setSensorCalibrations((prevCals) => {
+      let anyCalChanged = false;
+      const nextCals: Record<string, SensorCalibration> = { ...prevCals };
+      const labelPatches: Record<string, string> = {};
+
+      Object.entries(prevCals).forEach(([sensorKey, cal]) => {
+        const link = cal?.sharedFieldLink;
+        if (!link) return;
+        const field = fieldsById.get(link.sharedFieldId);
+        if (!field) return;
+        const season = pickPreferredSeasonForField(
+          seasonsByFieldId.get(field.id) || [],
+          link.sharedSeasonId
+        );
+        const merged = applySharedFieldToStationConfig({
+          field,
+          season,
+          existingCalibration: cal,
+          existingLabel: sensorLabels[sensorKey],
+          isExplicitSelection: false,
+        });
+        if (merged.changed) {
+          anyCalChanged = true;
+          nextCals[sensorKey] = merged.calibration;
+          if (merged.label && merged.label !== sensorLabels[sensorKey]) {
+            labelPatches[sensorKey] = merged.label;
+          }
+        }
+      });
+
+      if (Object.keys(labelPatches).length > 0) {
+        setSensorLabels((prevLabels) => ({ ...prevLabels, ...labelPatches }));
+      }
+      return anyCalChanged ? nextCals : prevCals;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDemoMode, user, sharedFields, sharedSeasons]);
+
   // Subscribe in real time to station calibrations, labels & thresholds in Firestore
   // so edits made in any browser or device stay synced everywhere
   useEffect(() => {
     if (!activeEnterprise) {
       stationsLoadedForRef.current = null;
       existingStationDocIdsRef.current = new Set();
+      setExistingStationDocIds(new Set());
+      setStationsBundleLoadedFor(null);
       sensorColumnsRef.current = [];
       setSelectedSensors([]);
       setPreIrrigationThresholds({});
@@ -452,9 +690,15 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       return;
     }
 
+    if (isDemoMode) {
+      setStationsBundleLoadedFor(activeEnterprise.id);
+      return;
+    }
+
     const isDefaultDemo = Boolean(activeEnterprise.isDefault) || activeEnterprise.sheetId === DEFAULT_SHEET_ID;
 
-    if (isDemoMode || !user) {
+    if (!user) {
+      setStationsBundleLoadedFor(activeEnterprise.id);
       if (isDefaultDemo) {
         const defaultCals: Record<string, SensorCalibration> = {};
         Object.entries(DEFAULT_ENTERPRISE_STATION_CALIBRATIONS).forEach(([sensorKey, defaultCal]) => {
@@ -488,7 +732,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       entId,
       (bundle) => {
         existingStationDocIdsRef.current = bundle.existingDocIds;
+        setExistingStationDocIds(new Set(bundle.existingDocIds));
         stationsLoadedForRef.current = entId;
+        setStationsBundleLoadedFor(entId);
         const currentColumns = sensorColumnsRef.current;
 
         const mergedCals: Record<string, SensorCalibration> = { ...bundle.sensorCalibrations };
@@ -549,6 +795,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   }, [isDemoMode, user, activeEnterprise?.id, activeEnterprise?.isDefault, activeEnterprise?.sheetId]);
 
   const fetchWeatherData = useCallback(async (lat: number, lon: number, forceRefresh = false) => {
+    if (isDemoMode) return;
     setIsWeatherLoading(true);
     try {
       const weather = await fetchET0Data(lat, lon, { forceRefresh });
@@ -558,7 +805,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     } finally {
       setIsWeatherLoading(false);
     }
-  }, []);
+  }, [isDemoMode]);
 
   // Fetch local Open-Meteo 7-day forecasts for stations with custom field coordinates
   const customCoordEntries = useMemo(() => {
@@ -574,7 +821,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   }, [sensorCalibrations]);
 
   const fetchCustomStationsWeather = useCallback(async (forceRefresh = false) => {
-    if (customCoordEntries.length === 0) return;
+    if (isDemoMode || customCoordEntries.length === 0) return;
     const results = await Promise.allSettled(
       customCoordEntries.map(async ([key, coords]) => {
         const weather = await fetchET0Data(coords.lat, coords.lon, { forceRefresh });
@@ -591,11 +838,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     if (Object.keys(updates).length > 0) {
       setStationWeatherCache((prev) => ({ ...prev, ...updates }));
     }
-  }, [customCoordEntries]);
+  }, [isDemoMode, customCoordEntries]);
 
   // Periodically try refreshing weather if cached data became stale (6–24h) or unavailable (>24h)
   const lastStaleWeatherRetryRef = useRef<number>(0);
   useEffect(() => {
+    if (isDemoMode) return;
     const checkAndRefreshStaleWeather = () => {
       const now = Date.now();
       if (now - lastStaleWeatherRetryRef.current < 5 * 60 * 1000) return;
@@ -618,9 +866,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
     const timer = window.setInterval(checkAndRefreshStaleWeather, 10 * 60 * 1000);
     return () => window.clearInterval(timer);
-  }, [etData, stationWeatherCache, location.lat, location.lon, fetchWeatherData, fetchCustomStationsWeather]);
+  }, [isDemoMode, etData, stationWeatherCache, location.lat, location.lon, fetchWeatherData, fetchCustomStationsWeather]);
 
   const fetchData = useCallback(async (options?: { background?: boolean }) => {
+    if (isDemoMode) return;
     const isBackground = Boolean(options?.background);
     if (!activeEnterprise || !activeEnterprise.sheetId) {
       fetchAbortRef.current?.abort();
@@ -762,25 +1011,29 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         setIsLoading(false);
       }
     }
-  }, [activeEnterprise?.sheetId, activeEnterprise?.sheetName]);
+  }, [isDemoMode, activeEnterprise?.sheetId, activeEnterprise?.sheetName]);
 
   useEffect(() => {
+    if (isDemoMode) return;
     hasLoadedDataRef.current = false;
     fetchData();
     return () => {
       fetchAbortRef.current?.abort();
     };
-  }, [fetchData]);
+  }, [isDemoMode, fetchData]);
 
   useEffect(() => {
+    if (isDemoMode) return;
     fetchWeatherData(location.lat, location.lon);
-  }, [location.lat, location.lon, fetchWeatherData]);
+  }, [isDemoMode, location.lat, location.lon, fetchWeatherData]);
 
   useEffect(() => {
+    if (isDemoMode) return;
     fetchCustomStationsWeather();
-  }, [fetchCustomStationsWeather]);
+  }, [isDemoMode, fetchCustomStationsWeather]);
 
   useEffect(() => {
+    if (isDemoMode) return;
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         return;
@@ -807,7 +1060,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       window.removeEventListener('online', handleResumeRefresh);
       document.removeEventListener('visibilitychange', handleResumeRefresh);
     };
-  }, [fetchData, fetchWeatherData, fetchCustomStationsWeather, location]);
+  }, [isDemoMode, fetchData, fetchWeatherData, fetchCustomStationsWeather, location]);
 
   // Switch enterprise handler (persists active farm to user's Firestore profile)
   const handleSelectEnterprise = useCallback(
@@ -854,7 +1107,11 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         setFetchError(null);
         return;
       }
+      const isNewEnterprise = !enterprises.some((e) => e.id === enterprise.id);
       const saved = await saveUserEnterprise(user.uid, enterprise);
+      if (isNewEnterprise) {
+        recordDemoFunnelEvent('farm_created', user.email);
+      }
       setActiveEnterpriseId(saved.id);
       setData([]);
       setSensorColumns([]);
@@ -867,7 +1124,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       setFetchError(null);
       await updateUserPreferences(user.uid, { activeEnterpriseId: saved.id });
     },
-    [isDemoMode, user]
+    [enterprises, isDemoMode, user]
   );
 
   const handleDeleteEnterprise = useCallback(
@@ -982,7 +1239,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       return isNaN(parsed) ? 0 : parsed;
     };
 
-    const now = Date.now();
+    const now = isDemoMode ? DEMO_REFERENCE_NOW_MS : Date.now();
     const ERROR_TIMEOUT_MS = 30 * 60 * 1000;   // 30 хвилин без нових даних — єдина умова для ERROR
     const OFFLINE_TIMEOUT_MS = 90 * 60 * 1000; // 90 хвилин без нових даних — OFFLINE
 
@@ -1013,7 +1270,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     });
 
     return { error, offline, batteryDisconnected, lastTimestampBySensor };
-  }, [data, dateColumn, sensorColumns, lastUpdated]);
+  }, [data, dateColumn, sensorColumns, lastUpdated, isDemoMode]);
 
   // 0. Парсинг сирих даних Google Таблиці виконується ЛИШЕ коли змінюються вхідні дані (не при зміні калібрувань!)
   const baseChartData = useMemo(
@@ -1054,7 +1311,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
   // On-demand fetch for historical custom periods and full-history "All time" beyond the recent 60k-row buffer
   useEffect(() => {
-    if (!activeEnterprise?.sheetId) {
+    if (isDemoMode || !activeEnterprise?.sheetId) {
       setHistoricalWideData(null);
       setIsPeriodLoading(false);
       return;
@@ -1174,6 +1431,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       controller.abort();
     };
   }, [
+    isDemoMode,
     activeEnterprise?.id,
     activeEnterprise?.sheetId,
     activeEnterprise?.sheetName,
@@ -1214,7 +1472,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   // Per-station today's full-daily ETc context for FAO-56 dynamic pre-irrigation threshold (agronomic stations only)
   const todayDynamicContextBySensor = useMemo<Record<string, DynamicThresholdContext>>(() => {
     const result: Record<string, DynamicThresholdContext> = {};
-    const nowMs = Date.now();
+    const nowMs = isDemoMode ? DEMO_REFERENCE_NOW_MS : Date.now();
+    const referenceDate = isDemoMode ? new Date(nowMs) : undefined;
     const tailLen = baseChartData.length;
 
     sensorColumns.forEach((sensor) => {
@@ -1223,7 +1482,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
       const coords = calibration?.agronomicSettings?.fieldCoords;
       const coordKey =
-        coords && typeof coords.lat === 'number' && typeof coords.lon === 'number'
+        !isDemoMode && coords && typeof coords.lat === 'number' && typeof coords.lon === 'number'
           ? `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`
           : null;
       const rawStationWeather = coordKey ? (stationWeatherCache[coordKey] ?? null) : (etData ?? null);
@@ -1252,7 +1511,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         sanitized?.utcOffsetSeconds ?? rawStationWeather?.utcOffsetSeconds ?? null
       );
 
-      const agroBase = resolveStationAgronomics(calibration, preIrrigationThresholds[sensor]);
+      const agroBase = resolveStationAgronomics(calibration, preIrrigationThresholds[sensor], {
+        dailyEtcMm: null,
+        weatherValid: false,
+        lang,
+        referenceDate,
+      });
       const todayDaily = sanitized?.dailyForecast.find(
         (d) =>
           d.date === fieldNow.isoDate &&
@@ -1296,11 +1560,13 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         dailyEtcMm,
         weatherValid: agroBase.manualDailyEtcMm !== null || (isFreshOrCached && dailyEtcMm !== null),
         lang,
+        referenceDate,
       };
     });
 
     return result;
   }, [
+    isDemoMode,
     sensorColumns,
     sensorCalibrations,
     preIrrigationThresholds,
@@ -1359,7 +1625,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         workingData = activePeriodBaseChartData.slice(sliceStart, lastInRangeIdx + 1);
       }
     } else {
-      const now = Date.now();
+      const now = isDemoMode ? DEMO_REFERENCE_NOW_MS : Date.now();
       const cutoff = timeRange === '24h' ? now - 86400000 : now - 604800000;
       const firstInRangeIdx = activePeriodBaseChartData.findIndex((p) => p.timestamp >= cutoff);
       if (firstInRangeIdx === -1) {
@@ -1468,6 +1734,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     todayDynamicContextBySensor,
     timeRange,
     customRangeBoundsMs,
+    isDemoMode,
   ]);
 
   // Always keep the latest live station readings evaluated independently of the selected historical chart window
@@ -1521,13 +1788,15 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         endMs: activePeriodBaseChartData[activePeriodBaseChartData.length - 1].timestamp,
       };
     }
-    const now = Math.max(
-      Date.now(),
-      activePeriodBaseChartData[activePeriodBaseChartData.length - 1].timestamp
-    );
+    const now = isDemoMode
+      ? DEMO_REFERENCE_NOW_MS
+      : Math.max(
+          Date.now(),
+          activePeriodBaseChartData[activePeriodBaseChartData.length - 1].timestamp
+        );
     const span = timeRange === '24h' ? 86400000 : 604800000;
     return { startMs: now - span, endMs: now };
-  }, [activePeriodBaseChartData, timeRange, customRangeBoundsMs]);
+  }, [activePeriodBaseChartData, timeRange, customRangeBoundsMs, isDemoMode]);
 
   const sparklineBySensor = useMemo(() => {
     const result: Record<string, SparklinePoint[]> = {};
@@ -1667,11 +1936,11 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
       const coords = calibration?.agronomicSettings?.fieldCoords;
       const coordKey =
-        coords && typeof coords.lat === 'number' && typeof coords.lon === 'number'
+        !isDemoMode && coords && typeof coords.lat === 'number' && typeof coords.lon === 'number'
           ? `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`
           : null;
       const rawStationWeather = coordKey ? (stationWeatherCache[coordKey] ?? null) : (etData ?? null);
-      const nowMs = Date.now();
+      const nowMs = isDemoMode ? DEMO_REFERENCE_NOW_MS : Date.now();
       const validatedWeather = validateWeatherData(rawStationWeather, nowMs);
       const stationWeather = validatedWeather.sanitizedData;
       const dailyForecast = stationWeather?.dailyForecast || [];
@@ -1718,6 +1987,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
     return result;
   }, [
+    isDemoMode,
     latestEvaluatedPoints,
     sensorColumns,
     sensorCalibrations,
@@ -1803,11 +2073,74 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   };
 
   const handleManualRefresh = () => {
+    if (isDemoMode) return;
     historicalCacheRef.current.clear();
     fetchData();
     fetchWeatherData(location.lat, location.lon, true);
     fetchCustomStationsWeather(true);
   };
+
+  const handleDismissDemoWelcomeTip = useCallback(() => {
+    setShowDemoWelcomeTip(false);
+    try {
+      sessionStorage.setItem(DEMO_WELCOME_TIP_STORAGE_KEY, 'dismissed');
+    } catch {
+      // Ignore storage write errors
+    }
+  }, []);
+
+  const handleDemoCreateOwnFarm = useCallback(() => {
+    recordDemoFunnelEvent('demo_signup_click');
+    signInWithGoogle();
+  }, [signInWithGoogle]);
+
+  const handleSimulateDemoIrrigation = useCallback(
+    (sensorKey: string, appliedM3Ha: number) => {
+      if (!isDemoMode) return;
+      const calibration = sensorCalibrations[sensorKey];
+      if (!calibration) return;
+      const result = applySimulatedIrrigationToDemoRows({
+        rows: data,
+        sensorKey,
+        appliedM3Ha,
+        calibration,
+        referenceNowMs: DEMO_REFERENCE_NOW_MS,
+      });
+      recordDemoFunnelEvent('demo_simulate');
+      setData(result.updatedRows);
+      setDemoSimulatedEvents((prev) => ({
+        ...prev,
+        [sensorKey]: result.event,
+      }));
+      setDemoSimulatedTotalCount((count) => count + 1);
+    },
+    [data, isDemoMode, sensorCalibrations]
+  );
+
+  const handleResetDemo = useCallback(() => {
+    if (!isDemoMode) return;
+    const fresh = createInitialDemoFarmBundle();
+    sensorColumnsRef.current = [...fresh.sensorColumns];
+    rawRowCountRef.current = fresh.rows.length;
+    setEnterprises([fresh.enterprise]);
+    setActiveEnterpriseId(fresh.enterprise.id);
+    setData(fresh.rows);
+    setDateColumn(fresh.dateCol);
+    setSensorColumns([...fresh.sensorColumns]);
+    setSelectedSensors([...fresh.sensorColumns]);
+    setSensorLabels({ ...fresh.sensorLabels });
+    setSensorCalibrations({ ...fresh.sensorCalibrations });
+    setPreIrrigationThresholds({ ...fresh.preIrrigationThresholds });
+    setEtData(fresh.weather);
+    setSheetDateBounds(fresh.dateBounds);
+    setLocation(DEMO_FARM_LOCATION);
+    setLastUpdated(new Date(DEMO_REFERENCE_NOW_MS));
+    setDemoSimulatedEvents({});
+    setDemoSimulatedTotalCount(0);
+    setDemoConfigModified(false);
+    setZoomDomain(null);
+    setOverviewFilter('all');
+  }, [isDemoMode]);
 
   const handleFocusSensor = (sensorName: string) => {
     setSelectedSensors([sensorName]);
@@ -1820,43 +2153,289 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     setSelectedSensors([...sensorColumns]);
   };
 
+  const handleCreateSharedField = useCallback(
+    async (
+      request: CreateSharedFieldRequest
+    ): Promise<{ field: SharedFieldPassport; season: SharedFieldSeason }> => {
+      if (isDemoMode || !user) {
+        throw new Error('Shared fields are only available for signed-in users.');
+      }
+
+      let resolvedFarmId = request.farmId;
+      if (!resolvedFarmId) {
+        if (sharedFarms.length === 0) {
+          const defaultFarm = await ensureDefaultSharedFarm(
+            user.uid,
+            request.newFarmName || activeEnterprise?.name || 'Моє господарство',
+            request.region
+          );
+          resolvedFarmId = defaultFarm.id;
+        } else {
+          const createdFarm = await saveSharedFarmProfile(user.uid, {
+            farmName: request.newFarmName || activeEnterprise?.name || 'Нове господарство',
+            region: request.region,
+            defaultPlotType: 'field',
+            defaultAreaUnit: 'га',
+          });
+          resolvedFarmId = createdFarm.id;
+        }
+      }
+
+      const field = await saveSharedFieldPassport(user.uid, {
+        farmId: resolvedFarmId,
+        fieldName: request.fieldName,
+        areaHa: request.areaHa,
+        country: 'Україна',
+        region: request.region,
+        latitude: request.latitude,
+        longitude: request.longitude,
+        cultivationType: request.cultivationType,
+        soilType: request.soilType,
+        irrigationType: request.irrigationType,
+      });
+
+      const season = await saveSharedFieldSeason(user.uid, {
+        fieldId: field.id,
+        year: request.year,
+        cropType: request.cropType,
+        hybridName: request.hybridName,
+        plantingDate: request.plantingDate,
+      });
+
+      return { field, season };
+    },
+    [activeEnterprise?.name, isDemoMode, sharedFarms.length, user]
+  );
+
+  const handleCreateSharedSeason = useCallback(
+    async (request: CreateSharedSeasonRequest): Promise<SharedFieldSeason> => {
+      if (isDemoMode || !user) {
+        throw new Error('Shared field seasons are only available for signed-in users.');
+      }
+      return saveSharedFieldSeason(user.uid, {
+        fieldId: request.fieldId,
+        year: request.year,
+        cropType: request.cropType,
+        hybridName: request.hybridName,
+        plantingDate: request.plantingDate,
+      });
+    },
+    [isDemoMode, user]
+  );
+
   const handleApplyConfig = useCallback(
     async (payload: ConfigSavePayload): Promise<void> => {
-      if (!isDemoMode && user && activeEnterprise) {
+      let finalCalibrations = payload.sensorCalibrations;
+
+      if (isDemoMode) {
+        setDemoConfigModified(true);
+      } else if (user && activeEnterprise) {
+        // Live outbound sync: propagate edits to shared field/season attributes back to Harvest Consulting DB
+        if (!sharedSyncUnavailable && sharedFields.length > 0) {
+          const fieldsById = new Map(sharedFields.map((f) => [f.id, f]));
+          const seasonsById = new Map(sharedSeasons.map((s) => [s.seasonId, s]));
+          const seasonsByFieldId = new Map<string, SharedFieldSeason[]>();
+          sharedSeasons.forEach((s) => {
+            const list = seasonsByFieldId.get(s.fieldId) || [];
+            list.push(s);
+            seasonsByFieldId.set(s.fieldId, list);
+          });
+
+          const syncedFieldIds = new Set<string>();
+          const syncedSeasonKeys = new Set<string>();
+          finalCalibrations = { ...payload.sensorCalibrations };
+
+          for (const [sensorKey, cal] of Object.entries(payload.sensorCalibrations)) {
+            const link = cal?.sharedFieldLink;
+            if (!link) continue;
+            const existingField = fieldsById.get(link.sharedFieldId);
+            if (!existingField) continue;
+            const existingSeason = link.sharedSeasonId
+              ? seasonsById.get(link.sharedSeasonId)
+              : pickPreferredSeasonForField(seasonsByFieldId.get(existingField.id) || []);
+
+            const { fieldPatch, seasonPatch } = extractSharedUpdatesFromStation({
+              existingField,
+              existingSeason,
+              stationLabel: payload.sensorLabels[sensorKey],
+              calibration: cal,
+            });
+
+            if (fieldPatch && !syncedFieldIds.has(existingField.id)) {
+              syncedFieldIds.add(existingField.id);
+              try {
+                await saveSharedFieldPassport(user.uid, fieldPatch, existingField.id);
+              } catch (syncErr) {
+                console.warn('Could not sync shared field update:', existingField.id, syncErr);
+              }
+            }
+
+            if (seasonPatch) {
+              const targetSeasonId =
+                existingSeason && existingSeason.year === seasonPatch.year
+                  ? existingSeason.seasonId
+                  : undefined;
+              const seasonDedupKey = `${existingField.id}:${targetSeasonId || seasonPatch.year}`;
+              if (!syncedSeasonKeys.has(seasonDedupKey)) {
+                syncedSeasonKeys.add(seasonDedupKey);
+                try {
+                  const savedSeason = await saveSharedFieldSeason(
+                    user.uid,
+                    seasonPatch,
+                    targetSeasonId
+                  );
+                  if (!targetSeasonId || link.sharedSeasonId !== savedSeason.seasonId) {
+                    finalCalibrations[sensorKey] = {
+                      ...cal,
+                      sharedFieldLink: {
+                        ...link,
+                        sharedSeasonId: savedSeason.seasonId,
+                        sharedSeasonYear: savedSeason.year,
+                        ...(savedSeason.hybridName ? { hybridName: savedSeason.hybridName } : {}),
+                      },
+                    };
+                  }
+                } catch (syncErr) {
+                  console.warn('Could not sync shared season update:', existingField.id, syncErr);
+                }
+              }
+            }
+          }
+        }
+
         const updatedIds = await saveEnterpriseStations(user.uid, activeEnterprise.id, {
           sensorColumns,
           selectedSensors: payload.selectedSensors,
           sensorLabels: payload.sensorLabels,
           preIrrigationThresholds: payload.preIrrigationThresholds,
-          sensorCalibrations: payload.sensorCalibrations,
+          sensorCalibrations: finalCalibrations,
           existingDocIds:
             stationsLoadedForRef.current === activeEnterprise.id
               ? existingStationDocIdsRef.current
               : undefined,
         });
         existingStationDocIdsRef.current = updatedIds;
+        setExistingStationDocIds(new Set(updatedIds));
         stationsLoadedForRef.current = activeEnterprise.id;
+        setStationsBundleLoadedFor(activeEnterprise.id);
       }
+
+      setProDraftOverride(null);
+      setQuickSetupBaseBundle(null);
+      setDraftVersion((v) => v + 1);
 
       startTransition(() => {
         setSelectedSensors(payload.selectedSensors);
         setSensorLabels(payload.sensorLabels);
         setPreIrrigationThresholds(payload.preIrrigationThresholds);
-        setSensorCalibrations(payload.sensorCalibrations);
+        setSensorCalibrations(finalCalibrations);
       });
     },
-    [activeEnterprise, isDemoMode, sensorColumns, user]
+    [
+      activeEnterprise,
+      isDemoMode,
+      sensorColumns,
+      sharedFields,
+      sharedSeasons,
+      sharedSyncUnavailable,
+      user,
+    ]
   );
 
+  const isDefaultDemoEnterprise = Boolean(
+    activeEnterprise &&
+      (activeEnterprise.isDefault || activeEnterprise.sheetId === DEFAULT_SHEET_ID)
+  );
+
+  const unconfiguredSensors = useMemo(() => {
+    if (
+      !activeEnterprise ||
+      stationsBundleLoadedFor !== activeEnterprise.id ||
+      sensorColumns.length === 0
+    ) {
+      return [];
+    }
+    return detectUnconfiguredStations(
+      sensorColumns,
+      sensorCalibrations,
+      sensorLabels,
+      existingStationDocIds,
+      isDemoMode || isDefaultDemoEnterprise
+    );
+  }, [
+    activeEnterprise,
+    stationsBundleLoadedFor,
+    sensorColumns,
+    sensorCalibrations,
+    sensorLabels,
+    existingStationDocIds,
+    isDemoMode,
+    isDefaultDemoEnterprise,
+  ]);
+
+  const unfinishedQuickDraft = useMemo(() => {
+    if (!activeEnterprise || sensorColumns.length === 0) return null;
+    void draftVersion;
+    return findAnyUnfinishedDraftForEnterprise(activeEnterprise.id, sensorColumns);
+  }, [activeEnterprise, sensorColumns, draftVersion]);
+
+  // Reset per-enterprise banner dismissal when switching farm
+  useEffect(() => {
+    setDismissedUnconfiguredBanner(false);
+  }, [activeEnterprise?.id]);
+
+  // Auto-open Quick Setup ONLY for brand-new unconfigured farms (never forces existing or demo users)
+  useEffect(() => {
+    if (
+      !activeEnterprise ||
+      isDemoMode ||
+      isDefaultDemoEnterprise ||
+      stationsBundleLoadedFor !== activeEnterprise.id ||
+      sensorColumns.length === 0 ||
+      isQuickSetupOpen ||
+      isConfigModalOpen ||
+      isEnterpriseModalOpen
+    ) {
+      return;
+    }
+    const isBrandNewFarm =
+      existingStationDocIds.size === 0 && unconfiguredSensors.length === sensorColumns.length;
+    if (!isBrandNewFarm) return;
+    if (autoSetupTriggeredForRef.current === activeEnterprise.id) return;
+    if (isAutoSetupDismissed(activeEnterprise.id)) return;
+
+    autoSetupTriggeredForRef.current = activeEnterprise.id;
+    setQuickSetupBaseBundle(null);
+    setQuickSetupInitialSensor(unconfiguredSensors[0]);
+    setQuickSetupResumeDraft(unfinishedQuickDraft);
+    setIsQuickSetupOpen(true);
+  }, [
+    activeEnterprise,
+    isDemoMode,
+    isDefaultDemoEnterprise,
+    stationsBundleLoadedFor,
+    sensorColumns.length,
+    existingStationDocIds.size,
+    unconfiguredSensors,
+    unfinishedQuickDraft,
+    isQuickSetupOpen,
+    isConfigModalOpen,
+    isEnterpriseModalOpen,
+  ]);
+
   const openEnterpriseListModal = () => {
+    if (isDemoMode) return;
     setEnterpriseModalInitialMode('list');
     setIsEnterpriseModalOpen(true);
   };
 
   const openAddEnterpriseModal = () => {
+    if (isDemoMode) return;
     setEnterpriseModalInitialMode('form');
     setIsEnterpriseModalOpen(true);
   };
+
+  const hasDemoChanges = demoSimulatedTotalCount > 0 || demoConfigModified;
 
   const latestEvaluatedPoint = latestEvaluatedPoints[latestEvaluatedPoints.length - 1] || null;
 
@@ -1945,19 +2524,30 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
                 <LanguageSwitcher compact />
-                {activeEnterprise && (
-                  <button
-                    onClick={openEnterpriseListModal}
-                    className="min-h-[40px] flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-900 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[116px] sm:max-w-[220px]"
-                    title={t('Обрати або додати підприємство (Google Таблицю)', 'Select or add a farm (Google Sheet)')}
-                  >
-                    <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span className="text-xs font-black truncate">
-                      {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
-                    </span>
-                    <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 shrink-0" />
-                  </button>
-                )}
+                {activeEnterprise &&
+                  (isDemoMode ? (
+                    <div
+                      className="min-h-[40px] flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100 shadow-sm max-w-[148px] sm:max-w-[230px]"
+                      title={t('Демонстраційне господарство Harvest Demo Farm', 'Harvest Demo Farm')}
+                    >
+                      <Building2 className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                      <span className="text-xs font-black truncate">
+                        {activeEnterprise.name}
+                      </span>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={openEnterpriseListModal}
+                      className="min-h-[40px] flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-900 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[116px] sm:max-w-[220px]"
+                      title={t('Обрати або додати підприємство (Google Таблицю)', 'Select or add a farm (Google Sheet)')}
+                    >
+                      <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="text-xs font-black truncate">
+                        {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
+                      </span>
+                      <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 shrink-0" />
+                    </button>
+                  ))}
                 {canViewLoginStats && (
                   <button
                     type="button"
@@ -2001,63 +2591,23 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 location={location}
                 onLocationChange={handleLocationChange}
                 isLoading={isLoading}
+                isDemoMode={isDemoMode}
               />
             )}
 
             <main className="flex-1 min-w-0 w-full flex flex-col items-center">
             {isDemoMode && (
-              <div className="w-full mb-4 rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 px-4 py-3 space-y-2 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
-                      <Eye className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-black text-amber-950 dark:text-amber-200">
-                        {t('Демонстраційний режим', 'Demo preview mode')}
-                      </p>
-                      <p className="text-[11px] font-medium text-amber-800/80 dark:text-amber-300/80">
-                        {t(
-                          'Ви переглядаєте відкрите демонстраційне господарство. Увійдіть через Google, щоб зберегти власні датчики.',
-                          'You are viewing the public demo farm. Sign in with Google to save your own sensors.'
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={authLoading}
-                      onClick={() => signInWithGoogle()}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 text-xs font-black transition-all active:scale-95 disabled:opacity-60"
-                    >
-                      <LogIn className="w-3.5 h-3.5" />
-                      {t('Увійти через Google', 'Sign in with Google')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={exitDemoMode}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-gray-900 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 text-xs font-black transition-all active:scale-95"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      {t('Вийти', 'Exit')}
-                    </button>
-                  </div>
-                </div>
-                {authError && (
-                  <p className="text-[11px] font-bold text-red-700 dark:text-red-400">
-                    {authError === 'UNAUTHORIZED_DOMAIN'
-                      ? t(
-                          'Вхід через Google ще не дозволено для цього домену. Ви можете продовжувати роботу в демо-режимі.',
-                          'Google Sign-In is not yet authorized for this domain. You can continue using demo mode.'
-                        )
-                      : t(
-                          'Не вдалося виконати вхід через Google. Спробуйте ще раз або продовжуйте у демо-режимі.',
-                          'Google Sign-In failed. Try again or continue in demo mode.'
-                        )}
-                  </p>
-                )}
-              </div>
+              <DemoModeBanner
+                hasDemoChanges={hasDemoChanges}
+                simulatedEventsCount={demoSimulatedTotalCount}
+                authLoading={authLoading}
+                authError={authError}
+                showWelcomeTip={showDemoWelcomeTip}
+                onDismissWelcomeTip={handleDismissDemoWelcomeTip}
+                onResetDemo={handleResetDemo}
+                onCreateOwnFarm={handleDemoCreateOwnFarm}
+                onExitDemo={exitDemoMode}
+              />
             )}
             {!enterprisesLoaded || isAutoBindingBrowserData ? (
               <div className="mt-20 flex flex-col items-center gap-3">
@@ -2139,7 +2689,101 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="w-full">
+              <div className="w-full space-y-3.5">
+                {unfinishedQuickDraft && (
+                  <div className="w-full rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                        <Sparkles className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-emerald-950 dark:text-emerald-200">
+                          {t('Є незавершене швидке налаштування', 'You have an unfinished quick setup')}
+                        </p>
+                        <p className="text-[11px] font-medium text-emerald-800/80 dark:text-emerald-300/80 truncate">
+                          {unfinishedQuickDraft.fieldName.trim() || unfinishedQuickDraft.sensorKey}
+                          {' · '}
+                          {t(`Крок ${unfinishedQuickDraft.step} із 6`, `Step ${unfinishedQuickDraft.step} of 6`)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleOpenQuickSetup(unfinishedQuickDraft.sensorKey, unfinishedQuickDraft)
+                        }
+                        className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-all active:scale-95"
+                      >
+                        {t('Продовжити', 'Resume')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (activeEnterprise) {
+                            clearQuickSetupDraft(activeEnterprise.id, unfinishedQuickDraft.sensorKey);
+                            setDraftVersion((v) => v + 1);
+                          }
+                        }}
+                        className="min-w-[38px] min-h-[38px] rounded-xl text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 flex items-center justify-center"
+                        title={t('Скасувати чернетку', 'Discard draft')}
+                        aria-label={t('Скасувати чернетку', 'Discard draft')}
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {!unfinishedQuickDraft &&
+                  unconfiguredSensors.length > 0 &&
+                  !dismissedUnconfiguredBanner && (
+                    <div className="w-full rounded-2xl bg-blue-50/90 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800/60 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+                          <Sparkles className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-black text-blue-950 dark:text-blue-200">
+                            {unconfiguredSensors.length === 1
+                              ? t('Знайдено нову неналаштовану станцію', 'Found a new unconfigured station')
+                              : t(
+                                  `Знайдено нові неналаштовані станції (${unconfiguredSensors.length})`,
+                                  `Found ${unconfiguredSensors.length} new unconfigured stations`
+                                )}
+                          </p>
+                          <p className="text-[11px] font-medium text-blue-800/80 dark:text-blue-300/80">
+                            {t(
+                              'Пройдіть швидке налаштування поля за 1 хвилину або налаштуйте у професійному режимі.',
+                              'Complete quick field setup in 1 minute or configure in Professional mode.'
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenQuickSetup(unconfiguredSensors[0], null)}
+                          className="min-h-[40px] px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all active:scale-95"
+                        >
+                          {t('Швидке налаштування', 'Quick setup')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDismissedUnconfiguredBanner(true);
+                            if (activeEnterprise) markAutoSetupDismissed(activeEnterprise.id);
+                          }}
+                          className="min-w-[38px] min-h-[38px] rounded-xl text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 flex items-center justify-center"
+                          title={t('Приховати підказку', 'Dismiss')}
+                          aria-label={t('Приховати підказку', 'Dismiss')}
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                 <CurrentStatus
                   lastUpdated={lastUpdated}
                   latestDataPoint={latestEvaluatedPoint}
@@ -2168,7 +2812,16 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   onToggleSortMode={handleToggleSortMode}
                   onOpenSensorConfig={(sensor) => handleOpenConfigModal(sensor, 5)}
                   isGrid={true}
+                  isDemoMode={isDemoMode}
                 />
+
+                {isDemoMode && (
+                  <DemoProductInfoCard
+                    authLoading={authLoading}
+                    onOpenInstructions={() => setIsInstructionsOpen(true)}
+                    onCreateOwnFarm={handleDemoCreateOwnFarm}
+                  />
+                )}
               </div>
             )}
             </main>
@@ -2200,17 +2853,25 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
               </div>
 
               <div className="flex items-center gap-2 sm:gap-3">
-                {activeEnterprise && (
-                  <button
-                    onClick={openEnterpriseListModal}
-                    className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-black text-gray-800 dark:text-gray-200 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all"
-                  >
-                    <Building2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span className="truncate max-w-[160px]">
-                      {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
-                    </span>
-                  </button>
-                )}
+                {activeEnterprise &&
+                  (isDemoMode ? (
+                    <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-xs font-black text-amber-950 dark:text-amber-100">
+                      <Building2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                      <span className="truncate max-w-[165px]">
+                        {activeEnterprise.name}
+                      </span>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={openEnterpriseListModal}
+                      className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-black text-gray-800 dark:text-gray-200 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all"
+                    >
+                      <Building2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span className="truncate max-w-[160px]">
+                        {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
+                      </span>
+                    </button>
+                  ))}
 
                 <div className="hidden sm:flex flex-col items-end">
                   <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase leading-none">
@@ -2248,6 +2909,18 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
               <Loader />
             ) : (
               <div className="w-full">
+                {isDemoMode && (
+                  <DemoModeBanner
+                    compact
+                    hasDemoChanges={hasDemoChanges}
+                    simulatedEventsCount={demoSimulatedTotalCount}
+                    authLoading={authLoading}
+                    authError={authError}
+                    onResetDemo={handleResetDemo}
+                    onCreateOwnFarm={handleDemoCreateOwnFarm}
+                    onExitDemo={exitDemoMode}
+                  />
+                )}
                 <div
                   className={`bg-white dark:bg-gray-900 p-3 sm:p-4 rounded-[1.75rem] sm:rounded-[2rem] shadow-2xl border border-gray-300 dark:border-gray-800 relative transition-all flex flex-col gap-2.5 ${
                     chartViewMode === 'forecast'
@@ -2323,6 +2996,28 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                         }))}
                         onSelectSensor={(sensorId) => setForecastFocusSensor(sensorId)}
                         onOpenConfig={() => handleOpenConfigModal(activeForecastSensor, 5)}
+                        isDemoMode={isDemoMode}
+                        demoSimulatorSlot={
+                          isDemoMode ? (
+                            <DemoIrrigationSimulator
+                              sensorKey={activeForecastSensor}
+                              sensorTitle={formatLocalizedSensorTitle(
+                                activeForecastSensor,
+                                sensorLabels[activeForecastSensor],
+                                lang
+                              )}
+                              calibration={sensorCalibrations[activeForecastSensor]}
+                              forecast={forecastsBySensor[activeForecastSensor]}
+                              recommendation={
+                                irrigationRecommendationsBySensor[activeForecastSensor] ?? null
+                              }
+                              lastEventForSensor={demoSimulatedEvents[activeForecastSensor] ?? null}
+                              hasAnyDemoChanges={hasDemoChanges}
+                              onSimulateIrrigation={handleSimulateDemoIrrigation}
+                              onResetDemo={handleResetDemo}
+                            />
+                          ) : null
+                        }
                       />
                     ) : chartViewMode === 'temperature' ? (
                       <TemperatureChart
@@ -2381,6 +3076,11 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           onLocationChange={handleLocationChange}
           onOpenInstructions={() => setIsInstructionsOpen(true)}
           onOpenConfig={() => handleOpenConfigModal(null, 1)}
+          onOpenQuickSetup={
+            sensorColumns.length > 0
+              ? () => handleOpenQuickSetup(unfinishedQuickDraft?.sensorKey ?? null, unfinishedQuickDraft)
+              : undefined
+          }
           onOpenEnterprises={openEnterpriseListModal}
           activeEnterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
           lastUpdated={lastUpdated}
@@ -2390,6 +3090,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           isWeatherExpanded={isWeatherExpanded}
           onToggleWeather={(exp) => setIsWeatherExpanded(exp)}
           latestData={latestEvaluatedPoints[latestEvaluatedPoints.length - 1] || null}
+          isDemoMode={isDemoMode}
         />
       )}
 
@@ -2402,12 +3103,16 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         onSaveEnterprise={handleSaveEnterprise}
         onDeleteEnterprise={handleDeleteEnterprise}
         initialMode={enterpriseModalInitialMode}
+        sharedFarms={isDemoMode ? [] : sharedFarms}
       />
 
       {activeEnterprise && (
         <ConfigurationModal
           isOpen={isConfigModalOpen}
-          onClose={() => setIsConfigModalOpen(false)}
+          onClose={() => {
+            setIsConfigModalOpen(false);
+            setProDraftOverride(null);
+          }}
           enterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
           onOpenEnterprises={openEnterpriseListModal}
           sensorColumns={sensorColumns}
@@ -2422,6 +3127,58 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           isDemoMode={isDemoMode}
           initialSensor={configTarget.sensor}
           initialStep={configTarget.step}
+          draftOverride={proDraftOverride}
+          onSwitchToQuick={handleSwitchProToQuick}
+          sharedFarms={sharedFarms}
+          sharedFields={sharedFields}
+          sharedSeasons={sharedSeasons}
+          sharedSyncUnavailable={sharedSyncUnavailable}
+          preferredSharedFarmId={activeEnterprise.sharedFarmId}
+          onCreateSharedField={handleCreateSharedField}
+          onCreateSharedSeason={handleCreateSharedSeason}
+        />
+      )}
+
+      {activeEnterprise && (
+        <QuickSetupWizard
+          isOpen={isQuickSetupOpen}
+          onClose={() => {
+            setIsQuickSetupOpen(false);
+            setQuickSetupBaseBundle(null);
+            if (activeEnterprise) {
+              markAutoSetupDismissed(activeEnterprise.id);
+            }
+            setDraftVersion((v) => v + 1);
+          }}
+          enterpriseId={activeEnterprise.id}
+          enterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
+          enterpriseLocation={location}
+          onOpenEnterprises={openEnterpriseListModal}
+          sensorColumns={sensorColumns}
+          selectedSensors={quickSetupBaseBundle?.selectedSensors ?? selectedSensors}
+          sensorLabels={quickSetupBaseBundle?.sensorLabels ?? sensorLabels}
+          preIrrigationThresholds={
+            quickSetupBaseBundle?.preIrrigationThresholds ?? preIrrigationThresholds
+          }
+          sensorCalibrations={quickSetupBaseBundle?.sensorCalibrations ?? sensorCalibrations}
+          unconfiguredSensors={unconfiguredSensors}
+          initialSensor={quickSetupInitialSensor}
+          resumeDraft={quickSetupResumeDraft}
+          latestData={latestRawPointForConfig}
+          onApplyConfig={handleApplyConfig}
+          onSwitchToPro={handleSwitchQuickToPro}
+          onCompleteRedirect={() => {
+            setIsChartView(false);
+            setOverviewFilter('all');
+          }}
+          isDemoMode={isDemoMode}
+          sharedFarms={sharedFarms}
+          sharedFields={sharedFields}
+          sharedSeasons={sharedSeasons}
+          sharedSyncUnavailable={sharedSyncUnavailable}
+          preferredSharedFarmId={activeEnterprise.sharedFarmId}
+          onCreateSharedField={handleCreateSharedField}
+          onCreateSharedSeason={handleCreateSharedSeason}
         />
       )}
 

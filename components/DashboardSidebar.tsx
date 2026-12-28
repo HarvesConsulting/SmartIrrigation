@@ -54,6 +54,7 @@ interface DashboardSidebarProps {
   location: LocationState;
   onLocationChange: (loc: LocationState) => void;
   isLoading: boolean;
+  isDemoMode?: boolean;
 }
 
 const UKRAINE_CITIES: LocationState[] = [
@@ -109,6 +110,7 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   location,
   onLocationChange,
   isLoading,
+  isDemoMode = false,
 }) => {
   const { lang, locale, t } = useLanguage();
   const [isCityPickerOpen, setIsCityPickerOpen] = useState(false);
@@ -625,35 +627,54 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="min-w-0">
               <h2 className="text-sm font-bold text-gray-900 dark:text-white tracking-tight">
-                {t('Погода', 'Weather')}
+                {isDemoMode ? t('Модельна погода', 'Modeled weather') : t('Погода', 'Weather')}
               </h2>
-              {weatherDesc && (
-                <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
-                  {weatherDesc}
+              {isDemoMode ? (
+                <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400 truncate">
+                  {t('Липень 2027 · 15.07 · ', 'July 2027 · 15.07 · ')}
+                  {weatherDesc || t('Сонячно', 'Sunny')}
                 </p>
+              ) : (
+                weatherDesc && (
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+                    {weatherDesc}
+                  </p>
+                )
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsCityPickerOpen((prev) => !prev)}
-              aria-expanded={isCityPickerOpen}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800/70 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-              title={t('Змінити локацію погоди', 'Change weather location')}
-            >
-              <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span className="max-w-[105px] truncate">
-                {getLocalizedCityName(location.label, lang)}
+            {isDemoMode ? (
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800/70 whitespace-nowrap shrink-0"
+                title={t('Фіксована локація демо-господарства', 'Fixed demo farm location')}
+              >
+                <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="max-w-[105px] truncate">
+                  {getLocalizedCityName(location.label, lang)}
+                </span>
               </span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-150 ${
-                  isCityPickerOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsCityPickerOpen((prev) => !prev)}
+                aria-expanded={isCityPickerOpen}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800/70 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors whitespace-nowrap shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                title={t('Змінити локацію погоди', 'Change weather location')}
+              >
+                <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="max-w-[105px] truncate">
+                  {getLocalizedCityName(location.label, lang)}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-150 ${
+                    isCityPickerOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            )}
           </div>
 
-          {isCityPickerOpen && (
+          {!isDemoMode && isCityPickerOpen && (
             <div className="mb-3 pb-3 border-b border-gray-100 dark:border-gray-800 grid grid-cols-2 gap-1.5">
               {UKRAINE_CITIES.map((city) => {
                 const isCurrent = location.label === city.label;
@@ -716,7 +737,11 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             {/* Temperature */}
             <div
               className="rounded-xl bg-gray-50/90 dark:bg-gray-800/50 px-2.5 py-2.5 flex flex-col justify-between min-w-0"
-              title={t('Поточна температура повітря (Open-Meteo)', 'Current air temperature (Open-Meteo)')}
+              title={
+                isDemoMode
+                  ? t('Модельна температура повітря (Липень 2027)', 'Modeled air temperature (July 2027)')
+                  : t('Поточна температура повітря (Open-Meteo)', 'Current air temperature (Open-Meteo)')
+              }
             >
               <div className="flex items-center gap-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                 <Thermometer className="w-3.5 h-3.5 text-orange-500 shrink-0" />
@@ -735,7 +760,11 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             {/* Air Humidity */}
             <div
               className="rounded-xl bg-gray-50/90 dark:bg-gray-800/50 px-2.5 py-2.5 flex flex-col justify-between min-w-0"
-              title={t('Відносна вологість повітря (Open-Meteo)', 'Relative air humidity (Open-Meteo)')}
+              title={
+                isDemoMode
+                  ? t('Модельна вологість повітря (Липень 2027)', 'Modeled air humidity (July 2027)')
+                  : t('Відносна вологість повітря (Open-Meteo)', 'Relative air humidity (Open-Meteo)')
+              }
             >
               <div className="flex items-center gap-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                 <Gauge className="w-3.5 h-3.5 text-sky-500 shrink-0" />
@@ -785,10 +814,13 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                 </span>
                 {weatherUpdatedLabel && (
                   <span>
-                    {etData?.weatherState === 'stale'
-                      ? t('Застар.', 'Stale')
-                      : t('Оновл.', 'Upd.')}{' '}
-                    {weatherUpdatedLabel}
+                    {isDemoMode
+                      ? t('Модель · 15.07', 'Modeled · 15.07')
+                      : `${
+                          etData?.weatherState === 'stale'
+                            ? t('Застар.', 'Stale')
+                            : t('Оновл.', 'Upd.')
+                        } ${weatherUpdatedLabel}`}
                   </span>
                 )}
               </div>
@@ -796,7 +828,9 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
             {!etData && (
               <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                {t('Очікування метеоданих Open-Meteo…', 'Loading Open-Meteo weather…')}
+                {isDemoMode
+                  ? t('Підготовка модельних погодних даних…', 'Preparing modeled weather data…')
+                  : t('Очікування метеоданих Open-Meteo…', 'Loading Open-Meteo weather…')}
               </p>
             )}
           </div>

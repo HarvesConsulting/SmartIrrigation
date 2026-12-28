@@ -10,6 +10,20 @@ import firebaseConfig from './firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+/**
+ * Shared Harvest Consulting Firestore database (same Firebase project & Google Auth session)
+ * hosting unified `farm_profiles`, `fields`, and `field_seasons` collections across
+ * Crop Protection, Tomato Disease Forecaster, Fertilizer Calculator, and Smart Irrigation.
+ */
+const sharedDbEnv = (
+  import.meta as unknown as { env?: Record<string, string | undefined> }
+).env?.VITE_HARVEST_SHARED_FIELDS_DB_ID;
+
+export const SHARED_HARVEST_FIELDS_DB_ID =
+  sharedDbEnv?.trim() || 'ai-studio-6083b7ac-dc85-45f7-99e3-185de9cc83f5';
+
+export const sharedFieldsDb = getFirestore(app, SHARED_HARVEST_FIELDS_DB_ID);
 export const auth = getAuth(app);
 
 // Keep signed-in sessions persisted in the browser across visits

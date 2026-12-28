@@ -90,6 +90,7 @@ service cloud.firestore {
           'sheetId',
           'sheetName',
           'isDefault',
+          'sharedFarmId',
           'createdAt',
           'updatedAt'
         ])
@@ -107,6 +108,7 @@ service cloud.firestore {
         && data.sheetName.size() >= 1
         && data.sheetName.size() <= 100
         && (!('isDefault' in data) || data.isDefault is bool)
+        && (!('sharedFarmId' in data) || (data.sharedFarmId is string && isValidId(data.sharedFarmId)))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -270,6 +272,11 @@ service cloud.firestore {
           'manualNormM3Ha',
           'localEtShareAlpha',
           'localEtShareCalibrated',
+          'sharedFarmId',
+          'sharedFieldId',
+          'sharedSeasonId',
+          'sharedSeasonYear',
+          'hybridName',
           'createdAt',
           'updatedAt'
         ])
@@ -297,6 +304,12 @@ service cloud.firestore {
         && (!('manualNormM3Ha' in d) || (d.manualNormM3Ha is number && d.manualNormM3Ha >= 0 && d.manualNormM3Ha <= 5000))
         && (!('localEtShareAlpha' in d) || (d.localEtShareAlpha is number && d.localEtShareAlpha >= 0.05 && d.localEtShareAlpha <= 1.0))
         && (!('localEtShareCalibrated' in d) || d.localEtShareCalibrated is bool)
+        && (('sharedFarmId' in d) == ('sharedFieldId' in d))
+        && (!('sharedFarmId' in d) || (d.sharedFarmId is string && isValidId(d.sharedFarmId)))
+        && (!('sharedFieldId' in d) || (d.sharedFieldId is string && isValidId(d.sharedFieldId)))
+        && (!('sharedSeasonId' in d) || (('sharedFieldId' in d) && d.sharedSeasonId is string && isValidId(d.sharedSeasonId)))
+        && (!('sharedSeasonYear' in d) || (('sharedFieldId' in d) && d.sharedSeasonYear is int && d.sharedSeasonYear >= 2000 && d.sharedSeasonYear <= 2100))
+        && (!('hybridName' in d) || (('sharedFieldId' in d) && d.hybridName is string && d.hybridName.size() <= 120))
         && d.createdAt is timestamp
         && d.updatedAt is timestamp;
     }
@@ -437,7 +450,7 @@ service cloud.firestore {
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sheetId', 'sheetName', 'isDefault', 'updatedAt'])
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sheetId', 'sheetName', 'isDefault', 'sharedFarmId', 'updatedAt'])
           && exists(/databases/$(database)/documents/users/$(userId));
 
         allow delete: if isOwner(userId)
@@ -618,6 +631,11 @@ service cloud.firestore {
               'manualNormM3Ha',
               'localEtShareAlpha',
               'localEtShareCalibrated',
+              'sharedFarmId',
+              'sharedFieldId',
+              'sharedSeasonId',
+              'sharedSeasonYear',
+              'hybridName',
               'updatedAt'
             ])
             && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));

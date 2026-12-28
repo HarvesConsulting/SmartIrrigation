@@ -295,8 +295,8 @@ const LoginScreen: React.FC = () => {
 
             <p className="text-[11px] text-center text-gray-400 dark:text-gray-500 font-medium">
               {t(
-                'Переглядайте демонстраційне господарство з живими графіками та датчиками без реєстрації.',
-                'Explore a live demonstration farm with sensors, charts, and forecasts without signing in.'
+                'Інтерактивне демо-господарство Harvest Demo Farm: 4 поля, модельний літній сезон, графіки, прогнози та симуляція поливу без реєстрації.',
+                'Interactive Harvest Demo Farm: 4 fields, modeled summer season, charts, forecasts, and irrigation simulation without signing in.'
               )}
             </p>
           </div>

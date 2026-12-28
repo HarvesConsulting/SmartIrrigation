@@ -65,6 +65,8 @@ export interface DynamicThresholdContext {
   /** True only when weather state is 'fresh' or 'cached' and daily ET0 is valid */
   weatherValid: boolean;
   lang?: Language;
+  /** Optional reference date for auto-growth-stage calculation (defaults to system Date when omitted) */
+  referenceDate?: Date;
 }
 
 export interface DynamicThresholdResult {
@@ -377,6 +379,7 @@ export const resolveStationAgronomics = (
         isNurseryMode,
         plantingDate,
         vegetationDays,
+        referenceDate: dynamicContext?.referenceDate,
       })
     : null;
 
@@ -1495,7 +1498,12 @@ export const computeIrrigationForecast = ({
   lang = 'ua',
 }: ForecastInput): IrrigationForecastResult => {
   const isEn = lang === 'en';
-  const agro = resolveStationAgronomics(calibration, manualThresholdAwPct);
+  const agro = resolveStationAgronomics(calibration, manualThresholdAwPct, {
+    dailyEtcMm: null,
+    weatherValid: false,
+    lang,
+    referenceDate: new Date(nowMs),
+  });
   const spatial = resolveSpatialWaterBalanceParams(calibration);
   const localizedCropName = getLocalizedCropName(agro.cropId, lang, calibration?.cropName);
   const localizedStageName = getLocalizedStageName(agro.cropId, agro.stageId, lang, agro.isNurseryMode);

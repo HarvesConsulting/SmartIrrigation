@@ -19,9 +19,98 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 export const ADMIN_EMAILS = ['lashyn.aleksandr@gmail.com'] as const;
 
 const LOGIN_TRACKING_SESSION_PREFIX = 'smart_irrigation_login_tracked_v1_';
+const DEMO_FUNNEL_STORAGE_KEY = 'smart_irrigation_demo_funnel_v1';
 const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 const VALID_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const VALID_DAY_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+export type DemoFunnelEvent =
+  | 'demo_visit'
+  | 'demo_simulate'
+  | 'demo_signup_click'
+  | 'farm_created';
+
+export interface DemoFunnelSummary {
+  demoVisits: number;
+  demoSimulations: number;
+  demoSignupClicks: number;
+  farmsCreated: number;
+  lastUpdatedAtMs: number | null;
+}
+
+const EMPTY_DEMO_FUNNEL: DemoFunnelSummary = {
+  demoVisits: 0,
+  demoSimulations: 0,
+  demoSignupClicks: 0,
+  farmsCreated: 0,
+  lastUpdatedAtMs: null,
+};
+
+export function getDemoFunnelSummary(): DemoFunnelSummary {
+  try {
+    const raw = localStorage.getItem(DEMO_FUNNEL_STORAGE_KEY);
+    if (!raw) return { ...EMPTY_DEMO_FUNNEL };
+    const parsed = JSON.parse(raw);
+    return {
+      demoVisits: typeof parsed?.demoVisits === 'number' && Number.isFinite(parsed.demoVisits) ? parsed.demoVisits : 0,
+      demoSimulations:
+        typeof parsed?.demoSimulations === 'number' && Number.isFinite(parsed.demoSimulations)
+          ? parsed.demoSimulations
+          : 0,
+      demoSignupClicks:
+        typeof parsed?.demoSignupClicks === 'number' && Number.isFinite(parsed.demoSignupClicks)
+          ? parsed.demoSignupClicks
+          : 0,
+      farmsCreated:
+        typeof parsed?.farmsCreated === 'number' && Number.isFinite(parsed.farmsCreated)
+          ? parsed.farmsCreated
+          : 0,
+      lastUpdatedAtMs:
+        typeof parsed?.lastUpdatedAtMs === 'number' && Number.isFinite(parsed.lastUpdatedAtMs)
+          ? parsed.lastUpdatedAtMs
+          : null,
+    };
+  } catch {
+    return { ...EMPTY_DEMO_FUNNEL };
+  }
+}
+
+/**
+ * Privacy-safe, zero-PII local counter for demo mode exploration & conversion steps.
+ * Never writes unauthenticated records to Firestore and excludes administrator accounts.
+ */
+export function recordDemoFunnelEvent(
+  event: DemoFunnelEvent,
+  userEmail?: string | null
+): void {
+  if (isAdminEmail(userEmail)) {
+    return;
+  }
+  try {
+    const current = getDemoFunnelSummary();
+    const next: DemoFunnelSummary = {
+      ...current,
+      lastUpdatedAtMs: Date.now(),
+    };
+    switch (event) {
+      case 'demo_visit':
+        next.demoVisits += 1;
+        break;
+      case 'demo_simulate':
+        next.demoSimulations += 1;
+        break;
+      case 'demo_signup_click':
+        next.demoSignupClicks += 1;
+        break;
+      case 'farm_created':
+        next.farmsCreated += 1;
+        break;
+    }
+    localStorage.setItem(DEMO_FUNNEL_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota or restricted context errors
+  }
+}
 
 const MAX_DISPLAY_NAME_LENGTH = 120;
 const MAX_EMAIL_LENGTH = 254;
@@ -154,6 +243,11 @@ export async function recordUserLogin(user: User): Promise<void> {
     return;
   }
 
+  // Exclude administrator account visits from visitor login statistics
+  if (isAdminEmail(email)) {
+    return;
+  }
+
   const dayKey = getLocalDayKey();
   if (!VALID_DAY_KEY_REGEX.test(dayKey)) {
     return;
@@ -251,6 +345,8 @@ export async function fetchLoginStatistics(daysWindow: number = 14): Promise<Log
   const dailyCol = collection(db, 'dailyLogins');
 
   let totalUniqueUsers = 0;
+  let excludedAdminCount = 0;
+  const adminUids = new Set<string>();
   const users: UniqueUserLoginRecord[] = [];
 
   try {
@@ -265,6 +361,14 @@ export async function fetchLoginStatistics(daysWindow: number = 14): Promise<Log
       const data = docSnap.data();
       const uid = typeof data.uid === 'string' ? data.uid : docSnap.id;
       const email = typeof data.email === 'string' ? data.email : '';
+
+      // Exclude administrator account from visitor statistics
+      if (isAdminEmail(email)) {
+        adminUids.add(uid);
+        excludedAdminCount += 1;
+        return;
+      }
+
       const displayName = sanitizeDisplayName(
         typeof data.displayName === 'string' ? data.displayName : undefined,
         email || uid
@@ -291,9 +395,7 @@ export async function fetchLoginStatistics(daysWindow: number = 14): Promise<Log
       });
     });
 
-    if (totalUniqueUsers < users.length) {
-      totalUniqueUsers = users.length;
-    }
+    totalUniqueUsers = Math.max(users.length, totalUniqueUsers - excludedAdminCount);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'loginActivity');
   }
@@ -311,7 +413,7 @@ export async function fetchLoginStatistics(daysWindow: number = 14): Promise<Log
       const data = docSnap.data();
       const dayKey = typeof data.dayKey === 'string' ? data.dayKey : '';
       const uid = typeof data.uid === 'string' ? data.uid : '';
-      if (!VALID_DAY_KEY_REGEX.test(dayKey) || !uid) return;
+      if (!VALID_DAY_KEY_REGEX.test(dayKey) || !uid || adminUids.has(uid)) return;
 
       let daySet = dailyUniqueByDay.get(dayKey);
       if (!daySet) {

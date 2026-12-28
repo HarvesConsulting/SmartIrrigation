@@ -25,6 +25,7 @@ import type {
   IrrigationSystemSettings,
   SensorCalibration,
   SensorModel,
+  SharedFieldLink,
   ThresholdMode,
   VwcCoverageBasis,
   WettedFractionMode,
@@ -35,6 +36,12 @@ import {
   DEFAULT_SHEET_NAME,
   getStoredEnterprises,
 } from './enterpriseService';
+import {
+  loadLocalEnterpriseFarmLinks,
+  loadLocalStationSharedLinks,
+  saveLocalEnterpriseFarmLink,
+  saveLocalStationSharedLinks,
+} from './harvestSharedFieldsService';
 import { DEFAULT_PRE_IRRIGATION_LEVEL } from '../constants/irrigation';
 import { extractStationId } from '../utils/moistureModel';
 
@@ -241,18 +248,25 @@ export const subscribeUserEnterprises = (
   return onSnapshot(
     q,
     (snapshot) => {
+      const localFarmLinks = loadLocalEnterpriseFarmLinks(uid);
       const list: Array<EnterpriseConfig & { _createdMs: number }> = snapshot.docs.map((d) => {
         const data = d.data();
         const createdMs =
           data.createdAt && typeof data.createdAt.toMillis === 'function'
             ? data.createdAt.toMillis()
             : 0;
+        const resolvedId = typeof data.id === 'string' ? data.id : d.id;
+        const sharedFarmId =
+          typeof data.sharedFarmId === 'string' && data.sharedFarmId.trim()
+            ? data.sharedFarmId.trim()
+            : localFarmLinks[resolvedId];
         return {
-          id: typeof data.id === 'string' ? data.id : d.id,
+          id: resolvedId,
           name: typeof data.name === 'string' ? data.name : 'Farm',
           sheetId: typeof data.sheetId === 'string' ? data.sheetId : '',
           sheetName: typeof data.sheetName === 'string' ? data.sheetName : DEFAULT_SHEET_NAME,
           isDefault: Boolean(data.isDefault),
+          ...(sharedFarmId ? { sharedFarmId } : {}),
           _createdMs: createdMs,
         };
       });
@@ -293,13 +307,19 @@ export const saveUserEnterprise = async (
     throw new Error('Invalid Google Sheet ID');
   }
 
+  const safeSharedFarmId = enterprise.sharedFarmId
+    ? sanitizePatternString(enterprise.sharedFarmId, 128) || undefined
+    : undefined;
+
+  saveLocalEnterpriseFarmLink(uid, safeId, safeSharedFarmId);
+
   const path = `users/${uid}/enterprises/${safeId}`;
   const ref = doc(db, 'users', uid, 'enterprises', safeId);
 
   try {
     const snap = await getDoc(ref);
     if (!snap.exists()) {
-      const payload: Record<string, unknown> = {
+      const basePayload: Record<string, unknown> = {
         id: safeId,
         ownerId: uid,
         name: safeName,
@@ -309,20 +329,46 @@ export const saveUserEnterprise = async (
         updatedAt: serverTimestamp(),
       };
       if (enterprise.isDefault !== undefined) {
-        payload.isDefault = Boolean(enterprise.isDefault);
+        basePayload.isDefault = Boolean(enterprise.isDefault);
       }
-      await setDoc(ref, payload);
+      const payloadWithFarm = safeSharedFarmId
+        ? { ...basePayload, sharedFarmId: safeSharedFarmId }
+        : basePayload;
+      try {
+        await setDoc(ref, payloadWithFarm);
+      } catch (writeErr) {
+        if (safeSharedFarmId && getFirebaseErrorCode(writeErr) === 'permission-denied') {
+          await setDoc(ref, basePayload);
+        } else {
+          throw writeErr;
+        }
+      }
     } else {
-      const patch: Record<string, unknown> = {
+      const basePatch: Record<string, unknown> = {
         name: safeName,
         sheetId: safeSheetId,
         sheetName: safeSheetName,
         updatedAt: serverTimestamp(),
       };
       if (enterprise.isDefault !== undefined) {
-        patch.isDefault = Boolean(enterprise.isDefault);
+        basePatch.isDefault = Boolean(enterprise.isDefault);
       }
-      await updateDoc(ref, patch);
+      const existingData = snap.data() as Record<string, unknown>;
+      const patchWithFarm: Record<string, unknown> = { ...basePatch };
+      if (safeSharedFarmId) {
+        patchWithFarm.sharedFarmId = safeSharedFarmId;
+      } else if ('sharedFarmId' in existingData) {
+        patchWithFarm.sharedFarmId = deleteField();
+      }
+      try {
+        await updateDoc(ref, patchWithFarm);
+      } catch (writeErr) {
+        if ('sharedFarmId' in patchWithFarm && getFirebaseErrorCode(writeErr) === 'permission-denied') {
+          await updateDoc(ref, basePatch);
+        } else {
+          throw writeErr;
+        }
+      }
     }
 
     return {
@@ -331,6 +377,7 @@ export const saveUserEnterprise = async (
       sheetId: safeSheetId,
       sheetName: safeSheetName,
       isDefault: enterprise.isDefault,
+      ...(safeSharedFarmId ? { sharedFarmId: safeSharedFarmId } : {}),
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -430,6 +477,32 @@ const irrigationDocToSettings = (
   };
 
   return Object.keys(settings).length > 0 ? settings : undefined;
+};
+
+const irrigationDocToSharedLink = (
+  data: Record<string, unknown> | undefined
+): SharedFieldLink | undefined => {
+  if (!data) return undefined;
+  const sharedFarmId =
+    typeof data.sharedFarmId === 'string' && data.sharedFarmId.trim() ? data.sharedFarmId.trim() : '';
+  const sharedFieldId =
+    typeof data.sharedFieldId === 'string' && data.sharedFieldId.trim()
+      ? data.sharedFieldId.trim()
+      : '';
+  if (!sharedFarmId || !sharedFieldId) return undefined;
+  return {
+    sharedFarmId,
+    sharedFieldId,
+    ...(typeof data.sharedSeasonId === 'string' && data.sharedSeasonId.trim()
+      ? { sharedSeasonId: data.sharedSeasonId.trim() }
+      : {}),
+    ...(typeof data.sharedSeasonYear === 'number' && Number.isInteger(data.sharedSeasonYear)
+      ? { sharedSeasonYear: data.sharedSeasonYear }
+      : {}),
+    ...(typeof data.hybridName === 'string' && data.hybridName.trim()
+      ? { hybridName: data.hybridName.trim() }
+      : {}),
+  };
 };
 
 const legacyStationIrrigationToSettings = (
@@ -616,6 +689,11 @@ const stationDocToCalibration = (
     cal.irrigationSystem = resolvedIrrigation;
   }
 
+  const resolvedSharedLink = irrigationDocToSharedLink(irrigationDocData);
+  if (resolvedSharedLink) {
+    cal.sharedFieldLink = resolvedSharedLink;
+  }
+
   return cal;
 };
 
@@ -675,6 +753,14 @@ const LEGACY_IRRIGATION_STATION_KEYS = [
   'irrigationManualNormM3Ha',
 ] as const;
 
+const SHARED_LINK_IRRIGATION_KEYS = [
+  'sharedFarmId',
+  'sharedFieldId',
+  'sharedSeasonId',
+  'sharedSeasonYear',
+  'hybridName',
+] as const;
+
 const IRRIGATION_CONFIG_OPTIONAL_KEYS = [
   'sectorId',
   'method',
@@ -693,51 +779,82 @@ const IRRIGATION_CONFIG_OPTIONAL_KEYS = [
   'manualNormM3Ha',
   'localEtShareAlpha',
   'localEtShareCalibrated',
+  ...SHARED_LINK_IRRIGATION_KEYS,
 ] as const;
 
+const stripSharedLinkKeysFromValues = (
+  values: Record<string, unknown>
+): Record<string, unknown> => {
+  const copy = { ...values };
+  for (const key of SHARED_LINK_IRRIGATION_KEYS) {
+    delete copy[key];
+  }
+  return copy;
+};
+
+const hasSharedLinkKeysInValues = (values: Record<string, unknown>): boolean =>
+  SHARED_LINK_IRRIGATION_KEYS.some((key) => key in values);
+
 const extractSanitizedIrrigationValues = (
-  irr: IrrigationSystemSettings | undefined
+  irr: IrrigationSystemSettings | undefined,
+  sharedLink?: SharedFieldLink
 ): Record<string, unknown> => {
   const values: Record<string, unknown> = {};
-  if (!irr) return values;
 
-  const sectorId = sanitizeString(irr.sectorId, 64);
-  if (sectorId) values.sectorId = sectorId;
-  if (irr.method === 'drip' || irr.method === 'sprinkler' || irr.method === 'surface') {
-    values.method = irr.method;
+  if (irr) {
+    const sectorId = sanitizeString(irr.sectorId, 64);
+    if (sectorId) values.sectorId = sectorId;
+    if (irr.method === 'drip' || irr.method === 'sprinkler' || irr.method === 'surface') {
+      values.method = irr.method;
+    }
+    const areaHa = clampNumber(irr.areaHa, 0.001, 10000);
+    if (areaHa !== undefined) values.areaHa = areaHa;
+    const targetVwcPct = clampNumber(irr.targetVwcPct, 0, 100);
+    if (targetVwcPct !== undefined) values.targetVwcPct = targetVwcPct;
+    const efficiency = clampNumber(irr.efficiency, 0.1, 1.0);
+    if (efficiency !== undefined) values.efficiency = efficiency;
+    if (irr.vwcCoverageBasis === 'local_wetted_zone' || irr.vwcCoverageBasis === 'field_average') {
+      values.vwcCoverageBasis = irr.vwcCoverageBasis;
+    }
+    if (irr.wettedFractionMode === 'manual' || irr.wettedFractionMode === 'geometry') {
+      values.wettedFractionMode = irr.wettedFractionMode;
+    }
+    const wettedFraction = clampNumber(irr.wettedFraction, 0.05, 1.0);
+    if (wettedFraction !== undefined) values.wettedFraction = wettedFraction;
+    const wettedStripWidthM = clampNumber(irr.wettedStripWidthM, 0.01, 50);
+    if (wettedStripWidthM !== undefined) values.wettedStripWidthM = wettedStripWidthM;
+    const lineSpacingM = clampNumber(irr.lineSpacingM, 0.05, 100);
+    if (lineSpacingM !== undefined) values.lineSpacingM = lineSpacingM;
+    const flowM3H = clampNumber(irr.flowM3H, 0.01, 100000);
+    if (flowM3H !== undefined) values.flowM3H = flowM3H;
+    const emitterFlowLh = clampNumber(irr.emitterFlowLh, 0.05, 500);
+    if (emitterFlowLh !== undefined) values.emitterFlowLh = emitterFlowLh;
+    const emitterSpacingM = clampNumber(irr.emitterSpacingM, 0.05, 20);
+    if (emitterSpacingM !== undefined) values.emitterSpacingM = emitterSpacingM;
+    const maxSingleDoseMm = clampNumber(irr.maxSingleDoseMm, 1, 500);
+    if (maxSingleDoseMm !== undefined) values.maxSingleDoseMm = maxSingleDoseMm;
+    const manualNormM3Ha = clampNumber(irr.manualNormM3Ha, 0, 5000);
+    if (manualNormM3Ha !== undefined) values.manualNormM3Ha = manualNormM3Ha;
+    const localEtShareAlpha = clampNumber(irr.localEtShareAlpha, 0.05, 1.0);
+    if (localEtShareAlpha !== undefined) values.localEtShareAlpha = localEtShareAlpha;
+    if (typeof irr.localEtShareCalibrated === 'boolean') {
+      values.localEtShareCalibrated = irr.localEtShareCalibrated;
+    }
   }
-  const areaHa = clampNumber(irr.areaHa, 0.001, 10000);
-  if (areaHa !== undefined) values.areaHa = areaHa;
-  const targetVwcPct = clampNumber(irr.targetVwcPct, 0, 100);
-  if (targetVwcPct !== undefined) values.targetVwcPct = targetVwcPct;
-  const efficiency = clampNumber(irr.efficiency, 0.1, 1.0);
-  if (efficiency !== undefined) values.efficiency = efficiency;
-  if (irr.vwcCoverageBasis === 'local_wetted_zone' || irr.vwcCoverageBasis === 'field_average') {
-    values.vwcCoverageBasis = irr.vwcCoverageBasis;
-  }
-  if (irr.wettedFractionMode === 'manual' || irr.wettedFractionMode === 'geometry') {
-    values.wettedFractionMode = irr.wettedFractionMode;
-  }
-  const wettedFraction = clampNumber(irr.wettedFraction, 0.05, 1.0);
-  if (wettedFraction !== undefined) values.wettedFraction = wettedFraction;
-  const wettedStripWidthM = clampNumber(irr.wettedStripWidthM, 0.01, 50);
-  if (wettedStripWidthM !== undefined) values.wettedStripWidthM = wettedStripWidthM;
-  const lineSpacingM = clampNumber(irr.lineSpacingM, 0.05, 100);
-  if (lineSpacingM !== undefined) values.lineSpacingM = lineSpacingM;
-  const flowM3H = clampNumber(irr.flowM3H, 0.01, 100000);
-  if (flowM3H !== undefined) values.flowM3H = flowM3H;
-  const emitterFlowLh = clampNumber(irr.emitterFlowLh, 0.05, 500);
-  if (emitterFlowLh !== undefined) values.emitterFlowLh = emitterFlowLh;
-  const emitterSpacingM = clampNumber(irr.emitterSpacingM, 0.05, 20);
-  if (emitterSpacingM !== undefined) values.emitterSpacingM = emitterSpacingM;
-  const maxSingleDoseMm = clampNumber(irr.maxSingleDoseMm, 1, 500);
-  if (maxSingleDoseMm !== undefined) values.maxSingleDoseMm = maxSingleDoseMm;
-  const manualNormM3Ha = clampNumber(irr.manualNormM3Ha, 0, 5000);
-  if (manualNormM3Ha !== undefined) values.manualNormM3Ha = manualNormM3Ha;
-  const localEtShareAlpha = clampNumber(irr.localEtShareAlpha, 0.05, 1.0);
-  if (localEtShareAlpha !== undefined) values.localEtShareAlpha = localEtShareAlpha;
-  if (typeof irr.localEtShareCalibrated === 'boolean') {
-    values.localEtShareCalibrated = irr.localEtShareCalibrated;
+
+  if (sharedLink) {
+    const sharedFarmId = sanitizePatternString(sharedLink.sharedFarmId, 128);
+    const sharedFieldId = sanitizePatternString(sharedLink.sharedFieldId, 128);
+    if (sharedFarmId && sharedFieldId) {
+      values.sharedFarmId = sharedFarmId;
+      values.sharedFieldId = sharedFieldId;
+      const sharedSeasonId = sanitizePatternString(sharedLink.sharedSeasonId, 128);
+      if (sharedSeasonId) values.sharedSeasonId = sharedSeasonId;
+      const sharedSeasonYear = clampNumber(sharedLink.sharedSeasonYear, 2000, 2100);
+      if (sharedSeasonYear !== undefined) values.sharedSeasonYear = Math.round(sharedSeasonYear);
+      const hybridName = sanitizeString(sharedLink.hybridName, 120);
+      if (hybridName) values.hybridName = hybridName;
+    }
   }
 
   return values;
@@ -1024,7 +1141,17 @@ export const subscribeEnterpriseStations = (
 
   const emitCombined = () => {
     if (latestStationDocs === null) return;
-    onUpdate(snapshotToStationsBundle(latestStationDocs, latestIrrigationMap));
+    const bundle = snapshotToStationsBundle(latestStationDocs, latestIrrigationMap);
+    const localLinks = loadLocalStationSharedLinks(uid, safeEntId);
+    Object.entries(localLinks).forEach(([sensorKey, link]) => {
+      if (bundle.sensorCalibrations[sensorKey] && !bundle.sensorCalibrations[sensorKey].sharedFieldLink) {
+        bundle.sensorCalibrations[sensorKey] = {
+          ...bundle.sensorCalibrations[sensorKey],
+          sharedFieldLink: link,
+        };
+      }
+    });
+    onUpdate(bundle);
   };
 
   const unsubStations = onSnapshot(
@@ -1374,70 +1501,99 @@ export const saveEnterpriseStations = async (
             }
           }
 
-          // 3. Save dedicated irrigation system settings to /irrigationConfigs/{docId}
-          const irrOptionalValues = extractSanitizedIrrigationValues(cal?.irrigationSystem);
+          // 3. Save dedicated irrigation system settings (+ optional shared field link) to /irrigationConfigs/{docId}
+          const irrOptionalValues = extractSanitizedIrrigationValues(
+            cal?.irrigationSystem,
+            cal?.sharedFieldLink
+          );
           const hasIrrValues = Object.keys(irrOptionalValues).length > 0;
 
-          if (hasIrrValues) {
+          const writeIrrConfig = async (valuesToWrite: Record<string, unknown>) => {
             const irrPayload = buildIrrigationConfigPayload(
               uid,
               safeEntId,
               docId,
               sensorKey,
-              irrOptionalValues,
+              valuesToWrite,
               existingIrrData
             );
             if (
-              existingIrrData === null ||
-              !isIrrigationConfigUnchanged(irrPayload, existingIrrData)
+              existingIrrData !== null &&
+              isIrrigationConfigUnchanged(irrPayload, existingIrrData)
             ) {
+              return;
+            }
+            if (existingIrrData !== null) {
               try {
-                if (existingIrrData !== null) {
-                  try {
-                    await updateDoc(irrRef, irrPayload);
-                  } catch (updateErr) {
-                    if (getFirebaseErrorCode(updateErr) === 'not-found') {
-                      const createIrrPayload = buildIrrigationConfigPayload(
-                        uid,
-                        safeEntId,
-                        docId,
-                        sensorKey,
-                        irrOptionalValues,
-                        null
-                      );
-                      await setDoc(irrRef, createIrrPayload);
-                    } else {
-                      throw updateErr;
+                await updateDoc(irrRef, irrPayload);
+              } catch (updateErr) {
+                if (getFirebaseErrorCode(updateErr) === 'not-found') {
+                  const createIrrPayload = buildIrrigationConfigPayload(
+                    uid,
+                    safeEntId,
+                    docId,
+                    sensorKey,
+                    valuesToWrite,
+                    null
+                  );
+                  await setDoc(irrRef, createIrrPayload);
+                } else {
+                  throw updateErr;
+                }
+              }
+            } else {
+              try {
+                await setDoc(irrRef, irrPayload);
+              } catch (createErr) {
+                if (getFirebaseErrorCode(createErr) === 'permission-denied') {
+                  const freshIrrSnap = await getDoc(irrRef);
+                  if (freshIrrSnap.exists()) {
+                    const freshIrrData = freshIrrSnap.data() as Record<string, unknown>;
+                    const updateIrrPayload = buildIrrigationConfigPayload(
+                      uid,
+                      safeEntId,
+                      docId,
+                      sensorKey,
+                      valuesToWrite,
+                      freshIrrData
+                    );
+                    if (!isIrrigationConfigUnchanged(updateIrrPayload, freshIrrData)) {
+                      await updateDoc(irrRef, updateIrrPayload);
                     }
+                  } else {
+                    throw createErr;
                   }
                 } else {
+                  throw createErr;
+                }
+              }
+            }
+          };
+
+          if (hasIrrValues) {
+            try {
+              await writeIrrConfig(irrOptionalValues);
+            } catch (error) {
+              // Resilient fallback if Smart Irrigation's updated firestore.rules (adding sharedField* keys)
+              // have not been deployed yet: persist core irrigation params to Firestore while keeping the
+              // sharedFieldLink in the user-scoped localStorage bridge so nothing fails or is lost.
+              if (
+                hasSharedLinkKeysInValues(irrOptionalValues) &&
+                getFirebaseErrorCode(error) === 'permission-denied'
+              ) {
+                const legacyOnly = stripSharedLinkKeysFromValues(irrOptionalValues);
+                if (Object.keys(legacyOnly).length > 0) {
                   try {
-                    await setDoc(irrRef, irrPayload);
-                  } catch (createErr) {
-                    if (getFirebaseErrorCode(createErr) === 'permission-denied') {
-                      const freshIrrSnap = await getDoc(irrRef);
-                      if (freshIrrSnap.exists()) {
-                        const freshIrrData = freshIrrSnap.data() as Record<string, unknown>;
-                        const updateIrrPayload = buildIrrigationConfigPayload(
-                          uid,
-                          safeEntId,
-                          docId,
-                          sensorKey,
-                          irrOptionalValues,
-                          freshIrrData
-                        );
-                        if (!isIrrigationConfigUnchanged(updateIrrPayload, freshIrrData)) {
-                          await updateDoc(irrRef, updateIrrPayload);
-                        }
-                      } else {
-                        throw createErr;
-                      }
-                    } else {
-                      throw createErr;
-                    }
+                    await writeIrrConfig(legacyOnly);
+                  } catch (retryErr) {
+                    handleFirestoreError(
+                      retryErr,
+                      existingIrrData !== null ? OperationType.UPDATE : OperationType.CREATE,
+                      irrDocPath
+                    );
                   }
                 }
-              } catch (error) {
+              } else {
                 handleFirestoreError(
                   error,
                   existingIrrData !== null ? OperationType.UPDATE : OperationType.CREATE,
@@ -1455,6 +1611,15 @@ export const saveEnterpriseStations = async (
         })
       );
     }
+
+    // Always mirror station <-> sharedFieldLink map in user-scoped local bridge storage
+    const linksMap: Record<string, SharedFieldLink | undefined> = {};
+    Object.entries(params.sensorCalibrations).forEach(([sensorKey, cal]) => {
+      if (cal?.sharedFieldLink) {
+        linksMap[sensorKey] = cal.sharedFieldLink;
+      }
+    });
+    saveLocalStationSharedLinks(uid, safeEntId, linksMap);
 
     return updatedIds;
   };

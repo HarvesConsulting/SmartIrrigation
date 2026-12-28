@@ -238,6 +238,8 @@ export interface SensorCalibration {
   cropName?: string; // Optional freeform note or resolved crop label
   // Battery voltage calibration (Column F -> corrected voltage -> Li-ion % curve)
   batteryCorrection?: number; // Default 2.0 / 2.2 (~0.909091) for TX v6.0 divider 1:2
+  /** Optional link to a shared Harvest Consulting field passport & season (single source of truth) */
+  sharedFieldLink?: SharedFieldLink;
 }
 
 export type BatteryStatus =
@@ -548,4 +550,113 @@ export interface EnterpriseConfig {
   sheetId: string;
   sheetName: string;
   isDefault?: boolean;
+  /** Optional link to a Harvest Consulting shared farm_profiles/{farmId} document */
+  sharedFarmId?: string;
+}
+
+// ============================================================================
+// Harvest Consulting Ecosystem — Unified Shared Field Passport Types
+// Mirrors shared collections `farm_profiles`, `fields`, `field_seasons`
+// ============================================================================
+
+export type SharedPlotType = 'home' | 'field';
+
+export interface SharedFarmProfile {
+  id: string;
+  ownerId: string;
+  farmName: string;
+  region?: string;
+  totalAreaHa?: number;
+  defaultPlotType?: SharedPlotType;
+  defaultAreaUnit?: 'га' | 'соток';
+  notes?: string;
+  isDefault?: boolean;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface SaveSharedFarmProfileInput {
+  farmName: string;
+  region?: string;
+  totalAreaHa?: number;
+  defaultPlotType?: SharedPlotType;
+  defaultAreaUnit?: 'га' | 'соток';
+  notes?: string;
+  isDefault?: boolean;
+}
+
+/** Permanent field attributes stored in shared `/fields/{fieldId}` */
+export interface SharedFieldPassport {
+  id: string;
+  ownerId: string;
+  farmId: string;
+  fieldName: string;
+  areaHa: number;
+  country: string;
+  region?: string;
+  latitude?: number;
+  longitude?: number;
+  timezone: string;
+  cultivationType: CultivationType;
+  soilType?: string;
+  irrigationType?: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface SaveSharedFieldPassportInput {
+  farmId: string;
+  fieldName: string;
+  areaHa: number;
+  country?: string;
+  region?: string;
+  latitude?: number;
+  longitude?: number;
+  timezone?: string;
+  cultivationType?: CultivationType;
+  soilType?: string;
+  irrigationType?: string;
+}
+
+/** Per-season crop & agronomy stored in shared `/field_seasons/{seasonId}` */
+export interface SharedFieldSeason {
+  seasonId: string;
+  fieldId: string;
+  ownerId: string;
+  year: number;
+  cropType: string;
+  hybridName?: string;
+  plantingDate?: string; // YYYY-MM-DD
+  harvestDate?: string; // YYYY-MM-DD
+  cropStage?: string;
+  rowSpacingCm?: number;
+  plantSpacingCm?: number;
+  plantDensity?: number;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface SaveSharedFieldSeasonInput {
+  fieldId: string;
+  year: number;
+  cropType: string;
+  hybridName?: string;
+  plantingDate?: string;
+  harvestDate?: string;
+  cropStage?: string;
+  rowSpacingCm?: number;
+  plantSpacingCm?: number;
+  plantDensity?: number;
+}
+
+/**
+ * Lightweight pointer stored in Smart Irrigation station config linking one or more
+ * sensors / irrigation sectors to a single shared Harvest Consulting field & season.
+ */
+export interface SharedFieldLink {
+  sharedFarmId: string;
+  sharedFieldId: string;
+  sharedSeasonId?: string;
+  sharedSeasonYear?: number;
+  hybridName?: string;
 }

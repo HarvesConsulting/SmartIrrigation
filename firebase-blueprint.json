@@ -116,6 +116,13 @@
           "type": "boolean",
           "description": "Whether this enterprise uses the built-in sample station preset."
         },
+        "sharedFarmId": {
+          "type": "string",
+          "description": "Optional reference to a Harvest Consulting shared farm_profiles/{farmId} document in the ecosystem database.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -459,6 +466,36 @@
         "localEtShareCalibrated": {
           "type": "boolean",
           "description": "Whether localEtShareAlpha was verified or calibrated from local drying history."
+        },
+        "sharedFarmId": {
+          "type": "string",
+          "description": "Optional reference to Harvest Consulting shared farm_profiles/{farmId}.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sharedFieldId": {
+          "type": "string",
+          "description": "Optional reference to Harvest Consulting shared fields/{fieldId} unified passport.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sharedSeasonId": {
+          "type": "string",
+          "description": "Optional reference to Harvest Consulting shared field_seasons/{seasonId}.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sharedSeasonYear": {
+          "type": "number",
+          "description": "Calendar year of the linked shared field season (2000-2100)."
+        },
+        "hybridName": {
+          "type": "string",
+          "description": "Crop hybrid or variety synced with the linked shared field season.",
+          "maxLength": 120
         },
         "createdAt": {
           "type": "string",

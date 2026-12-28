@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Building2, Plus, Trash2, Edit3, Check, X, FileSpreadsheet, ExternalLink, AlertCircle } from 'lucide-react';
-import type { EnterpriseConfig } from '../types';
+import type { EnterpriseConfig, SharedFarmProfile } from '../types';
 import { extractGoogleSheetId, DEFAULT_SHEET_NAME } from '../services/enterpriseService';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getLocalizedEnterpriseName } from '../utils/i18nHelpers';
@@ -14,6 +14,7 @@ interface EnterpriseModalProps {
   onSaveEnterprise: (enterprise: EnterpriseConfig) => void | Promise<void>;
   onDeleteEnterprise: (id: string) => void | Promise<void>;
   initialMode?: 'list' | 'form';
+  sharedFarms?: SharedFarmProfile[];
 }
 
 const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
@@ -25,6 +26,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
   onSaveEnterprise,
   onDeleteEnterprise,
   initialMode = 'list',
+  sharedFarms = [],
 }) => {
   const { lang, t } = useLanguage();
   const [mode, setMode] = useState<'list' | 'form'>(initialMode);
@@ -32,6 +34,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
   const [name, setName] = useState('');
   const [sheetInput, setSheetInput] = useState('');
   const [sheetName, setSheetName] = useState(DEFAULT_SHEET_NAME);
+  const [sharedFarmId, setSharedFarmId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -44,6 +47,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
         setName('');
         setSheetInput('');
         setSheetName(DEFAULT_SHEET_NAME);
+        setSharedFarmId(sharedFarms[0]?.id || '');
       }
       setFormError(null);
     } else {
@@ -52,7 +56,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [isOpen, initialMode]);
+  }, [isOpen, initialMode, sharedFarms]);
 
   if (!isOpen) return null;
 
@@ -61,6 +65,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
     setName('');
     setSheetInput('');
     setSheetName(DEFAULT_SHEET_NAME);
+    setSharedFarmId(sharedFarms[0]?.id || '');
     setFormError(null);
     setMode('form');
   };
@@ -71,6 +76,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
     setName(ent.name);
     setSheetInput(ent.sheetId);
     setSheetName(ent.sheetName || DEFAULT_SHEET_NAME);
+    setSharedFarmId(ent.sharedFarmId || '');
     setFormError(null);
     setMode('form');
   };
@@ -109,6 +115,7 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
       sheetId: parsedId,
       sheetName: trimmedSheetName,
       ...(existing?.isDefault !== undefined ? { isDefault: existing.isDefault } : {}),
+      ...(sharedFarmId.trim() ? { sharedFarmId: sharedFarmId.trim() } : {}),
     };
 
     setIsSaving(true);
@@ -337,6 +344,27 @@ const EnterpriseModal: React.FC<EnterpriseModalProps> = ({
                   .
                 </p>
               </div>
+
+              {sharedFarms.length > 0 && (
+                <div>
+                  <label className="block text-[11px] font-black uppercase text-gray-500 dark:text-gray-400 mb-1.5 tracking-wider">
+                    {t('Господарство в екосистемі Harvest Consulting', 'Harvest Consulting Ecosystem Farm')}
+                  </label>
+                  <select
+                    value={sharedFarmId}
+                    onChange={(e) => setSharedFarmId(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  >
+                    <option value="">{t('Не прив’язано (окреме)', 'Not linked (standalone)')}</option>
+                    {sharedFarms.map((farm) => (
+                      <option key={farm.id} value={farm.id}>
+                        {farm.farmName}
+                        {farm.region ? ` — ${farm.region}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="pt-2 flex items-center justify-end gap-2">
                 <button

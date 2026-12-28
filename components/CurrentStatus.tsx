@@ -20,7 +20,7 @@ import {
   Timer,
   Waves,
 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import type {
   BatteryEvaluation,
   IrrigationForecastResult,
@@ -49,6 +49,10 @@ import {
   type IrrigationDecisionSummary,
   type StationSortMode,
 } from '../utils/irrigationDecision';
+import {
+  classifyMoistureChangeRate,
+  type MoistureChangeRateInfo,
+} from '../utils/moistureTrend';
 
 const EXTENDED_DATA_STORAGE_KEY = 'smart_irrigation_extended_data_v1';
 
@@ -84,6 +88,7 @@ interface CurrentStatusProps {
   onResetView?: () => void;
   onClearFilter?: () => void;
   isGrid?: boolean;
+  isDemoMode?: boolean;
 }
 
 const formatDecimal = (value: number, lang: 'ua' | 'en', digits = 1): string => {
@@ -271,6 +276,177 @@ const describeSpeedometerArc = (startPct: number, endPct: number, r: number = GA
   return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
 };
 
+interface GaugeForecastTooltipData {
+  trend: MoistureChangeRateInfo;
+  whenLabel: string | null;
+  nextIrrigationDate: string | null;
+  isForecastDateUndetermined: boolean;
+  forecastUnavailableReason: string;
+  decisionCode: IrrigationDecisionCode;
+  decisionSubtitle: string;
+  irrRec: IrrigationRecommendationResult | null;
+  hasActiveUnifiedNorm: boolean;
+  missingAreaOrFlow: boolean;
+  matchingSector?: SectorIrrigationSummary;
+  forecastEffectiveRainMm: number;
+  onOpenSensorConfig?: () => void;
+}
+
+const formatShortIsoDate = (isoDate: string, lang: 'ua' | 'en'): string | null => {
+  const m = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const [, y, mo, d] = m;
+  if (lang === 'en') {
+    try {
+      return new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d))).toLocaleDateString('en-US', {
+        month: 'short',
+        day: '2-digit',
+        timeZone: 'UTC',
+      });
+    } catch {
+      return `${d}.${mo}`;
+    }
+  }
+  return `${d}.${mo}`;
+};
+
+const MoistureRateGlyph: React.FC<{
+  kind: MoistureChangeRateInfo['kind'];
+  decisionCode: IrrigationDecisionCode;
+  clipId: string;
+  compact?: boolean;
+}> = ({ kind, decisionCode, clipId, compact = false }) => {
+  const prefersReducedMotion = useReducedMotion();
+
+  if (kind === 'unavailable') return null;
+
+  if (kind === 'rising_fast') {
+    return (
+      <svg
+        viewBox="0 0 36 22"
+        className={`${compact ? 'w-4 h-4' : 'w-8 h-5'} text-sky-600 dark:text-sky-400 overflow-visible shrink-0`}
+        aria-hidden="true"
+      >
+        <motion.g
+          animate={
+            prefersReducedMotion
+              ? undefined
+              : { y: [2.5, -2.5, 2.5], opacity: [0.45, 1, 0.45] }
+          }
+          transition={{ duration: 1.15, repeat: Infinity, ease: 'easeInOut' }}
+        >
+          <path
+            d="M11 11.5 L18 4.5 L25 11.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </motion.g>
+        <motion.g
+          animate={
+            prefersReducedMotion
+              ? undefined
+              : { y: [3.5, -1.5, 3.5], opacity: [0.25, 0.85, 0.25] }
+          }
+          transition={{ duration: 1.15, repeat: Infinity, ease: 'easeInOut', delay: 0.2 }}
+        >
+          <path
+            d="M13 17.5 L18 12.5 L23 17.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </motion.g>
+      </svg>
+    );
+  }
+
+  if (kind === 'falling_fast') {
+    const colorClass =
+      decisionCode === 'irrigate_now'
+        ? 'text-red-600 dark:text-red-400'
+        : 'text-amber-600 dark:text-amber-400';
+
+    return (
+      <svg
+        viewBox="0 0 36 22"
+        className={`${compact ? 'w-4 h-4' : 'w-8 h-5'} ${colorClass} overflow-visible shrink-0`}
+        aria-hidden="true"
+      >
+        <motion.g
+          animate={
+            prefersReducedMotion
+              ? undefined
+              : { y: [-3.5, 1.5, -3.5], opacity: [0.25, 0.85, 0.25] }
+          }
+          transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}
+        >
+          <path
+            d="M13 4.5 L18 9.5 L23 4.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </motion.g>
+        <motion.g
+          animate={
+            prefersReducedMotion
+              ? undefined
+              : { y: [-2.5, 2.5, -2.5], opacity: [0.45, 1, 0.45] }
+          }
+          transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut', delay: 0.2 }}
+        >
+          <path
+            d="M11 10.5 L18 17.5 L25 10.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </motion.g>
+      </svg>
+    );
+  }
+
+  // 'slow' — smooth animated horizontal sine wave
+  const waveColorClass =
+    decisionCode === 'overwet'
+      ? 'text-sky-600 dark:text-sky-400'
+      : 'text-emerald-600 dark:text-emerald-400';
+
+  return (
+    <svg
+      viewBox="0 0 40 20"
+      className={`${compact ? 'w-5 h-3.5' : 'w-10 h-5'} ${waveColorClass} overflow-hidden shrink-0`}
+      aria-hidden="true"
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <rect x="2" y="0" width="36" height="20" rx="4" />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clipId})`}>
+        <motion.path
+          d="M -18 10 Q -13.5 4.5 -9 10 T 0 10 T 9 10 T 18 10 T 27 10 T 36 10 T 45 10 T 54 10"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          animate={prefersReducedMotion ? undefined : { x: [0, 18] }}
+          transition={{ duration: 2.2, repeat: Infinity, ease: 'linear' }}
+        />
+      </g>
+    </svg>
+  );
+};
+
 const MoistureZoneScale: React.FC<{
   sensorKey: string;
   evaluation: MoistureEvaluation;
@@ -278,10 +454,38 @@ const MoistureZoneScale: React.FC<{
   preIrrAw: number;
   currentValueLabel: string;
   isUnavailable: boolean;
-}> = ({ sensorKey, evaluation, decision, preIrrAw, currentValueLabel, isUnavailable }) => {
-  const { t } = useLanguage();
-  const [showThresholdTooltip, setShowThresholdTooltip] = useState(false);
+  tooltipData: GaugeForecastTooltipData;
+}> = ({
+  sensorKey,
+  evaluation,
+  decision,
+  preIrrAw,
+  currentValueLabel,
+  isUnavailable,
+  tooltipData,
+}) => {
+  const { lang, t } = useLanguage();
+  const [isHovered, setIsHovered] = useState(false);
+  const [isPinned, setIsPinned] = useState(false);
   const isAgronomic = evaluation.mode === 'agronomic';
+  const showTooltip = isHovered || isPinned;
+
+  useEffect(() => {
+    if (!isPinned) return;
+    const handleDismiss = (e: KeyboardEvent | MouseEvent) => {
+      if (e instanceof KeyboardEvent) {
+        if (e.key === 'Escape') setIsPinned(false);
+      } else {
+        setIsPinned(false);
+      }
+    };
+    window.addEventListener('keydown', handleDismiss);
+    window.addEventListener('click', handleDismiss);
+    return () => {
+      window.removeEventListener('keydown', handleDismiss);
+      window.removeEventListener('click', handleDismiss);
+    };
+  }, [isPinned]);
 
   const computePointerPct = (): number | null => {
     if (isUnavailable) return null;
@@ -376,11 +580,13 @@ const MoistureZoneScale: React.FC<{
     ? `${Math.round(preIrrAw)}%`
     : String(decision.relativeThreshold ?? 70);
 
-  const thresholdTooltipText = `${t('Передполивна вологість', 'Pre-irrigation moisture')}: ${thresholdDisplay}`;
   const currentTooltipText = `${t('Поточна вологість', 'Current moisture')}: ${currentValueLabel}`;
 
   const reactId = useId();
-  const maskId = `speedo-mask-${sensorKey.replace(/[^a-zA-Z0-9_-]/g, '_')}-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const safeId = `${sensorKey.replace(/[^a-zA-Z0-9_-]/g, '_')}-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const maskId = `speedo-mask-${safeId}`;
+  const waveClipId = `wave-clip-${safeId}`;
+  const waveClipCompactId = `wave-clip-sm-${safeId}`;
 
   // Threshold marker geometry at 65% (63 deg from +X axis)
   const thrAngle = 180 - (THRESHOLD_MARKER_PCT / 100) * 180;
@@ -401,6 +607,37 @@ const MoistureZoneScale: React.FC<{
     GAUGE_CY - GAUGE_R
   } A ${GAUGE_R} ${GAUGE_R} 0 0 1 ${GAUGE_CX + GAUGE_R} ${GAUGE_CY}`;
 
+  const {
+    trend,
+    whenLabel,
+    nextIrrigationDate,
+    isForecastDateUndetermined,
+    forecastUnavailableReason,
+    decisionCode,
+    decisionSubtitle,
+    irrRec,
+    hasActiveUnifiedNorm,
+    missingAreaOrFlow,
+    matchingSector,
+    forecastEffectiveRainMm,
+    onOpenSensorConfig,
+  } = tooltipData;
+
+  const formattedShortDate = nextIrrigationDate
+    ? formatShortIsoDate(nextIrrigationDate, lang)
+    : null;
+  const showShortDateSuffix = Boolean(
+    formattedShortDate &&
+      whenLabel &&
+      !whenLabel.includes(formattedShortDate) &&
+      decisionCode !== 'irrigate_now'
+  );
+
+  const handleToggleTooltip = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsPinned((prev) => !prev);
+  };
+
   return (
     <div
       className={`relative w-full flex flex-col items-center select-none pt-0.5 ${
@@ -408,7 +645,33 @@ const MoistureZoneScale: React.FC<{
       }`}
       aria-label={t('Шкала рівня вологості ґрунту у вигляді спідометра', 'Soil moisture speedometer gauge')}
     >
-      <div className="relative w-full max-w-[232px]">
+      <div
+        className="relative w-full max-w-[232px] flex flex-col items-center"
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+      >
+        {/* Animated Moisture Change-Rate Indicator directly above the speedometer needle */}
+        {trend.kind !== 'unavailable' && (
+          <button
+            type="button"
+            onClick={handleToggleTooltip}
+            onFocus={() => setIsHovered(true)}
+            onBlur={() => setIsHovered(false)}
+            aria-expanded={showTooltip}
+            aria-label={`${trend.title}. ${t(
+              'Наведіть або натисніть для прогнозу дати та норми поливу',
+              'Hover or tap for forecasted irrigation date and norm'
+            )}`}
+            className="relative z-10 -mb-2.5 inline-flex items-center justify-center min-w-[44px] min-h-[28px] px-2 py-0.5 rounded-lg hover:bg-gray-100/90 dark:hover:bg-gray-800/80 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer"
+          >
+            <MoistureRateGlyph
+              kind={trend.kind}
+              decisionCode={decisionCode}
+              clipId={waveClipId}
+            />
+          </button>
+        )}
+
         <svg
           viewBox="0 0 220 118"
           className="w-full h-auto block overflow-visible"
@@ -503,16 +766,7 @@ const MoistureZoneScale: React.FC<{
           </g>
 
           {/* Pre-irrigation threshold radial divider at 65% (midpoint of green zone) */}
-          <g
-            className="cursor-pointer"
-            onMouseEnter={() => setShowThresholdTooltip(true)}
-            onMouseLeave={() => setShowThresholdTooltip(false)}
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowThresholdTooltip((prev) => !prev);
-            }}
-          >
-            <title>{thresholdTooltipText}</title>
+          <g className="cursor-pointer" onClick={handleToggleTooltip}>
             {/* Contrasting casing */}
             <line
               x1={thrInner.x.toFixed(2)}
@@ -554,13 +808,14 @@ const MoistureZoneScale: React.FC<{
           {/* Rotating speedometer needle */}
           {pointerPct !== null && (
             <g
+              className="cursor-pointer"
+              onClick={handleToggleTooltip}
               style={{
                 transformOrigin: `${GAUGE_CX}px ${GAUGE_CY}px`,
                 transform: `rotate(${needleRotationDeg.toFixed(2)}deg)`,
                 transition: 'transform 320ms cubic-bezier(0.16, 1, 0.3, 1)',
               }}
             >
-              <title>{currentTooltipText}</title>
               {/* Soft needle shadow / casing for legibility across colored segments */}
               <polygon
                 points={`${GAUGE_CX},${GAUGE_CY - (GAUGE_R - 4)} ${GAUGE_CX - 3.6},${GAUGE_CY + 7} ${GAUGE_CX + 3.6},${GAUGE_CY + 7}`}
@@ -582,13 +837,218 @@ const MoistureZoneScale: React.FC<{
           <circle cx={GAUGE_CX} cy={GAUGE_CY} r={3.5} fill={accentHex} />
         </svg>
 
-        {/* Tap/hover tooltip for pre-irrigation threshold */}
-        {showThresholdTooltip && (
+        {/* Rich Hover / Tap Popover: Dynamics, Forecasted Irrigation Date, Norm, Volume & Duration */}
+        {showTooltip && (
           <div
             role="tooltip"
-            className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full z-30 whitespace-nowrap rounded-lg bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-[11px] font-semibold px-2.5 py-1 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-[30px] left-1/2 -translate-x-1/2 z-40 w-[264px] max-w-[calc(100vw-2.5rem)] rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-xl p-3 text-left text-xs space-y-2 tabular-nums"
           >
-            {t('Передполивний поріг', 'Pre-irrigation threshold')} ({thresholdDisplay})
+            {/* Dynamics Header */}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <MoistureRateGlyph
+                  kind={trend.kind}
+                  decisionCode={decisionCode}
+                  clipId={waveClipCompactId}
+                  compact
+                />
+                <span className="font-bold text-gray-900 dark:text-white leading-tight">
+                  {trend.title}
+                </span>
+              </div>
+              {trend.deltaDisplay && (
+                <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap shrink-0">
+                  {trend.deltaDisplay}
+                </span>
+              )}
+            </div>
+
+            {decisionCode === 'offline' || decisionCode === 'sensor_issue' ? (
+              <p className="text-[11px] text-gray-600 dark:text-gray-400 leading-snug pt-1.5 border-t border-gray-100 dark:border-gray-800">
+                {decisionSubtitle}
+              </p>
+            ) : (
+              <>
+                {/* Forecasted Irrigation Date */}
+                <div className="pt-2 border-t border-gray-100 dark:border-gray-800 space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
+                      <CalendarClock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      {t('Прогноз поливу', 'Forecasted irrigation')}
+                    </span>
+                    <span
+                      className={`font-black text-right ${
+                        decisionCode === 'irrigate_now'
+                          ? 'text-red-600 dark:text-red-400'
+                          : decisionCode === 'prepare'
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-gray-900 dark:text-white'
+                      }`}
+                    >
+                      {!isForecastDateUndetermined && whenLabel
+                        ? whenLabel
+                        : t('Не визначено', 'Undetermined')}
+                      {showShortDateSuffix && (
+                        <span className="font-semibold text-gray-500 dark:text-gray-400">
+                          {' '}· {formattedShortDate}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                  {isForecastDateUndetermined && (
+                    <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-snug">
+                      {forecastUnavailableReason}
+                    </p>
+                  )}
+                </div>
+
+                {/* Recommended Irrigation Norm, Volume & Duration (Single Source of Truth) */}
+                <div className="pt-2 border-t border-gray-100 dark:border-gray-800 space-y-1.5">
+                  {matchingSector?.configurationConflict ? (
+                    <div className="space-y-1">
+                      <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 leading-snug">
+                        {matchingSector.configurationWarningUk}
+                      </p>
+                      {onOpenSensorConfig && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setIsPinned(false);
+                            onOpenSensorConfig();
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 dark:text-blue-400 hover:underline"
+                        >
+                          <Settings className="w-3 h-3" />
+                          {t('Виправити налаштування', 'Fix settings')}
+                        </button>
+                      )}
+                    </div>
+                  ) : hasActiveUnifiedNorm && irrRec ? (
+                    <>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                          {irrRec.status === 'manual_norm'
+                            ? t('Ручна норма', 'Manual norm')
+                            : t('Норма поливу', 'Irrigation norm')}
+                        </span>
+                        <span className="font-black text-red-700 dark:text-red-400">
+                          {formatDecimal(irrRec.irrigationM3Ha!, lang)} {t('м³/га', 'm³/ha')}
+                          {irrRec.grossMm !== null && (
+                            <span className="font-semibold text-gray-500 dark:text-gray-400">
+                              {' '}({formatDecimal(irrRec.grossMm, lang)} {t('мм', 'mm')})
+                            </span>
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <div>
+                          <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                            {matchingSector?.isSharedSector
+                              ? t('Об’єм сектора', 'Sector volume')
+                              : t('Об’єм води', 'Water volume')}
+                          </div>
+                          <div className="font-bold text-gray-900 dark:text-white">
+                            {irrRec.totalVolumeM3 !== null
+                              ? `${formatDecimal(irrRec.totalVolumeM3, lang)} ${t('м³', 'm³')}`
+                              : '—'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-gray-500 dark:text-gray-400">
+                            {t('Тривалість', 'Duration')}
+                          </div>
+                          <div className="font-bold text-blue-700 dark:text-blue-400">
+                            {irrRec.durationFormattedUk ?? '—'}
+                          </div>
+                        </div>
+                      </div>
+
+                      {irrRec.isIndicative && (
+                        <p className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-700 dark:text-amber-300 leading-snug">
+                          <FlaskConical className="w-3 h-3 shrink-0" />
+                          {t('Орієнтовно: калібрування не підтверджено', 'Indicative: calibration unverified')}
+                        </p>
+                      )}
+
+                      {missingAreaOrFlow && onOpenSensorConfig && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setIsPinned(false);
+                            onOpenSensorConfig();
+                          }}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 dark:text-blue-400 hover:underline"
+                        >
+                          <Settings className="w-3 h-3" />
+                          {t('Вказати площу та витрату', 'Set area & flow rate')}
+                        </button>
+                      )}
+                    </>
+                  ) : irrRec?.status === 'no_deficit' ? (
+                    <div className="space-y-0.5">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                          {t('Норма поливу', 'Irrigation norm')}
+                        </span>
+                        <span className="font-black text-emerald-700 dark:text-emerald-400">
+                          0 {t('м³/га', 'm³/ha')}
+                        </span>
+                      </div>
+                      {(irrRec.potentialIrrigationM3Ha ?? 0) > 0 && (
+                        <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-snug">
+                          {t('Потенційно до FC:', 'Potential to FC:')}{' '}
+                          {formatDecimal(irrRec.potentialIrrigationM3Ha ?? 0, lang)} {t('м³/га', 'm³/ha')}
+                        </p>
+                      )}
+                    </div>
+                  ) : decisionCode === 'irrigate_now' ? (
+                    <div className="space-y-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                          {t('Норма поливу', 'Irrigation norm')}
+                        </span>
+                        <span className="font-bold text-red-700 dark:text-red-400">
+                          {t('Не визначено', 'Unavailable')}
+                        </span>
+                      </div>
+                      {irrRec?.reasonUk && (
+                        <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-snug">
+                          {irrRec.reasonUk}
+                        </p>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* Threshold & Forecast Effective Rain */}
+                <div className="pt-2 border-t border-gray-100 dark:border-gray-800 space-y-1 text-[10px] text-gray-500 dark:text-gray-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>{t('Передполивний поріг', 'Pre-irrigation threshold')}</span>
+                    <strong className="text-gray-800 dark:text-gray-200">
+                      {thresholdDisplay}
+                      {isAgronomic && evaluation.thresholdVwc != null
+                        ? ` (${formatDecimal(evaluation.thresholdVwc, lang)}% VWC)`
+                        : ''}
+                    </strong>
+                  </div>
+                  {forecastEffectiveRainMm > 0 && (
+                    <div className="flex items-center gap-1 font-semibold text-sky-700 dark:text-sky-300">
+                      <CloudRain className="w-3 h-3 shrink-0" />
+                      <span>
+                        {t(
+                          `Ефективні опади за прогнозом: +${formatDecimal(forecastEffectiveRainMm, lang)} мм`,
+                          `Forecast effective rain: +${formatDecimal(forecastEffectiveRainMm, lang)} mm`
+                        )}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -804,6 +1264,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   onResetView,
   onClearFilter,
   isGrid = false,
+  isDemoMode = false,
 }) => {
   const { lang, t } = useLanguage();
   const locale = lang === 'en' ? 'en-US' : 'uk-UA';
@@ -1040,6 +1501,15 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
       irrRec.irrigationM3Ha !== null &&
       irrRec.irrigationM3Ha > 0;
 
+    const moistureTrend = classifyMoistureChangeRate({
+      decisionCode: decision.code,
+      forecast,
+      recentPoints: live24hPoints,
+      isAgronomic,
+      isUnavailable: isReadingUnavailable,
+      lang,
+    });
+
     const handleCardKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -1058,9 +1528,9 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         transition={{ duration: 0.2 }}
         onClick={() => onSensorFocus?.(sensor)}
         onKeyDown={handleCardKeyDown}
-        className={`group relative flex flex-col gap-3 p-4 sm:p-5 rounded-2xl transition-all duration-150 border text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 ${
+        className={`group relative hover:z-30 focus-within:z-30 flex flex-col gap-3 p-4 sm:p-5 rounded-2xl transition-all duration-150 border text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 ${
           isGrid
-            ? 'w-full min-h-[410px] bg-white dark:bg-gray-900 border-gray-200/90 dark:border-gray-800 hover:border-green-400/80 dark:hover:border-green-700 shadow-sm hover:shadow-md'
+            ? 'w-full min-h-[340px] bg-white dark:bg-gray-900 border-gray-200/90 dark:border-gray-800 hover:border-green-400/80 dark:hover:border-green-700 shadow-sm hover:shadow-md'
             : `flex-shrink-0 snap-center min-w-[270px] sm:min-w-[310px] ${
                 isActive
                   ? 'bg-white dark:bg-gray-800 shadow-md border-green-400 dark:border-green-700 z-20'
@@ -1105,24 +1575,15 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
 
         {/* 2. Primary Agronomic Status Banner */}
         <div className={`w-full rounded-xl px-3 py-2.5 ${decision.surfaceClass}`}>
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <DecisionIcon code={decision.code} />
-              <p className={`text-sm sm:text-[15px] font-black leading-tight ${decision.titleClass}`}>
-                {farmerStatusTitle}
-              </p>
-            </div>
-            {decision.code === 'prepare' && decision.whenLabel && !isForecastDateUndetermined && (
-              <span
-                className={`text-xs font-black leading-none tabular-nums shrink-0 ${decision.titleClass}`}
-              >
-                {decision.whenLabel}
-              </span>
-            )}
+          <div className="flex items-center gap-2 min-w-0">
+            <DecisionIcon code={decision.code} />
+            <p className={`text-sm sm:text-[15px] font-black leading-tight ${decision.titleClass}`}>
+              {farmerStatusTitle}
+            </p>
           </div>
         </div>
 
-        {/* 3. Speedometer Moisture Gauge (Preserved with Threshold Marker & Touch Label) */}
+        {/* 3. Speedometer Moisture Gauge with Animated Rate-of-Change Indicator & Forecast Tooltip */}
         <MoistureZoneScale
           sensorKey={sensor}
           evaluation={evaluation}
@@ -1130,255 +1591,24 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
           preIrrAw={preIrrAw}
           currentValueLabel={moisturePrimaryValue}
           isUnavailable={isReadingUnavailable}
+          tooltipData={{
+            trend: moistureTrend,
+            whenLabel: decision.whenLabel,
+            nextIrrigationDate: forecast?.nextIrrigationDate ?? null,
+            isForecastDateUndetermined,
+            forecastUnavailableReason,
+            decisionCode: decision.code,
+            decisionSubtitle: decision.subtitle,
+            irrRec,
+            hasActiveUnifiedNorm,
+            missingAreaOrFlow: Boolean(missingAreaOrFlow),
+            matchingSector,
+            forecastEffectiveRainMm,
+            onOpenSensorConfig: onOpenSensorConfig
+              ? () => onOpenSensorConfig(sensor)
+              : undefined,
+          }}
         />
-
-        {/* 4. Adaptive Core Farmer Answers: When / How much / How long (Single Source of Truth) */}
-        <div className="w-full">
-          {decision.code === 'irrigate_now' ? (
-            <div className="rounded-xl bg-red-50/75 dark:bg-red-950/25 border border-red-200/80 dark:border-red-900/50 p-3 space-y-2 tabular-nums">
-              {matchingSector?.configurationConflict ? (
-                <div className="space-y-1.5">
-                  <p className="text-xs font-bold text-amber-800 dark:text-amber-300 leading-snug" role="alert">
-                    {matchingSector.configurationWarningUk}
-                  </p>
-                  {onOpenSensorConfig && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenSensorConfig(sensor);
-                      }}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-blue-400 hover:underline py-1"
-                    >
-                      <Settings className="w-3.5 h-3.5" />
-                      {t('Виправити налаштування сектора', 'Fix sector settings')}
-                    </button>
-                  )}
-                </div>
-              ) : hasActiveUnifiedNorm && irrRec ? (
-                <>
-                  <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                    <div>
-                      <div className="text-[11px] font-semibold text-red-900/75 dark:text-red-300/80">
-                        {irrRec.status === 'manual_norm'
-                          ? t('Ручна норма поливу', 'Manual irrigation norm')
-                          : t('Норма поливу', 'Irrigation norm')}
-                      </div>
-                      <div className="text-2xl sm:text-[26px] font-black leading-tight tracking-tight text-red-950 dark:text-white">
-                        {formatDecimal(irrRec.irrigationM3Ha!, lang)}{' '}
-                        <span className="text-sm font-bold text-red-800 dark:text-red-300">
-                          {t('м³/га', 'm³/ha')}
-                        </span>
-                      </div>
-                    </div>
-
-                    {irrRec.isIndicative && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-200 text-[10px] font-bold">
-                        <FlaskConical className="w-3 h-3 shrink-0" />
-                        {t('Орієнтовно', 'Indicative')}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Volume & Duration Row */}
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-red-200/70 dark:border-red-900/40">
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-medium text-gray-600 dark:text-gray-400 truncate">
-                        {matchingSector?.isSharedSector
-                          ? t('Об’єм сектора', 'Sector volume')
-                          : t('Об’єм води', 'Water volume')}
-                      </div>
-                      <div className="text-base font-black text-gray-900 dark:text-white truncate">
-                        {irrRec.totalVolumeM3 !== null
-                          ? `${formatDecimal(irrRec.totalVolumeM3, lang)} ${t('м³', 'm³')}`
-                          : '—'}
-                      </div>
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-medium text-gray-600 dark:text-gray-400 truncate">
-                        {t('Тривалість поливу', 'Irrigation duration')}
-                      </div>
-                      <div className="text-base font-black text-blue-700 dark:text-blue-400 truncate">
-                        {irrRec.durationFormattedUk ?? '—'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {matchingSector?.isSharedSector && (
-                    <p className="text-[11px] font-medium text-gray-600 dark:text-gray-300 leading-snug">
-                      {t(
-                        `Спільний сектор «${matchingSector.sectorName}» (${matchingSector.sensorKeys.length} датчики) — об’єм вказано на весь сектор.`,
-                        `Shared sector "${matchingSector.sectorName}" (${matchingSector.sensorKeys.length} sensors) — total sector volume shown.`
-                      )}
-                    </p>
-                  )}
-
-                  {missingAreaOrFlow && (
-                    <div className="pt-1 flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-amber-800 dark:text-amber-300">
-                      <span className="leading-snug">
-                        {irrRec.areaHa === null && irrRec.flowM3H === null
-                          ? t(
-                              'Вкажіть площу і витрату системи для розрахунку об’єму та часу.',
-                              'Set area & system flow to calculate volume and duration.'
-                            )
-                          : irrRec.areaHa === null
-                          ? t('Вкажіть площу сектора для розрахунку об’єму.', 'Set sector area to calculate volume.')
-                          : t('Вкажіть витрату системи для розрахунку тривалості.', 'Set flow rate to calculate duration.')}
-                      </span>
-                      {onOpenSensorConfig && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenSensorConfig(sensor);
-                          }}
-                          className="inline-flex items-center gap-1 font-bold text-blue-700 dark:text-blue-400 hover:underline py-1"
-                        >
-                          <Settings className="w-3 h-3" />
-                          {t('Налаштувати', 'Configure')}
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {irrRec.isIndicative && (
-                    <p className="text-[10px] font-medium text-amber-800/90 dark:text-amber-300/90 leading-snug">
-                      {t(
-                        'Розрахунок орієнтовний: калібрування датчика ще не підтверджено.',
-                        'Indicative estimate: sensor calibration is not yet verified.'
-                      )}
-                    </p>
-                  )}
-                </>
-              ) : (
-                <div className="space-y-1.5">
-                  <div className="text-xs font-bold text-red-900 dark:text-red-200">
-                    {t('Точну норму поливу не визначено', 'Exact irrigation norm unavailable')}
-                  </div>
-                  <p className="text-[11px] text-gray-700 dark:text-gray-300 leading-snug">
-                    {irrRec?.reasonUk ||
-                      t(
-                        'Перемкніть станцію в агрономічний режим або задайте ручну норму в налаштуваннях.',
-                        'Switch station to agronomic mode or set a manual norm in settings.'
-                      )}
-                  </p>
-                  {onOpenSensorConfig && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenSensorConfig(sensor);
-                      }}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 dark:text-blue-400 hover:underline py-1"
-                    >
-                      <Settings className="w-3.5 h-3.5" />
-                      {t('Налаштувати полив', 'Configure irrigation')}
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : decision.code === 'prepare' ? (
-            <div className="rounded-xl bg-amber-50/75 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-900/50 p-3 space-y-1.5 tabular-nums">
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-900/75 dark:text-amber-300/80">
-                    <CalendarClock className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t('Коли поливати', 'When to irrigate')}</span>
-                  </div>
-                  <div className="mt-0.5 text-xl sm:text-2xl font-black text-amber-950 dark:text-amber-100 leading-tight">
-                    {!isForecastDateUndetermined ? decision.whenLabel : t('Найближчим часом', 'Soon')}
-                  </div>
-                </div>
-                {irrRec?.status === 'no_deficit' && (
-                  <div className="text-right shrink-0">
-                    <div className="text-[10px] font-medium text-gray-500 dark:text-gray-400">
-                      {t('Зараз норма', 'Norm now')}
-                    </div>
-                    <div className="text-sm font-black text-gray-800 dark:text-gray-100">
-                      0 {t('м³/га', 'm³/ha')}
-                    </div>
-                  </div>
-                )}
-              </div>
-              <p className="text-[11px] font-medium text-amber-900/85 dark:text-amber-200/85 leading-snug">
-                {decision.subtitle}
-              </p>
-              {forecastEffectiveRainMm > 0 && (
-                <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-                  <CloudRain className="w-3.5 h-3.5 shrink-0" />
-                  {t(
-                    `Прогноз ефективних опадів: +${formatDecimal(forecastEffectiveRainMm, lang)} мм`,
-                    `Forecast effective rain: +${formatDecimal(forecastEffectiveRainMm, lang)} mm`
-                  )}
-                </p>
-              )}
-            </div>
-          ) : decision.code === 'no_irrigation' || decision.code === 'overwet' ? (
-            <div className="rounded-xl bg-gray-50/90 dark:bg-gray-800/45 border border-gray-200/80 dark:border-gray-800 p-3 space-y-1.5 tabular-nums">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-                    <CalendarClock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>{t('Коли поливати', 'When to irrigate')}</span>
-                  </div>
-                  {!isForecastDateUndetermined ? (
-                    <div className="mt-0.5 text-lg sm:text-xl font-black text-gray-900 dark:text-white leading-tight">
-                      {decision.whenLabel}
-                    </div>
-                  ) : (
-                    <div className="mt-0.5 text-xs font-bold text-gray-600 dark:text-gray-300 leading-snug">
-                      {t('Прогноз дати недоступний', 'Next date unavailable')}
-                    </div>
-                  )}
-                </div>
-
-                {irrRec?.status === 'no_deficit' && (
-                  <div className="text-right shrink-0">
-                    <div className="text-[10px] font-medium text-gray-500 dark:text-gray-400">
-                      {t('Норма поливу', 'Irrigation norm')}
-                    </div>
-                    <div className="text-base font-black text-emerald-700 dark:text-emerald-400">
-                      0 {t('м³/га', 'm³/ha')}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {isForecastDateUndetermined && (
-                <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug">
-                  {forecastUnavailableReason}
-                </p>
-              )}
-
-              {decision.code === 'overwet' && (
-                <p className="text-[11px] font-medium text-sky-700 dark:text-sky-300 leading-snug">
-                  {decision.subtitle}
-                </p>
-              )}
-
-              {forecastEffectiveRainMm > 0 && (
-                <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-                  <CloudRain className="w-3.5 h-3.5 shrink-0" />
-                  {t(
-                    `Ефективні опади за прогнозом: +${formatDecimal(forecastEffectiveRainMm, lang)} мм`,
-                    `Forecast effective rain: +${formatDecimal(forecastEffectiveRainMm, lang)} mm`
-                  )}
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="rounded-xl bg-gray-100/80 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 p-3 space-y-1">
-              <div className="text-xs font-bold text-gray-800 dark:text-gray-200">
-                {decision.title}
-              </div>
-              <p className="text-[11px] text-gray-600 dark:text-gray-400 leading-snug">
-                {decision.subtitle}
-              </p>
-            </div>
-          )}
-        </div>
 
         {/* 5. Simplified Farmer Metrics Row: Available Water / Index + Soil Temperature + Daily Water Use */}
         <div className="grid grid-cols-2 gap-3 w-full pt-0.5">
@@ -1787,7 +2017,11 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 <span className="truncate">
                   {t('Прогноз:', 'Forecast:')}{' '}
                   <strong className="text-gray-700 dark:text-gray-200">
-                    {forecast.forecastSource === 'open_meteo_hourly_daily'
+                    {isDemoMode &&
+                    (forecast.forecastSource === 'open_meteo_hourly_daily' ||
+                      forecast.forecastSource === 'open_meteo_daily')
+                      ? t('Модельна погода', 'Modeled weather')
+                      : forecast.forecastSource === 'open_meteo_hourly_daily'
                       ? 'Open-Meteo'
                       : forecast.forecastSource === 'open_meteo_daily'
                       ? t('Open-Meteo (обмеж.)', 'Open-Meteo (lim.)')

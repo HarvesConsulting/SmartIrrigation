@@ -81,6 +81,7 @@ import LoginScreen from './components/LoginScreen';
 import UserProfileMenu from './components/UserProfileMenu';
 import LoginStatsModal from './components/LoginStatsModal';
 import EmptyFarmOnboarding from './components/EmptyFarmOnboarding';
+import DashboardWeatherBar from './components/DashboardWeatherBar';
 import DemoModeBanner from './components/DemoModeBanner';
 import DemoIrrigationSimulator from './components/DemoIrrigationSimulator';
 import DemoProductInfoCard from './components/DemoProductInfoCard';
@@ -467,7 +468,6 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     },
     [location]
   );
-  const [isWeatherExpanded, setIsWeatherExpanded] = useState(false);
   const [isChartView, setIsChartView] = useState(false);
   const [chartViewMode, setChartViewMode] = useState<'forecast' | 'moisture' | 'temperature'>('forecast');
   const [forecastFocusSensor, setForecastFocusSensor] = useState<string | null>(null);
@@ -2534,6 +2534,32 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
                 <LanguageSwitcher compact />
+                <button
+                  type="button"
+                  onClick={() => setIsDarkMode((prev) => !prev)}
+                  className="w-10 h-10 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-amber-300 flex items-center justify-center border border-gray-200 dark:border-gray-700 hover:bg-gray-900 hover:text-white dark:hover:bg-white dark:hover:text-gray-900 transition-all shadow-sm shrink-0 active:scale-95"
+                  title={isDarkMode ? t('Увімкнути світлу тему (день)', 'Switch to light theme (day)') : t('Увімкнути темну тему (ніч)', 'Switch to dark theme (night)')}
+                  aria-label={isDarkMode ? t('Увімкнути світлу тему', 'Switch to light theme') : t('Увімкнути темну тему', 'Switch to dark theme')}
+                >
+                  {isDarkMode ? (
+                    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="5" /><path d="M12 1v2" /><path d="M12 21v2" /><path d="M4.22 4.22l1.42 1.42" /><path d="M18.36 18.36l1.42 1.42" /><path d="M1 12h2" /><path d="M21 12h2" /><path d="M4.22 19.78l1.42-1.42" /><path d="M18.36 5.64l1.42-1.42" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                    </svg>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsInstructionsOpen(true)}
+                  className="w-10 h-10 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 flex items-center justify-center border border-gray-200 dark:border-gray-700 hover:bg-gray-900 hover:text-white dark:hover:bg-white dark:hover:text-gray-900 transition-all shadow-sm shrink-0 active:scale-95"
+                  title={t('Інструкція', 'Guide')}
+                  aria-label={t('Інструкція', 'Guide')}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>
+                </button>
                 {activeEnterprise &&
                   (isDemoMode ? (
                     <div
@@ -2771,6 +2797,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                     </div>
                   )}
 
+                <DashboardWeatherBar
+                  etData={etData}
+                  locationLabel={location.label}
+                  isDemoMode={isDemoMode}
+                />
+
                 <CurrentStatus
                   lastUpdated={lastUpdated}
                   latestDataPoint={latestEvaluatedPoint}
@@ -2872,6 +2904,24 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 </div>
 
                 <LanguageSwitcher compact />
+
+                <button
+                  type="button"
+                  onClick={() => setIsDarkMode((prev) => !prev)}
+                  className="w-10 h-10 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-amber-300 flex items-center justify-center border border-gray-200 dark:border-gray-700 hover:bg-gray-900 hover:text-white dark:hover:bg-white dark:hover:text-gray-900 transition-all shadow-sm shrink-0 active:scale-95"
+                  title={isDarkMode ? t('Увімкнути світлу тему (день)', 'Switch to light theme (day)') : t('Увімкнути темну тему (ніч)', 'Switch to dark theme (night)')}
+                  aria-label={isDarkMode ? t('Увімкнути світлу тему', 'Switch to light theme') : t('Увімкнути темну тему', 'Switch to dark theme')}
+                >
+                  {isDarkMode ? (
+                    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="5" /><path d="M12 1v2" /><path d="M12 21v2" /><path d="M4.22 4.22l1.42 1.42" /><path d="M18.36 18.36l1.42 1.42" /><path d="M1 12h2" /><path d="M21 12h2" /><path d="M4.22 19.78l1.42-1.42" /><path d="M18.36 5.64l1.42-1.42" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                    </svg>
+                  )}
+                </button>
 
                 <button
                   onClick={() => setIsInstructionsOpen(true)}
@@ -3060,7 +3110,6 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
       {activeEnterprise && (
         <Controls
-          sensorColumns={sensorColumns}
           selectedSensors={selectedSensors}
           timeRange={timeRange}
           customDateRange={customDateRange}
@@ -3071,8 +3120,6 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           onRefresh={handleManualRefresh}
           zoomDomain={zoomDomain}
           onZoomReset={() => setZoomDomain(null)}
-          isLoading={isLoading}
-          sensorLabels={sensorLabels}
           location={location}
           onLocationChange={handleLocationChange}
           onOpenInstructions={() => setIsInstructionsOpen(true)}
@@ -3085,12 +3132,6 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           onOpenEnterprises={openEnterpriseListModal}
           activeEnterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
           lastUpdated={lastUpdated}
-          isDarkMode={isDarkMode}
-          onToggleDarkMode={() => setIsDarkMode((prev) => !prev)}
-          etData={etData}
-          isWeatherExpanded={isWeatherExpanded}
-          onToggleWeather={(exp) => setIsWeatherExpanded(exp)}
-          latestData={latestEvaluatedPoints[latestEvaluatedPoints.length - 1] || null}
           isDemoMode={isDemoMode}
           sensorStatus={
             !firestoreError && !fetchError

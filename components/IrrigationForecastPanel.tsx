@@ -528,30 +528,39 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
           {/* 2. TOP HERO: Farmer Decision + Recommended Norm, Volume, Duration & Next Date */}
           <div className="space-y-3">
             {/* Plain-language Agronomic Decision Banner */}
-            <div className={`rounded-2xl border p-3.5 sm:p-4 space-y-2 ${statusStyle.surface}`}>
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <div className={`rounded-2xl border p-3 sm:p-4 space-y-2 ${statusStyle.surface}`}>
+              <div className="flex flex-wrap items-center sm:items-start justify-between gap-2">
+                <div className="flex items-center sm:items-start gap-2.5 min-w-0 flex-1">
                   {forecast.status === 'ok' ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 sm:mt-0.5" />
                   ) : forecast.status === 'rain_expected' ? (
-                    <CloudRain className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
+                    <CloudRain className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0 sm:mt-0.5" />
+                  ) : forecast.status === 'irrigate_now' ? (
+                    <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 sm:mt-0.5" />
                   ) : (
-                    <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 sm:mt-0.5" />
                   )}
                   <div className="space-y-1 min-w-0">
                     <div className={`text-sm sm:text-base font-black leading-tight ${statusStyle.text}`}>
                       {forecast.statusLabelUk}
                     </div>
-                    <p className="text-xs sm:text-sm text-gray-800 dark:text-gray-100 font-medium leading-relaxed">
+                    <p
+                      className={`${
+                        forecast.status === 'irrigate_now' ? 'hidden sm:block' : 'block'
+                      } text-xs sm:text-sm text-gray-800 dark:text-gray-100 font-medium leading-relaxed`}
+                    >
                       {formatUnifiedRecommendationText(forecast, irrigationRecommendation, lang)}
                     </p>
                   </div>
                 </div>
 
                 {irrigationRecommendation?.isIndicative && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200 shrink-0">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200 shrink-0">
                     <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-                    {t('Орієнтовно (калібрування не підтв.)', 'Indicative (unverified calibration)')}
+                    <span className="hidden sm:inline">
+                      {t('Орієнтовно (калібрування не підтв.)', 'Indicative (unverified calibration)')}
+                    </span>
+                    <span className="sm:hidden">{t('Орієнтовно', 'Indicative')}</span>
                   </span>
                 )}
               </div>

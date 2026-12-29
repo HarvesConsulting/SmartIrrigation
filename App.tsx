@@ -81,7 +81,6 @@ import LoginScreen from './components/LoginScreen';
 import UserProfileMenu from './components/UserProfileMenu';
 import LoginStatsModal from './components/LoginStatsModal';
 import EmptyFarmOnboarding from './components/EmptyFarmOnboarding';
-import DashboardWeatherBar from './components/DashboardWeatherBar';
 import DemoModeBanner from './components/DemoModeBanner';
 import DemoIrrigationSimulator from './components/DemoIrrigationSimulator';
 import DemoProductInfoCard from './components/DemoProductInfoCard';
@@ -2551,15 +2550,6 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                     </svg>
                   )}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setIsInstructionsOpen(true)}
-                  className="w-10 h-10 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 flex items-center justify-center border border-gray-200 dark:border-gray-700 hover:bg-gray-900 hover:text-white dark:hover:bg-white dark:hover:text-gray-900 transition-all shadow-sm shrink-0 active:scale-95"
-                  title={t('Інструкція', 'Guide')}
-                  aria-label={t('Інструкція', 'Guide')}
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>
-                </button>
                 {activeEnterprise &&
                   (isDemoMode ? (
                     <div
@@ -2797,12 +2787,6 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                     </div>
                   )}
 
-                <DashboardWeatherBar
-                  etData={etData}
-                  locationLabel={location.label}
-                  isDemoMode={isDemoMode}
-                />
-
                 <CurrentStatus
                   lastUpdated={lastUpdated}
                   latestDataPoint={latestEvaluatedPoint}
@@ -2921,14 +2905,6 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                       <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
                     </svg>
                   )}
-                </button>
-
-                <button
-                  onClick={() => setIsInstructionsOpen(true)}
-                  className="w-10 h-10 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 flex items-center justify-center border border-gray-200 dark:border-gray-700 hover:bg-gray-900 hover:text-white dark:hover:bg-white dark:hover:text-gray-900 transition-all shadow-sm"
-                  title={t('Інструкція', 'Guide')}
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>
                 </button>
 
                 <UserProfileMenu
@@ -3132,6 +3108,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           onOpenEnterprises={openEnterpriseListModal}
           activeEnterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
           lastUpdated={lastUpdated}
+          etData={etData}
           isDemoMode={isDemoMode}
           sensorStatus={
             !firestoreError && !fetchError

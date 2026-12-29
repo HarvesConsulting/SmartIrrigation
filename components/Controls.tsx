@@ -8,8 +8,10 @@ import { Menu, X, Building2, Sparkles, MapPin } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getLocalizedCityName } from '../utils/i18nHelpers';
 import { UKRAINE_LOCATIONS } from '../constants/ukraineLocations';
+import type { ETData } from '../services/weatherService';
 import TimeRangePicker, { type DateBounds } from './TimeRangePicker';
 import BottomSensorStatus, { type BottomSensorStatusProps } from './BottomSensorStatus';
+import BottomWeatherWidget from './BottomWeatherWidget';
 
 interface ControlsProps {
   selectedSensors: string[];
@@ -30,6 +32,7 @@ interface ControlsProps {
   onOpenEnterprises: () => void;
   activeEnterpriseName: string;
   lastUpdated: Date | null;
+  etData: ETData | null;
   isDemoMode?: boolean;
   sensorStatus?: BottomSensorStatusProps;
 }
@@ -53,6 +56,7 @@ const Controls: React.FC<ControlsProps> = ({
   onOpenEnterprises,
   activeEnterpriseName,
   lastUpdated,
+  etData,
   isDemoMode = false,
   sensorStatus,
 }) => {
@@ -313,6 +317,12 @@ const Controls: React.FC<ControlsProps> = ({
                   <ZoomResetIcon className="w-5 h-5" />
                 </button>
               )}
+
+              <BottomWeatherWidget
+                etData={etData}
+                locationLabel={location.label}
+                isDemoMode={isDemoMode}
+              />
             </div>
           </div>
 

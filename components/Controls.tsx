@@ -11,6 +11,7 @@ import { NotificationManager } from './NotificationManager';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getLocalizedCityName } from '../utils/i18nHelpers';
 import TimeRangePicker, { type DateBounds } from './TimeRangePicker';
+import BottomSensorStatus, { type BottomSensorStatusProps } from './BottomSensorStatus';
 
 interface ControlsProps {
     sensorColumns: string[];
@@ -41,6 +42,7 @@ interface ControlsProps {
     onToggleWeather: (expanded: boolean) => void;
     latestData: any;
     isDemoMode?: boolean;
+    sensorStatus?: BottomSensorStatusProps;
 }
 
 const UKRAINE_CITIES = [
@@ -81,6 +83,7 @@ const Controls: React.FC<ControlsProps> = ({
     onToggleWeather,
     latestData,
     isDemoMode = false,
+    sensorStatus,
 }) => {
     const { lang, locale, t } = useLanguage();
     const [isSandwichMenuOpen, setIsSandwichMenuOpen] = useState(false);
@@ -107,8 +110,8 @@ const Controls: React.FC<ControlsProps> = ({
                 {t('Панель керування', 'Control panel')}
             </button>
 
-            <div className={`fixed bottom-0 left-0 right-0 z-40 w-full bg-white dark:bg-black backdrop-blur-xl border-t border-gray-300 dark:border-gray-800 px-2.5 sm:px-4 py-2.5 sm:py-3.5 shadow-[0_-20px_50px_-15px_rgba(0,0,0,0.3)] transition-transform duration-300 ${isManuallyVisible ? 'translate-y-0' : '[@media(orientation:landscape)_and_(max-height:500px)]:translate-y-full'}`}>
-                <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-4 relative">
+            <div className={`fixed bottom-0 left-0 right-0 z-40 w-full bg-white dark:bg-black backdrop-blur-xl border-t border-gray-300 dark:border-gray-800 px-2.5 sm:px-4 py-2 sm:py-2.5 shadow-[0_-20px_50px_-15px_rgba(0,0,0,0.3)] transition-transform duration-300 ${isManuallyVisible ? 'translate-y-0' : '[@media(orientation:landscape)_and_(max-height:500px)]:translate-y-full'}`}>
+                <div className="max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-3 relative">
                     {/* Close Button for Landscape */}
                     <button 
                         onClick={() => setIsManuallyVisible(false)}
@@ -116,8 +119,14 @@ const Controls: React.FC<ControlsProps> = ({
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
+
+                {sensorStatus && (
+                    <div className="order-1 lg:order-2 w-full lg:w-auto pb-2 lg:pb-0 border-b border-gray-100 dark:border-gray-800 lg:border-b-0 flex items-center justify-center lg:justify-start min-w-0">
+                        <BottomSensorStatus {...sensorStatus} />
+                    </div>
+                )}
                 
-                <div className="flex items-center justify-between sm:justify-start w-full sm:w-auto gap-0.5 sm:gap-3">
+                <div className="order-2 lg:order-1 flex items-center justify-between sm:justify-start w-full lg:w-auto gap-0.5 sm:gap-2.5 shrink-0">
                     {/* Combined Sandwich Menu */}
                     <div className="relative" ref={sandwichMenuRef}>
                         <button 
@@ -319,9 +328,9 @@ const Controls: React.FC<ControlsProps> = ({
                     </div>
                 </div>
 
-                <div className="flex items-center gap-4">
+                <div className="order-3 hidden xl:flex items-center gap-4 shrink-0">
                     {lastUpdated && (
-                        <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-gray-50 dark:bg-gray-900 rounded-full border border-gray-100 dark:border-gray-800">
+                        <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 dark:bg-gray-900 rounded-full border border-gray-100 dark:border-gray-800">
                             <div className={`w-2 h-2 rounded-full ${isDemoMode ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}`}></div>
                             <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
                                 {isDemoMode

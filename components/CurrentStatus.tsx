@@ -2204,8 +2204,8 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                 {t(
-                  'Скиньте фільтр у бічній панелі, щоб побачити всі поля господарства.',
-                  'Reset the filter in the sidebar to view all farm stations.'
+                  'Скиньте фільтр у нижній панелі, щоб побачити всі поля господарства.',
+                  'Reset the filter in the bottom panel to view all farm stations.'
                 )}
               </p>
             </div>

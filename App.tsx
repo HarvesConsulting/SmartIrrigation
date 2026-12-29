@@ -81,7 +81,6 @@ import LoginScreen from './components/LoginScreen';
 import UserProfileMenu from './components/UserProfileMenu';
 import LoginStatsModal from './components/LoginStatsModal';
 import EmptyFarmOnboarding from './components/EmptyFarmOnboarding';
-import DashboardSidebar from './components/DashboardSidebar';
 import DemoModeBanner from './components/DemoModeBanner';
 import DemoIrrigationSimulator from './components/DemoIrrigationSimulator';
 import DemoProductInfoCard from './components/DemoProductInfoCard';
@@ -2153,6 +2152,14 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     setSelectedSensors([...sensorColumns]);
   };
 
+  const handleSelectOverviewFilter = (filter: FarmOverviewFilter) => {
+    setOverviewFilter(filter);
+    if (isChartView) {
+      setIsChartView(false);
+      setSelectedSensors([...sensorColumns]);
+    }
+  };
+
   const handleCreateSharedField = useCallback(
     async (
       request: CreateSharedFieldRequest
@@ -2574,31 +2581,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
             </div>
           </header>
 
-          <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 pt-3.5 pb-24 sm:pt-5 sm:pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex flex-col lg:flex-row items-start gap-4 lg:gap-5">
-            {activeEnterprise && !firestoreError && !fetchError && (
-              <DashboardSidebar
-                sensorColumns={sensorColumns}
-                sensorLabels={sensorLabels}
-                sensorCalibrations={sensorCalibrations}
-                preIrrigationThresholds={preIrrigationThresholds}
-                latestDataPoint={latestEvaluatedPoint}
-                forecastsBySensor={forecastsBySensor}
-                irrigationRecommendationsBySensor={irrigationRecommendationsBySensor}
-                todayDynamicContextBySensor={todayDynamicContextBySensor}
-                recent24hPointsBySensor={recent24hPointsBySensor}
-                errorSensors={sensorStatus.error}
-                offlineSensors={sensorStatus.offline}
-                activeFilter={overviewFilter}
-                onSelectFilter={setOverviewFilter}
-                etData={etData}
-                location={location}
-                onLocationChange={handleLocationChange}
-                isLoading={isLoading}
-                isDemoMode={isDemoMode}
-              />
-            )}
-
-            <main className="flex-1 min-w-0 w-full flex flex-col items-center">
+          <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 pt-3.5 pb-36 lg:pb-24 sm:pt-5 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4">
+            <main className="w-full flex flex-col items-center">
             {isDemoMode && (
               <DemoModeBanner
                 hasDemoChanges={hasDemoChanges}
@@ -2907,7 +2891,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
             </div>
           </header>
 
-          <main className="w-full flex-grow px-2.5 sm:px-4 pt-3 sm:pt-4 pb-24 sm:pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 [@media(orientation:landscape)_and_(max-height:500px)]:pt-2 flex justify-center max-w-7xl">
+          <main className="w-full flex-grow px-2.5 sm:px-4 pt-3 sm:pt-4 pb-36 lg:pb-24 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 [@media(orientation:landscape)_and_(max-height:500px)]:pt-2 flex justify-center max-w-7xl">
             {isLoading && data.length === 0 ? (
               <Loader />
             ) : (
@@ -3108,6 +3092,26 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           onToggleWeather={(exp) => setIsWeatherExpanded(exp)}
           latestData={latestEvaluatedPoints[latestEvaluatedPoints.length - 1] || null}
           isDemoMode={isDemoMode}
+          sensorStatus={
+            !firestoreError && !fetchError
+              ? {
+                  sensorColumns,
+                  sensorLabels,
+                  sensorCalibrations,
+                  preIrrigationThresholds,
+                  latestDataPoint: latestEvaluatedPoint,
+                  forecastsBySensor,
+                  irrigationRecommendationsBySensor,
+                  todayDynamicContextBySensor,
+                  recent24hPointsBySensor,
+                  errorSensors: sensorStatus.error,
+                  offlineSensors: sensorStatus.offline,
+                  activeFilter: overviewFilter,
+                  onSelectFilter: handleSelectOverviewFilter,
+                  isLoading,
+                }
+              : undefined
+          }
         />
       )}
 

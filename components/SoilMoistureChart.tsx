@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   LineChart,
   Line,
@@ -70,7 +70,7 @@ const CustomTooltip: React.FC<any> = ({
         });
 
   return (
-    <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-md p-2.5 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl min-w-[205px] tabular-nums">
+    <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-md p-2.5 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl min-w-[185px] max-w-[min(270px,calc(100vw-2rem))] break-words tabular-nums">
       <p className="font-black text-gray-900 dark:text-gray-100 mb-1.5 border-b pb-1 border-gray-100 dark:border-gray-700 text-[10px]">
         {formattedDate}
       </p>
@@ -248,6 +248,23 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
   const [agronomicMetric, setAgronomicMetric] = useState<'vwc' | 'aw'>('vwc');
   const [showForecastLine, setShowForecastLine] = useState<boolean>(true);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const handleChange = () => setIsMobileViewport(mq.matches);
+    handleChange();
+    if (mq.addEventListener) {
+      mq.addEventListener('change', handleChange);
+      return () => mq.removeEventListener('change', handleChange);
+    }
+    mq.addListener(handleChange);
+    return () => mq.removeListener(handleChange);
+  }, []);
+
   const [forecastDays, setForecastDays] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem('soil_chart_forecast_days'));
@@ -520,17 +537,17 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
     position: 'insideRight' as const,
     fill: color,
     fontWeight: 800,
-    fontSize: 9,
-    offset: 8,
+    fontSize: isMobileViewport ? 8 : 9,
+    offset: isMobileViewport ? 4 : 8,
     className: 'drop-shadow-sm',
   });
 
   return (
-    <div className="w-full h-full relative flex flex-col gap-1.5" style={{ userSelect: 'none' }}>
-      {/* Dedicated Header Toolbar (normal flow — never overlaps Y-axis ticks or curves) */}
-      <div className="shrink-0 flex items-center gap-1.5 flex-wrap px-1">
+    <div className="w-full h-full relative flex flex-col gap-1 sm:gap-1.5" style={{ userSelect: 'none' }}>
+      {/* Dedicated Header Toolbar (single-row horizontally scrollable on mobile — maximizes chart plot height) */}
+      <div className="shrink-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap px-0.5 sm:px-1 py-0.5">
         <div
-          className={`px-2.5 py-1 bg-gray-50/90 dark:bg-gray-800/90 rounded-xl border ${
+          className={`px-2 sm:px-2.5 py-1 bg-gray-50/90 dark:bg-gray-800/90 rounded-xl border shrink-0 whitespace-nowrap ${
             modeSummary.allAgronomic
               ? 'border-emerald-200 dark:border-emerald-900/40'
               : modeSummary.isMixed
@@ -539,7 +556,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
           }`}
         >
           <p
-            className={`text-[10px] font-black uppercase tracking-[0.06em] ${
+            className={`text-[10px] font-black uppercase tracking-[0.05em] whitespace-nowrap ${
               modeSummary.allAgronomic
                 ? 'text-emerald-700 dark:text-emerald-400'
                 : modeSummary.isMixed
@@ -548,7 +565,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
             }`}
           >
             {effectiveUnit === 'vwc'
-              ? `${t('Вологість', 'Moisture')} (% VWC · ${
+              ? `${isMobileViewport ? '% VWC' : `${t('Вологість', 'Moisture')} (% VWC`} · ${
                   primarySensor
                     ? getLocalizedCropName(
                         sensorCalibrations[primarySensor]?.agronomicSettings?.cropId || primaryAgro?.cropId,
@@ -556,21 +573,25 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                         sensorCalibrations[primarySensor]?.cropName || primaryAgro?.cropName
                       )
                     : primaryAgro?.cropName || 'FAO-56'
-                })`
+                }${isMobileViewport ? '' : ')'}`
               : modeSummary.allAgronomic
-              ? t('Доступна вода (% AW · FC/PWP)', 'Available water (% AW · FC/PWP)')
+              ? isMobileViewport
+                ? '% AW · FC/PWP'
+                : t('Доступна вода (% AW · FC/PWP)', 'Available water (% AW · FC/PWP)')
               : modeSummary.isMixed
-              ? t('Вологість (% AW / Відн. індекс)', 'Moisture (% AW / Rel. index)')
+              ? t('Вологість (% AW / Відн.)', 'Moisture (% AW / Rel.)')
+              : isMobileViewport
+              ? t('Індекс (0–100)', 'Index (0–100)')
               : t('Відносний індекс вологості (0–100)', 'Relative moisture index (0–100)')}
           </p>
         </div>
 
         {modeSummary.allAgronomic && (
-          <div className="flex items-center p-0.5 rounded-xl bg-gray-100/95 dark:bg-gray-800/95 border border-gray-200 dark:border-gray-700 shadow-sm">
+          <div className="flex items-center p-0.5 rounded-xl bg-gray-100/95 dark:bg-gray-800/95 border border-gray-200 dark:border-gray-700 shadow-sm shrink-0">
             <button
               type="button"
               onClick={() => setAgronomicMetric('vwc')}
-              className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition-all ${
+              className={`px-2 py-0.5 rounded-lg text-[10px] font-black whitespace-nowrap transition-all ${
                 agronomicMetric === 'vwc'
                   ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
@@ -581,7 +602,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
             <button
               type="button"
               onClick={() => setAgronomicMetric('aw')}
-              className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition-all ${
+              className={`px-2 py-0.5 rounded-lg text-[10px] font-black whitespace-nowrap transition-all ${
                 agronomicMetric === 'aw'
                   ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
@@ -593,11 +614,11 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
         )}
 
         {singleSensorForecast && (
-          <div className="flex items-center p-0.5 rounded-xl bg-gray-100/95 dark:bg-gray-800/95 border border-gray-200 dark:border-gray-700 shadow-sm">
+          <div className="flex items-center p-0.5 rounded-xl bg-gray-100/95 dark:bg-gray-800/95 border border-gray-200 dark:border-gray-700 shadow-sm shrink-0">
             <button
               type="button"
               onClick={handleToggleForecastLine}
-              className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition-all ${
+              className={`px-2 py-0.5 rounded-lg text-[10px] font-black whitespace-nowrap transition-all ${
                 showForecastLine
                   ? 'bg-teal-600 text-white shadow-sm'
                   : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
@@ -647,7 +668,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
         )}
       </div>
 
-      <div className="flex-1 min-h-[220px] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[160px] w-full">
+      <div className="flex-1 min-h-[200px] sm:min-h-[220px] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[150px] w-full touch-pan-y">
         {isLoadingPeriod ? (
           <div className="w-full h-full flex flex-col items-center justify-center text-center px-6 py-12 gap-3">
             <div className="w-8 h-8 rounded-full border-2 border-blue-200 dark:border-blue-900 border-t-blue-600 dark:border-t-blue-400 animate-spin" />
@@ -683,10 +704,10 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
             )}
           </div>
         ) : (
-        <ResponsiveContainer width="100%" height="100%" minHeight={160}>
+        <ResponsiveContainer width="100%" height="100%" minHeight={150}>
           <LineChart
             data={chartData}
-            margin={{ top: 10, right: 16, left: 4, bottom: 4 }}
+            margin={isMobileViewport ? { top: 8, right: 8, left: 0, bottom: 2 } : { top: 10, right: 16, left: 4, bottom: 4 }}
             onMouseDown={(e: any) => e && setRefAreaLeft(e.activeLabel)}
             onMouseMove={(e: any) => e && refAreaLeft && setRefAreaRight(e.activeLabel)}
             onMouseUp={zoom}
@@ -711,21 +732,22 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                 }
               }}
               height={22}
-              minTickGap={44}
-              tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }}
+              minTickGap={isMobileViewport ? 56 : 44}
+              tick={{ fill: '#64748b', fontSize: isMobileViewport ? 9 : 10, fontWeight: 700 }}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              width={44}
+              width={isMobileViewport ? 36 : 44}
               domain={[minAxisY, maxAxisY]}
               ticks={sortedTicks}
               tickFormatter={(v) => (modeSummary.allAgronomic ? `${v}%` : `${v}`)}
-              tick={{ fill: '#64748b', fontSize: 10, fontWeight: 800 }}
+              tick={{ fill: '#64748b', fontSize: isMobileViewport ? 9 : 10, fontWeight: 800 }}
               axisLine={false}
               tickLine={false}
             />
             <Tooltip
+              allowEscapeViewBox={{ x: false, y: false }}
               content={
                 <CustomTooltip
                   sensorLabels={sensorLabels}
@@ -791,7 +813,9 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                     stroke="none"
                     label={{
                       ...labelProps('#0369a1'),
-                      value: `${t('НАДЛИШОК', 'EXCESS')} (>FC ${primaryAgro.soilThresholds.fc}%)`,
+                      value: isMobileViewport
+                        ? `${t('НАДЛИШОК', 'EXCESS')}`
+                        : `${t('НАДЛИШОК', 'EXCESS')} (>FC ${primaryAgro.soilThresholds.fc}%)`,
                     }}
                   />
                 )}
@@ -801,7 +825,10 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                     (primaryAgro.soilThresholds.fc - primaryAgro.thresholdVwc) / 2
                   }
                   stroke="none"
-                  label={{ ...labelProps('#065f46'), value: t('ОПТИМАЛЬНА ЗОНА', 'OPTIMAL ZONE') }}
+                  label={{
+                    ...labelProps('#065f46'),
+                    value: isMobileViewport ? t('ОПТИМУМ', 'OPTIMAL') : t('ОПТИМАЛЬНА ЗОНА', 'OPTIMAL ZONE'),
+                  }}
                 />
                 <ReferenceLine
                   y={
@@ -809,7 +836,10 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                     Math.max(1, (primaryAgro.thresholdVwc - Math.max(minAxisY, primaryAgro.soilThresholds.pwp)) / 2)
                   }
                   stroke="none"
-                  label={{ ...labelProps('#92400e'), value: t('ПОТРІБЕН ПОЛИВ', 'NEEDS IRRIGATION') }}
+                  label={{
+                    ...labelProps('#92400e'),
+                    value: isMobileViewport ? t('ПОЛИВ', 'IRRIGATE') : t('ПОТРІБЕН ПОЛИВ', 'NEEDS IRRIGATION'),
+                  }}
                 />
                 {primaryAgro.soilThresholds.pwp > minAxisY + 1 && (
                   <ReferenceLine
@@ -900,10 +930,12 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                 strokeDasharray="4 4"
                 strokeWidth={1.5}
                 label={{
-                  value: `${t('Зараз → Прогноз', 'Now → Forecast')} (${effectiveForecastDays}${t('д', 'd')})`,
+                  value: isMobileViewport
+                    ? `${t('Прогноз', 'Forecast')} ${effectiveForecastDays}${t('д', 'd')}`
+                    : `${t('Зараз → Прогноз', 'Now → Forecast')} (${effectiveForecastDays}${t('д', 'd')})`,
                   position: 'insideTopRight',
                   fill: '#0f766e',
-                  fontSize: 9,
+                  fontSize: isMobileViewport ? 8 : 9,
                   fontWeight: 900,
                 }}
               />
@@ -919,11 +951,13 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
                 strokeWidth={2.2}
                 label={{
                   position: 'insideTopLeft',
-                  value: item.label,
+                  value: isMobileViewport
+                    ? `${t('Поріг', 'Thr.')} ${Number(item.value).toFixed(1)}${modeSummary.allAgronomic ? '%' : ''}`
+                    : item.label,
                   fill: '#1d4ed8',
                   fontWeight: 800,
-                  fontSize: 10,
-                  offset: 6,
+                  fontSize: isMobileViewport ? 9 : 10,
+                  offset: isMobileViewport ? 4 : 6,
                   className:
                     'drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)] dark:drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]',
                 }}

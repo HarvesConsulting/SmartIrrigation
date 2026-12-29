@@ -90,9 +90,9 @@ const SavedAccountButton: React.FC<{
 
         <div className="shrink-0">
           {isSigningIn ? (
-            <Loader2 className="w-4.5 h-4.5 animate-spin" />
+            <Loader2 className="w-[18px] h-[18px] animate-spin" />
           ) : (
-            <ArrowRight className="w-4.5 h-4.5 opacity-80 group-hover:translate-x-0.5 transition-transform" />
+            <ArrowRight className="w-[18px] h-[18px] opacity-80 group-hover:translate-x-0.5 transition-transform" />
           )}
         </div>
       </button>
@@ -289,7 +289,7 @@ const LoginScreen: React.FC = () => {
               disabled={authLoading}
               className="w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-2xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60 font-black text-sm transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <Eye className="w-4.5 h-4.5 shrink-0" />
+              <Eye className="w-[18px] h-[18px] shrink-0" />
               <span>{t('Демо-вхід (без акаунту)', 'Demo mode (no account)')}</span>
             </button>
 

@@ -101,13 +101,13 @@ const Controls: React.FC<ControlsProps> = ({
       </button>
 
       <div
-        className={`fixed bottom-0 left-0 right-0 z-40 w-full bg-white dark:bg-black backdrop-blur-xl border-t border-gray-300 dark:border-gray-800 px-2.5 sm:px-4 py-2 sm:py-2.5 shadow-[0_-20px_50px_-15px_rgba(0,0,0,0.3)] transition-transform duration-300 ${
+        className={`fixed bottom-0 left-0 right-0 z-40 w-full bg-white dark:bg-black backdrop-blur-xl border-t border-gray-300 dark:border-gray-800 px-2 sm:px-4 py-1.5 sm:py-2.5 shadow-[0_-20px_50px_-15px_rgba(0,0,0,0.3)] transition-transform duration-300 ${
           isManuallyVisible
             ? 'translate-y-0'
             : '[@media(orientation:landscape)_and_(max-height:500px)]:translate-y-full'
         }`}
       >
-        <div className="max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-3 relative">
+        <div className="max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 lg:gap-3 relative">
           {/* Close Button for Landscape */}
           <button
             onClick={() => setIsManuallyVisible(false)}
@@ -129,17 +129,17 @@ const Controls: React.FC<ControlsProps> = ({
           </button>
 
           {sensorStatus && (
-            <div className="order-1 lg:order-2 w-full lg:w-auto pb-2 lg:pb-0 border-b border-gray-100 dark:border-gray-800 lg:border-b-0 flex items-center justify-center lg:justify-start min-w-0">
+            <div className="order-1 lg:order-2 w-full lg:w-auto pb-1.5 lg:pb-0 border-b border-gray-100 dark:border-gray-800 lg:border-b-0 flex items-center justify-center lg:justify-start min-w-0">
               <BottomSensorStatus {...sensorStatus} />
             </div>
           )}
 
-          <div className="order-2 lg:order-1 flex items-center justify-between sm:justify-start w-full lg:w-auto gap-0.5 sm:gap-2.5 shrink-0">
+          <div className="order-2 lg:order-1 flex items-center justify-between sm:justify-start w-full lg:w-auto gap-1 sm:gap-2.5 shrink-0">
             {/* Combined Sandwich Menu */}
             <div className="relative" ref={sandwichMenuRef}>
               <button
                 onClick={() => setIsSandwichMenuOpen(!isSandwichMenuOpen)}
-                className={`min-w-[40px] min-h-[40px] p-2 sm:p-2.5 rounded-xl flex items-center justify-center transition-all duration-200 ${
+                className={`min-w-[38px] min-h-[38px] sm:min-w-[40px] sm:min-h-[40px] p-1.5 sm:p-2.5 rounded-xl flex items-center justify-center transition-all duration-200 ${
                   isSandwichMenuOpen
                     ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
                     : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'
@@ -150,7 +150,7 @@ const Controls: React.FC<ControlsProps> = ({
               </button>
 
               {isSandwichMenuOpen && (
-                <div className="absolute bottom-full left-0 mb-4 w-72 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 z-50 overflow-hidden">
+                <div className="absolute bottom-full left-0 mb-3 w-[min(288px,calc(100vw-1.25rem))] max-h-[70dvh] overflow-y-auto bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 z-50">
                   {/* Enterprise Section */}
                   <div className="p-1.5 border-b border-gray-100 dark:border-gray-700 space-y-1">
                     {isDemoMode ? (
@@ -270,7 +270,7 @@ const Controls: React.FC<ControlsProps> = ({
             {/* Configuration Button -> Opens Configuration Modal */}
             <button
               onClick={onOpenConfig}
-              className="min-h-[40px] px-2 sm:px-3 py-2 rounded-xl flex items-center gap-1.5 sm:gap-2 transition-all duration-200 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
+              className="min-h-[38px] sm:min-h-[40px] px-1.5 sm:px-3 py-1.5 sm:py-2 rounded-xl flex items-center gap-1 sm:gap-2 transition-all duration-200 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 shrink-0"
               title={t('Конфігурація та калібрування датчиків', 'Sensor configuration & calibration')}
             >
               <ChartIcon className="w-5 h-5 shrink-0" />
@@ -296,11 +296,11 @@ const Controls: React.FC<ControlsProps> = ({
               variant="dock"
             />
 
-            <div className="flex items-center gap-0.5 sm:gap-1">
+            <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
               <button
                 onClick={onRefresh}
                 disabled={isRefreshing}
-                className={`min-w-[40px] min-h-[40px] p-2 sm:p-2.5 rounded-xl flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-all ${
+                className={`min-w-[38px] min-h-[38px] sm:min-w-[40px] sm:min-h-[40px] p-1.5 sm:p-2.5 rounded-xl flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-all ${
                   isRefreshing ? 'animate-spin opacity-50' : ''
                 }`}
                 title={t('Оновити дані', 'Refresh data')}
@@ -311,7 +311,7 @@ const Controls: React.FC<ControlsProps> = ({
               {zoomDomain && (
                 <button
                   onClick={onZoomReset}
-                  className="min-w-[40px] min-h-[40px] p-2 sm:p-2.5 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all"
+                  className="min-w-[38px] min-h-[38px] sm:min-w-[40px] sm:min-h-[40px] p-1.5 sm:p-2.5 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all"
                   title={t('Скинути масштаб', 'Reset zoom')}
                 >
                   <ZoomResetIcon className="w-5 h-5" />

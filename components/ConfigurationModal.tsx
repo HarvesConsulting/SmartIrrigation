@@ -1080,7 +1080,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         <header className="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
-              <Sliders className="w-4.5 h-4.5" />
+              <Sliders className="w-[18px] h-[18px]" />
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-black text-gray-900 dark:text-white tracking-tight truncate">

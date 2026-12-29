@@ -2521,31 +2521,31 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         <>
           {/* White Top Bar */}
           <header className="sticky top-0 z-30 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-b border-gray-200/90 dark:border-gray-800 shadow-sm">
-            <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3">
-              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-sm shrink-0">
-                  <Droplets className="w-5 h-5" strokeWidth={2.5} />
+            <div className="w-full max-w-[1600px] mx-auto px-2.5 sm:px-4 py-2 sm:py-3.5 flex items-center justify-between gap-1.5 sm:gap-3">
+              <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-sm shrink-0">
+                  <Droplets className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.5} />
                 </div>
-                <h1 className="text-[15px] sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate whitespace-nowrap">
+                <h1 className="text-[14px] sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate whitespace-nowrap">
                   {t('Розумний полив', 'Smart Irrigation')}
                 </h1>
               </div>
 
-              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
+              <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink-0">
                 <LanguageSwitcher compact />
                 <button
                   type="button"
                   onClick={() => setIsDarkMode((prev) => !prev)}
-                  className="w-10 h-10 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-amber-300 flex items-center justify-center border border-gray-200 dark:border-gray-700 hover:bg-gray-900 hover:text-white dark:hover:bg-white dark:hover:text-gray-900 transition-all shadow-sm shrink-0 active:scale-95"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-amber-300 flex items-center justify-center border border-gray-200 dark:border-gray-700 hover:bg-gray-900 hover:text-white dark:hover:bg-white dark:hover:text-gray-900 transition-all shadow-sm shrink-0 active:scale-95"
                   title={isDarkMode ? t('Увімкнути світлу тему (день)', 'Switch to light theme (day)') : t('Увімкнути темну тему (ніч)', 'Switch to dark theme (night)')}
                   aria-label={isDarkMode ? t('Увімкнути світлу тему', 'Switch to light theme') : t('Увімкнути темну тему', 'Switch to dark theme')}
                 >
                   {isDarkMode ? (
-                    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <svg viewBox="0 0 24 24" className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <circle cx="12" cy="12" r="5" /><path d="M12 1v2" /><path d="M12 21v2" /><path d="M4.22 4.22l1.42 1.42" /><path d="M18.36 18.36l1.42 1.42" /><path d="M1 12h2" /><path d="M21 12h2" /><path d="M4.22 19.78l1.42-1.42" /><path d="M18.36 5.64l1.42-1.42" />
                     </svg>
                   ) : (
-                    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <svg viewBox="0 0 24 24" className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
                     </svg>
                   )}
@@ -2553,32 +2553,32 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 {activeEnterprise &&
                   (isDemoMode ? (
                     <div
-                      className="min-h-[40px] flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100 shadow-sm max-w-[148px] sm:max-w-[230px]"
+                      className="min-h-[36px] sm:min-h-[40px] flex items-center gap-1 sm:gap-2 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100 shadow-sm max-w-[100px] sm:max-w-[230px]"
                       title={t('Демонстраційне господарство Harvest Demo Farm', 'Harvest Demo Farm')}
                     >
-                      <Building2 className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span className="text-xs font-black truncate">
+                      <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                      <span className="text-[11px] sm:text-xs font-black truncate">
                         {activeEnterprise.name}
                       </span>
                     </div>
                   ) : (
                     <button
                       onClick={openEnterpriseListModal}
-                      className="min-h-[40px] flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-900 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[116px] sm:max-w-[220px]"
+                      className="min-h-[36px] sm:min-h-[40px] flex items-center gap-1 sm:gap-2 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-900 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[96px] sm:max-w-[220px]"
                       title={t('Обрати або додати підприємство (Google Таблицю)', 'Select or add a farm (Google Sheet)')}
                     >
-                      <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span className="text-xs font-black truncate">
+                      <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="text-[11px] sm:text-xs font-black truncate">
                         {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
                       </span>
-                      <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400 shrink-0" />
+                      <ChevronDown className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400 shrink-0" />
                     </button>
                   ))}
                 {canViewLoginStats && (
                   <button
                     type="button"
                     onClick={() => setIsLoginStatsOpen(true)}
-                    className="min-h-[40px] flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-800 dark:text-gray-100 shadow-sm transition-all active:scale-95"
+                    className="hidden sm:flex min-h-[40px] items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-800 dark:text-gray-100 shadow-sm transition-all active:scale-95"
                     title={t('Статистика входу унікальних користувачів', 'Unique user login statistics')}
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-600 dark:text-emerald-400 shrink-0"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>
@@ -2832,14 +2832,14 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         </>
       ) : (
         <>
-          <header className="sticky top-0 z-30 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200/90 dark:border-gray-800 px-3 sm:px-4 py-2.5 sm:py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
-            <div className="w-full max-w-7xl flex items-center justify-between gap-2">
+          <header className="sticky top-0 z-30 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200/90 dark:border-gray-800 px-2.5 sm:px-4 py-2 sm:py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
+            <div className="w-full max-w-7xl flex items-center justify-between gap-1.5 sm:gap-2">
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <button
                   onClick={handleBackToCards}
-                  className="min-h-[40px] flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 font-black text-xs hover:bg-gray-100 dark:hover:bg-gray-700 transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
+                  className="min-h-[38px] sm:min-h-[40px] flex items-center gap-1 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 font-black text-xs hover:bg-gray-100 dark:hover:bg-gray-700 transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0"
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
                   <span className="hidden sm:inline">{t('Назад до полів', 'Back to fields')}</span>
                   <span className="sm:hidden">{t('Назад', 'Back')}</span>
                 </button>
@@ -2855,7 +2855,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 />
               </div>
 
-              <div className="flex items-center gap-2 sm:gap-3">
+              <div className="flex items-center gap-1 sm:gap-3 shrink-0">
                 {activeEnterprise &&
                   (isDemoMode ? (
                     <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-xs font-black text-amber-950 dark:text-amber-100">
@@ -2892,16 +2892,16 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsDarkMode((prev) => !prev)}
-                  className="w-10 h-10 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-amber-300 flex items-center justify-center border border-gray-200 dark:border-gray-700 hover:bg-gray-900 hover:text-white dark:hover:bg-white dark:hover:text-gray-900 transition-all shadow-sm shrink-0 active:scale-95"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-amber-300 flex items-center justify-center border border-gray-200 dark:border-gray-700 hover:bg-gray-900 hover:text-white dark:hover:bg-white dark:hover:text-gray-900 transition-all shadow-sm shrink-0 active:scale-95"
                   title={isDarkMode ? t('Увімкнути світлу тему (день)', 'Switch to light theme (day)') : t('Увімкнути темну тему (ніч)', 'Switch to dark theme (night)')}
                   aria-label={isDarkMode ? t('Увімкнути світлу тему', 'Switch to light theme') : t('Увімкнути темну тему', 'Switch to dark theme')}
                 >
                   {isDarkMode ? (
-                    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <svg viewBox="0 0 24 24" className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <circle cx="12" cy="12" r="5" /><path d="M12 1v2" /><path d="M12 21v2" /><path d="M4.22 4.22l1.42 1.42" /><path d="M18.36 18.36l1.42 1.42" /><path d="M1 12h2" /><path d="M21 12h2" /><path d="M4.22 19.78l1.42-1.42" /><path d="M18.36 5.64l1.42-1.42" />
                     </svg>
                   ) : (
-                    <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <svg viewBox="0 0 24 24" className="w-[17px] h-[17px] sm:w-[18px] sm:h-[18px]" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
                     </svg>
                   )}
@@ -2917,7 +2917,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
             </div>
           </header>
 
-          <main className="w-full flex-grow px-2.5 sm:px-4 pt-3 sm:pt-4 pb-36 lg:pb-24 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 [@media(orientation:landscape)_and_(max-height:500px)]:pt-2 flex justify-center max-w-7xl">
+          <main className="w-full flex-grow px-2 sm:px-4 pt-2 sm:pt-4 pb-32 lg:pb-24 [@media(orientation:landscape)_and_(max-height:500px)]:pb-14 [@media(orientation:landscape)_and_(max-height:500px)]:pt-2 flex justify-center max-w-7xl">
             {isLoading && data.length === 0 ? (
               <Loader />
             ) : (
@@ -2935,67 +2935,90 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   />
                 )}
                 <div
-                  className={`bg-white dark:bg-gray-900 p-3 sm:p-4 rounded-[1.75rem] sm:rounded-[2rem] shadow-2xl border border-gray-300 dark:border-gray-800 relative transition-all flex flex-col gap-2.5 ${
+                  className={`bg-white dark:bg-gray-900 p-2.5 sm:p-4 rounded-[1.5rem] sm:rounded-[2rem] shadow-2xl border border-gray-300 dark:border-gray-800 relative transition-all flex flex-col gap-2 sm:gap-2.5 ${
                     isShowingForecast
-                      ? 'min-h-[500px] lg:h-[calc(100vh-170px)] lg:overflow-hidden'
-                      : 'h-[calc(100dvh-165px)] sm:h-[calc(100vh-170px)] overflow-hidden min-h-[420px] [@media(orientation:landscape)_and_(max-height:500px)]:h-[calc(100vh-80px)] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[300px]'
+                      ? 'min-h-[460px] lg:h-[calc(100vh-170px)] lg:overflow-hidden'
+                      : 'h-[calc(100dvh-204px)] sm:h-[calc(100dvh-185px)] lg:h-[calc(100vh-170px)] overflow-hidden min-h-[340px] sm:min-h-[420px] [@media(orientation:landscape)_and_(max-height:500px)]:h-[calc(100dvh-24px)] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[260px]'
                   }`}
                 >
-                  <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap pb-2.5 border-b border-gray-100 dark:border-gray-800/80">
-                    <div
-                      className="flex items-center gap-1.5 flex-wrap"
-                      role="tablist"
-                      aria-label={t('Режим перегляду графіків', 'Chart view tabs')}
-                    >
+                  <div className="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 pb-2 sm:pb-2.5 border-b border-gray-100 dark:border-gray-800/80">
+                    <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                      {/* Landscape-only inline Back button (when top header collapses in landscape mobile) */}
                       <button
                         type="button"
-                        role="tab"
-                        aria-selected={chartViewMode === 'forecast'}
-                        onClick={() => setChartViewMode('forecast')}
-                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black tracking-tight transition-all inline-flex items-center gap-1.5 ${
-                          chartViewMode === 'forecast'
-                            ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
-                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                        }`}
+                        onClick={handleBackToCards}
+                        aria-label={t('Назад до полів', 'Back to fields')}
+                        className="hidden [@media(orientation:landscape)_and_(max-height:500px)]:inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-gray-700 shrink-0 active:scale-95"
                       >
-                        <CalendarClock className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t('Прогноз поливу', 'Irrigation forecast')}</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
                       </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={chartViewMode === 'moisture'}
-                        onClick={() => setChartViewMode('moisture')}
-                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black tracking-tight transition-all inline-flex items-center gap-1.5 ${
-                          chartViewMode === 'moisture'
-                            ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
-                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                        }`}
+
+                      <div
+                        className="grid grid-cols-3 sm:flex sm:items-center gap-1 sm:gap-1.5 w-full sm:w-auto"
+                        role="tablist"
+                        aria-label={t('Режим перегляду графіків', 'Chart view tabs')}
                       >
-                        <Droplets className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t('Вологість ґрунту', 'Soil moisture')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={chartViewMode === 'temperature'}
-                        onClick={() => setChartViewMode('temperature')}
-                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black tracking-tight transition-all inline-flex items-center gap-1.5 ${
-                          chartViewMode === 'temperature'
-                            ? 'bg-orange-600 text-white shadow-sm shadow-orange-500/25'
-                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                        }`}
-                      >
-                        <Thermometer className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t('Температура ґрунту', 'Soil temperature')}</span>
-                      </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={chartViewMode === 'forecast'}
+                          onClick={() => setChartViewMode('forecast')}
+                          className={`min-h-[38px] sm:min-h-[40px] px-1.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-black tracking-tight transition-all inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${
+                            chartViewMode === 'forecast'
+                              ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
+                              : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                          }`}
+                        >
+                          <CalendarClock className="w-3.5 h-3.5 shrink-0" />
+                          <span className="hidden sm:inline">{t('Прогноз поливу', 'Irrigation forecast')}</span>
+                          <span className="sm:hidden truncate">{t('Прогноз', 'Forecast')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={chartViewMode === 'moisture'}
+                          onClick={() => setChartViewMode('moisture')}
+                          className={`min-h-[38px] sm:min-h-[40px] px-1.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-black tracking-tight transition-all inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${
+                            chartViewMode === 'moisture'
+                              ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
+                              : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                          }`}
+                        >
+                          <Droplets className="w-3.5 h-3.5 shrink-0" />
+                          <span className="hidden sm:inline">{t('Вологість ґрунту', 'Soil moisture')}</span>
+                          <span className="sm:hidden truncate">{t('Вологість', 'Moisture')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={chartViewMode === 'temperature'}
+                          onClick={() => setChartViewMode('temperature')}
+                          className={`min-h-[38px] sm:min-h-[40px] px-1.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-black tracking-tight transition-all inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap ${
+                            chartViewMode === 'temperature'
+                              ? 'bg-orange-600 text-white shadow-sm shadow-orange-500/25'
+                              : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                          }`}
+                        >
+                          <Thermometer className="w-3.5 h-3.5 shrink-0" />
+                          <span className="hidden sm:inline">{t('Температура ґрунту', 'Soil temperature')}</span>
+                          <span className="sm:hidden truncate">{t('Температ.', 'Temp.')}</span>
+                        </button>
+                      </div>
                     </div>
 
-                    {activePeriodLabel && (
-                      <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 tabular-nums">
-                        {activePeriodLabel}
+                    {/* Mobile station indicator + period label */}
+                    <div className="flex items-center justify-between sm:justify-end gap-2 px-0.5 sm:px-0">
+                      <span className="sm:hidden text-[11px] font-black text-gray-800 dark:text-gray-100 truncate">
+                        {selectedSensors.length === 1
+                          ? formatLocalizedSensorTitle(selectedSensors[0], sensorLabels[selectedSensors[0]], lang)
+                          : t('Усі датчики', 'All sensors')}
                       </span>
-                    )}
+                      {activePeriodLabel && (
+                        <span className="text-[11px] sm:text-xs font-semibold text-gray-400 dark:text-gray-500 tabular-nums whitespace-nowrap shrink-0">
+                          {activePeriodLabel}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex-1 min-h-0 w-full">

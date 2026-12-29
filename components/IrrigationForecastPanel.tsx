@@ -115,7 +115,7 @@ const ForecastTooltip: React.FC<any> = ({ active, payload }) => {
   if (!day) return null;
 
   return (
-    <div className="bg-white/95 dark:bg-gray-900/95 backdrop-blur-md p-3 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl min-w-[205px] text-xs tabular-nums">
+    <div className="bg-white/95 dark:bg-gray-900/95 backdrop-blur-md p-2.5 sm:p-3 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl min-w-[185px] max-w-[min(260px,calc(100vw-2rem))] break-words text-xs tabular-nums">
       <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-gray-100 dark:border-gray-800">
         <span className="font-black text-gray-900 dark:text-gray-100">{day.labelUk}</span>
         <span className="text-[10px] font-semibold text-gray-400">{formatIsoToShort(day.date, locale)}</span>
@@ -425,12 +425,12 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap w-full sm:w-auto">
           {availableSensors && availableSensors.length > 1 && onSelectSensor && (
             <select
               value={sensorName}
               onChange={(e) => onSelectSensor(e.target.value)}
-              className="min-h-[40px] text-xs font-bold bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-100 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+              className="min-h-[40px] flex-1 sm:flex-none min-w-0 max-w-full text-xs font-bold bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-100 rounded-xl px-2.5 sm:px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
               aria-label={t('Обрати станцію для прогнозу', 'Select station for forecast')}
             >
               {availableSensors.map((s) => (
@@ -444,7 +444,7 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
             <button
               type="button"
               onClick={onOpenConfig}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-bold transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-bold transition-colors shrink-0"
             >
               <Settings className="w-3.5 h-3.5" />
               {t('Налаштування', 'Settings')}
@@ -564,17 +564,17 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
             </div>
 
             {/* 4 Primary Farmer Action Cards: When / How Much (Norm) / Total Volume / Duration */}
-            <div className="grid grid-cols-1 xs:grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 tabular-nums">
               {/* When to irrigate */}
-              <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/75 dark:bg-gray-800/40 p-3.5 space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
-                  <CalendarClock className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                  <span>{t('Коли поливати', 'When to irrigate')}</span>
+              <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/75 dark:bg-gray-800/40 p-2.5 sm:p-3.5 space-y-1 min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                  <CalendarClock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span className="truncate">{t('Коли поливати', 'When to irrigate')}</span>
                 </div>
-                <div className={`text-xl sm:text-2xl font-black tracking-tight leading-tight ${statusStyle.text}`}>
+                <div className={`text-base sm:text-2xl font-black tracking-tight leading-tight break-words ${statusStyle.text}`}>
                   {forecast.nextIrrigationLabelUk}
                 </div>
-                <div className="text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-snug">
+                <div className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-snug">
                   {forecast.nextIrrigationDate
                     ? `${t('Орієнтовна дата', 'Approx. date')}: ${formatIsoToShort(forecast.nextIrrigationDate, locale)}`
                     : forecast.forecastSource === 'sensor_dynamics'
@@ -591,19 +591,19 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
               </div>
 
               {/* Recommended Irrigation Norm */}
-              <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/75 dark:bg-gray-800/40 p-3.5 space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
-                  <Droplets className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>{t('Норма поливу', 'Irrigation norm')}</span>
+              <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/75 dark:bg-gray-800/40 p-2.5 sm:p-3.5 space-y-1 min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                  <Droplets className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span className="truncate">{t('Норма поливу', 'Irrigation norm')}</span>
                 </div>
-                <div className="text-xl sm:text-2xl font-black tracking-tight leading-tight text-gray-900 dark:text-white">
+                <div className="text-base sm:text-2xl font-black tracking-tight leading-tight text-gray-900 dark:text-white break-words">
                   {sectorSummary?.configurationConflict || !irrigationRecommendation || irrigationRecommendation.status === 'unavailable'
                     ? '—'
                     : irrigationRecommendation.irrigationM3Ha !== null
                     ? `${irrigationRecommendation.irrigationM3Ha.toFixed(1)} ${t('м³/га', 'm³/ha')}`
                     : '—'}
                 </div>
-                <div className="text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-snug">
+                <div className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-snug">
                   {irrigationRecommendation && irrigationRecommendation.status !== 'unavailable' && irrigationRecommendation.grossMm !== null
                     ? `${t('Шар поливу', 'Water depth')}: ${irrigationRecommendation.grossMm > 0 ? irrigationRecommendation.grossMm.toFixed(1) : '0.0'} ${t('мм', 'mm')}`
                     : irrigationRecommendation?.reasonUk || t('Недоступно', 'Unavailable')}
@@ -611,23 +611,23 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
               </div>
 
               {/* Total Sector Water Volume */}
-              <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/75 dark:bg-gray-800/40 p-3.5 space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
-                  <Sprout className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                  <span>
+              <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/75 dark:bg-gray-800/40 p-2.5 sm:p-3.5 space-y-1 min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                  <Sprout className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                  <span className="truncate">
                     {sectorSummary?.isSharedSector
                       ? t('Об’єм на сектор', 'Sector volume')
                       : t('Об’єм води', 'Water volume')}
                   </span>
                 </div>
-                <div className="text-xl sm:text-2xl font-black tracking-tight leading-tight text-gray-900 dark:text-white">
+                <div className="text-base sm:text-2xl font-black tracking-tight leading-tight text-gray-900 dark:text-white break-words">
                   {sectorSummary?.configurationConflict || !irrigationRecommendation || irrigationRecommendation.status === 'unavailable'
                     ? '—'
                     : irrigationRecommendation.totalVolumeM3 !== null
                     ? `${irrigationRecommendation.totalVolumeM3.toFixed(1)} ${t('м³', 'm³')}`
                     : '—'}
                 </div>
-                <div className="text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-snug">
+                <div className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-snug">
                   {irrigationRecommendation?.areaHa !== null && irrigationRecommendation?.areaHa !== undefined
                     ? `${t('Площа сектора', 'Sector area')}: ${irrigationRecommendation.areaHa} ${t('га', 'ha')}`
                     : t('Вкажіть площу в налаштуваннях', 'Set sector area in settings')}
@@ -635,17 +635,17 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
               </div>
 
               {/* Irrigation Duration */}
-              <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/75 dark:bg-gray-800/40 p-3.5 space-y-1">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
-                  <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                  <span>{t('Тривалість поливу', 'Irrigation duration')}</span>
+              <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/75 dark:bg-gray-800/40 p-2.5 sm:p-3.5 space-y-1 min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-gray-500 dark:text-gray-400">
+                  <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span className="truncate">{t('Тривалість поливу', 'Irrigation duration')}</span>
                 </div>
-                <div className="text-xl sm:text-2xl font-black tracking-tight leading-tight text-blue-700 dark:text-blue-400">
+                <div className="text-base sm:text-2xl font-black tracking-tight leading-tight text-blue-700 dark:text-blue-400 break-words">
                   {sectorSummary?.configurationConflict || !irrigationRecommendation || irrigationRecommendation.status === 'unavailable'
                     ? '—'
                     : irrigationRecommendation.durationFormattedUk ?? '—'}
                 </div>
-                <div className="text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-snug">
+                <div className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-snug">
                   {irrigationRecommendation?.flowM3H !== null && irrigationRecommendation?.flowM3H !== undefined
                     ? `${t('Витрата системи', 'System flow')}: ${irrigationRecommendation.flowM3H} ${t('м³/год', 'm³/h')}`
                     : t('Вкажіть витрату в налаштуваннях', 'Set flow rate in settings')}
@@ -722,27 +722,28 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
               </span>
             </div>
 
-            <div className="h-[230px] sm:h-[270px] w-full">
+            <div className="h-[220px] sm:h-[270px] w-full touch-pan-y">
               {forecast.forecastDays.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={forecast.days} margin={{ top: 10, right: 14, left: 2, bottom: 0 }}>
+                  <LineChart data={forecast.days} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} strokeOpacity={0.1} />
                     <XAxis
                       dataKey="labelUk"
+                      minTickGap={22}
                       tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }}
                       axisLine={false}
                       tickLine={false}
                       tickFormatter={(v: string) => v.replace(/\s*\(.+\)/, '')}
                     />
                     <YAxis
-                      width={42}
+                      width={36}
                       domain={[yAxisBounds.minAxis, yAxisBounds.maxAxis]}
                       tickFormatter={(v) => `${v}%`}
                       tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }}
                       axisLine={false}
                       tickLine={false}
                     />
-                    <Tooltip content={<ForecastTooltip />} />
+                    <Tooltip allowEscapeViewBox={{ x: false, y: false }} content={<ForecastTooltip />} />
 
                     <ReferenceArea
                       y1={yAxisBounds.minAxis}
@@ -1019,12 +1020,12 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                 </div>
 
                 {/* Daily Water Balance Table */}
-                <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3.5 overflow-x-auto">
+                <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-3 sm:p-3.5 overflow-x-auto">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <h4 className="text-xs font-black uppercase tracking-wide text-gray-700 dark:text-gray-200">
                       {t('Водний баланс по днях', 'Daily water balance')}
                     </h4>
-                    <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 font-mono">
+                    <span className="text-[10px] sm:text-[11px] font-semibold text-gray-500 dark:text-gray-400 font-mono">
                       {forecast.cultivationType === 'greenhouse'
                         ? forecast.usingManualEtc
                           ? t('Ручне ETc · P_eff = 0', 'Manual ETc · P_eff = 0')
@@ -1036,6 +1037,9 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                         : 'Wᵢ = Wᵢ₋₁ + P_eff − ETc·Ks − DP'}
                     </span>
                   </div>
+                  <p className="sm:hidden text-[10px] font-semibold text-gray-400 dark:text-gray-500 mb-1.5">
+                    {t('← Прокрутіть таблицю горизонтально →', '← Scroll table horizontally →')}
+                  </p>
 
                   {forecast.forecastDays.length > 0 ? (
                     <table className="w-full min-w-[480px] text-left border-collapse text-xs tabular-nums">

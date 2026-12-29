@@ -302,7 +302,7 @@ const LoginStatsModal: React.FC<LoginStatsModalProps> = ({ isOpen, onClose }) =>
                         onClick={() => setDaysWindow(opt)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors tabular-nums ${
                           daysWindow === opt
-                            ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-xs'
+                            ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
                             : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                         }`}
                       >

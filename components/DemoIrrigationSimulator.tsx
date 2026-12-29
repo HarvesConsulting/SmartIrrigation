@@ -130,7 +130,7 @@ const DemoIrrigationSimulator: React.FC<DemoIrrigationSimulatorProps> = ({
           >
             {t('Модельна норма поливу, м³/га', 'Modeled irrigation norm, m³/ha')}
           </label>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               id={`demo-sim-input-${sensorKey}`}
               type="number"
@@ -139,7 +139,7 @@ const DemoIrrigationSimulator: React.FC<DemoIrrigationSimulatorProps> = ({
               step={5}
               value={inputM3Ha}
               onChange={(e) => setInputM3Ha(e.target.value)}
-              className="w-28 sm:w-32 min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-gray-900 border border-sky-300/90 dark:border-sky-700 text-sm font-black text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+              className="w-24 sm:w-32 min-h-[40px] px-3 py-2 rounded-xl bg-white dark:bg-gray-900 border border-sky-300/90 dark:border-sky-700 text-sm font-black text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/40"
             />
             <div className="flex flex-wrap items-center gap-1.5">
               {presets.map((preset) => (
@@ -177,7 +177,7 @@ const DemoIrrigationSimulator: React.FC<DemoIrrigationSimulatorProps> = ({
         <button
           type="submit"
           disabled={!isValidVolume}
-          className="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black tracking-tight shadow-sm transition-all active:scale-95 disabled:opacity-50 shrink-0"
+          className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black tracking-tight shadow-sm transition-all active:scale-95 disabled:opacity-50 shrink-0"
         >
           <Droplets className="w-4 h-4" />
           <span>{t('Змоделювати полив', 'Simulate irrigation')}</span>

@@ -488,7 +488,7 @@ const BottomSensorStatus: React.FC<BottomSensorStatusProps> = ({
         <div
           role="region"
           aria-label={t('Детальний стан датчиків', 'Detailed sensor status')}
-          className="absolute bottom-full right-0 lg:left-1/2 lg:right-auto lg:-translate-x-1/2 mb-3 w-[min(340px,calc(100vw-1.5rem))] bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 p-3.5 z-50"
+          className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-[min(340px,calc(100vw-1.25rem))] bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 p-3.5 z-50"
         >
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <h2 className="text-sm font-bold text-gray-900 dark:text-white tracking-tight">

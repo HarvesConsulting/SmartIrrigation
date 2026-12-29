@@ -160,18 +160,18 @@ const BottomWeatherWidget: React.FC<BottomWeatherWidgetProps> = ({
         title={`${localizedCity}${weatherDesc ? ` · ${weatherDesc}` : ''} · ${tempFull} · ET₀ ${
           currentEt0 !== null ? `${formatNum(currentEt0, lang, 2)} ${mmUnit}` : '—'
         }`}
-        className={`min-h-[40px] px-2.5 py-1.5 rounded-xl border inline-flex items-center gap-2 transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+        className={`min-h-[38px] sm:min-h-[40px] px-2 sm:px-2.5 py-1.5 rounded-xl border inline-flex items-center gap-1.5 sm:gap-2 transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
           isOpen
             ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
             : 'bg-gray-50 dark:bg-gray-900 border-gray-200/80 dark:border-gray-800 text-gray-800 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-800'
         }`}
       >
         <Sun
-          className={`w-4 h-4 shrink-0 ${
+          className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
             isOpen ? 'text-white' : 'text-amber-500 dark:text-amber-400'
           }`}
         />
-        <div className="flex items-center gap-2 tabular-nums leading-none">
+        <div className="flex items-center gap-1.5 sm:gap-2 tabular-nums leading-none">
           <span className="text-xs font-black">{tempCompact}</span>
           <span
             className={`h-3 w-px ${
@@ -205,7 +205,7 @@ const BottomWeatherWidget: React.FC<BottomWeatherWidgetProps> = ({
         <div
           role="region"
           aria-label={t('Погода та прогноз ET₀', 'Weather and ET₀ forecast')}
-          className="absolute bottom-full right-0 mb-3 w-[min(340px,calc(100vw-1.5rem))] bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 p-4 z-50 space-y-3.5"
+          className="absolute bottom-full right-0 mb-3 w-[min(340px,calc(100vw-1rem))] max-h-[70dvh] overflow-y-auto bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 p-3.5 sm:p-4 z-50 space-y-3"
         >
           {/* Header */}
           <div className="flex items-start justify-between gap-2">

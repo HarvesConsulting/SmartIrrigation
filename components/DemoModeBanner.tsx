@@ -39,7 +39,7 @@ const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 
   if (compact) {
     return (
-      <div className="w-full mb-2.5 rounded-2xl bg-amber-50/95 dark:bg-amber-950/35 border border-amber-200/90 dark:border-amber-800/60 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+      <div className="w-full mb-2 rounded-2xl bg-amber-50/95 dark:bg-amber-950/35 border border-amber-200/90 dark:border-amber-800/60 px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 shadow-sm">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-6 h-6 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0">
             <Eye className="w-3.5 h-3.5" />

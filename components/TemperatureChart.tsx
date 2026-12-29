@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea } from 'recharts';
 import { Sun, Moon, Thermometer } from 'lucide-react';
 import { MultiSensorChartDataPoint } from '../types';
@@ -34,7 +34,7 @@ const CustomTooltip: React.FC<any> = ({ active, payload, label, sensorLabels }) 
             year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
         });
         return (
-            <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-md p-2 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl">
+            <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-md p-2 border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl max-w-[min(250px,calc(100vw-2rem))] break-words tabular-nums">
                 <p className="font-black text-gray-900 dark:text-gray-100 mb-1.5 border-b pb-1 border-gray-100 dark:border-gray-700 text-[10px]">{formattedDate}</p>
                 <div className="space-y-0.5">
                     {payload.map((pld: any, index: number) => {
@@ -77,8 +77,28 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({
   const { lang, locale, t } = useLanguage();
   const [refAreaLeft, setRefAreaLeft] = useState<number | null>(null);
   const [refAreaRight, setRefAreaRight] = useState<number | null>(null);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const handleChange = () => setIsMobileViewport(mq.matches);
+    handleChange();
+    if (mq.addEventListener) {
+      mq.addEventListener('change', handleChange);
+      return () => mq.removeEventListener('change', handleChange);
+    }
+    mq.addListener(handleChange);
+    return () => mq.removeListener(handleChange);
+  }, []);
 
   const tempKeys = useMemo(() => selectedSensors.map(s => `temp_${s}`), [selectedSensors]);
+  const hasAnyTargetTemps = useMemo(
+    () => selectedSensors.some((s) => Boolean(TARGET_TEMPS[s])),
+    [selectedSensors]
+  );
 
   const sensorValues = data.flatMap(d => tempKeys.map(k => Number(d[k])).filter(v => !isNaN(v) && v !== null));
   const dataMin = sensorValues.length > 0 ? Math.min(...sensorValues) : 0;
@@ -173,68 +193,72 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({
   };
 
   return (
-    <div className="w-full h-full relative flex flex-col gap-1.5" style={{ userSelect: 'none' }}>
-      <div className="shrink-0 flex items-center gap-2 flex-wrap px-1">
-          <div className="px-2.5 py-1 bg-orange-50/80 dark:bg-orange-950/30 rounded-xl border border-orange-100 dark:border-orange-900/40 w-fit">
-            <p className="text-[10px] font-black uppercase tracking-[0.08em] text-orange-600 dark:text-orange-400">
-              {t('Температура ґрунту (°C)', 'Soil Temperature (°C)')}
+    <div className="w-full h-full relative flex flex-col gap-1 sm:gap-1.5" style={{ userSelect: 'none' }}>
+      <div className="shrink-0 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar sm:flex-wrap px-0.5 sm:px-1 py-0.5">
+          <div className="px-2 sm:px-2.5 py-1 bg-orange-50/80 dark:bg-orange-950/30 rounded-xl border border-orange-100 dark:border-orange-900/40 shrink-0 whitespace-nowrap">
+            <p className="text-[10px] font-black uppercase tracking-[0.06em] text-orange-600 dark:text-orange-400">
+              {isMobileViewport ? t('Темп. ґрунту (°C)', 'Soil Temp (°C)') : t('Температура ґрунту (°C)', 'Soil Temperature (°C)')}
             </p>
           </div>
 
           {analytics && (
-            <div className="flex gap-2 flex-wrap">
-                {/* Target Day Section */}
-                <div className="px-2 py-1 bg-orange-50/80 dark:bg-orange-900/20 rounded-xl border border-orange-100 dark:border-orange-900/30 flex items-center gap-2">
-                    <div className="flex items-center gap-1 text-orange-600 dark:text-orange-400">
-                        <Sun size={10} strokeWidth={3} />
-                        <span className="text-[9px] font-black uppercase tracking-wider">{t('День', 'Day')}</span>
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                        {tempKeys.map((key) => {
-                            const sensorId = key.replace('temp_', '');
-                            const target = TARGET_TEMPS[sensorId];
-                            if (!target) return null;
-                            const label = formatLocalizedSensorShort(sensorId, sensorLabels?.[sensorId], lang);
-                            return (
-                                <div key={`day-${key}`} className="flex items-center gap-1">
-                                    <span className="text-[8px] font-bold text-orange-500/80 uppercase">{label}:</span>
-                                    <span className="text-[10px] font-black text-gray-900 dark:text-gray-100 tabular-nums">{target.day}</span>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
+            <div className="flex gap-1.5 sm:gap-2 items-center shrink-0 sm:flex-wrap">
+                {/* Target Day Section (only shown for sensors with configured target presets) */}
+                {hasAnyTargetTemps && (
+                  <div className="px-2 py-1 bg-orange-50/80 dark:bg-orange-900/20 rounded-xl border border-orange-100 dark:border-orange-900/30 flex items-center gap-2 shrink-0 whitespace-nowrap">
+                      <div className="flex items-center gap-1 text-orange-600 dark:text-orange-400">
+                          <Sun size={10} strokeWidth={3} />
+                          <span className="text-[9px] font-black uppercase tracking-wider">{t('День', 'Day')}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                          {tempKeys.map((key) => {
+                              const sensorId = key.replace('temp_', '');
+                              const target = TARGET_TEMPS[sensorId];
+                              if (!target) return null;
+                              const label = formatLocalizedSensorShort(sensorId, sensorLabels?.[sensorId], lang);
+                              return (
+                                  <div key={`day-${key}`} className="flex items-center gap-1">
+                                      <span className="text-[8px] font-bold text-orange-500/80 uppercase">{label}:</span>
+                                      <span className="text-[10px] font-black text-gray-900 dark:text-gray-100 tabular-nums">{target.day}</span>
+                                  </div>
+                              );
+                          })}
+                      </div>
+                  </div>
+                )}
 
                 {/* Target Night Section */}
-                <div className="px-2 py-1 bg-blue-50/80 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-900/30 flex items-center gap-2">
-                    <div className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
-                        <Moon size={10} strokeWidth={3} />
-                        <span className="text-[9px] font-black uppercase tracking-wider">{t('Ніч', 'Night')}</span>
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                        {tempKeys.map((key) => {
-                            const sensorId = key.replace('temp_', '');
-                            const target = TARGET_TEMPS[sensorId];
-                            if (!target) return null;
-                            const label = formatLocalizedSensorShort(sensorId, sensorLabels?.[sensorId], lang);
-                            return (
-                                <div key={`night-${key}`} className="flex items-center gap-1">
-                                    <span className="text-[8px] font-bold text-blue-500/80 uppercase">{label}:</span>
-                                    <span className="text-[10px] font-black text-gray-900 dark:text-gray-100 tabular-nums">{target.night}</span>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
+                {hasAnyTargetTemps && (
+                  <div className="px-2 py-1 bg-blue-50/80 dark:bg-blue-900/20 rounded-xl border border-blue-100 dark:border-blue-900/30 flex items-center gap-2 shrink-0 whitespace-nowrap">
+                      <div className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
+                          <Moon size={10} strokeWidth={3} />
+                          <span className="text-[9px] font-black uppercase tracking-wider">{t('Ніч', 'Night')}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                          {tempKeys.map((key) => {
+                              const sensorId = key.replace('temp_', '');
+                              const target = TARGET_TEMPS[sensorId];
+                              if (!target) return null;
+                              const label = formatLocalizedSensorShort(sensorId, sensorLabels?.[sensorId], lang);
+                              return (
+                                  <div key={`night-${key}`} className="flex items-center gap-1">
+                                      <span className="text-[8px] font-bold text-blue-500/80 uppercase">{label}:</span>
+                                      <span className="text-[10px] font-black text-gray-900 dark:text-gray-100 tabular-nums">{target.night}</span>
+                                  </div>
+                              );
+                          })}
+                      </div>
+                  </div>
+                )}
                 
                 {/* Dynamics Section */}
                 {Object.keys(analytics.dynamics).length > 0 && (
-                    <div className="px-2 py-1 bg-gray-50/90 dark:bg-gray-800/90 rounded-xl border border-gray-100 dark:border-gray-700 flex items-center gap-2 flex-wrap">
+                    <div className="px-2 py-1 bg-gray-50/90 dark:bg-gray-800/90 rounded-xl border border-gray-100 dark:border-gray-700 flex items-center gap-2 shrink-0 whitespace-nowrap">
                         <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
                             <Thermometer size={10} strokeWidth={3} />
-                            <span className="text-[9px] font-black uppercase tracking-wider">{t('Динаміка (1г)', 'Trend (1h)')}</span>
+                            <span className="text-[9px] font-black uppercase tracking-wider">{t('1 год', '1h')}</span>
                         </div>
-                        <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 items-center">
+                        <div className="flex gap-x-2.5 items-center">
                             {tempKeys.map((key, idx) => {
                                 const val = analytics.dynamics[key];
                                 if (val === undefined) return null;
@@ -260,7 +284,7 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({
           )}
       </div>
 
-      <div className="flex-1 min-h-[220px] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[160px] w-full">
+      <div className="flex-1 min-h-[200px] sm:min-h-[220px] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[150px] w-full touch-pan-y">
         {isLoadingPeriod ? (
           <div className="w-full h-full flex flex-col items-center justify-center text-center px-6 py-12 gap-3">
             <div className="w-8 h-8 rounded-full border-2 border-orange-200 dark:border-orange-900 border-t-orange-600 dark:border-t-orange-400 animate-spin" />
@@ -296,10 +320,10 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({
             )}
           </div>
         ) : (
-        <ResponsiveContainer width="100%" height="100%" minHeight={160}>
+        <ResponsiveContainer width="100%" height="100%" minHeight={150}>
             <LineChart
             data={data}
-            margin={{ top: 10, right: 16, left: 4, bottom: 4 }}
+            margin={isMobileViewport ? { top: 8, right: 8, left: 0, bottom: 2 } : { top: 10, right: 16, left: 4, bottom: 4 }}
             onMouseDown={(e: any) => e && setRefAreaLeft(e.activeLabel)}
             onMouseMove={(e: any) => e && refAreaLeft && setRefAreaRight(e.activeLabel)}
             onMouseUp={zoom}
@@ -316,20 +340,20 @@ const TemperatureChart: React.FC<TemperatureChartProps> = ({
                         return '';
                     }
                 }}
-                height={22} minTickGap={44}
-                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }} 
+                height={22} minTickGap={isMobileViewport ? 56 : 44}
+                tick={{ fill: '#64748b', fontSize: isMobileViewport ? 9 : 10, fontWeight: 700 }} 
                 axisLine={false}
                 tickLine={false}
             />
             <YAxis 
-                width={42}
+                width={isMobileViewport ? 36 : 42}
                 unit="°" 
-                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 800 }} 
+                tick={{ fill: '#64748b', fontSize: isMobileViewport ? 9 : 10, fontWeight: 800 }} 
                 domain={[minAxisY, maxAxisY]} 
                 axisLine={false} 
                 tickLine={false} 
             />
-            <Tooltip content={<CustomTooltip sensorLabels={sensorLabels} />} />
+            <Tooltip allowEscapeViewBox={{ x: false, y: false }} content={<CustomTooltip sensorLabels={sensorLabels} />} />
             
             {tempKeys.map((key, index) => (
                 <Line 

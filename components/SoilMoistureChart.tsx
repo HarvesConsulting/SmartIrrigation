@@ -647,7 +647,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
         )}
       </div>
 
-      <div className="flex-1 min-h-0 w-full">
+      <div className="flex-1 min-h-[220px] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[160px] w-full">
         {isLoadingPeriod ? (
           <div className="w-full h-full flex flex-col items-center justify-center text-center px-6 py-12 gap-3">
             <div className="w-8 h-8 rounded-full border-2 border-blue-200 dark:border-blue-900 border-t-blue-600 dark:border-t-blue-400 animate-spin" />
@@ -683,7 +683,7 @@ const SoilMoistureChart: React.FC<SoilMoistureChartProps> = ({
             )}
           </div>
         ) : (
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height="100%" minHeight={160}>
           <LineChart
             data={chartData}
             margin={{ top: 10, right: 16, left: 4, bottom: 4 }}

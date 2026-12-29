@@ -190,7 +190,7 @@ const Controls: React.FC<ControlsProps> = ({
                                                         <span className="text-[11px] font-black uppercase">{t('Пуш-сповіщення', 'Push alerts')}</span>
                                                     </div>
                                                     <div className={`w-8 h-4 rounded-full relative transition-colors ${isEnabled ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-700'}`}>
-                                                        <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${isEnabled ? 'left-4.5' : 'left-0.5'}`}></div>
+                                                        <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${isEnabled ? 'left-[18px]' : 'left-0.5'}`}></div>
                                                     </div>
                                                 </button>
                                                 {isEnabled && (
@@ -203,7 +203,7 @@ const Controls: React.FC<ControlsProps> = ({
                                                             <span className="text-[11px] font-black uppercase">{t('Звук', 'Sound')}</span>
                                                         </div>
                                                         <div className={`w-8 h-4 rounded-full relative transition-colors ${isSoundEnabled ? 'bg-orange-500' : 'bg-gray-300 dark:bg-gray-700'}`}>
-                                                            <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${isSoundEnabled ? 'left-4.5' : 'left-0.5'}`}></div>
+                                                            <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${isSoundEnabled ? 'left-[18px]' : 'left-0.5'}`}></div>
                                                         </div>
                                                     </button>
                                                 )}

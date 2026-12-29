@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef, startTransition } from 'react';
-import { Building2, ChevronDown, Droplets, AlertTriangle, RefreshCw, Sparkles, X } from 'lucide-react';
+import { Building2, CalendarClock, ChevronDown, Droplets, AlertTriangle, RefreshCw, Sparkles, Thermometer, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
   getRecentSheetData,
@@ -2505,6 +2505,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     forecastFocusSensor && chartSensors.includes(forecastFocusSensor)
       ? forecastFocusSensor
       : chartSensors[0] || sensorColumns[0] || '';
+  const isShowingForecast =
+    chartViewMode === 'forecast' &&
+    Boolean(activeForecastSensor && forecastsBySensor[activeForecastSensor]);
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-clip">
@@ -2829,7 +2832,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         </>
       ) : (
         <>
-          <header className="fixed top-0 left-0 right-0 z-30 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200/90 dark:border-gray-800 px-3 sm:px-4 py-2.5 sm:py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
+          <header className="sticky top-0 z-30 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-b border-gray-200/90 dark:border-gray-800 px-3 sm:px-4 py-2.5 sm:py-3 flex justify-center [@media(orientation:landscape)_and_(max-height:500px)]:hidden">
             <div className="w-full max-w-7xl flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <button
@@ -2904,7 +2907,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
             </div>
           </header>
 
-          <main className="w-full flex-grow px-2.5 sm:px-4 pt-18 sm:pt-22 pb-24 sm:pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4 flex justify-center max-w-7xl">
+          <main className="w-full flex-grow px-2.5 sm:px-4 pt-3 sm:pt-4 pb-24 sm:pb-28 [@media(orientation:landscape)_and_(max-height:500px)]:pb-4 [@media(orientation:landscape)_and_(max-height:500px)]:pt-2 flex justify-center max-w-7xl">
             {isLoading && data.length === 0 ? (
               <Loader />
             ) : (
@@ -2923,45 +2926,58 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 )}
                 <div
                   className={`bg-white dark:bg-gray-900 p-3 sm:p-4 rounded-[1.75rem] sm:rounded-[2rem] shadow-2xl border border-gray-300 dark:border-gray-800 relative transition-all flex flex-col gap-2.5 ${
-                    chartViewMode === 'forecast'
+                    isShowingForecast
                       ? 'min-h-[500px] lg:h-[calc(100vh-170px)] lg:overflow-hidden'
                       : 'h-[calc(100dvh-165px)] sm:h-[calc(100vh-170px)] overflow-hidden min-h-[420px] [@media(orientation:landscape)_and_(max-height:500px)]:h-[calc(100vh-80px)] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[300px]'
                   }`}
                 >
                   <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap pb-2.5 border-b border-gray-100 dark:border-gray-800/80">
-                    <div className="flex items-center gap-1.5 flex-wrap">
+                    <div
+                      className="flex items-center gap-1.5 flex-wrap"
+                      role="tablist"
+                      aria-label={t('Режим перегляду графіків', 'Chart view tabs')}
+                    >
                       <button
                         type="button"
+                        role="tab"
+                        aria-selected={chartViewMode === 'forecast'}
                         onClick={() => setChartViewMode('forecast')}
-                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black tracking-tight transition-all ${
+                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black tracking-tight transition-all inline-flex items-center gap-1.5 ${
                           chartViewMode === 'forecast'
                             ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/25'
                             : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
                         }`}
                       >
-                        {t('Прогноз поливу', 'Irrigation forecast')}
+                        <CalendarClock className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t('Прогноз поливу', 'Irrigation forecast')}</span>
                       </button>
                       <button
                         type="button"
+                        role="tab"
+                        aria-selected={chartViewMode === 'moisture'}
                         onClick={() => setChartViewMode('moisture')}
-                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black tracking-tight transition-all ${
+                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black tracking-tight transition-all inline-flex items-center gap-1.5 ${
                           chartViewMode === 'moisture'
                             ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/25'
                             : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
                         }`}
                       >
-                        {t('Вологість', 'Moisture')}
+                        <Droplets className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t('Вологість ґрунту', 'Soil moisture')}</span>
                       </button>
                       <button
                         type="button"
+                        role="tab"
+                        aria-selected={chartViewMode === 'temperature'}
                         onClick={() => setChartViewMode('temperature')}
-                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black tracking-tight transition-all ${
+                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-black tracking-tight transition-all inline-flex items-center gap-1.5 ${
                           chartViewMode === 'temperature'
                             ? 'bg-orange-600 text-white shadow-sm shadow-orange-500/25'
                             : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
                         }`}
                       >
-                        {t('Температура', 'Temperature')}
+                        <Thermometer className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t('Температура ґрунту', 'Soil temperature')}</span>
                       </button>
                     </div>
 
@@ -2973,7 +2989,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   </div>
 
                   <div className="flex-1 min-h-0 w-full">
-                    {chartViewMode === 'forecast' && activeForecastSensor && forecastsBySensor[activeForecastSensor] ? (
+                    {isShowingForecast ? (
                       <IrrigationForecastPanel
                         sensorName={activeForecastSensor}
                         sensorTitle={formatLocalizedSensorTitle(
@@ -3026,6 +3042,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                         zoomDomain={zoomDomain}
                         setZoomDomain={setZoomDomain}
                         colors={chartColors}
+                        etData={etData}
                         sensorLabels={sensorLabels}
                         periodLabel={activePeriodLabel}
                         isLoadingPeriod={isPeriodLoading}

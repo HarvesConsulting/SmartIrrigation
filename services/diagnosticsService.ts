@@ -70,6 +70,15 @@ const EXPECTED_RECEIVER_COLUMNS = [
   'flash_corrupt',
   'flash_recovered',
   'clock_valid',
+  'wifi_ssid',
+  'wifi_bssid',
+  'wifi_channel',
+  'wifi_ip',
+  'wifi_gateway',
+  'wifi_reconnects',
+  'wifi_bssid_changes',
+  'wifi_disconnects',
+  'wifi_last_disconnect_reason',
 ] as const;
 
 const RECEIVER_SIGNATURE_HEADERS = new Set<string>([
@@ -289,7 +298,7 @@ export function parseTimeQuality(val: unknown): TimeQuality | null {
 }
 
 // ============================================================================
-// Parsers for `data` (A:L) and `receiver_status` (A:AI)
+// Parsers for `data` (A:L) and `receiver_status` (A:AR)
 // ============================================================================
 
 export function parseSensorDiagnosticsGvizTable(gvizData: any): {
@@ -447,7 +456,7 @@ export function isReceiverStatusGvizTable(gvizData: any): boolean {
     if (firstRowHits >= 3) return true;
   }
 
-  // Fallback structural check: receiver_status has 27..35 columns vs data's 6..12 columns
+  // Fallback structural check: receiver_status has 27..44 columns vs data's 6..12 columns
   if (cols.length >= 20) return true;
 
   return false;
@@ -503,7 +512,7 @@ export function parseReceiverStatusGvizTable(gvizData: any): {
     }
     // If headers were explicitly labeled for this table, do not misread a shifted column by fallback position
     if (indexMap.size >= 10 && fallbackPos >= 27) {
-      // Only fall back to AB..AI position if table has at least that many columns AND that column has no conflicting header
+      // Only fall back to AB..AR position if table has at least that many columns AND that column has no conflicting header
       if (fallbackPos < cols.length && !effectiveLabels[fallbackPos]) {
         return fallbackPos;
       }
@@ -548,6 +557,24 @@ export function parseReceiverStatusGvizTable(gvizData: any): {
   const idxFlashCorrupt = colAt('flash_corrupt', 32);
   const idxFlashRecovered = colAt('flash_recovered', 33);
   const idxClockValid = colAt('clock_valid', 34);
+  const idxWifiSsid = colAt('wifi_ssid', 35);
+  const idxWifiBssid = colAt('wifi_bssid', 36);
+  const idxWifiChannel = colAt('wifi_channel', 37);
+  const idxWifiIp = colAt('wifi_ip', 38);
+  const idxWifiGateway = colAt('wifi_gateway', 39);
+  const idxWifiReconnects = colAt('wifi_reconnects', 40);
+  const idxWifiBssidChanges = colAt('wifi_bssid_changes', 41);
+  const idxWifiDisconnects = colAt('wifi_disconnects', 42);
+  const idxWifiLastDisconnectReason = colAt('wifi_last_disconnect_reason', 43);
+  const wifiUInt = (v: unknown, max = 4294967295): number | null => {
+    const n = parseBoundedNumber(v, 0, max);
+    return n !== null && Number.isInteger(n) ? n : null;
+  };
+  const wifiAddress = (v: unknown): string | null => {
+    const str = parseOptionalString(v);
+    return str && /^(?:\d{1,3}\.){3}\d{1,3}$/.test(str) &&
+      str.split('.').every(x => Number(x) <= 255) && str !== '0.0.0.0' ? str : null;
+  };
 
   const parsed: ReceiverStatusRow[] = [];
 
@@ -574,6 +601,21 @@ export function parseReceiverStatusGvizTable(gvizData: any): {
       heartbeatSeq: parseOptionalNumber(readCellRaw(getCell(idxHeartbeatSeq))),
       uptimeSec: parseOptionalNumber(readCellRaw(getCell(idxUptime))),
       wifiRssi: parseBoundedNumber(readCellRaw(getCell(idxWifiRssi)), -120, 0),
+      wifiSsid: parseOptionalString(readCellRaw(getCell(idxWifiSsid))),
+      wifiBssid: (() => {
+        const mac = parseOptionalString(readCellRaw(getCell(idxWifiBssid)));
+        return mac && /^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(mac) ? mac.toUpperCase() : null;
+      })(),
+      wifiChannel: (() => {
+        const n = wifiUInt(readCellRaw(getCell(idxWifiChannel)), 14);
+        return n !== null && n >= 1 ? n : null;
+      })(),
+      wifiIp: wifiAddress(readCellRaw(getCell(idxWifiIp))),
+      wifiGateway: wifiAddress(readCellRaw(getCell(idxWifiGateway))),
+      wifiReconnects: wifiUInt(readCellRaw(getCell(idxWifiReconnects))),
+      wifiBssidChanges: wifiUInt(readCellRaw(getCell(idxWifiBssidChanges))),
+      wifiDisconnects: wifiUInt(readCellRaw(getCell(idxWifiDisconnects))),
+      wifiLastDisconnectReason: wifiUInt(readCellRaw(getCell(idxWifiLastDisconnectReason)), 65535),
       loraStatus: parseOptionalString(readCellDisplay(getCell(idxLoraStatus))),
       rxPackets: parseOptionalNumber(readCellRaw(getCell(idxRxPackets))),
       crcErrors: parseOptionalNumber(readCellRaw(getCell(idxCrcErrors))),
@@ -709,6 +751,19 @@ async function fetchBoundedSensorDiagnostics(params: {
       rowLimitReached: res.rows.length >= fallbackCap,
     };
   }
+}
+
+async function fetchReceiverGvizJson(
+  sheetId: string, query: string, signal?: AbortSignal
+) {
+  for (const range of ['A:AR', 'A:AI', 'A:AA']) {
+    try {
+      return await fetchGvizJson(sheetId, RECEIVER_STATUS_SHEET_NAME, range, query, signal);
+    } catch (err) {
+      if (signal?.aborted || isAbortError(err) || range === 'A:AA') throw err;
+    }
+  }
+  throw new Error('receiver_status unavailable');
 }
 
 async function fetchBoundedReceiverStatus(params: {
@@ -1085,3 +1140,4 @@ export function buildDemoDiagnosticsDataset(
     isDemoData: true,
   };
 }
+

@@ -51,6 +51,7 @@ export type TechnicalFindingCode =
   | 'receiver_flash_usage_high'
   | 'receiver_upload_errors'
   | 'receiver_frequent_reboots'
+  | 'receiver_wifi_events'
   | 'receiver_wifi_weak'
   | 'receiver_recovery_confirmed'
   | 'station_offline_local'
@@ -1391,6 +1392,35 @@ export function buildVoiceTechnicalDiagnostics(
       );
     }
 
+    // v7.5 Wi-Fi event telemetry: counters since boot, increments only with a known baseline.
+    const network = rx.wifiNetwork;
+    if (network && ((network.periodDisconnects ?? 0) > 0 || (network.periodReconnects ?? 0) > 0 ||
+      (network.periodBssidChanges ?? 0) > 0 || network.events.some(e => e.identityChanged))) {
+      const counts = [network.periodDisconnects, network.periodReconnects, network.periodBssidChanges]
+        .map(v => v === null ? (isEn ? 'unknown' : 'невідомо') : String(v));
+      findings.push(makeFinding({
+        id: `vtd_wifi_events_${rx.receiverId}`,
+        code: 'receiver_wifi_events',
+        priority: 'attention',
+        targetType: 'receiver',
+        targetId: rx.receiverId,
+        targetLabel: rx.receiverId,
+        affectsAgronomicReliability: false,
+        title: isEn ? 'Wi-Fi network events' : 'Мережеві події Wi-Fi',
+        confirmedFact: isEn
+          ? `Observed period increments: disconnects ${counts[0]}, reconnects ${counts[1]}, BSSID changes ${counts[2]}. Last reported disconnect reason code: ${network.lastDisconnectReason ?? 'unknown'}. Events are reported at heartbeat time.`
+          : `За період виявлено: роз’єднань ${counts[0]}, перепідключень ${counts[1]}, змін BSSID ${counts[2]}. Код останнього роз’єднання: ${network.lastDisconnectReason ?? 'невідомо'}. Події зафіксовано за часом Heartbeat.`,
+        probableCause: isEn
+          ? 'Access point changes, radio interference, authentication or router instability are possible; the counters do not identify the root cause.'
+          : 'Можливі перемикання точки доступу, перешкоди, помилки автентифікації чи нестабільність роутера. Лічильники не доводять першопричину.',
+        recommendedAction: isEn
+          ? 'Compare BSSID history, RSSI and packet delivery delays; distinguish a Wi-Fi link outage from upstream internet loss.'
+          : 'Зіставте історію BSSID, RSSI та затримки доставки пакетів. Відокремте розрив Wi-Fi від зникнення інтернету.',
+        messageIds: [], // Dynamic text, no prerecorded fragments available.
+        lang,
+      }));
+    }
+
     // 3g. Confirmed Recovery After Outage / Reboot (strictly confirmed telemetry; NEVER claim all data saved unconditionally!)
     const hasRecoveredFlash = dp.periodFlashDeltas.flashRecovered > 0;
     const hasCatchupUpload =
@@ -2037,3 +2067,4 @@ export function buildVoiceTechnicalDiagnostics(
     messageIds: allMessageIds,
   };
 }
+

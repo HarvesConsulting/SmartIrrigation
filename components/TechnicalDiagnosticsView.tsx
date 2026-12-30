@@ -55,6 +55,7 @@ import {
   generateDiagnosticAlerts,
 } from '../utils/diagnosticsEngine';
 import DiagnosticsCharts from './DiagnosticsCharts';
+import WifiNetworkPanel from './WifiNetworkPanel';
 import Loader from './Loader';
 
 interface TechnicalDiagnosticsViewProps {
@@ -494,6 +495,8 @@ const ReceiverCard: React.FC<{
           />
         </div>
       </div>
+
+      {rx.wifiNetwork && <WifiNetworkPanel network={rx.wifiNetwork} period={period} delivery={dp.deliveryDelay} />}
 
       {/* Group 3: Data Protection (RX v7.4) */}
       <div className="pt-4 border-t border-gray-100 dark:border-gray-800 space-y-4">
@@ -1435,3 +1438,4 @@ const TechnicalDiagnosticsView: React.FC<TechnicalDiagnosticsViewProps> = ({
 };
 
 export default TechnicalDiagnosticsView;
+

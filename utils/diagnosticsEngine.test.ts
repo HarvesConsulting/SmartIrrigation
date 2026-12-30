@@ -959,3 +959,43 @@ describe('Technical Diagnostics Engine (Legacy + RX v7.4 Data Protection)', () =
     }
   });
 });
+
+
+describe('RX v7.5 Wi-Fi telemetry', () => {
+  it('parses AJ–AR and preserves null fields for legacy rows', () => {
+    const headers = [
+      'date','receiver_id','firmware','boot_id','heartbeat_seq','uptime','wifi_rssi','lora_status',
+      'rx_packets','crc_errors','invalid_packets','duplicates','uploaded_packets','upload_errors',
+      'queue_size','queue_capacity','dropped_packets','free_heap','min_free_heap','reset_reason',
+      'reset_reason_text','lora_recoveries','lora_init_failures','last_http_code','last_rx_age',
+      'last_valid_age','last_upload_age','flash_ready','flash_pending','flash_total','flash_used',
+      'flash_errors','flash_corrupt','flash_recovered','clock_valid',
+      'wifi_ssid','wifi_bssid','wifi_channel','wifi_ip','wifi_gateway','wifi_reconnects',
+      'wifi_bssid_changes','wifi_disconnects','wifi_last_disconnect_reason',
+    ];
+    const values = [
+      '15.06.2026 11:57:00','RX-TEST','7.5','1',1,300,-70,1,10,0,0,0,10,0,0,256,0,
+      150000,140000,1,'POWER_ON',0,0,200,5,5,5,1,0,1000000,16384,0,0,0,1,
+      'Test Wi-Fi','00:11:22:33:44:55',7,'192.0.2.5','192.0.2.1',0,0,0,null,
+    ];
+    const parsed = parseReceiverStatusGvizTable({table:{
+      cols:headers.map(label=>({label})),
+      rows:[{c:values.slice(0,35).map(v=>({v}))},{c:values.map(v=>({v}))}],
+    }});
+    expect(parsed.rows).toHaveLength(2);
+    expect(parsed.rows[0].wifiSsid).toBeNull();
+    expect(parsed.rows[0].wifiDisconnects).toBeNull();
+    expect(parsed.rows[1]).toMatchObject({wifiSsid:'Test Wi-Fi', wifiBssid:'00:11:22:33:44:55', wifiChannel:7, wifiDisconnects:0, wifiLastDisconnectReason:null});
+  });
+  it('counts observed increments across boot changes without counting pre-period totals', () => {
+    const base = makeReceiverRow({timestamp:BASE_NOW-1800000, wifiSsid:'Test', wifiBssid:'00:11:22:33:44:55',wifiDisconnects:10,wifiReconnects:10,wifiBssidChanges:3});
+    const second = {...base,timestamp:BASE_NOW-1200000,wifiDisconnects:12,wifiReconnects:12,wifiBssidChanges:4,wifiBssid:'00:11:22:33:44:56'};
+    const third = {...second,timestamp:BASE_NOW-600000,bootId:'BOOT-B',wifiDisconnects:1,wifiReconnects:1,wifiBssidChanges:0};
+    const rx = buildReceiverDiagnosticsSummaries({rows:[third,base,second],period:'24h',referenceNowMs:BASE_NOW})[0];
+    expect(rx.wifiNetwork).toMatchObject({periodDisconnects:3,periodReconnects:3,periodBssidChanges:1,currentBootDisconnects:1});
+    expect(rx.wifiNetwork?.events).toHaveLength(2);
+    const single = buildReceiverDiagnosticsSummaries({rows:[base],period:'24h',referenceNowMs:BASE_NOW})[0];
+    expect(single.wifiNetwork?.periodDisconnects).toBeNull();
+    expect(single.wifiNetwork?.currentBootDisconnects).toBe(10);
+  });
+});

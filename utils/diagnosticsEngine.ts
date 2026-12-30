@@ -1,4 +1,5 @@
 import type { SensorCalibration } from '../types';
+import { buildWifiNetworkSummary } from './wifiNetworkDiagnostics';
 import type {
   AutonomousReserveEstimate,
   BootAwareCounterDeltas,
@@ -677,6 +678,7 @@ export function buildReceiverDiagnosticsSummaries(params: {
       uptimeSec: latest.uptimeSec,
       wifiRssi: latest.wifiRssi,
       wifiQuality: classifyWifiQuality(latest.wifiRssi),
+      wifiNetwork: buildWifiNetworkSummary(periodRows, latest),
       loraStatus: latest.loraStatus,
       loraStatusOk: isLoraStatusHealthy(latest.loraStatus),
       queueSize: latest.queueSize,
@@ -1849,3 +1851,4 @@ function periodLabelUk(period: DiagnosticsPeriod): string {
   if (period === '7d') return '7 днів';
   return '30 днів';
 }
+

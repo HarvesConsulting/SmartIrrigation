@@ -40,7 +40,7 @@ export type DiagnosticAlertCode =
   | 'receiver_clock_invalid';
 
 /**
- * Single row parsed from the `receiver_status` Google Sheet (27 legacy + 8 RX v7.4 columns = 35 total).
+ * Single row parsed from the `receiver_status` Google Sheet (27 legacy + 8 RX v7.4 + 9 RX v7.5 columns = 44 total).
  * Missing/absent columns in legacy firmware remain `null` (never coerced to 0 or false).
  */
 export interface ReceiverStatusRow {
@@ -81,6 +81,16 @@ export interface ReceiverStatusRow {
   flashCorrupt: number | null;
   flashRecovered: number | null;
   clockValid: boolean | null;
+  // RX v7.5 (AJ..AR); optional for older callers and demo data.
+  wifiSsid?: string | null;
+  wifiBssid?: string | null;
+  wifiChannel?: number | null;
+  wifiIp?: string | null;
+  wifiGateway?: string | null;
+  wifiReconnects?: number | null;
+  wifiBssidChanges?: number | null;
+  wifiDisconnects?: number | null;
+  wifiLastDisconnectReason?: number | null;
 }
 
 /**
@@ -195,7 +205,39 @@ export interface ReceiverDataProtectionSummary {
   timeQuality: TimeQualityBreakdown;
 }
 
+export interface WifiNetworkEvent {
+  timestamp: number;
+  ssid: string | null;
+  bssid: string | null;
+  channel: number | null;
+  previousBssid: string | null;
+  identityChanged: boolean;
+  reconnects: number | null;
+  bssidChanges: number | null;
+  disconnects: number | null;
+  lastDisconnectReason: number | null;
+}
+
+export interface ReceiverWifiNetworkSummary {
+  ssid: string | null;
+  bssid: string | null;
+  channel: number | null;
+  ip: string | null;
+  gateway: string | null;
+  currentBootReconnects: number | null;
+  currentBootBssidChanges: number | null;
+  currentBootDisconnects: number | null;
+  lastDisconnectReason: number | null;
+  periodReconnects: number | null;
+  periodBssidChanges: number | null;
+  periodDisconnects: number | null;
+  events: WifiNetworkEvent[];
+  // Deltas grouped by reporting interval, not exact event timestamps.
+  series: WifiNetworkEvent[];
+}
+
 export interface ReceiverDiagnosticsSummary {
+  wifiNetwork?: ReceiverWifiNetworkSummary | null;
   receiverId: string;
   isVerifiedBinding: boolean;
   firmware: string | null;
@@ -338,3 +380,4 @@ export interface DiagnosticsDataset {
   rowLimitReached: boolean;
   isDemoData: boolean;
 }
+

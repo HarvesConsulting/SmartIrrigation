@@ -267,7 +267,7 @@ const fetchGvizJsonp = (
     (document.head || document.documentElement).appendChild(script);
   });
 
-const fetchGvizJson = async (
+export const fetchGvizJson = async (
   sheetId: string,
   sheetName?: string,
   range = 'A:F',
@@ -485,22 +485,33 @@ export const getRecentSheetData = async (
   signal?: AbortSignal
 ): Promise<SheetRow[]> => {
   try {
+    // Request A:L so optional RX v7.4 `time_quality` (column L) is available; GViz cleanly returns A:F on legacy sheets.
     return await getSheetData(
       sheetId,
       sheetName,
-      'A:F',
+      'A:L',
       `ORDER BY A DESC LIMIT ${rowLimit}`,
       signal
     );
   } catch (err) {
-    if (signal?.aborted || isAbortError(err) || err instanceof GvizQueryError) {
+    if (signal?.aborted || isAbortError(err)) {
       throw err;
+    }
+    if (err instanceof GvizQueryError) {
+      // Fallback to A:F if a custom spreadsheet rejects A:L range
+      return await getSheetData(
+        sheetId,
+        sheetName,
+        'A:F',
+        `ORDER BY A DESC LIMIT ${rowLimit}`,
+        signal
+      );
     }
     if (rowLimit > RECENT_FALLBACK_ROW_LIMIT) {
       return await getSheetData(
         sheetId,
         sheetName,
-        'A:F',
+        'A:L',
         `ORDER BY A DESC LIMIT ${RECENT_FALLBACK_ROW_LIMIT}`,
         signal
       );
@@ -728,6 +739,9 @@ export const pivotRawSheetRows = (
   const voltageCol =
     cols.find((c) => c.toLowerCase().includes('напруг') || c.toLowerCase().includes('volt') || c === 'F') ||
     cols[5];
+  const timeQualityCol = cols.find(
+    (c) => c.toLowerCase().replace(/[\s-]+/g, '_') === 'time_quality' || c === 'L'
+  );
 
   const sortedRaw = [...rawData].sort((a, b) => {
     const da = parseSheetDateValue(a[dateCol]) ?? 0;
@@ -741,6 +755,13 @@ export const pivotRawSheetRows = (
   const discoveredIds = new Set<string>();
 
   sortedRaw.forEach((row) => {
+    // RX v7.4 Data Protection: never use records with unknown measurement time for live moisture or irrigation decisions
+    if (
+      timeQualityCol &&
+      String(row[timeQualityCol] ?? '').trim().toLowerCase() === 'unknown'
+    ) {
+      return;
+    }
     const ts = String(row[dateCol] ?? '');
     const sensorId = String(row[idCol] ?? '').trim();
     if (!sensorId) return;

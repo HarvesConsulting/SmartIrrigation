@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef, startTransition } from 'react';
-import { Building2, CalendarClock, ChevronDown, Droplets, AlertTriangle, RefreshCw, Sparkles, Thermometer, X } from 'lucide-react';
+import { AudioLines, Building2, CalendarClock, ChevronDown, Droplets, AlertTriangle, RefreshCw, Sparkles, Thermometer, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
   getRecentSheetData,
@@ -84,6 +84,8 @@ import EmptyFarmOnboarding from './components/EmptyFarmOnboarding';
 import DashboardGuide, { DASHBOARD_GUIDE_STORAGE_KEY } from './components/DashboardGuide';
 import DemoIrrigationSimulator from './components/DemoIrrigationSimulator';
 import DemoProductInfoCard from './components/DemoProductInfoCard';
+import VoiceAssistant from './components/VoiceAssistant';
+import TechnicalDiagnosticsView from './components/TechnicalDiagnosticsView';
 import { isAdminEmail, recordDemoFunnelEvent } from './services/loginStatsService';
 import {
   applySimulatedIrrigationToDemoRows,
@@ -369,6 +371,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   const [demoSimulatedTotalCount, setDemoSimulatedTotalCount] = useState<number>(0);
   const [demoConfigModified, setDemoConfigModified] = useState<boolean>(false);
   const [isDashboardGuideOpen, setIsDashboardGuideOpen] = useState<boolean>(false);
+  const [isVoiceAssistantOpen, setIsVoiceAssistantOpen] = useState<boolean>(false);
+  const [isDiagnosticsView, setIsDiagnosticsView] = useState<boolean>(false);
   const hasAutoOpenedGuideRef = useRef<boolean>(false);
 
   const [location, setLocation] = useState<LocationState>(() => {
@@ -2546,7 +2550,19 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
   return (
     <div className="min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col items-center transition-colors duration-500 overflow-x-clip">
-      {!isChartView ? (
+      {isDiagnosticsView && activeEnterprise ? (
+        <TechnicalDiagnosticsView
+          enterprise={activeEnterprise}
+          enterpriseDisplayName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
+          sensorColumns={sensorColumns}
+          sensorLabels={sensorLabels}
+          sensorCalibrations={sensorCalibrations}
+          isAdmin={canViewLoginStats}
+          isDemoMode={isDemoMode}
+          isDarkMode={isDarkMode}
+          onBack={() => setIsDiagnosticsView(false)}
+        />
+      ) : !isChartView ? (
         <>
           {/* White Top Bar */}
           <header className="sticky top-0 z-30 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-b border-gray-200/90 dark:border-gray-800 shadow-sm">
@@ -2561,6 +2577,20 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
               </div>
 
               <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink-0">
+                {activeEnterprise && !firestoreError && !fetchError && (
+                  <button
+                    type="button"
+                    onClick={() => setIsVoiceAssistantOpen(true)}
+                    className="min-h-[36px] sm:min-h-[40px] flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 dark:hover:bg-emerald-500 dark:hover:text-white text-emerald-800 dark:text-emerald-300 shadow-sm transition-all shrink-0 active:scale-95"
+                    title={t('Голосовий агроном — звіт по всіх станціях', 'Voice Agronomist — report for all stations')}
+                    aria-label={t('Голосовий агроном', 'Voice Agronomist')}
+                  >
+                    <AudioLines className="w-4 h-4 shrink-0" />
+                    <span className="hidden md:inline text-xs font-black whitespace-nowrap">
+                      {t('Голосовий агроном', 'Voice Agronomist')}
+                    </span>
+                  </button>
+                )}
                 <LanguageSwitcher compact />
                 <button
                   type="button"
@@ -2619,6 +2649,14 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 <UserProfileMenu
                   enterpriseCount={enterprises.length}
                   onOpenEnterprises={openEnterpriseListModal}
+                  onOpenDiagnostics={
+                    activeEnterprise && !firestoreError && !fetchError
+                      ? () => {
+                          setIsChartView(false);
+                          setIsDiagnosticsView(true);
+                        }
+                      : undefined
+                  }
                   onOpenLoginStats={canViewLoginStats ? () => setIsLoginStatsOpen(true) : undefined}
                   hasDemoChanges={hasDemoChanges}
                   onResetDemo={isDemoMode ? handleResetDemo : undefined}
@@ -3120,7 +3158,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         </>
       )}
 
-      {activeEnterprise && (
+      {activeEnterprise && !isDiagnosticsView && (
         <Controls
           selectedSensors={selectedSensors}
           timeRange={timeRange}
@@ -3140,6 +3178,14 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           onOpenQuickSetup={
             sensorColumns.length > 0
               ? () => handleOpenQuickSetup(unfinishedQuickDraft?.sensorKey ?? null, unfinishedQuickDraft)
+              : undefined
+          }
+          onOpenDiagnostics={
+            !firestoreError && !fetchError
+              ? () => {
+                  setIsChartView(false);
+                  setIsDiagnosticsView(true);
+                }
               : undefined
           }
           onOpenEnterprises={openEnterpriseListModal}
@@ -3164,6 +3210,43 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   activeFilter: overviewFilter,
                   onSelectFilter: handleSelectOverviewFilter,
                   isLoading,
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {activeEnterprise && (
+        <VoiceAssistant
+          isOpen={isVoiceAssistantOpen}
+          onClose={() => setIsVoiceAssistantOpen(false)}
+          enterpriseId={activeEnterprise.id}
+          enterpriseName={activeEnterprise.name}
+          sheetId={activeEnterprise.sheetId}
+          sheetName={activeEnterprise.sheetName}
+          boundReceiverIds={activeEnterprise.boundReceiverIds}
+          isAdmin={canViewLoginStats}
+          sensorColumns={sensorColumns}
+          latestDataPoint={latestEvaluatedPoint}
+          sensorLabels={sensorLabels}
+          sensorCalibrations={sensorCalibrations}
+          preIrrigationThresholds={preIrrigationThresholds}
+          forecastsBySensor={forecastsBySensor}
+          irrigationRecommendationsBySensor={irrigationRecommendationsBySensor}
+          sectorIrrigationSummary={sectorIrrigationSummary}
+          recent24hPointsBySensor={recent24hPointsBySensor}
+          todayDynamicContextBySensor={todayDynamicContextBySensor}
+          errorSensors={sensorStatus.error}
+          offlineSensors={sensorStatus.offline}
+          batteryDisconnectedSensors={sensorStatus.batteryDisconnected}
+          lastUpdated={lastUpdated}
+          isDemoMode={isDemoMode}
+          onOpenDiagnostics={
+            !firestoreError && !fetchError
+              ? () => {
+                  setIsVoiceAssistantOpen(false);
+                  setIsChartView(false);
+                  setIsDiagnosticsView(true);
                 }
               : undefined
           }
@@ -3264,7 +3347,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       />
 
       <DashboardGuide
-        isOpen={isDashboardGuideOpen && !isChartView}
+        isOpen={isDashboardGuideOpen && !isChartView && !isDiagnosticsView}
         isDemoMode={isDemoMode}
         onClose={() => setIsDashboardGuideOpen(false)}
       />

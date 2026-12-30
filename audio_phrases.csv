@@ -1,0 +1,287 @@
+id,category,filename,text
+common_intro_short,common,common/common_intro_short.mp3,Короткий агрономічний звіт по господарству.
+common_intro_detailed,common,common/common_intro_detailed.mp3,Детальний агрономічний звіт по господарству.
+common_no_stations,common,common/common_no_stations.mp3,Наразі не підключено жодної станції моніторингу вологості ґрунту.
+common_in_system,common,common/common_in_system.mp3,У системі
+common_all_optimal,common,common/common_all_optimal.mp3,"Усі ділянки перебувають в оптимальному стані, терміновий полив наразі не потрібен."
+common_all_unavailable,common,common/common_all_unavailable.mp3,Усі станції наразі без актуальних даних або потребують технічної перевірки.
+common_station_number,common,common/common_station_number.mp3,Станція номер
+common_and,common,common/common_and.mp3,і
+common_approx,common,common/common_approx.mp3,орієнтовно
+common_from_100,common,common/common_from_100.mp3,зі ста.
+common_summary_urgent_1,common,common/common_summary_urgent_1.mp3,Одна ділянка потребує термінового поливу.
+common_summary_urgent_few,common,common/common_summary_urgent_few.mp3,ділянки потребують термінового поливу.
+common_summary_urgent_many,common,common/common_summary_urgent_many.mp3,ділянок потребують термінового поливу.
+common_summary_overwet_1,common,common/common_summary_overwet_1.mp3,Одна ділянка має надлишок вологи.
+common_summary_overwet_few,common,common/common_summary_overwet_few.mp3,ділянки мають надлишок вологи.
+common_summary_overwet_many,common,common/common_summary_overwet_many.mp3,ділянок мають надлишок вологи.
+common_summary_prepare_1,common,common/common_summary_prepare_1.mp3,Одна ділянка готується до поливу.
+common_summary_prepare_few,common,common/common_summary_prepare_few.mp3,ділянки готуються до поливу.
+common_summary_prepare_many,common,common/common_summary_prepare_many.mp3,ділянок готуються до поливу.
+common_summary_optimal_1,common,common/common_summary_optimal_1.mp3,Одна ділянка в оптимальному стані.
+common_summary_optimal_few,common,common/common_summary_optimal_few.mp3,ділянки в оптимальному стані.
+common_summary_optimal_many,common,common/common_summary_optimal_many.mp3,ділянок в оптимальному стані.
+common_summary_unavailable_1,common,common/common_summary_unavailable_1.mp3,Одна станція без актуальних даних.
+common_summary_unavailable_few,common,common/common_summary_unavailable_few.mp3,станції без актуальних даних.
+common_summary_unavailable_many,common,common/common_summary_unavailable_many.mp3,станцій без актуальних даних.
+common_aw_is,common,common/common_aw_is.mp3,Запас доступної води становить
+common_threshold_is,common,common/common_threshold_is.mp3,Передполивний поріг становить
+common_relative_index_is,common,common/common_relative_index_is.mp3,Відносний індекс вологості становить
+common_soil_temp_is,common,common/common_soil_temp_is.mp3,Температура ґрунту становить
+common_daily_etc_is,common,common/common_daily_etc_is.mp3,Добова витрата вологи культурою становить
+common_relative_mode,common,common/common_relative_mode.mp3,Відносний режим вимірювання.
+common_next_irrigation,common,common/common_next_irrigation.mp3,Орієнтовний наступний полив
+common_forecast_threshold,common,common/common_forecast_threshold.mp3,Прогноз досягнення передполивного порогу
+common_today,common,common/common_today.mp3,сьогодні.
+common_tomorrow,common,common/common_tomorrow.mp3,завтра.
+common_day_after_tomorrow,common,common/common_day_after_tomorrow.mp3,післязавтра.
+common_in_time,common,common/common_in_time.mp3,через
+common_rain_expected,common,common/common_rain_expected.mp3,"Очікуються опади, потреба в поливі може зміститися."
+common_beyond_horizon,common,common/common_beyond_horizon.mp3,Полив у найближчі дні не прогнозується.
+common_forecast_undetermined,common,common/common_forecast_undetermined.mp3,Дата наступного поливу наразі не визначена.
+common_forecast_insufficient_weather,common,common/common_forecast_insufficient_weather.mp3,Недостатньо погодних даних для прогнозу дати наступного поливу.
+common_forecast_stale_weather,common,common/common_forecast_stale_weather.mp3,"Погодні дані застаріли, оновіть прогноз для визначення дати наступного поливу."
+common_forecast_enable_agronomic,common,common/common_forecast_enable_agronomic.mp3,Для прогнозу дати наступного поливу увімкніть агрономічний режим.
+common_report_complete,common,common/common_report_complete.mp3,Агрономічний звіт завершено.
+num_0,numbers,numbers/num_0.mp3,нуль
+num_1,numbers,numbers/num_1.mp3,один
+num_2,numbers,numbers/num_2.mp3,два
+num_3,numbers,numbers/num_3.mp3,три
+num_4,numbers,numbers/num_4.mp3,чотири
+num_5,numbers,numbers/num_5.mp3,п'ять
+num_6,numbers,numbers/num_6.mp3,шість
+num_7,numbers,numbers/num_7.mp3,сім
+num_8,numbers,numbers/num_8.mp3,вісім
+num_9,numbers,numbers/num_9.mp3,дев'ять
+num_10,numbers,numbers/num_10.mp3,десять
+num_11,numbers,numbers/num_11.mp3,одинадцять
+num_12,numbers,numbers/num_12.mp3,дванадцять
+num_13,numbers,numbers/num_13.mp3,тринадцять
+num_14,numbers,numbers/num_14.mp3,чотирнадцять
+num_15,numbers,numbers/num_15.mp3,п'ятнадцять
+num_16,numbers,numbers/num_16.mp3,шістнадцять
+num_17,numbers,numbers/num_17.mp3,сімнадцять
+num_18,numbers,numbers/num_18.mp3,вісімнадцять
+num_19,numbers,numbers/num_19.mp3,дев'ятнадцять
+num_20,numbers,numbers/num_20.mp3,двадцять
+num_21,numbers,numbers/num_21.mp3,двадцять один
+num_22,numbers,numbers/num_22.mp3,двадцять два
+num_23,numbers,numbers/num_23.mp3,двадцять три
+num_24,numbers,numbers/num_24.mp3,двадцять чотири
+num_25,numbers,numbers/num_25.mp3,двадцять п'ять
+num_26,numbers,numbers/num_26.mp3,двадцять шість
+num_27,numbers,numbers/num_27.mp3,двадцять сім
+num_28,numbers,numbers/num_28.mp3,двадцять вісім
+num_29,numbers,numbers/num_29.mp3,двадцять дев'ять
+num_30,numbers,numbers/num_30.mp3,тридцять
+num_31,numbers,numbers/num_31.mp3,тридцять один
+num_32,numbers,numbers/num_32.mp3,тридцять два
+num_33,numbers,numbers/num_33.mp3,тридцять три
+num_34,numbers,numbers/num_34.mp3,тридцять чотири
+num_35,numbers,numbers/num_35.mp3,тридцять п'ять
+num_36,numbers,numbers/num_36.mp3,тридцять шість
+num_37,numbers,numbers/num_37.mp3,тридцять сім
+num_38,numbers,numbers/num_38.mp3,тридцять вісім
+num_39,numbers,numbers/num_39.mp3,тридцять дев'ять
+num_40,numbers,numbers/num_40.mp3,сорок
+num_41,numbers,numbers/num_41.mp3,сорок один
+num_42,numbers,numbers/num_42.mp3,сорок два
+num_43,numbers,numbers/num_43.mp3,сорок три
+num_44,numbers,numbers/num_44.mp3,сорок чотири
+num_45,numbers,numbers/num_45.mp3,сорок п'ять
+num_46,numbers,numbers/num_46.mp3,сорок шість
+num_47,numbers,numbers/num_47.mp3,сорок сім
+num_48,numbers,numbers/num_48.mp3,сорок вісім
+num_49,numbers,numbers/num_49.mp3,сорок дев'ять
+num_50,numbers,numbers/num_50.mp3,п'ятдесят
+num_51,numbers,numbers/num_51.mp3,п'ятдесят один
+num_52,numbers,numbers/num_52.mp3,п'ятдесят два
+num_53,numbers,numbers/num_53.mp3,п'ятдесят три
+num_54,numbers,numbers/num_54.mp3,п'ятдесят чотири
+num_55,numbers,numbers/num_55.mp3,п'ятдесят п'ять
+num_56,numbers,numbers/num_56.mp3,п'ятдесят шість
+num_57,numbers,numbers/num_57.mp3,п'ятдесят сім
+num_58,numbers,numbers/num_58.mp3,п'ятдесят вісім
+num_59,numbers,numbers/num_59.mp3,п'ятдесят дев'ять
+num_60,numbers,numbers/num_60.mp3,шістдесят
+num_61,numbers,numbers/num_61.mp3,шістдесят один
+num_62,numbers,numbers/num_62.mp3,шістдесят два
+num_63,numbers,numbers/num_63.mp3,шістдесят три
+num_64,numbers,numbers/num_64.mp3,шістдесят чотири
+num_65,numbers,numbers/num_65.mp3,шістдесят п'ять
+num_66,numbers,numbers/num_66.mp3,шістдесят шість
+num_67,numbers,numbers/num_67.mp3,шістдесят сім
+num_68,numbers,numbers/num_68.mp3,шістдесят вісім
+num_69,numbers,numbers/num_69.mp3,шістдесят дев'ять
+num_70,numbers,numbers/num_70.mp3,сімдесят
+num_71,numbers,numbers/num_71.mp3,сімдесят один
+num_72,numbers,numbers/num_72.mp3,сімдесят два
+num_73,numbers,numbers/num_73.mp3,сімдесят три
+num_74,numbers,numbers/num_74.mp3,сімдесят чотири
+num_75,numbers,numbers/num_75.mp3,сімдесят п'ять
+num_76,numbers,numbers/num_76.mp3,сімдесят шість
+num_77,numbers,numbers/num_77.mp3,сімдесят сім
+num_78,numbers,numbers/num_78.mp3,сімдесят вісім
+num_79,numbers,numbers/num_79.mp3,сімдесят дев'ять
+num_80,numbers,numbers/num_80.mp3,вісімдесят
+num_81,numbers,numbers/num_81.mp3,вісімдесят один
+num_82,numbers,numbers/num_82.mp3,вісімдесят два
+num_83,numbers,numbers/num_83.mp3,вісімдесят три
+num_84,numbers,numbers/num_84.mp3,вісімдесят чотири
+num_85,numbers,numbers/num_85.mp3,вісімдесят п'ять
+num_86,numbers,numbers/num_86.mp3,вісімдесят шість
+num_87,numbers,numbers/num_87.mp3,вісімдесят сім
+num_88,numbers,numbers/num_88.mp3,вісімдесят вісім
+num_89,numbers,numbers/num_89.mp3,вісімдесят дев'ять
+num_90,numbers,numbers/num_90.mp3,дев'яносто
+num_91,numbers,numbers/num_91.mp3,дев'яносто один
+num_92,numbers,numbers/num_92.mp3,дев'яносто два
+num_93,numbers,numbers/num_93.mp3,дев'яносто три
+num_94,numbers,numbers/num_94.mp3,дев'яносто чотири
+num_95,numbers,numbers/num_95.mp3,дев'яносто п'ять
+num_96,numbers,numbers/num_96.mp3,дев'яносто шість
+num_97,numbers,numbers/num_97.mp3,дев'яносто сім
+num_98,numbers,numbers/num_98.mp3,дев'яносто вісім
+num_99,numbers,numbers/num_99.mp3,дев'яносто дев'ять
+num_100,numbers,numbers/num_100.mp3,сто
+num_1_fem,numbers,numbers/num_1_fem.mp3,одна
+num_1_fem_acc,numbers,numbers/num_1_fem_acc.mp3,одну
+num_2_fem,numbers,numbers/num_2_fem.mp3,дві
+num_200,numbers,numbers/num_200.mp3,двісті
+num_300,numbers,numbers/num_300.mp3,триста
+num_400,numbers,numbers/num_400.mp3,чотириста
+num_500,numbers,numbers/num_500.mp3,п'ятсот
+num_600,numbers,numbers/num_600.mp3,шістсот
+num_700,numbers,numbers/num_700.mp3,сімсот
+num_800,numbers,numbers/num_800.mp3,вісімсот
+num_900,numbers,numbers/num_900.mp3,дев'ятсот
+num_1000_one,numbers,numbers/num_1000_one.mp3,тисяча
+num_1000_few,numbers,numbers/num_1000_few.mp3,тисячі
+num_1000_many,numbers,numbers/num_1000_many.mp3,тисяч
+num_minus,numbers,numbers/num_minus.mp3,мінус
+num_whole_one,numbers,numbers/num_whole_one.mp3,ціла
+num_whole_many,numbers,numbers/num_whole_many.mp3,цілих
+num_tenth_one,numbers,numbers/num_tenth_one.mp3,десята
+num_tenth_many,numbers,numbers/num_tenth_many.mp3,десятих
+crop_tomato,crops,crops/crop_tomato.mp3,Томати.
+crop_pepper,crops,crops/crop_pepper.mp3,Перець.
+crop_eggplant,crops,crops/crop_eggplant.mp3,Баклажан.
+crop_cabbage,crops,crops/crop_cabbage.mp3,Капуста.
+crop_broccoli,crops,crops/crop_broccoli.mp3,Броколі.
+crop_cucumber,crops,crops/crop_cucumber.mp3,Огірок.
+crop_zucchini,crops,crops/crop_zucchini.mp3,Кабачок.
+crop_onion,crops,crops/crop_onion.mp3,Цибуля.
+crop_carrot,crops,crops/crop_carrot.mp3,Морква.
+crop_watermelon,crops,crops/crop_watermelon.mp3,Кавун.
+crop_celery,crops,crops/crop_celery.mp3,Селера.
+stage_establishment_transplant,growth-stages,growth-stages/stage_establishment_transplant.mp3,Фаза приживлення розсади.
+stage_establishment_emergence,growth-stages,growth-stages/stage_establishment_emergence.mp3,Фаза сходів і приживлення.
+stage_establishment_rooting,growth-stages,growth-stages/stage_establishment_rooting.mp3,Фаза сходів і вкорінення.
+stage_emergence,growth-stages,growth-stages/stage_emergence.mp3,Фаза сходів.
+stage_vegetative,growth-stages,growth-stages/stage_vegetative.mp3,Фаза вегетативного розвитку.
+stage_rosette,growth-stages,growth-stages/stage_rosette.mp3,Фаза формування розетки.
+stage_vine_growth,growth-stages,growth-stages/stage_vine_growth.mp3,Фаза росту батогів.
+stage_onion_leaf_growth,growth-stages,growth-stages/stage_onion_leaf_growth.mp3,Фаза росту пера.
+stage_carrot_leaf_growth,growth-stages,growth-stages/stage_carrot_leaf_growth.mp3,Фаза росту гички.
+stage_flowering,growth-stages,growth-stages/stage_flowering.mp3,Фаза цвітіння.
+stage_head_start,growth-stages,growth-stages/stage_head_start.mp3,Фаза зав'язування головки.
+stage_head_init,growth-stages,growth-stages/stage_head_init.mp3,Фаза закладання суцвіття.
+stage_bulb_init,growth-stages,growth-stages/stage_bulb_init.mp3,Фаза формування цибулини.
+stage_root_thickening,growth-stages,growth-stages/stage_root_thickening.mp3,Фаза потовщення коренеплоду.
+stage_stalk_growth,growth-stages,growth-stages/stage_stalk_growth.mp3,Фаза формування черешків і коренеплоду.
+stage_fruit_set,growth-stages,growth-stages/stage_fruit_set.mp3,Фаза формування плодів.
+stage_head_fill_cabbage,growth-stages,growth-stages/stage_head_fill_cabbage.mp3,Фаза наливу головки.
+stage_head_fill_broccoli,growth-stages,growth-stages/stage_head_fill_broccoli.mp3,Фаза формування головки.
+stage_fruiting,growth-stages,growth-stages/stage_fruiting.mp3,Фаза плодоношення.
+stage_bulb_fill,growth-stages,growth-stages/stage_bulb_fill.mp3,Фаза наливу цибулини.
+stage_root_fill,growth-stages,growth-stages/stage_root_fill.mp3,Фаза активного наливу коренеплоду.
+stage_fruit_fill,growth-stages,growth-stages/stage_fruit_fill.mp3,Фаза наливу плодів.
+stage_bulk_fill,growth-stages,growth-stages/stage_bulk_fill.mp3,Фаза наливу маси.
+stage_ripening,growth-stages,growth-stages/stage_ripening.mp3,Фаза дозрівання.
+stage_maturity_cabbage,growth-stages,growth-stages/stage_maturity_cabbage.mp3,Фаза технічної стиглості.
+stage_harvest,growth-stages,growth-stages/stage_harvest.mp3,Фаза збору урожаю.
+stage_late_cucumber,growth-stages,growth-stages/stage_late_cucumber.mp3,Фаза пізнього збору.
+stage_late_zucchini,growth-stages,growth-stages/stage_late_zucchini.mp3,Фаза завершення збору.
+stage_ripening_onion,growth-stages,growth-stages/stage_ripening_onion.mp3,Фаза дозрівання та підсушування.
+stage_maturity_celery,growth-stages,growth-stages/stage_maturity_celery.mp3,Передзбиральний період.
+stage_nursery_germination,growth-stages,growth-stages/stage_nursery_germination.mp3,"Розсадник, фаза проростання та сходів."
+stage_nursery_cotyledon,growth-stages,growth-stages/stage_nursery_cotyledon.mp3,"Розсадник, фаза сім'ядоль та пікірування."
+stage_nursery_active,growth-stages,growth-stages/stage_nursery_active.mp3,"Розсадник, фаза активного росту розсади."
+stage_nursery_hardening,growth-stages,growth-stages/stage_nursery_hardening.mp3,"Розсадник, фаза загартування перед висадкою."
+soil_sand,soil-types,soil-types/soil_sand.mp3,Тип ґрунту — піщаний.
+soil_sandy_loam,soil-types,soil-types/soil_sandy_loam.mp3,Тип ґрунту — супіщаний.
+soil_loam,soil-types,soil-types/soil_loam.mp3,Тип ґрунту — суглинковий.
+soil_clay_loam,soil-types,soil-types/soil_clay_loam.mp3,Тип ґрунту — важкосуглинковий.
+soil_clay,soil-types,soil-types/soil_clay.mp3,Тип ґрунту — глинистий.
+soil_peat_mix,soil-types,soil-types/soil_peat_mix.mp3,Тип ґрунту — торф'яний субстрат.
+soil_loamy_sand,soil-types,soil-types/soil_loamy_sand.mp3,Тип ґрунту — легкий супісок.
+soil_silt_loam,soil-types,soil-types/soil_silt_loam.mp3,Тип ґрунту — пилуватий суглинок.
+soil_sandy_clay_loam,soil-types,soil-types/soil_sandy_clay_loam.mp3,Тип ґрунту — піщано-глинистий суглинок.
+soil_silty_clay_loam,soil-types,soil-types/soil_silty_clay_loam.mp3,Тип ґрунту — пилувато-глинистий суглинок.
+status_irrigate_now,irrigation-status,irrigation-status/status_irrigate_now.mp3,Потрібен терміновий полив.
+status_overwet,irrigation-status,irrigation-status/status_overwet.mp3,Зафіксовано надлишок вологи в кореневій зоні.
+status_prepare,irrigation-status,irrigation-status/status_prepare.mp3,"Вологість наближається до передполивного порогу, підготуйтеся до поливу."
+status_optimal,irrigation-status,irrigation-status/status_optimal.mp3,"Вологість у межах норми, полив наразі не потрібен."
+status_no_irrigation_short,irrigation-status,irrigation-status/status_no_irrigation_short.mp3,Полив наразі не потрібен.
+status_above_fc,irrigation-status,irrigation-status/status_above_fc.mp3,Рівень вологи вище польової вологоємності.
+trend_rising_fast,irrigation-status,irrigation-status/trend_rising_fast.mp3,Вологість ґрунту помітно зростає після поливу або опадів.
+trend_falling_fast,irrigation-status,irrigation-status/trend_falling_fast.mp3,Вологість ґрунту знижується прискореними темпами.
+trend_slow,irrigation-status,irrigation-status/trend_slow.mp3,"Динаміка вологості спокійна, без різких перепадів."
+rec_irrigate_soon,recommendations,recommendations/rec_irrigate_soon.mp3,Рекомендується провести полив найближчим часом до відновлення оптимального запасу вологи.
+rec_do_not_irrigate_overwet,recommendations,recommendations/rec_do_not_irrigate_overwet.mp3,"Полив наразі не потрібен, утримайтеся від зрошення до природного підсихання ґрунту."
+rec_prepare_system,recommendations,recommendations/rec_prepare_system.mp3,"Підготуйте систему зрошення, полив може знадобитися найближчим часом."
+rec_norm_recommended,recommendations,recommendations/rec_norm_recommended.mp3,Рекомендована норма поливу становить
+rec_norm_indicative,recommendations,recommendations/rec_norm_indicative.mp3,Орієнтовна норма поливу становить
+rec_total_volume,recommendations,recommendations/rec_total_volume.mp3,Загальний об'єм води на ділянку становить
+rec_duration,recommendations,recommendations/rec_duration.mp3,Орієнтовна тривалість поливу становить
+rec_split_prefix,recommendations,recommendations/rec_split_prefix.mp3,Рекомендується розділити полив на
+rec_split_applications_few,recommendations,recommendations/rec_split_applications_few.mp3,прийоми по
+rec_split_applications_many,recommendations,recommendations/rec_split_applications_many.mp3,прийомів по
+unit_station_one,units,units/unit_station_one.mp3,станція.
+unit_station_few,units,units/unit_station_few.mp3,станції.
+unit_station_many,units,units/unit_station_many.mp3,станцій.
+unit_percent_one,units,units/unit_percent_one.mp3,відсоток.
+unit_percent_few,units,units/unit_percent_few.mp3,відсотки.
+unit_percent_many,units,units/unit_percent_many.mp3,відсотків.
+unit_percent_frac,units,units/unit_percent_frac.mp3,відсотка.
+unit_degree_one,units,units/unit_degree_one.mp3,градус Цельсія.
+unit_degree_few,units,units/unit_degree_few.mp3,градуси Цельсія.
+unit_degree_many,units,units/unit_degree_many.mp3,градусів Цельсія.
+unit_degree_frac,units,units/unit_degree_frac.mp3,градуса Цельсія.
+unit_m3_ha_one,units,units/unit_m3_ha_one.mp3,кубометр на гектар.
+unit_m3_ha_few,units,units/unit_m3_ha_few.mp3,кубометри на гектар.
+unit_m3_ha_many,units,units/unit_m3_ha_many.mp3,кубометрів на гектар.
+unit_m3_ha_frac,units,units/unit_m3_ha_frac.mp3,кубометра на гектар.
+unit_m3_one,units,units/unit_m3_one.mp3,кубометр.
+unit_m3_few,units,units/unit_m3_few.mp3,кубометри.
+unit_m3_many,units,units/unit_m3_many.mp3,кубометрів.
+unit_m3_frac,units,units/unit_m3_frac.mp3,кубометра.
+unit_mm_day_one,units,units/unit_mm_day_one.mp3,міліметр на добу.
+unit_mm_day_few,units,units/unit_mm_day_few.mp3,міліметри на добу.
+unit_mm_day_many,units,units/unit_mm_day_many.mp3,міліметрів на добу.
+unit_mm_day_frac,units,units/unit_mm_day_frac.mp3,міліметра на добу.
+unit_mm_one,units,units/unit_mm_one.mp3,міліметр.
+unit_mm_few,units,units/unit_mm_few.mp3,міліметри.
+unit_mm_many,units,units/unit_mm_many.mp3,міліметрів.
+unit_mm_frac,units,units/unit_mm_frac.mp3,міліметра.
+unit_hour_one,units,units/unit_hour_one.mp3,година
+unit_hour_one_acc,units,units/unit_hour_one_acc.mp3,годину.
+unit_hour_few,units,units/unit_hour_few.mp3,години
+unit_hour_many,units,units/unit_hour_many.mp3,годин
+unit_minute_one,units,units/unit_minute_one.mp3,хвилина.
+unit_minute_few,units,units/unit_minute_few.mp3,хвилини.
+unit_minute_many,units,units/unit_minute_many.mp3,хвилин.
+unit_day_one,units,units/unit_day_one.mp3,день.
+unit_day_few,units,units/unit_day_few.mp3,дні.
+unit_day_many,units,units/unit_day_many.mp3,днів.
+tech_offline,technical,technical/tech_offline.mp3,Станція наразі не передає актуальні дані. Агрономічна оцінка вологості тимчасово недоступна.
+tech_offline_check,technical,technical/tech_offline_check.mp3,Рекомендується перевірити зв'язок і живлення станції.
+tech_sensor_air,technical,technical/tech_sensor_air.mp3,"Датчик показує контакт із повітрям. Агрономічна оцінка недоступна, перевірте щільність встановлення сенсора в ґрунті."
+tech_sensor_out_of_range,technical,technical/tech_sensor_out_of_range.mp3,"Зафіксовано некоректний сигнал поза робочим діапазоном датчика. Перевірте кабель, роз'єми та калібрування станції."
+tech_sensor_delay,technical,technical/tech_sensor_delay.mp3,"Виявлено технічну затримку або збій у передачі даних. Поточна агрономічна оцінка недоступна, перевірте станцію."
+tech_battery_low,technical,technical/tech_battery_low.mp3,Зверніть увагу: низький заряд акумулятора станції становить
+tech_battery_critical,technical,technical/tech_battery_critical.mp3,Увага: критично низький заряд акумулятора станції становить
+tech_battery_recharge,technical,technical/tech_battery_recharge.mp3,Потрібна термінова підзарядка.
+tech_battery_ok,technical,technical/tech_battery_ok.mp3,Технічний стан станції в нормі.
+tech_summary_low_battery_1,technical,technical/tech_summary_low_battery_1.mp3,Зверніть увагу: на одній станції зафіксовано низький заряд акумулятора.
+tech_summary_low_battery_many,technical,technical/tech_summary_low_battery_many.mp3,Зверніть увагу: на кількох станціях зафіксовано низький заряд акумулятора.

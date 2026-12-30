@@ -36,3 +36,4 @@
 13. **Non-Admin Login Stats Enumeration**: Non-admin authenticated `userB` calls `list(/loginActivity)` or `list(/dailyLogins)` or `get(/loginActivity/userA)`.
 14. **Login Count Counter Tampering**: `userA` attempts to create `/loginActivity/userA` with `loginCount: 999` or update with `loginCount: existing + 50`.
 15. **Daily Login Identity Forgery**: `userA` attempts to create `/dailyLogins/2026-12-25_userB` or mutate an existing `/dailyLogins/2026-12-25_userA` record.
+

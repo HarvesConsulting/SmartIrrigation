@@ -1,0 +1,2023 @@
+{
+  "version": "2.0.0",
+  "language": "uk-UA",
+  "format": "mp3",
+  "basePath": "/audio/uk",
+  "generatedFor": "HolosTTS",
+  "totalPhrases": 286,
+  "categories": [
+    "common",
+    "numbers",
+    "crops",
+    "growth-stages",
+    "soil-types",
+    "irrigation-status",
+    "recommendations",
+    "units",
+    "technical"
+  ],
+  "phrases": [
+    {
+      "id": "common_intro_short",
+      "category": "common",
+      "filename": "common/common_intro_short.mp3",
+      "path": "/audio/uk/common/common_intro_short.mp3",
+      "text": "Короткий агрономічний звіт по господарству."
+    },
+    {
+      "id": "common_intro_detailed",
+      "category": "common",
+      "filename": "common/common_intro_detailed.mp3",
+      "path": "/audio/uk/common/common_intro_detailed.mp3",
+      "text": "Детальний агрономічний звіт по господарству."
+    },
+    {
+      "id": "common_no_stations",
+      "category": "common",
+      "filename": "common/common_no_stations.mp3",
+      "path": "/audio/uk/common/common_no_stations.mp3",
+      "text": "Наразі не підключено жодної станції моніторингу вологості ґрунту."
+    },
+    {
+      "id": "common_in_system",
+      "category": "common",
+      "filename": "common/common_in_system.mp3",
+      "path": "/audio/uk/common/common_in_system.mp3",
+      "text": "У системі"
+    },
+    {
+      "id": "common_all_optimal",
+      "category": "common",
+      "filename": "common/common_all_optimal.mp3",
+      "path": "/audio/uk/common/common_all_optimal.mp3",
+      "text": "Усі ділянки перебувають в оптимальному стані, терміновий полив наразі не потрібен."
+    },
+    {
+      "id": "common_all_unavailable",
+      "category": "common",
+      "filename": "common/common_all_unavailable.mp3",
+      "path": "/audio/uk/common/common_all_unavailable.mp3",
+      "text": "Усі станції наразі без актуальних даних або потребують технічної перевірки."
+    },
+    {
+      "id": "common_station_number",
+      "category": "common",
+      "filename": "common/common_station_number.mp3",
+      "path": "/audio/uk/common/common_station_number.mp3",
+      "text": "Станція номер"
+    },
+    {
+      "id": "common_and",
+      "category": "common",
+      "filename": "common/common_and.mp3",
+      "path": "/audio/uk/common/common_and.mp3",
+      "text": "і"
+    },
+    {
+      "id": "common_approx",
+      "category": "common",
+      "filename": "common/common_approx.mp3",
+      "path": "/audio/uk/common/common_approx.mp3",
+      "text": "орієнтовно"
+    },
+    {
+      "id": "common_from_100",
+      "category": "common",
+      "filename": "common/common_from_100.mp3",
+      "path": "/audio/uk/common/common_from_100.mp3",
+      "text": "зі ста."
+    },
+    {
+      "id": "common_summary_urgent_1",
+      "category": "common",
+      "filename": "common/common_summary_urgent_1.mp3",
+      "path": "/audio/uk/common/common_summary_urgent_1.mp3",
+      "text": "Одна ділянка потребує термінового поливу."
+    },
+    {
+      "id": "common_summary_urgent_few",
+      "category": "common",
+      "filename": "common/common_summary_urgent_few.mp3",
+      "path": "/audio/uk/common/common_summary_urgent_few.mp3",
+      "text": "ділянки потребують термінового поливу."
+    },
+    {
+      "id": "common_summary_urgent_many",
+      "category": "common",
+      "filename": "common/common_summary_urgent_many.mp3",
+      "path": "/audio/uk/common/common_summary_urgent_many.mp3",
+      "text": "ділянок потребують термінового поливу."
+    },
+    {
+      "id": "common_summary_overwet_1",
+      "category": "common",
+      "filename": "common/common_summary_overwet_1.mp3",
+      "path": "/audio/uk/common/common_summary_overwet_1.mp3",
+      "text": "Одна ділянка має надлишок вологи."
+    },
+    {
+      "id": "common_summary_overwet_few",
+      "category": "common",
+      "filename": "common/common_summary_overwet_few.mp3",
+      "path": "/audio/uk/common/common_summary_overwet_few.mp3",
+      "text": "ділянки мають надлишок вологи."
+    },
+    {
+      "id": "common_summary_overwet_many",
+      "category": "common",
+      "filename": "common/common_summary_overwet_many.mp3",
+      "path": "/audio/uk/common/common_summary_overwet_many.mp3",
+      "text": "ділянок мають надлишок вологи."
+    },
+    {
+      "id": "common_summary_prepare_1",
+      "category": "common",
+      "filename": "common/common_summary_prepare_1.mp3",
+      "path": "/audio/uk/common/common_summary_prepare_1.mp3",
+      "text": "Одна ділянка готується до поливу."
+    },
+    {
+      "id": "common_summary_prepare_few",
+      "category": "common",
+      "filename": "common/common_summary_prepare_few.mp3",
+      "path": "/audio/uk/common/common_summary_prepare_few.mp3",
+      "text": "ділянки готуються до поливу."
+    },
+    {
+      "id": "common_summary_prepare_many",
+      "category": "common",
+      "filename": "common/common_summary_prepare_many.mp3",
+      "path": "/audio/uk/common/common_summary_prepare_many.mp3",
+      "text": "ділянок готуються до поливу."
+    },
+    {
+      "id": "common_summary_optimal_1",
+      "category": "common",
+      "filename": "common/common_summary_optimal_1.mp3",
+      "path": "/audio/uk/common/common_summary_optimal_1.mp3",
+      "text": "Одна ділянка в оптимальному стані."
+    },
+    {
+      "id": "common_summary_optimal_few",
+      "category": "common",
+      "filename": "common/common_summary_optimal_few.mp3",
+      "path": "/audio/uk/common/common_summary_optimal_few.mp3",
+      "text": "ділянки в оптимальному стані."
+    },
+    {
+      "id": "common_summary_optimal_many",
+      "category": "common",
+      "filename": "common/common_summary_optimal_many.mp3",
+      "path": "/audio/uk/common/common_summary_optimal_many.mp3",
+      "text": "ділянок в оптимальному стані."
+    },
+    {
+      "id": "common_summary_unavailable_1",
+      "category": "common",
+      "filename": "common/common_summary_unavailable_1.mp3",
+      "path": "/audio/uk/common/common_summary_unavailable_1.mp3",
+      "text": "Одна станція без актуальних даних."
+    },
+    {
+      "id": "common_summary_unavailable_few",
+      "category": "common",
+      "filename": "common/common_summary_unavailable_few.mp3",
+      "path": "/audio/uk/common/common_summary_unavailable_few.mp3",
+      "text": "станції без актуальних даних."
+    },
+    {
+      "id": "common_summary_unavailable_many",
+      "category": "common",
+      "filename": "common/common_summary_unavailable_many.mp3",
+      "path": "/audio/uk/common/common_summary_unavailable_many.mp3",
+      "text": "станцій без актуальних даних."
+    },
+    {
+      "id": "common_aw_is",
+      "category": "common",
+      "filename": "common/common_aw_is.mp3",
+      "path": "/audio/uk/common/common_aw_is.mp3",
+      "text": "Запас доступної води становить"
+    },
+    {
+      "id": "common_threshold_is",
+      "category": "common",
+      "filename": "common/common_threshold_is.mp3",
+      "path": "/audio/uk/common/common_threshold_is.mp3",
+      "text": "Передполивний поріг становить"
+    },
+    {
+      "id": "common_relative_index_is",
+      "category": "common",
+      "filename": "common/common_relative_index_is.mp3",
+      "path": "/audio/uk/common/common_relative_index_is.mp3",
+      "text": "Відносний індекс вологості становить"
+    },
+    {
+      "id": "common_soil_temp_is",
+      "category": "common",
+      "filename": "common/common_soil_temp_is.mp3",
+      "path": "/audio/uk/common/common_soil_temp_is.mp3",
+      "text": "Температура ґрунту становить"
+    },
+    {
+      "id": "common_daily_etc_is",
+      "category": "common",
+      "filename": "common/common_daily_etc_is.mp3",
+      "path": "/audio/uk/common/common_daily_etc_is.mp3",
+      "text": "Добова витрата вологи культурою становить"
+    },
+    {
+      "id": "common_relative_mode",
+      "category": "common",
+      "filename": "common/common_relative_mode.mp3",
+      "path": "/audio/uk/common/common_relative_mode.mp3",
+      "text": "Відносний режим вимірювання."
+    },
+    {
+      "id": "common_next_irrigation",
+      "category": "common",
+      "filename": "common/common_next_irrigation.mp3",
+      "path": "/audio/uk/common/common_next_irrigation.mp3",
+      "text": "Орієнтовний наступний полив"
+    },
+    {
+      "id": "common_forecast_threshold",
+      "category": "common",
+      "filename": "common/common_forecast_threshold.mp3",
+      "path": "/audio/uk/common/common_forecast_threshold.mp3",
+      "text": "Прогноз досягнення передполивного порогу"
+    },
+    {
+      "id": "common_today",
+      "category": "common",
+      "filename": "common/common_today.mp3",
+      "path": "/audio/uk/common/common_today.mp3",
+      "text": "сьогодні."
+    },
+    {
+      "id": "common_tomorrow",
+      "category": "common",
+      "filename": "common/common_tomorrow.mp3",
+      "path": "/audio/uk/common/common_tomorrow.mp3",
+      "text": "завтра."
+    },
+    {
+      "id": "common_day_after_tomorrow",
+      "category": "common",
+      "filename": "common/common_day_after_tomorrow.mp3",
+      "path": "/audio/uk/common/common_day_after_tomorrow.mp3",
+      "text": "післязавтра."
+    },
+    {
+      "id": "common_in_time",
+      "category": "common",
+      "filename": "common/common_in_time.mp3",
+      "path": "/audio/uk/common/common_in_time.mp3",
+      "text": "через"
+    },
+    {
+      "id": "common_rain_expected",
+      "category": "common",
+      "filename": "common/common_rain_expected.mp3",
+      "path": "/audio/uk/common/common_rain_expected.mp3",
+      "text": "Очікуються опади, потреба в поливі може зміститися."
+    },
+    {
+      "id": "common_beyond_horizon",
+      "category": "common",
+      "filename": "common/common_beyond_horizon.mp3",
+      "path": "/audio/uk/common/common_beyond_horizon.mp3",
+      "text": "Полив у найближчі дні не прогнозується."
+    },
+    {
+      "id": "common_forecast_undetermined",
+      "category": "common",
+      "filename": "common/common_forecast_undetermined.mp3",
+      "path": "/audio/uk/common/common_forecast_undetermined.mp3",
+      "text": "Дата наступного поливу наразі не визначена."
+    },
+    {
+      "id": "common_forecast_insufficient_weather",
+      "category": "common",
+      "filename": "common/common_forecast_insufficient_weather.mp3",
+      "path": "/audio/uk/common/common_forecast_insufficient_weather.mp3",
+      "text": "Недостатньо погодних даних для прогнозу дати наступного поливу."
+    },
+    {
+      "id": "common_forecast_stale_weather",
+      "category": "common",
+      "filename": "common/common_forecast_stale_weather.mp3",
+      "path": "/audio/uk/common/common_forecast_stale_weather.mp3",
+      "text": "Погодні дані застаріли, оновіть прогноз для визначення дати наступного поливу."
+    },
+    {
+      "id": "common_forecast_enable_agronomic",
+      "category": "common",
+      "filename": "common/common_forecast_enable_agronomic.mp3",
+      "path": "/audio/uk/common/common_forecast_enable_agronomic.mp3",
+      "text": "Для прогнозу дати наступного поливу увімкніть агрономічний режим."
+    },
+    {
+      "id": "common_report_complete",
+      "category": "common",
+      "filename": "common/common_report_complete.mp3",
+      "path": "/audio/uk/common/common_report_complete.mp3",
+      "text": "Агрономічний звіт завершено."
+    },
+    {
+      "id": "num_0",
+      "category": "numbers",
+      "filename": "numbers/num_0.mp3",
+      "path": "/audio/uk/numbers/num_0.mp3",
+      "text": "нуль"
+    },
+    {
+      "id": "num_1",
+      "category": "numbers",
+      "filename": "numbers/num_1.mp3",
+      "path": "/audio/uk/numbers/num_1.mp3",
+      "text": "один"
+    },
+    {
+      "id": "num_2",
+      "category": "numbers",
+      "filename": "numbers/num_2.mp3",
+      "path": "/audio/uk/numbers/num_2.mp3",
+      "text": "два"
+    },
+    {
+      "id": "num_3",
+      "category": "numbers",
+      "filename": "numbers/num_3.mp3",
+      "path": "/audio/uk/numbers/num_3.mp3",
+      "text": "три"
+    },
+    {
+      "id": "num_4",
+      "category": "numbers",
+      "filename": "numbers/num_4.mp3",
+      "path": "/audio/uk/numbers/num_4.mp3",
+      "text": "чотири"
+    },
+    {
+      "id": "num_5",
+      "category": "numbers",
+      "filename": "numbers/num_5.mp3",
+      "path": "/audio/uk/numbers/num_5.mp3",
+      "text": "п'ять"
+    },
+    {
+      "id": "num_6",
+      "category": "numbers",
+      "filename": "numbers/num_6.mp3",
+      "path": "/audio/uk/numbers/num_6.mp3",
+      "text": "шість"
+    },
+    {
+      "id": "num_7",
+      "category": "numbers",
+      "filename": "numbers/num_7.mp3",
+      "path": "/audio/uk/numbers/num_7.mp3",
+      "text": "сім"
+    },
+    {
+      "id": "num_8",
+      "category": "numbers",
+      "filename": "numbers/num_8.mp3",
+      "path": "/audio/uk/numbers/num_8.mp3",
+      "text": "вісім"
+    },
+    {
+      "id": "num_9",
+      "category": "numbers",
+      "filename": "numbers/num_9.mp3",
+      "path": "/audio/uk/numbers/num_9.mp3",
+      "text": "дев'ять"
+    },
+    {
+      "id": "num_10",
+      "category": "numbers",
+      "filename": "numbers/num_10.mp3",
+      "path": "/audio/uk/numbers/num_10.mp3",
+      "text": "десять"
+    },
+    {
+      "id": "num_11",
+      "category": "numbers",
+      "filename": "numbers/num_11.mp3",
+      "path": "/audio/uk/numbers/num_11.mp3",
+      "text": "одинадцять"
+    },
+    {
+      "id": "num_12",
+      "category": "numbers",
+      "filename": "numbers/num_12.mp3",
+      "path": "/audio/uk/numbers/num_12.mp3",
+      "text": "дванадцять"
+    },
+    {
+      "id": "num_13",
+      "category": "numbers",
+      "filename": "numbers/num_13.mp3",
+      "path": "/audio/uk/numbers/num_13.mp3",
+      "text": "тринадцять"
+    },
+    {
+      "id": "num_14",
+      "category": "numbers",
+      "filename": "numbers/num_14.mp3",
+      "path": "/audio/uk/numbers/num_14.mp3",
+      "text": "чотирнадцять"
+    },
+    {
+      "id": "num_15",
+      "category": "numbers",
+      "filename": "numbers/num_15.mp3",
+      "path": "/audio/uk/numbers/num_15.mp3",
+      "text": "п'ятнадцять"
+    },
+    {
+      "id": "num_16",
+      "category": "numbers",
+      "filename": "numbers/num_16.mp3",
+      "path": "/audio/uk/numbers/num_16.mp3",
+      "text": "шістнадцять"
+    },
+    {
+      "id": "num_17",
+      "category": "numbers",
+      "filename": "numbers/num_17.mp3",
+      "path": "/audio/uk/numbers/num_17.mp3",
+      "text": "сімнадцять"
+    },
+    {
+      "id": "num_18",
+      "category": "numbers",
+      "filename": "numbers/num_18.mp3",
+      "path": "/audio/uk/numbers/num_18.mp3",
+      "text": "вісімнадцять"
+    },
+    {
+      "id": "num_19",
+      "category": "numbers",
+      "filename": "numbers/num_19.mp3",
+      "path": "/audio/uk/numbers/num_19.mp3",
+      "text": "дев'ятнадцять"
+    },
+    {
+      "id": "num_20",
+      "category": "numbers",
+      "filename": "numbers/num_20.mp3",
+      "path": "/audio/uk/numbers/num_20.mp3",
+      "text": "двадцять"
+    },
+    {
+      "id": "num_21",
+      "category": "numbers",
+      "filename": "numbers/num_21.mp3",
+      "path": "/audio/uk/numbers/num_21.mp3",
+      "text": "двадцять один"
+    },
+    {
+      "id": "num_22",
+      "category": "numbers",
+      "filename": "numbers/num_22.mp3",
+      "path": "/audio/uk/numbers/num_22.mp3",
+      "text": "двадцять два"
+    },
+    {
+      "id": "num_23",
+      "category": "numbers",
+      "filename": "numbers/num_23.mp3",
+      "path": "/audio/uk/numbers/num_23.mp3",
+      "text": "двадцять три"
+    },
+    {
+      "id": "num_24",
+      "category": "numbers",
+      "filename": "numbers/num_24.mp3",
+      "path": "/audio/uk/numbers/num_24.mp3",
+      "text": "двадцять чотири"
+    },
+    {
+      "id": "num_25",
+      "category": "numbers",
+      "filename": "numbers/num_25.mp3",
+      "path": "/audio/uk/numbers/num_25.mp3",
+      "text": "двадцять п'ять"
+    },
+    {
+      "id": "num_26",
+      "category": "numbers",
+      "filename": "numbers/num_26.mp3",
+      "path": "/audio/uk/numbers/num_26.mp3",
+      "text": "двадцять шість"
+    },
+    {
+      "id": "num_27",
+      "category": "numbers",
+      "filename": "numbers/num_27.mp3",
+      "path": "/audio/uk/numbers/num_27.mp3",
+      "text": "двадцять сім"
+    },
+    {
+      "id": "num_28",
+      "category": "numbers",
+      "filename": "numbers/num_28.mp3",
+      "path": "/audio/uk/numbers/num_28.mp3",
+      "text": "двадцять вісім"
+    },
+    {
+      "id": "num_29",
+      "category": "numbers",
+      "filename": "numbers/num_29.mp3",
+      "path": "/audio/uk/numbers/num_29.mp3",
+      "text": "двадцять дев'ять"
+    },
+    {
+      "id": "num_30",
+      "category": "numbers",
+      "filename": "numbers/num_30.mp3",
+      "path": "/audio/uk/numbers/num_30.mp3",
+      "text": "тридцять"
+    },
+    {
+      "id": "num_31",
+      "category": "numbers",
+      "filename": "numbers/num_31.mp3",
+      "path": "/audio/uk/numbers/num_31.mp3",
+      "text": "тридцять один"
+    },
+    {
+      "id": "num_32",
+      "category": "numbers",
+      "filename": "numbers/num_32.mp3",
+      "path": "/audio/uk/numbers/num_32.mp3",
+      "text": "тридцять два"
+    },
+    {
+      "id": "num_33",
+      "category": "numbers",
+      "filename": "numbers/num_33.mp3",
+      "path": "/audio/uk/numbers/num_33.mp3",
+      "text": "тридцять три"
+    },
+    {
+      "id": "num_34",
+      "category": "numbers",
+      "filename": "numbers/num_34.mp3",
+      "path": "/audio/uk/numbers/num_34.mp3",
+      "text": "тридцять чотири"
+    },
+    {
+      "id": "num_35",
+      "category": "numbers",
+      "filename": "numbers/num_35.mp3",
+      "path": "/audio/uk/numbers/num_35.mp3",
+      "text": "тридцять п'ять"
+    },
+    {
+      "id": "num_36",
+      "category": "numbers",
+      "filename": "numbers/num_36.mp3",
+      "path": "/audio/uk/numbers/num_36.mp3",
+      "text": "тридцять шість"
+    },
+    {
+      "id": "num_37",
+      "category": "numbers",
+      "filename": "numbers/num_37.mp3",
+      "path": "/audio/uk/numbers/num_37.mp3",
+      "text": "тридцять сім"
+    },
+    {
+      "id": "num_38",
+      "category": "numbers",
+      "filename": "numbers/num_38.mp3",
+      "path": "/audio/uk/numbers/num_38.mp3",
+      "text": "тридцять вісім"
+    },
+    {
+      "id": "num_39",
+      "category": "numbers",
+      "filename": "numbers/num_39.mp3",
+      "path": "/audio/uk/numbers/num_39.mp3",
+      "text": "тридцять дев'ять"
+    },
+    {
+      "id": "num_40",
+      "category": "numbers",
+      "filename": "numbers/num_40.mp3",
+      "path": "/audio/uk/numbers/num_40.mp3",
+      "text": "сорок"
+    },
+    {
+      "id": "num_41",
+      "category": "numbers",
+      "filename": "numbers/num_41.mp3",
+      "path": "/audio/uk/numbers/num_41.mp3",
+      "text": "сорок один"
+    },
+    {
+      "id": "num_42",
+      "category": "numbers",
+      "filename": "numbers/num_42.mp3",
+      "path": "/audio/uk/numbers/num_42.mp3",
+      "text": "сорок два"
+    },
+    {
+      "id": "num_43",
+      "category": "numbers",
+      "filename": "numbers/num_43.mp3",
+      "path": "/audio/uk/numbers/num_43.mp3",
+      "text": "сорок три"
+    },
+    {
+      "id": "num_44",
+      "category": "numbers",
+      "filename": "numbers/num_44.mp3",
+      "path": "/audio/uk/numbers/num_44.mp3",
+      "text": "сорок чотири"
+    },
+    {
+      "id": "num_45",
+      "category": "numbers",
+      "filename": "numbers/num_45.mp3",
+      "path": "/audio/uk/numbers/num_45.mp3",
+      "text": "сорок п'ять"
+    },
+    {
+      "id": "num_46",
+      "category": "numbers",
+      "filename": "numbers/num_46.mp3",
+      "path": "/audio/uk/numbers/num_46.mp3",
+      "text": "сорок шість"
+    },
+    {
+      "id": "num_47",
+      "category": "numbers",
+      "filename": "numbers/num_47.mp3",
+      "path": "/audio/uk/numbers/num_47.mp3",
+      "text": "сорок сім"
+    },
+    {
+      "id": "num_48",
+      "category": "numbers",
+      "filename": "numbers/num_48.mp3",
+      "path": "/audio/uk/numbers/num_48.mp3",
+      "text": "сорок вісім"
+    },
+    {
+      "id": "num_49",
+      "category": "numbers",
+      "filename": "numbers/num_49.mp3",
+      "path": "/audio/uk/numbers/num_49.mp3",
+      "text": "сорок дев'ять"
+    },
+    {
+      "id": "num_50",
+      "category": "numbers",
+      "filename": "numbers/num_50.mp3",
+      "path": "/audio/uk/numbers/num_50.mp3",
+      "text": "п'ятдесят"
+    },
+    {
+      "id": "num_51",
+      "category": "numbers",
+      "filename": "numbers/num_51.mp3",
+      "path": "/audio/uk/numbers/num_51.mp3",
+      "text": "п'ятдесят один"
+    },
+    {
+      "id": "num_52",
+      "category": "numbers",
+      "filename": "numbers/num_52.mp3",
+      "path": "/audio/uk/numbers/num_52.mp3",
+      "text": "п'ятдесят два"
+    },
+    {
+      "id": "num_53",
+      "category": "numbers",
+      "filename": "numbers/num_53.mp3",
+      "path": "/audio/uk/numbers/num_53.mp3",
+      "text": "п'ятдесят три"
+    },
+    {
+      "id": "num_54",
+      "category": "numbers",
+      "filename": "numbers/num_54.mp3",
+      "path": "/audio/uk/numbers/num_54.mp3",
+      "text": "п'ятдесят чотири"
+    },
+    {
+      "id": "num_55",
+      "category": "numbers",
+      "filename": "numbers/num_55.mp3",
+      "path": "/audio/uk/numbers/num_55.mp3",
+      "text": "п'ятдесят п'ять"
+    },
+    {
+      "id": "num_56",
+      "category": "numbers",
+      "filename": "numbers/num_56.mp3",
+      "path": "/audio/uk/numbers/num_56.mp3",
+      "text": "п'ятдесят шість"
+    },
+    {
+      "id": "num_57",
+      "category": "numbers",
+      "filename": "numbers/num_57.mp3",
+      "path": "/audio/uk/numbers/num_57.mp3",
+      "text": "п'ятдесят сім"
+    },
+    {
+      "id": "num_58",
+      "category": "numbers",
+      "filename": "numbers/num_58.mp3",
+      "path": "/audio/uk/numbers/num_58.mp3",
+      "text": "п'ятдесят вісім"
+    },
+    {
+      "id": "num_59",
+      "category": "numbers",
+      "filename": "numbers/num_59.mp3",
+      "path": "/audio/uk/numbers/num_59.mp3",
+      "text": "п'ятдесят дев'ять"
+    },
+    {
+      "id": "num_60",
+      "category": "numbers",
+      "filename": "numbers/num_60.mp3",
+      "path": "/audio/uk/numbers/num_60.mp3",
+      "text": "шістдесят"
+    },
+    {
+      "id": "num_61",
+      "category": "numbers",
+      "filename": "numbers/num_61.mp3",
+      "path": "/audio/uk/numbers/num_61.mp3",
+      "text": "шістдесят один"
+    },
+    {
+      "id": "num_62",
+      "category": "numbers",
+      "filename": "numbers/num_62.mp3",
+      "path": "/audio/uk/numbers/num_62.mp3",
+      "text": "шістдесят два"
+    },
+    {
+      "id": "num_63",
+      "category": "numbers",
+      "filename": "numbers/num_63.mp3",
+      "path": "/audio/uk/numbers/num_63.mp3",
+      "text": "шістдесят три"
+    },
+    {
+      "id": "num_64",
+      "category": "numbers",
+      "filename": "numbers/num_64.mp3",
+      "path": "/audio/uk/numbers/num_64.mp3",
+      "text": "шістдесят чотири"
+    },
+    {
+      "id": "num_65",
+      "category": "numbers",
+      "filename": "numbers/num_65.mp3",
+      "path": "/audio/uk/numbers/num_65.mp3",
+      "text": "шістдесят п'ять"
+    },
+    {
+      "id": "num_66",
+      "category": "numbers",
+      "filename": "numbers/num_66.mp3",
+      "path": "/audio/uk/numbers/num_66.mp3",
+      "text": "шістдесят шість"
+    },
+    {
+      "id": "num_67",
+      "category": "numbers",
+      "filename": "numbers/num_67.mp3",
+      "path": "/audio/uk/numbers/num_67.mp3",
+      "text": "шістдесят сім"
+    },
+    {
+      "id": "num_68",
+      "category": "numbers",
+      "filename": "numbers/num_68.mp3",
+      "path": "/audio/uk/numbers/num_68.mp3",
+      "text": "шістдесят вісім"
+    },
+    {
+      "id": "num_69",
+      "category": "numbers",
+      "filename": "numbers/num_69.mp3",
+      "path": "/audio/uk/numbers/num_69.mp3",
+      "text": "шістдесят дев'ять"
+    },
+    {
+      "id": "num_70",
+      "category": "numbers",
+      "filename": "numbers/num_70.mp3",
+      "path": "/audio/uk/numbers/num_70.mp3",
+      "text": "сімдесят"
+    },
+    {
+      "id": "num_71",
+      "category": "numbers",
+      "filename": "numbers/num_71.mp3",
+      "path": "/audio/uk/numbers/num_71.mp3",
+      "text": "сімдесят один"
+    },
+    {
+      "id": "num_72",
+      "category": "numbers",
+      "filename": "numbers/num_72.mp3",
+      "path": "/audio/uk/numbers/num_72.mp3",
+      "text": "сімдесят два"
+    },
+    {
+      "id": "num_73",
+      "category": "numbers",
+      "filename": "numbers/num_73.mp3",
+      "path": "/audio/uk/numbers/num_73.mp3",
+      "text": "сімдесят три"
+    },
+    {
+      "id": "num_74",
+      "category": "numbers",
+      "filename": "numbers/num_74.mp3",
+      "path": "/audio/uk/numbers/num_74.mp3",
+      "text": "сімдесят чотири"
+    },
+    {
+      "id": "num_75",
+      "category": "numbers",
+      "filename": "numbers/num_75.mp3",
+      "path": "/audio/uk/numbers/num_75.mp3",
+      "text": "сімдесят п'ять"
+    },
+    {
+      "id": "num_76",
+      "category": "numbers",
+      "filename": "numbers/num_76.mp3",
+      "path": "/audio/uk/numbers/num_76.mp3",
+      "text": "сімдесят шість"
+    },
+    {
+      "id": "num_77",
+      "category": "numbers",
+      "filename": "numbers/num_77.mp3",
+      "path": "/audio/uk/numbers/num_77.mp3",
+      "text": "сімдесят сім"
+    },
+    {
+      "id": "num_78",
+      "category": "numbers",
+      "filename": "numbers/num_78.mp3",
+      "path": "/audio/uk/numbers/num_78.mp3",
+      "text": "сімдесят вісім"
+    },
+    {
+      "id": "num_79",
+      "category": "numbers",
+      "filename": "numbers/num_79.mp3",
+      "path": "/audio/uk/numbers/num_79.mp3",
+      "text": "сімдесят дев'ять"
+    },
+    {
+      "id": "num_80",
+      "category": "numbers",
+      "filename": "numbers/num_80.mp3",
+      "path": "/audio/uk/numbers/num_80.mp3",
+      "text": "вісімдесят"
+    },
+    {
+      "id": "num_81",
+      "category": "numbers",
+      "filename": "numbers/num_81.mp3",
+      "path": "/audio/uk/numbers/num_81.mp3",
+      "text": "вісімдесят один"
+    },
+    {
+      "id": "num_82",
+      "category": "numbers",
+      "filename": "numbers/num_82.mp3",
+      "path": "/audio/uk/numbers/num_82.mp3",
+      "text": "вісімдесят два"
+    },
+    {
+      "id": "num_83",
+      "category": "numbers",
+      "filename": "numbers/num_83.mp3",
+      "path": "/audio/uk/numbers/num_83.mp3",
+      "text": "вісімдесят три"
+    },
+    {
+      "id": "num_84",
+      "category": "numbers",
+      "filename": "numbers/num_84.mp3",
+      "path": "/audio/uk/numbers/num_84.mp3",
+      "text": "вісімдесят чотири"
+    },
+    {
+      "id": "num_85",
+      "category": "numbers",
+      "filename": "numbers/num_85.mp3",
+      "path": "/audio/uk/numbers/num_85.mp3",
+      "text": "вісімдесят п'ять"
+    },
+    {
+      "id": "num_86",
+      "category": "numbers",
+      "filename": "numbers/num_86.mp3",
+      "path": "/audio/uk/numbers/num_86.mp3",
+      "text": "вісімдесят шість"
+    },
+    {
+      "id": "num_87",
+      "category": "numbers",
+      "filename": "numbers/num_87.mp3",
+      "path": "/audio/uk/numbers/num_87.mp3",
+      "text": "вісімдесят сім"
+    },
+    {
+      "id": "num_88",
+      "category": "numbers",
+      "filename": "numbers/num_88.mp3",
+      "path": "/audio/uk/numbers/num_88.mp3",
+      "text": "вісімдесят вісім"
+    },
+    {
+      "id": "num_89",
+      "category": "numbers",
+      "filename": "numbers/num_89.mp3",
+      "path": "/audio/uk/numbers/num_89.mp3",
+      "text": "вісімдесят дев'ять"
+    },
+    {
+      "id": "num_90",
+      "category": "numbers",
+      "filename": "numbers/num_90.mp3",
+      "path": "/audio/uk/numbers/num_90.mp3",
+      "text": "дев'яносто"
+    },
+    {
+      "id": "num_91",
+      "category": "numbers",
+      "filename": "numbers/num_91.mp3",
+      "path": "/audio/uk/numbers/num_91.mp3",
+      "text": "дев'яносто один"
+    },
+    {
+      "id": "num_92",
+      "category": "numbers",
+      "filename": "numbers/num_92.mp3",
+      "path": "/audio/uk/numbers/num_92.mp3",
+      "text": "дев'яносто два"
+    },
+    {
+      "id": "num_93",
+      "category": "numbers",
+      "filename": "numbers/num_93.mp3",
+      "path": "/audio/uk/numbers/num_93.mp3",
+      "text": "дев'яносто три"
+    },
+    {
+      "id": "num_94",
+      "category": "numbers",
+      "filename": "numbers/num_94.mp3",
+      "path": "/audio/uk/numbers/num_94.mp3",
+      "text": "дев'яносто чотири"
+    },
+    {
+      "id": "num_95",
+      "category": "numbers",
+      "filename": "numbers/num_95.mp3",
+      "path": "/audio/uk/numbers/num_95.mp3",
+      "text": "дев'яносто п'ять"
+    },
+    {
+      "id": "num_96",
+      "category": "numbers",
+      "filename": "numbers/num_96.mp3",
+      "path": "/audio/uk/numbers/num_96.mp3",
+      "text": "дев'яносто шість"
+    },
+    {
+      "id": "num_97",
+      "category": "numbers",
+      "filename": "numbers/num_97.mp3",
+      "path": "/audio/uk/numbers/num_97.mp3",
+      "text": "дев'яносто сім"
+    },
+    {
+      "id": "num_98",
+      "category": "numbers",
+      "filename": "numbers/num_98.mp3",
+      "path": "/audio/uk/numbers/num_98.mp3",
+      "text": "дев'яносто вісім"
+    },
+    {
+      "id": "num_99",
+      "category": "numbers",
+      "filename": "numbers/num_99.mp3",
+      "path": "/audio/uk/numbers/num_99.mp3",
+      "text": "дев'яносто дев'ять"
+    },
+    {
+      "id": "num_100",
+      "category": "numbers",
+      "filename": "numbers/num_100.mp3",
+      "path": "/audio/uk/numbers/num_100.mp3",
+      "text": "сто"
+    },
+    {
+      "id": "num_1_fem",
+      "category": "numbers",
+      "filename": "numbers/num_1_fem.mp3",
+      "path": "/audio/uk/numbers/num_1_fem.mp3",
+      "text": "одна"
+    },
+    {
+      "id": "num_1_fem_acc",
+      "category": "numbers",
+      "filename": "numbers/num_1_fem_acc.mp3",
+      "path": "/audio/uk/numbers/num_1_fem_acc.mp3",
+      "text": "одну"
+    },
+    {
+      "id": "num_2_fem",
+      "category": "numbers",
+      "filename": "numbers/num_2_fem.mp3",
+      "path": "/audio/uk/numbers/num_2_fem.mp3",
+      "text": "дві"
+    },
+    {
+      "id": "num_200",
+      "category": "numbers",
+      "filename": "numbers/num_200.mp3",
+      "path": "/audio/uk/numbers/num_200.mp3",
+      "text": "двісті"
+    },
+    {
+      "id": "num_300",
+      "category": "numbers",
+      "filename": "numbers/num_300.mp3",
+      "path": "/audio/uk/numbers/num_300.mp3",
+      "text": "триста"
+    },
+    {
+      "id": "num_400",
+      "category": "numbers",
+      "filename": "numbers/num_400.mp3",
+      "path": "/audio/uk/numbers/num_400.mp3",
+      "text": "чотириста"
+    },
+    {
+      "id": "num_500",
+      "category": "numbers",
+      "filename": "numbers/num_500.mp3",
+      "path": "/audio/uk/numbers/num_500.mp3",
+      "text": "п'ятсот"
+    },
+    {
+      "id": "num_600",
+      "category": "numbers",
+      "filename": "numbers/num_600.mp3",
+      "path": "/audio/uk/numbers/num_600.mp3",
+      "text": "шістсот"
+    },
+    {
+      "id": "num_700",
+      "category": "numbers",
+      "filename": "numbers/num_700.mp3",
+      "path": "/audio/uk/numbers/num_700.mp3",
+      "text": "сімсот"
+    },
+    {
+      "id": "num_800",
+      "category": "numbers",
+      "filename": "numbers/num_800.mp3",
+      "path": "/audio/uk/numbers/num_800.mp3",
+      "text": "вісімсот"
+    },
+    {
+      "id": "num_900",
+      "category": "numbers",
+      "filename": "numbers/num_900.mp3",
+      "path": "/audio/uk/numbers/num_900.mp3",
+      "text": "дев'ятсот"
+    },
+    {
+      "id": "num_1000_one",
+      "category": "numbers",
+      "filename": "numbers/num_1000_one.mp3",
+      "path": "/audio/uk/numbers/num_1000_one.mp3",
+      "text": "тисяча"
+    },
+    {
+      "id": "num_1000_few",
+      "category": "numbers",
+      "filename": "numbers/num_1000_few.mp3",
+      "path": "/audio/uk/numbers/num_1000_few.mp3",
+      "text": "тисячі"
+    },
+    {
+      "id": "num_1000_many",
+      "category": "numbers",
+      "filename": "numbers/num_1000_many.mp3",
+      "path": "/audio/uk/numbers/num_1000_many.mp3",
+      "text": "тисяч"
+    },
+    {
+      "id": "num_minus",
+      "category": "numbers",
+      "filename": "numbers/num_minus.mp3",
+      "path": "/audio/uk/numbers/num_minus.mp3",
+      "text": "мінус"
+    },
+    {
+      "id": "num_whole_one",
+      "category": "numbers",
+      "filename": "numbers/num_whole_one.mp3",
+      "path": "/audio/uk/numbers/num_whole_one.mp3",
+      "text": "ціла"
+    },
+    {
+      "id": "num_whole_many",
+      "category": "numbers",
+      "filename": "numbers/num_whole_many.mp3",
+      "path": "/audio/uk/numbers/num_whole_many.mp3",
+      "text": "цілих"
+    },
+    {
+      "id": "num_tenth_one",
+      "category": "numbers",
+      "filename": "numbers/num_tenth_one.mp3",
+      "path": "/audio/uk/numbers/num_tenth_one.mp3",
+      "text": "десята"
+    },
+    {
+      "id": "num_tenth_many",
+      "category": "numbers",
+      "filename": "numbers/num_tenth_many.mp3",
+      "path": "/audio/uk/numbers/num_tenth_many.mp3",
+      "text": "десятих"
+    },
+    {
+      "id": "crop_tomato",
+      "category": "crops",
+      "filename": "crops/crop_tomato.mp3",
+      "path": "/audio/uk/crops/crop_tomato.mp3",
+      "text": "Томати."
+    },
+    {
+      "id": "crop_pepper",
+      "category": "crops",
+      "filename": "crops/crop_pepper.mp3",
+      "path": "/audio/uk/crops/crop_pepper.mp3",
+      "text": "Перець."
+    },
+    {
+      "id": "crop_eggplant",
+      "category": "crops",
+      "filename": "crops/crop_eggplant.mp3",
+      "path": "/audio/uk/crops/crop_eggplant.mp3",
+      "text": "Баклажан."
+    },
+    {
+      "id": "crop_cabbage",
+      "category": "crops",
+      "filename": "crops/crop_cabbage.mp3",
+      "path": "/audio/uk/crops/crop_cabbage.mp3",
+      "text": "Капуста."
+    },
+    {
+      "id": "crop_broccoli",
+      "category": "crops",
+      "filename": "crops/crop_broccoli.mp3",
+      "path": "/audio/uk/crops/crop_broccoli.mp3",
+      "text": "Броколі."
+    },
+    {
+      "id": "crop_cucumber",
+      "category": "crops",
+      "filename": "crops/crop_cucumber.mp3",
+      "path": "/audio/uk/crops/crop_cucumber.mp3",
+      "text": "Огірок."
+    },
+    {
+      "id": "crop_zucchini",
+      "category": "crops",
+      "filename": "crops/crop_zucchini.mp3",
+      "path": "/audio/uk/crops/crop_zucchini.mp3",
+      "text": "Кабачок."
+    },
+    {
+      "id": "crop_onion",
+      "category": "crops",
+      "filename": "crops/crop_onion.mp3",
+      "path": "/audio/uk/crops/crop_onion.mp3",
+      "text": "Цибуля."
+    },
+    {
+      "id": "crop_carrot",
+      "category": "crops",
+      "filename": "crops/crop_carrot.mp3",
+      "path": "/audio/uk/crops/crop_carrot.mp3",
+      "text": "Морква."
+    },
+    {
+      "id": "crop_watermelon",
+      "category": "crops",
+      "filename": "crops/crop_watermelon.mp3",
+      "path": "/audio/uk/crops/crop_watermelon.mp3",
+      "text": "Кавун."
+    },
+    {
+      "id": "crop_celery",
+      "category": "crops",
+      "filename": "crops/crop_celery.mp3",
+      "path": "/audio/uk/crops/crop_celery.mp3",
+      "text": "Селера."
+    },
+    {
+      "id": "stage_establishment_transplant",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_establishment_transplant.mp3",
+      "path": "/audio/uk/growth-stages/stage_establishment_transplant.mp3",
+      "text": "Фаза приживлення розсади."
+    },
+    {
+      "id": "stage_establishment_emergence",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_establishment_emergence.mp3",
+      "path": "/audio/uk/growth-stages/stage_establishment_emergence.mp3",
+      "text": "Фаза сходів і приживлення."
+    },
+    {
+      "id": "stage_establishment_rooting",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_establishment_rooting.mp3",
+      "path": "/audio/uk/growth-stages/stage_establishment_rooting.mp3",
+      "text": "Фаза сходів і вкорінення."
+    },
+    {
+      "id": "stage_emergence",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_emergence.mp3",
+      "path": "/audio/uk/growth-stages/stage_emergence.mp3",
+      "text": "Фаза сходів."
+    },
+    {
+      "id": "stage_vegetative",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_vegetative.mp3",
+      "path": "/audio/uk/growth-stages/stage_vegetative.mp3",
+      "text": "Фаза вегетативного розвитку."
+    },
+    {
+      "id": "stage_rosette",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_rosette.mp3",
+      "path": "/audio/uk/growth-stages/stage_rosette.mp3",
+      "text": "Фаза формування розетки."
+    },
+    {
+      "id": "stage_vine_growth",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_vine_growth.mp3",
+      "path": "/audio/uk/growth-stages/stage_vine_growth.mp3",
+      "text": "Фаза росту батогів."
+    },
+    {
+      "id": "stage_onion_leaf_growth",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_onion_leaf_growth.mp3",
+      "path": "/audio/uk/growth-stages/stage_onion_leaf_growth.mp3",
+      "text": "Фаза росту пера."
+    },
+    {
+      "id": "stage_carrot_leaf_growth",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_carrot_leaf_growth.mp3",
+      "path": "/audio/uk/growth-stages/stage_carrot_leaf_growth.mp3",
+      "text": "Фаза росту гички."
+    },
+    {
+      "id": "stage_flowering",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_flowering.mp3",
+      "path": "/audio/uk/growth-stages/stage_flowering.mp3",
+      "text": "Фаза цвітіння."
+    },
+    {
+      "id": "stage_head_start",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_head_start.mp3",
+      "path": "/audio/uk/growth-stages/stage_head_start.mp3",
+      "text": "Фаза зав'язування головки."
+    },
+    {
+      "id": "stage_head_init",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_head_init.mp3",
+      "path": "/audio/uk/growth-stages/stage_head_init.mp3",
+      "text": "Фаза закладання суцвіття."
+    },
+    {
+      "id": "stage_bulb_init",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_bulb_init.mp3",
+      "path": "/audio/uk/growth-stages/stage_bulb_init.mp3",
+      "text": "Фаза формування цибулини."
+    },
+    {
+      "id": "stage_root_thickening",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_root_thickening.mp3",
+      "path": "/audio/uk/growth-stages/stage_root_thickening.mp3",
+      "text": "Фаза потовщення коренеплоду."
+    },
+    {
+      "id": "stage_stalk_growth",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_stalk_growth.mp3",
+      "path": "/audio/uk/growth-stages/stage_stalk_growth.mp3",
+      "text": "Фаза формування черешків і коренеплоду."
+    },
+    {
+      "id": "stage_fruit_set",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_fruit_set.mp3",
+      "path": "/audio/uk/growth-stages/stage_fruit_set.mp3",
+      "text": "Фаза формування плодів."
+    },
+    {
+      "id": "stage_head_fill_cabbage",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_head_fill_cabbage.mp3",
+      "path": "/audio/uk/growth-stages/stage_head_fill_cabbage.mp3",
+      "text": "Фаза наливу головки."
+    },
+    {
+      "id": "stage_head_fill_broccoli",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_head_fill_broccoli.mp3",
+      "path": "/audio/uk/growth-stages/stage_head_fill_broccoli.mp3",
+      "text": "Фаза формування головки."
+    },
+    {
+      "id": "stage_fruiting",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_fruiting.mp3",
+      "path": "/audio/uk/growth-stages/stage_fruiting.mp3",
+      "text": "Фаза плодоношення."
+    },
+    {
+      "id": "stage_bulb_fill",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_bulb_fill.mp3",
+      "path": "/audio/uk/growth-stages/stage_bulb_fill.mp3",
+      "text": "Фаза наливу цибулини."
+    },
+    {
+      "id": "stage_root_fill",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_root_fill.mp3",
+      "path": "/audio/uk/growth-stages/stage_root_fill.mp3",
+      "text": "Фаза активного наливу коренеплоду."
+    },
+    {
+      "id": "stage_fruit_fill",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_fruit_fill.mp3",
+      "path": "/audio/uk/growth-stages/stage_fruit_fill.mp3",
+      "text": "Фаза наливу плодів."
+    },
+    {
+      "id": "stage_bulk_fill",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_bulk_fill.mp3",
+      "path": "/audio/uk/growth-stages/stage_bulk_fill.mp3",
+      "text": "Фаза наливу маси."
+    },
+    {
+      "id": "stage_ripening",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_ripening.mp3",
+      "path": "/audio/uk/growth-stages/stage_ripening.mp3",
+      "text": "Фаза дозрівання."
+    },
+    {
+      "id": "stage_maturity_cabbage",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_maturity_cabbage.mp3",
+      "path": "/audio/uk/growth-stages/stage_maturity_cabbage.mp3",
+      "text": "Фаза технічної стиглості."
+    },
+    {
+      "id": "stage_harvest",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_harvest.mp3",
+      "path": "/audio/uk/growth-stages/stage_harvest.mp3",
+      "text": "Фаза збору урожаю."
+    },
+    {
+      "id": "stage_late_cucumber",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_late_cucumber.mp3",
+      "path": "/audio/uk/growth-stages/stage_late_cucumber.mp3",
+      "text": "Фаза пізнього збору."
+    },
+    {
+      "id": "stage_late_zucchini",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_late_zucchini.mp3",
+      "path": "/audio/uk/growth-stages/stage_late_zucchini.mp3",
+      "text": "Фаза завершення збору."
+    },
+    {
+      "id": "stage_ripening_onion",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_ripening_onion.mp3",
+      "path": "/audio/uk/growth-stages/stage_ripening_onion.mp3",
+      "text": "Фаза дозрівання та підсушування."
+    },
+    {
+      "id": "stage_maturity_celery",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_maturity_celery.mp3",
+      "path": "/audio/uk/growth-stages/stage_maturity_celery.mp3",
+      "text": "Передзбиральний період."
+    },
+    {
+      "id": "stage_nursery_germination",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_nursery_germination.mp3",
+      "path": "/audio/uk/growth-stages/stage_nursery_germination.mp3",
+      "text": "Розсадник, фаза проростання та сходів."
+    },
+    {
+      "id": "stage_nursery_cotyledon",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_nursery_cotyledon.mp3",
+      "path": "/audio/uk/growth-stages/stage_nursery_cotyledon.mp3",
+      "text": "Розсадник, фаза сім'ядоль та пікірування."
+    },
+    {
+      "id": "stage_nursery_active",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_nursery_active.mp3",
+      "path": "/audio/uk/growth-stages/stage_nursery_active.mp3",
+      "text": "Розсадник, фаза активного росту розсади."
+    },
+    {
+      "id": "stage_nursery_hardening",
+      "category": "growth-stages",
+      "filename": "growth-stages/stage_nursery_hardening.mp3",
+      "path": "/audio/uk/growth-stages/stage_nursery_hardening.mp3",
+      "text": "Розсадник, фаза загартування перед висадкою."
+    },
+    {
+      "id": "soil_sand",
+      "category": "soil-types",
+      "filename": "soil-types/soil_sand.mp3",
+      "path": "/audio/uk/soil-types/soil_sand.mp3",
+      "text": "Тип ґрунту — піщаний."
+    },
+    {
+      "id": "soil_sandy_loam",
+      "category": "soil-types",
+      "filename": "soil-types/soil_sandy_loam.mp3",
+      "path": "/audio/uk/soil-types/soil_sandy_loam.mp3",
+      "text": "Тип ґрунту — супіщаний."
+    },
+    {
+      "id": "soil_loam",
+      "category": "soil-types",
+      "filename": "soil-types/soil_loam.mp3",
+      "path": "/audio/uk/soil-types/soil_loam.mp3",
+      "text": "Тип ґрунту — суглинковий."
+    },
+    {
+      "id": "soil_clay_loam",
+      "category": "soil-types",
+      "filename": "soil-types/soil_clay_loam.mp3",
+      "path": "/audio/uk/soil-types/soil_clay_loam.mp3",
+      "text": "Тип ґрунту — важкосуглинковий."
+    },
+    {
+      "id": "soil_clay",
+      "category": "soil-types",
+      "filename": "soil-types/soil_clay.mp3",
+      "path": "/audio/uk/soil-types/soil_clay.mp3",
+      "text": "Тип ґрунту — глинистий."
+    },
+    {
+      "id": "soil_peat_mix",
+      "category": "soil-types",
+      "filename": "soil-types/soil_peat_mix.mp3",
+      "path": "/audio/uk/soil-types/soil_peat_mix.mp3",
+      "text": "Тип ґрунту — торф'яний субстрат."
+    },
+    {
+      "id": "soil_loamy_sand",
+      "category": "soil-types",
+      "filename": "soil-types/soil_loamy_sand.mp3",
+      "path": "/audio/uk/soil-types/soil_loamy_sand.mp3",
+      "text": "Тип ґрунту — легкий супісок."
+    },
+    {
+      "id": "soil_silt_loam",
+      "category": "soil-types",
+      "filename": "soil-types/soil_silt_loam.mp3",
+      "path": "/audio/uk/soil-types/soil_silt_loam.mp3",
+      "text": "Тип ґрунту — пилуватий суглинок."
+    },
+    {
+      "id": "soil_sandy_clay_loam",
+      "category": "soil-types",
+      "filename": "soil-types/soil_sandy_clay_loam.mp3",
+      "path": "/audio/uk/soil-types/soil_sandy_clay_loam.mp3",
+      "text": "Тип ґрунту — піщано-глинистий суглинок."
+    },
+    {
+      "id": "soil_silty_clay_loam",
+      "category": "soil-types",
+      "filename": "soil-types/soil_silty_clay_loam.mp3",
+      "path": "/audio/uk/soil-types/soil_silty_clay_loam.mp3",
+      "text": "Тип ґрунту — пилувато-глинистий суглинок."
+    },
+    {
+      "id": "status_irrigate_now",
+      "category": "irrigation-status",
+      "filename": "irrigation-status/status_irrigate_now.mp3",
+      "path": "/audio/uk/irrigation-status/status_irrigate_now.mp3",
+      "text": "Потрібен терміновий полив."
+    },
+    {
+      "id": "status_overwet",
+      "category": "irrigation-status",
+      "filename": "irrigation-status/status_overwet.mp3",
+      "path": "/audio/uk/irrigation-status/status_overwet.mp3",
+      "text": "Зафіксовано надлишок вологи в кореневій зоні."
+    },
+    {
+      "id": "status_prepare",
+      "category": "irrigation-status",
+      "filename": "irrigation-status/status_prepare.mp3",
+      "path": "/audio/uk/irrigation-status/status_prepare.mp3",
+      "text": "Вологість наближається до передполивного порогу, підготуйтеся до поливу."
+    },
+    {
+      "id": "status_optimal",
+      "category": "irrigation-status",
+      "filename": "irrigation-status/status_optimal.mp3",
+      "path": "/audio/uk/irrigation-status/status_optimal.mp3",
+      "text": "Вологість у межах норми, полив наразі не потрібен."
+    },
+    {
+      "id": "status_no_irrigation_short",
+      "category": "irrigation-status",
+      "filename": "irrigation-status/status_no_irrigation_short.mp3",
+      "path": "/audio/uk/irrigation-status/status_no_irrigation_short.mp3",
+      "text": "Полив наразі не потрібен."
+    },
+    {
+      "id": "status_above_fc",
+      "category": "irrigation-status",
+      "filename": "irrigation-status/status_above_fc.mp3",
+      "path": "/audio/uk/irrigation-status/status_above_fc.mp3",
+      "text": "Рівень вологи вище польової вологоємності."
+    },
+    {
+      "id": "trend_rising_fast",
+      "category": "irrigation-status",
+      "filename": "irrigation-status/trend_rising_fast.mp3",
+      "path": "/audio/uk/irrigation-status/trend_rising_fast.mp3",
+      "text": "Вологість ґрунту помітно зростає після поливу або опадів."
+    },
+    {
+      "id": "trend_falling_fast",
+      "category": "irrigation-status",
+      "filename": "irrigation-status/trend_falling_fast.mp3",
+      "path": "/audio/uk/irrigation-status/trend_falling_fast.mp3",
+      "text": "Вологість ґрунту знижується прискореними темпами."
+    },
+    {
+      "id": "trend_slow",
+      "category": "irrigation-status",
+      "filename": "irrigation-status/trend_slow.mp3",
+      "path": "/audio/uk/irrigation-status/trend_slow.mp3",
+      "text": "Динаміка вологості спокійна, без різких перепадів."
+    },
+    {
+      "id": "rec_irrigate_soon",
+      "category": "recommendations",
+      "filename": "recommendations/rec_irrigate_soon.mp3",
+      "path": "/audio/uk/recommendations/rec_irrigate_soon.mp3",
+      "text": "Рекомендується провести полив найближчим часом до відновлення оптимального запасу вологи."
+    },
+    {
+      "id": "rec_do_not_irrigate_overwet",
+      "category": "recommendations",
+      "filename": "recommendations/rec_do_not_irrigate_overwet.mp3",
+      "path": "/audio/uk/recommendations/rec_do_not_irrigate_overwet.mp3",
+      "text": "Полив наразі не потрібен, утримайтеся від зрошення до природного підсихання ґрунту."
+    },
+    {
+      "id": "rec_prepare_system",
+      "category": "recommendations",
+      "filename": "recommendations/rec_prepare_system.mp3",
+      "path": "/audio/uk/recommendations/rec_prepare_system.mp3",
+      "text": "Підготуйте систему зрошення, полив може знадобитися найближчим часом."
+    },
+    {
+      "id": "rec_norm_recommended",
+      "category": "recommendations",
+      "filename": "recommendations/rec_norm_recommended.mp3",
+      "path": "/audio/uk/recommendations/rec_norm_recommended.mp3",
+      "text": "Рекомендована норма поливу становить"
+    },
+    {
+      "id": "rec_norm_indicative",
+      "category": "recommendations",
+      "filename": "recommendations/rec_norm_indicative.mp3",
+      "path": "/audio/uk/recommendations/rec_norm_indicative.mp3",
+      "text": "Орієнтовна норма поливу становить"
+    },
+    {
+      "id": "rec_total_volume",
+      "category": "recommendations",
+      "filename": "recommendations/rec_total_volume.mp3",
+      "path": "/audio/uk/recommendations/rec_total_volume.mp3",
+      "text": "Загальний об'єм води на ділянку становить"
+    },
+    {
+      "id": "rec_duration",
+      "category": "recommendations",
+      "filename": "recommendations/rec_duration.mp3",
+      "path": "/audio/uk/recommendations/rec_duration.mp3",
+      "text": "Орієнтовна тривалість поливу становить"
+    },
+    {
+      "id": "rec_split_prefix",
+      "category": "recommendations",
+      "filename": "recommendations/rec_split_prefix.mp3",
+      "path": "/audio/uk/recommendations/rec_split_prefix.mp3",
+      "text": "Рекомендується розділити полив на"
+    },
+    {
+      "id": "rec_split_applications_few",
+      "category": "recommendations",
+      "filename": "recommendations/rec_split_applications_few.mp3",
+      "path": "/audio/uk/recommendations/rec_split_applications_few.mp3",
+      "text": "прийоми по"
+    },
+    {
+      "id": "rec_split_applications_many",
+      "category": "recommendations",
+      "filename": "recommendations/rec_split_applications_many.mp3",
+      "path": "/audio/uk/recommendations/rec_split_applications_many.mp3",
+      "text": "прийомів по"
+    },
+    {
+      "id": "unit_station_one",
+      "category": "units",
+      "filename": "units/unit_station_one.mp3",
+      "path": "/audio/uk/units/unit_station_one.mp3",
+      "text": "станція."
+    },
+    {
+      "id": "unit_station_few",
+      "category": "units",
+      "filename": "units/unit_station_few.mp3",
+      "path": "/audio/uk/units/unit_station_few.mp3",
+      "text": "станції."
+    },
+    {
+      "id": "unit_station_many",
+      "category": "units",
+      "filename": "units/unit_station_many.mp3",
+      "path": "/audio/uk/units/unit_station_many.mp3",
+      "text": "станцій."
+    },
+    {
+      "id": "unit_percent_one",
+      "category": "units",
+      "filename": "units/unit_percent_one.mp3",
+      "path": "/audio/uk/units/unit_percent_one.mp3",
+      "text": "відсоток."
+    },
+    {
+      "id": "unit_percent_few",
+      "category": "units",
+      "filename": "units/unit_percent_few.mp3",
+      "path": "/audio/uk/units/unit_percent_few.mp3",
+      "text": "відсотки."
+    },
+    {
+      "id": "unit_percent_many",
+      "category": "units",
+      "filename": "units/unit_percent_many.mp3",
+      "path": "/audio/uk/units/unit_percent_many.mp3",
+      "text": "відсотків."
+    },
+    {
+      "id": "unit_percent_frac",
+      "category": "units",
+      "filename": "units/unit_percent_frac.mp3",
+      "path": "/audio/uk/units/unit_percent_frac.mp3",
+      "text": "відсотка."
+    },
+    {
+      "id": "unit_degree_one",
+      "category": "units",
+      "filename": "units/unit_degree_one.mp3",
+      "path": "/audio/uk/units/unit_degree_one.mp3",
+      "text": "градус Цельсія."
+    },
+    {
+      "id": "unit_degree_few",
+      "category": "units",
+      "filename": "units/unit_degree_few.mp3",
+      "path": "/audio/uk/units/unit_degree_few.mp3",
+      "text": "градуси Цельсія."
+    },
+    {
+      "id": "unit_degree_many",
+      "category": "units",
+      "filename": "units/unit_degree_many.mp3",
+      "path": "/audio/uk/units/unit_degree_many.mp3",
+      "text": "градусів Цельсія."
+    },
+    {
+      "id": "unit_degree_frac",
+      "category": "units",
+      "filename": "units/unit_degree_frac.mp3",
+      "path": "/audio/uk/units/unit_degree_frac.mp3",
+      "text": "градуса Цельсія."
+    },
+    {
+      "id": "unit_m3_ha_one",
+      "category": "units",
+      "filename": "units/unit_m3_ha_one.mp3",
+      "path": "/audio/uk/units/unit_m3_ha_one.mp3",
+      "text": "кубометр на гектар."
+    },
+    {
+      "id": "unit_m3_ha_few",
+      "category": "units",
+      "filename": "units/unit_m3_ha_few.mp3",
+      "path": "/audio/uk/units/unit_m3_ha_few.mp3",
+      "text": "кубометри на гектар."
+    },
+    {
+      "id": "unit_m3_ha_many",
+      "category": "units",
+      "filename": "units/unit_m3_ha_many.mp3",
+      "path": "/audio/uk/units/unit_m3_ha_many.mp3",
+      "text": "кубометрів на гектар."
+    },
+    {
+      "id": "unit_m3_ha_frac",
+      "category": "units",
+      "filename": "units/unit_m3_ha_frac.mp3",
+      "path": "/audio/uk/units/unit_m3_ha_frac.mp3",
+      "text": "кубометра на гектар."
+    },
+    {
+      "id": "unit_m3_one",
+      "category": "units",
+      "filename": "units/unit_m3_one.mp3",
+      "path": "/audio/uk/units/unit_m3_one.mp3",
+      "text": "кубометр."
+    },
+    {
+      "id": "unit_m3_few",
+      "category": "units",
+      "filename": "units/unit_m3_few.mp3",
+      "path": "/audio/uk/units/unit_m3_few.mp3",
+      "text": "кубометри."
+    },
+    {
+      "id": "unit_m3_many",
+      "category": "units",
+      "filename": "units/unit_m3_many.mp3",
+      "path": "/audio/uk/units/unit_m3_many.mp3",
+      "text": "кубометрів."
+    },
+    {
+      "id": "unit_m3_frac",
+      "category": "units",
+      "filename": "units/unit_m3_frac.mp3",
+      "path": "/audio/uk/units/unit_m3_frac.mp3",
+      "text": "кубометра."
+    },
+    {
+      "id": "unit_mm_day_one",
+      "category": "units",
+      "filename": "units/unit_mm_day_one.mp3",
+      "path": "/audio/uk/units/unit_mm_day_one.mp3",
+      "text": "міліметр на добу."
+    },
+    {
+      "id": "unit_mm_day_few",
+      "category": "units",
+      "filename": "units/unit_mm_day_few.mp3",
+      "path": "/audio/uk/units/unit_mm_day_few.mp3",
+      "text": "міліметри на добу."
+    },
+    {
+      "id": "unit_mm_day_many",
+      "category": "units",
+      "filename": "units/unit_mm_day_many.mp3",
+      "path": "/audio/uk/units/unit_mm_day_many.mp3",
+      "text": "міліметрів на добу."
+    },
+    {
+      "id": "unit_mm_day_frac",
+      "category": "units",
+      "filename": "units/unit_mm_day_frac.mp3",
+      "path": "/audio/uk/units/unit_mm_day_frac.mp3",
+      "text": "міліметра на добу."
+    },
+    {
+      "id": "unit_mm_one",
+      "category": "units",
+      "filename": "units/unit_mm_one.mp3",
+      "path": "/audio/uk/units/unit_mm_one.mp3",
+      "text": "міліметр."
+    },
+    {
+      "id": "unit_mm_few",
+      "category": "units",
+      "filename": "units/unit_mm_few.mp3",
+      "path": "/audio/uk/units/unit_mm_few.mp3",
+      "text": "міліметри."
+    },
+    {
+      "id": "unit_mm_many",
+      "category": "units",
+      "filename": "units/unit_mm_many.mp3",
+      "path": "/audio/uk/units/unit_mm_many.mp3",
+      "text": "міліметрів."
+    },
+    {
+      "id": "unit_mm_frac",
+      "category": "units",
+      "filename": "units/unit_mm_frac.mp3",
+      "path": "/audio/uk/units/unit_mm_frac.mp3",
+      "text": "міліметра."
+    },
+    {
+      "id": "unit_hour_one",
+      "category": "units",
+      "filename": "units/unit_hour_one.mp3",
+      "path": "/audio/uk/units/unit_hour_one.mp3",
+      "text": "година"
+    },
+    {
+      "id": "unit_hour_one_acc",
+      "category": "units",
+      "filename": "units/unit_hour_one_acc.mp3",
+      "path": "/audio/uk/units/unit_hour_one_acc.mp3",
+      "text": "годину."
+    },
+    {
+      "id": "unit_hour_few",
+      "category": "units",
+      "filename": "units/unit_hour_few.mp3",
+      "path": "/audio/uk/units/unit_hour_few.mp3",
+      "text": "години"
+    },
+    {
+      "id": "unit_hour_many",
+      "category": "units",
+      "filename": "units/unit_hour_many.mp3",
+      "path": "/audio/uk/units/unit_hour_many.mp3",
+      "text": "годин"
+    },
+    {
+      "id": "unit_minute_one",
+      "category": "units",
+      "filename": "units/unit_minute_one.mp3",
+      "path": "/audio/uk/units/unit_minute_one.mp3",
+      "text": "хвилина."
+    },
+    {
+      "id": "unit_minute_few",
+      "category": "units",
+      "filename": "units/unit_minute_few.mp3",
+      "path": "/audio/uk/units/unit_minute_few.mp3",
+      "text": "хвилини."
+    },
+    {
+      "id": "unit_minute_many",
+      "category": "units",
+      "filename": "units/unit_minute_many.mp3",
+      "path": "/audio/uk/units/unit_minute_many.mp3",
+      "text": "хвилин."
+    },
+    {
+      "id": "unit_day_one",
+      "category": "units",
+      "filename": "units/unit_day_one.mp3",
+      "path": "/audio/uk/units/unit_day_one.mp3",
+      "text": "день."
+    },
+    {
+      "id": "unit_day_few",
+      "category": "units",
+      "filename": "units/unit_day_few.mp3",
+      "path": "/audio/uk/units/unit_day_few.mp3",
+      "text": "дні."
+    },
+    {
+      "id": "unit_day_many",
+      "category": "units",
+      "filename": "units/unit_day_many.mp3",
+      "path": "/audio/uk/units/unit_day_many.mp3",
+      "text": "днів."
+    },
+    {
+      "id": "tech_offline",
+      "category": "technical",
+      "filename": "technical/tech_offline.mp3",
+      "path": "/audio/uk/technical/tech_offline.mp3",
+      "text": "Станція наразі не передає актуальні дані. Агрономічна оцінка вологості тимчасово недоступна."
+    },
+    {
+      "id": "tech_offline_check",
+      "category": "technical",
+      "filename": "technical/tech_offline_check.mp3",
+      "path": "/audio/uk/technical/tech_offline_check.mp3",
+      "text": "Рекомендується перевірити зв'язок і живлення станції."
+    },
+    {
+      "id": "tech_sensor_air",
+      "category": "technical",
+      "filename": "technical/tech_sensor_air.mp3",
+      "path": "/audio/uk/technical/tech_sensor_air.mp3",
+      "text": "Датчик показує контакт із повітрям. Агрономічна оцінка недоступна, перевірте щільність встановлення сенсора в ґрунті."
+    },
+    {
+      "id": "tech_sensor_out_of_range",
+      "category": "technical",
+      "filename": "technical/tech_sensor_out_of_range.mp3",
+      "path": "/audio/uk/technical/tech_sensor_out_of_range.mp3",
+      "text": "Зафіксовано некоректний сигнал поза робочим діапазоном датчика. Перевірте кабель, роз'єми та калібрування станції."
+    },
+    {
+      "id": "tech_sensor_delay",
+      "category": "technical",
+      "filename": "technical/tech_sensor_delay.mp3",
+      "path": "/audio/uk/technical/tech_sensor_delay.mp3",
+      "text": "Виявлено технічну затримку або збій у передачі даних. Поточна агрономічна оцінка недоступна, перевірте станцію."
+    },
+    {
+      "id": "tech_battery_low",
+      "category": "technical",
+      "filename": "technical/tech_battery_low.mp3",
+      "path": "/audio/uk/technical/tech_battery_low.mp3",
+      "text": "Зверніть увагу: низький заряд акумулятора станції становить"
+    },
+    {
+      "id": "tech_battery_critical",
+      "category": "technical",
+      "filename": "technical/tech_battery_critical.mp3",
+      "path": "/audio/uk/technical/tech_battery_critical.mp3",
+      "text": "Увага: критично низький заряд акумулятора станції становить"
+    },
+    {
+      "id": "tech_battery_recharge",
+      "category": "technical",
+      "filename": "technical/tech_battery_recharge.mp3",
+      "path": "/audio/uk/technical/tech_battery_recharge.mp3",
+      "text": "Потрібна термінова підзарядка."
+    },
+    {
+      "id": "tech_battery_ok",
+      "category": "technical",
+      "filename": "technical/tech_battery_ok.mp3",
+      "path": "/audio/uk/technical/tech_battery_ok.mp3",
+      "text": "Технічний стан станції в нормі."
+    },
+    {
+      "id": "tech_summary_low_battery_1",
+      "category": "technical",
+      "filename": "technical/tech_summary_low_battery_1.mp3",
+      "path": "/audio/uk/technical/tech_summary_low_battery_1.mp3",
+      "text": "Зверніть увагу: на одній станції зафіксовано низький заряд акумулятора."
+    },
+    {
+      "id": "tech_summary_low_battery_many",
+      "category": "technical",
+      "filename": "technical/tech_summary_low_battery_many.mp3",
+      "path": "/audio/uk/technical/tech_summary_low_battery_many.mp3",
+      "text": "Зверніть увагу: на кількох станціях зафіксовано низький заряд акумулятора."
+    }
+  ]
+}

@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
-    "test": "vitest run utils/waterBalance.test.ts utils/irrigationCalculator.test.ts utils/irrigationDecision.test.ts utils/moistureTrend.test.ts utils/quickSetupHelper.test.ts services/demoFarmService.test.ts utils/harvestFieldMapping.test.ts utils/sensorComparison.test.ts utils/vegetationTimeline.test.ts"
+    "test": "vitest run utils/waterBalance.test.ts utils/irrigationCalculator.test.ts utils/irrigationDecision.test.ts utils/moistureTrend.test.ts utils/quickSetupHelper.test.ts services/demoFarmService.test.ts utils/harvestFieldMapping.test.ts utils/sensorComparison.test.ts utils/vegetationTimeline.test.ts utils/voiceAgronomistReport.test.ts utils/ukAudioEngine.test.ts utils/diagnosticsEngine.test.ts utils/voiceTechnicalDiagnostics.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

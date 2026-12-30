@@ -552,6 +552,8 @@ export interface EnterpriseConfig {
   isDefault?: boolean;
   /** Optional link to a Harvest Consulting shared farm_profiles/{farmId} document */
   sharedFarmId?: string;
+  /** Optional verified receiver_id list explicitly bound to this farm (never inferred from sensor numbers) */
+  boundReceiverIds?: string[];
 }
 
 // ============================================================================

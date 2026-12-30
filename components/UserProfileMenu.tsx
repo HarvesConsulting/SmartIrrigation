@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Building2, LogOut, ChevronDown, CheckCircle2, Eye, LogIn, ArrowLeftRight, BarChart3, Compass, RotateCcw } from 'lucide-react';
+import { Building2, LogOut, ChevronDown, CheckCircle2, Eye, LogIn, ArrowLeftRight, BarChart3, Compass, RotateCcw, Activity } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { isAdminEmail } from '../services/loginStatsService';
@@ -7,6 +7,7 @@ import { isAdminEmail } from '../services/loginStatsService';
 interface UserProfileMenuProps {
   enterpriseCount: number;
   onOpenEnterprises: () => void;
+  onOpenDiagnostics?: () => void;
   onOpenLoginStats?: () => void;
   hasDemoChanges?: boolean;
   onResetDemo?: () => void;
@@ -18,6 +19,7 @@ interface UserProfileMenuProps {
 const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
   enterpriseCount,
   onOpenEnterprises,
+  onOpenDiagnostics,
   onOpenLoginStats,
   hasDemoChanges = false,
   onResetDemo,
@@ -131,6 +133,20 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
                 >
                   <RotateCcw className="w-4 h-4 shrink-0" />
                   {t('Відновити демонстрацію', 'Reset demo')}
+                </button>
+              )}
+
+              {onOpenDiagnostics && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenDiagnostics();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                >
+                  <Activity className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  {t('Технічна діагностика', 'Technical diagnostics')}
                 </button>
               )}
 
@@ -264,6 +280,20 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
                 {enterpriseCount}
               </span>
             </button>
+
+            {onOpenDiagnostics && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onOpenDiagnostics();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              >
+                <Activity className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                {t('Технічна діагностика', 'Technical diagnostics')}
+              </button>
+            )}
 
             {canViewLoginStats && onOpenLoginStats && (
               <button

@@ -28,8 +28,12 @@ class ErrorBoundary extends React.Component<
 
   render() {
     if (this.state.hasError) {
-      const isEn =
-        typeof window !== 'undefined' && localStorage.getItem('app_language') === 'en';
+      let isEn = false;
+      try {
+        isEn = typeof window !== 'undefined' && localStorage.getItem('app_language') === 'en';
+      } catch {
+        isEn = false;
+      }
       return (
         <div className="min-h-screen bg-gray-200 dark:bg-black flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-white dark:bg-gray-900 rounded-[2rem] p-7 shadow-2xl border border-red-200 dark:border-red-900/50 text-center space-y-4">

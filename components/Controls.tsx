@@ -4,7 +4,7 @@ import { RefreshIcon } from './icons/RefreshIcon';
 import { ZoomResetIcon } from './icons/ZoomResetIcon';
 import { ChartIcon } from './icons/ChartIcon';
 import { BookOpenIcon } from './icons/BookOpenIcon';
-import { Menu, X, Building2, Sparkles, MapPin, Compass } from 'lucide-react';
+import { Menu, X, Building2, Sparkles, MapPin, Compass, Activity } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getLocalizedCityName } from '../utils/i18nHelpers';
 import { UKRAINE_LOCATIONS } from '../constants/ukraineLocations';
@@ -30,6 +30,7 @@ interface ControlsProps {
   onStartGuide?: () => void;
   onOpenConfig: () => void;
   onOpenQuickSetup?: () => void;
+  onOpenDiagnostics?: () => void;
   onOpenEnterprises: () => void;
   activeEnterpriseName: string;
   lastUpdated: Date | null;
@@ -55,6 +56,7 @@ const Controls: React.FC<ControlsProps> = ({
   onStartGuide,
   onOpenConfig,
   onOpenQuickSetup,
+  onOpenDiagnostics,
   onOpenEnterprises,
   activeEnterpriseName,
   lastUpdated,
@@ -213,6 +215,28 @@ const Controls: React.FC<ControlsProps> = ({
                           </span>
                           <span className="text-[10px] font-medium text-gray-400 truncate block">
                             {t('Покроковий майстер поля', 'Step-by-step field wizard')}
+                          </span>
+                        </div>
+                      </button>
+                    )}
+                    {onOpenDiagnostics && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenDiagnostics();
+                          setIsSandwichMenuOpen(false);
+                        }}
+                        className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all group"
+                      >
+                        <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all shrink-0">
+                          <Activity className="w-4 h-4" />
+                        </div>
+                        <div className="text-left min-w-0">
+                          <span className="text-xs font-black tracking-tight block">
+                            {t('Технічна діагностика', 'Technical diagnostics')}
+                          </span>
+                          <span className="text-[10px] font-medium text-gray-400 truncate block">
+                            {t('Приймачі, LoRa, зв’язок та живлення', 'Receivers, LoRa, link & power')}
                           </span>
                         </div>
                       </button>

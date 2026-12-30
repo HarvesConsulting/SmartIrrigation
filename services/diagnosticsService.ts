@@ -781,12 +781,10 @@ async function fetchBoundedReceiverStatus(params: {
   const fromMs = referenceNowMs - PERIOD_DURATION_MS[period];
   const fromDateStr = formatGvizDatetime(fromMs);
 
-  // 1. Date-filtered query on `receiver_status` covering A:AI (works on both 27-col legacy & 35-col RX v7.4)
+  // 1. Date-filtered query on `receiver_status` covering A:AR with fallback for legacy sheets
   try {
-    const json = await fetchGvizJson(
+    const json = await fetchReceiverGvizJson(
       sheetId,
-      RECEIVER_STATUS_SHEET_NAME,
-      'A:AI',
       `SELECT * WHERE A >= datetime '${fromDateStr}' ORDER BY A DESC LIMIT ${rowCap}`,
       signal
     );
@@ -798,10 +796,8 @@ async function fetchBoundedReceiverStatus(params: {
       return { hasSheet: true, rows: parsed.rows };
     }
     // Sheet exists, but no rows in selected window: fetch latest 10 rows so we can still show last heartbeat age
-    const latestJson = await fetchGvizJson(
+    const latestJson = await fetchReceiverGvizJson(
       sheetId,
-      RECEIVER_STATUS_SHEET_NAME,
-      'A:AI',
       'SELECT * ORDER BY A DESC LIMIT 10',
       signal
     );
@@ -821,10 +817,8 @@ async function fetchBoundedReceiverStatus(params: {
   // 2. Fallback if date column is text-formatted
   try {
     const fallbackCap = Math.min(rowCap, 2500);
-    const json = await fetchGvizJson(
+    const json = await fetchReceiverGvizJson(
       sheetId,
-      RECEIVER_STATUS_SHEET_NAME,
-      'A:AI',
       `ORDER BY A DESC LIMIT ${fallbackCap}`,
       signal
     );

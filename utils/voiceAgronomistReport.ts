@@ -33,7 +33,7 @@ import {
   ukPlural,
   type SpeechSegment,
 } from './speechController';
-import { buildFarmAudioSegments, type AudioReportSegment } from './ukAudioSequencer';
+import { buildFarmAudioSegments, buildMorningReportAudioSegments, buildTechnicalReportAudioSegments, appendStationReliabilityAudio, type AudioReportSegment } from './ukAudioSequencer';
 import type {
   TechnicalDiagnosticFinding,
   VoiceTechnicalDiagnosticsReport,
@@ -271,11 +271,11 @@ function buildTrendSentence(trend: MoistureChangeRateInfo, lang: Language): stri
   if (lang === 'ua') {
     switch (trend.kind) {
       case 'rising_fast':
-        return 'Вологість ґрунту помітно зростає після поливу або опадів.';
+        return 'Зафіксовано помітне підвищення вологості ґрунту.';
       case 'falling_fast':
         return 'Вологість ґрунту знижується прискореними темпами.';
       case 'slow':
-        return 'Динаміка вологості спокійна, без різких перепадів.';
+        return 'Вологість ґрунту змінюється без різких перепадів.';
       default:
         return null;
     }
@@ -1159,10 +1159,10 @@ function buildFarmSummaryText(
     const techSummary =
       technicalDiagnostics?.summaryDisplayText ??
       (lang === 'ua'
-        ? 'Обладнання та канали зв’язку працюють у штатному режимі в межах доступних діагностичних даних.'
-        : 'All monitored equipment and communication channels are operating normally within the available diagnostic data.');
+        ? 'Технічні діагностичні дані наразі недоступні.'
+        : 'Technical diagnostics data is currently unavailable.');
     return lang === 'ua'
-      ? `Технічний звіт по господарству «${enterpriseName}». ${techSummary}`
+      ? `Технічний звіт про стан господарства «${enterpriseName}». ${techSummary}`
       : `Technical diagnostics report for ${enterpriseName}. ${techSummary}`;
   }
 
@@ -1189,7 +1189,7 @@ function buildFarmSummaryText(
         ? 'Короткий агрономічний звіт'
         : 'Детальний агрономічний звіт';
     const stationsPhrase = ukFormatCount(totalStations, 'станція', 'станції', 'станцій');
-    parts.push(`${modePrefix} по господарству «${enterpriseName}». У системі ${stationsPhrase}.`);
+    parts.push(`${modePrefix} про стан господарства «${enterpriseName}». У системі ${stationsPhrase}.`);
 
     if (
       urgentCount === 0 &&
@@ -1428,7 +1428,7 @@ export function generateFarmReport(params: GenerateFarmReportParams): VoiceFarmR
       fullDisplayText,
       fullSpeechText,
       speechSegments,
-      audioSegments: [],
+      audioSegments: lang === 'ua' ? buildTechnicalReportAudioSegments(technicalDiagnostics, orderedSnapshots) : [],
     };
   }
 
@@ -1446,8 +1446,8 @@ export function generateFarmReport(params: GenerateFarmReportParams): VoiceFarmR
     ];
 
     const audioSegments: AudioReportSegment[] =
-      lang === 'ua' && morningFindings.length === 0
-        ? buildFarmAudioSegments(orderedSnapshots, stats, 'short')
+      lang === 'ua'
+        ? buildMorningReportAudioSegments(orderedSnapshots, stats, morningFindings)
         : [];
 
     const fullDisplayText = [
@@ -1486,7 +1486,7 @@ export function generateFarmReport(params: GenerateFarmReportParams): VoiceFarmR
   ];
 
   const audioSegments: AudioReportSegment[] =
-    lang === 'ua' ? buildFarmAudioSegments(orderedSnapshots, stats, mode) : [];
+    lang === 'ua' ? appendStationReliabilityAudio(buildFarmAudioSegments(orderedSnapshots, stats, mode), reliabilityBySensor) : [];
 
   const fullDisplayText = [
     summaryDisplayText,

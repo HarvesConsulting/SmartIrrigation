@@ -1,10 +1,10 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "language": "uk-UA",
   "format": "mp3",
   "basePath": "/audio/uk",
   "generatedFor": "HolosTTS",
-  "totalPhrases": 286,
+  "totalPhrases": 366,
   "categories": [
     "common",
     "numbers",
@@ -22,14 +22,14 @@
       "category": "common",
       "filename": "common/common_intro_short.mp3",
       "path": "/audio/uk/common/common_intro_short.mp3",
-      "text": "Короткий агрономічний звіт по господарству."
+      "text": "Короткий агрономічний звіт про стан господарства."
     },
     {
       "id": "common_intro_detailed",
       "category": "common",
       "filename": "common/common_intro_detailed.mp3",
       "path": "/audio/uk/common/common_intro_detailed.mp3",
-      "text": "Детальний агрономічний звіт по господарству."
+      "text": "Детальний агрономічний звіт про стан господарства."
     },
     {
       "id": "common_no_stations",
@@ -1145,6 +1145,13 @@
       "text": "ціла"
     },
     {
+      "id": "num_whole_few",
+      "category": "numbers",
+      "filename": "numbers/num_whole_few.mp3",
+      "path": "/audio/uk/numbers/num_whole_few.mp3",
+      "text": "цілі"
+    },
+    {
       "id": "num_whole_many",
       "category": "numbers",
       "filename": "numbers/num_whole_many.mp3",
@@ -1157,6 +1164,13 @@
       "filename": "numbers/num_tenth_one.mp3",
       "path": "/audio/uk/numbers/num_tenth_one.mp3",
       "text": "десята"
+    },
+    {
+      "id": "num_tenth_few",
+      "category": "numbers",
+      "filename": "numbers/num_tenth_few.mp3",
+      "path": "/audio/uk/numbers/num_tenth_few.mp3",
+      "text": "десяті"
     },
     {
       "id": "num_tenth_many",
@@ -1422,7 +1436,7 @@
       "category": "growth-stages",
       "filename": "growth-stages/stage_harvest.mp3",
       "path": "/audio/uk/growth-stages/stage_harvest.mp3",
-      "text": "Фаза збору урожаю."
+      "text": "Фаза збирання врожаю."
     },
     {
       "id": "stage_late_cucumber",
@@ -1597,7 +1611,7 @@
       "category": "irrigation-status",
       "filename": "irrigation-status/trend_rising_fast.mp3",
       "path": "/audio/uk/irrigation-status/trend_rising_fast.mp3",
-      "text": "Вологість ґрунту помітно зростає після поливу або опадів."
+      "text": "Зафіксовано помітне підвищення вологості ґрунту."
     },
     {
       "id": "trend_falling_fast",
@@ -1611,7 +1625,7 @@
       "category": "irrigation-status",
       "filename": "irrigation-status/trend_slow.mp3",
       "path": "/audio/uk/irrigation-status/trend_slow.mp3",
-      "text": "Динаміка вологості спокійна, без різких перепадів."
+      "text": "Вологість ґрунту змінюється без різких перепадів."
     },
     {
       "id": "rec_irrigate_soon",
@@ -1961,7 +1975,7 @@
       "category": "technical",
       "filename": "technical/tech_sensor_air.mp3",
       "path": "/audio/uk/technical/tech_sensor_air.mp3",
-      "text": "Датчик показує контакт із повітрям. Агрономічна оцінка недоступна, перевірте щільність встановлення сенсора в ґрунті."
+      "text": "Показники датчика можуть свідчити про контакт із повітрям. Агрономічна оцінка недоступна, перевірте щільність встановлення сенсора в ґрунті."
     },
     {
       "id": "tech_sensor_out_of_range",
@@ -1982,14 +1996,14 @@
       "category": "technical",
       "filename": "technical/tech_battery_low.mp3",
       "path": "/audio/uk/technical/tech_battery_low.mp3",
-      "text": "Зверніть увагу: низький заряд акумулятора станції становить"
+      "text": "Зверніть увагу: низький рівень заряду акумулятора станції. Залишилося"
     },
     {
       "id": "tech_battery_critical",
       "category": "technical",
       "filename": "technical/tech_battery_critical.mp3",
       "path": "/audio/uk/technical/tech_battery_critical.mp3",
-      "text": "Увага: критично низький заряд акумулятора станції становить"
+      "text": "Увага: критично низький рівень заряду акумулятора станції. Залишилося"
     },
     {
       "id": "tech_battery_recharge",
@@ -2018,6 +2032,552 @@
       "filename": "technical/tech_summary_low_battery_many.mp3",
       "path": "/audio/uk/technical/tech_summary_low_battery_many.mp3",
       "text": "Зверніть увагу: на кількох станціях зафіксовано низький заряд акумулятора."
+    },
+    {
+      "id": "tech_intro",
+      "category": "technical",
+      "filename": "technical/tech_intro.mp3",
+      "path": "/audio/uk/technical/tech_intro.mp3",
+      "text": "Технічний звіт про стан господарства."
+    },
+    {
+      "id": "tech_no_data",
+      "category": "technical",
+      "filename": "technical/tech_no_data.mp3",
+      "path": "/audio/uk/technical/tech_no_data.mp3",
+      "text": "Технічні діагностичні дані наразі недоступні."
+    },
+    {
+      "id": "tech_summary_issues",
+      "category": "technical",
+      "filename": "technical/tech_summary_issues.mp3",
+      "path": "/audio/uk/technical/tech_summary_issues.mp3",
+      "text": "За результатами діагностики зафіксовано проблеми, що потребують уваги."
+    },
+    {
+      "id": "tech_summary_info",
+      "category": "technical",
+      "filename": "technical/tech_summary_info.mp3",
+      "path": "/audio/uk/technical/tech_summary_info.mp3",
+      "text": "Зафіксовано інформаційні події. Докладні показники доступні в текстовому звіті."
+    },
+    {
+      "id": "tech_target_receiver",
+      "category": "technical",
+      "filename": "technical/tech_target_receiver.mp3",
+      "path": "/audio/uk/technical/tech_target_receiver.mp3",
+      "text": "Приймач номер"
+    },
+    {
+      "id": "tech_target_receiver_generic",
+      "category": "technical",
+      "filename": "technical/tech_target_receiver_generic.mp3",
+      "path": "/audio/uk/technical/tech_target_receiver_generic.mp3",
+      "text": "Стосовно приймача, зазначеного в текстовому звіті."
+    },
+    {
+      "id": "tech_target_station_generic",
+      "category": "technical",
+      "filename": "technical/tech_target_station_generic.mp3",
+      "path": "/audio/uk/technical/tech_target_station_generic.mp3",
+      "text": "Стосовно станції, зазначеної в текстовому звіті."
+    },
+    {
+      "id": "tech_details_on_screen",
+      "category": "technical",
+      "filename": "technical/tech_details_on_screen.mp3",
+      "path": "/audio/uk/technical/tech_details_on_screen.mp3",
+      "text": "Додаткові дані та точні показники наведено у текстовому звіті."
+    },
+    {
+      "id": "tech_morning_alerts",
+      "category": "technical",
+      "filename": "technical/tech_morning_alerts.mp3",
+      "path": "/audio/uk/technical/tech_morning_alerts.mp3",
+      "text": "Технічні попередження, що впливають на планування поливу."
+    },
+    {
+      "id": "tech_reliability_note",
+      "category": "technical",
+      "filename": "technical/tech_reliability_note.mp3",
+      "path": "/audio/uk/technical/tech_reliability_note.mp3",
+      "text": "Зверніть увагу на достовірність даних цієї станції. Подробиці наведено в текстовому звіті."
+    },
+    {
+      "id": "common_summary_urgent_one_tail",
+      "category": "common",
+      "filename": "common/common_summary_urgent_one_tail.mp3",
+      "path": "/audio/uk/common/common_summary_urgent_one_tail.mp3",
+      "text": "ділянка потребує термінового поливу."
+    },
+    {
+      "id": "common_summary_overwet_one_tail",
+      "category": "common",
+      "filename": "common/common_summary_overwet_one_tail.mp3",
+      "path": "/audio/uk/common/common_summary_overwet_one_tail.mp3",
+      "text": "ділянка має надлишок вологи."
+    },
+    {
+      "id": "common_summary_prepare_one_tail",
+      "category": "common",
+      "filename": "common/common_summary_prepare_one_tail.mp3",
+      "path": "/audio/uk/common/common_summary_prepare_one_tail.mp3",
+      "text": "ділянка готується до поливу."
+    },
+    {
+      "id": "common_summary_optimal_one_tail",
+      "category": "common",
+      "filename": "common/common_summary_optimal_one_tail.mp3",
+      "path": "/audio/uk/common/common_summary_optimal_one_tail.mp3",
+      "text": "ділянка в оптимальному стані."
+    },
+    {
+      "id": "common_summary_unavailable_one_tail",
+      "category": "common",
+      "filename": "common/common_summary_unavailable_one_tail.mp3",
+      "path": "/audio/uk/common/common_summary_unavailable_one_tail.mp3",
+      "text": "станція без актуальних даних."
+    },
+    {
+      "id": "common_intro_morning",
+      "category": "common",
+      "filename": "common/common_intro_morning.mp3",
+      "path": "/audio/uk/common/common_intro_morning.mp3",
+      "text": "Ранковий звіт про стан господарства."
+    },
+    {
+      "id": "tech_diag_system_normal",
+      "category": "technical",
+      "filename": "technical/tech_diag_system_normal.mp3",
+      "path": "/audio/uk/technical/tech_diag_system_normal.mp3",
+      "text": "У межах доступних діагностичних даних активних несправностей не виявлено."
+    },
+    {
+      "id": "tech_diag_common_outage_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_common_outage_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_common_outage_fact.mp3",
+      "text": "Від усіх датчиків господарства немає актуальних даних."
+    },
+    {
+      "id": "tech_diag_common_outage_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_common_outage_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_common_outage_cause.mp3",
+      "text": "Імовірна спільна причина пов’язана з приймачем, живленням або каналом передавання даних."
+    },
+    {
+      "id": "tech_diag_common_outage_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_common_outage_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_common_outage_action.mp3",
+      "text": "Насамперед перевірте електроживлення приймача, доступність мережі Інтернет та стан антени."
+    },
+    {
+      "id": "tech_diag_rx_offline_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_rx_offline_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_rx_offline_fact.mp3",
+      "text": "Немає актуального контрольного повідомлення від приймача."
+    },
+    {
+      "id": "tech_diag_rx_offline_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_rx_offline_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_rx_offline_cause.mp3",
+      "text": "Можлива відсутність мережі Інтернет, збій живлення або тимчасова помилка передавання даних."
+    },
+    {
+      "id": "tech_diag_rx_offline_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_rx_offline_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_rx_offline_action.mp3",
+      "text": "Перевірте електроживлення приймача та доступність мережі Інтернет."
+    },
+    {
+      "id": "tech_diag_rx_delayed_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_rx_delayed_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_rx_delayed_fact.mp3",
+      "text": "Зафіксовано затримку діагностичного звіту приймача."
+    },
+    {
+      "id": "tech_diag_rx_delayed_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_rx_delayed_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_rx_delayed_cause.mp3",
+      "text": "Можливий нестабільний зв’язок вайфай або короткочасна затримка передавання."
+    },
+    {
+      "id": "tech_diag_rx_delayed_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_rx_delayed_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_rx_delayed_action.mp3",
+      "text": "Проконтролюйте наступний цикл зв’язку та стабільність інтернет-каналу."
+    },
+    {
+      "id": "tech_diag_station_offline_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_station_offline_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_station_offline_fact.mp3",
+      "text": "Станція не передає актуальні вимірювання."
+    },
+    {
+      "id": "tech_diag_station_offline_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_station_offline_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_station_offline_cause.mp3",
+      "text": "Імовірна локальна проблема живлення датчика, антени або умов радіозв’язку."
+    },
+    {
+      "id": "tech_diag_station_offline_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_station_offline_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_station_offline_action.mp3",
+      "text": "Перевірте живлення датчика, антену та умови радіозв’язку на ділянці."
+    },
+    {
+      "id": "tech_diag_station_sensor_fault_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_station_sensor_fault_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_station_sensor_fault_fact.mp3",
+      "text": "Зафіксовано некоректний сигнал сенсора вологості. Агрономічна оцінка недоступна."
+    },
+    {
+      "id": "tech_diag_station_sensor_fault_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_station_sensor_fault_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_station_sensor_fault_cause.mp3",
+      "text": "Можливе порушення контакту зонда з ґрунтом, пошкодження кабелю або збій роз’єму."
+    },
+    {
+      "id": "tech_diag_station_sensor_fault_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_station_sensor_fault_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_station_sensor_fault_action.mp3",
+      "text": "Перевірте щільність встановлення сенсора в ґрунті, кабель та роз’єми."
+    },
+    {
+      "id": "tech_diag_radio_degraded_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_radio_degraded_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_radio_degraded_fact.mp3",
+      "text": "За період спостереження зафіксовано стійке погіршення якості радіозв’язку датчика."
+    },
+    {
+      "id": "tech_diag_radio_degraded_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_radio_degraded_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_radio_degraded_cause.mp3",
+      "text": "Можливе екранування сигналу рослинністю, зміщення антени або вплив перешкод."
+    },
+    {
+      "id": "tech_diag_radio_degraded_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_radio_degraded_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_radio_degraded_action.mp3",
+      "text": "Перевірте орієнтацію антени, висоту встановлення та відсутність перешкод на трасі сигналу."
+    },
+    {
+      "id": "tech_diag_battery_critical_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_battery_critical_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_battery_critical_fact.mp3",
+      "text": "Зафіксовано критично низький скоригований заряд акумулятора станції."
+    },
+    {
+      "id": "tech_diag_battery_critical_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_battery_critical_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_battery_critical_cause.mp3",
+      "text": "Можливе виснаження акумулятора або недостатнє підзаряджання елемента живлення."
+    },
+    {
+      "id": "tech_diag_battery_critical_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_battery_critical_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_battery_critical_action.mp3",
+      "text": "Заплануйте невідкладне обслуговування або заміну акумулятора станції."
+    },
+    {
+      "id": "tech_diag_battery_low_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_battery_low_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_battery_low_fact.mp3",
+      "text": "Зафіксовано знижений скоригований заряд акумулятора станції."
+    },
+    {
+      "id": "tech_diag_battery_low_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_battery_low_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_battery_low_cause.mp3",
+      "text": "Можлива причина — розряд акумулятора або недостатнє підзаряджання."
+    },
+    {
+      "id": "tech_diag_battery_low_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_battery_low_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_battery_low_action.mp3",
+      "text": "Заплануйте планову перевірку та підзаряджання акумулятора."
+    },
+    {
+      "id": "tech_diag_queue_accumulating_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_queue_accumulating_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_queue_accumulating_fact.mp3",
+      "text": "У буфері приймача накопичуються непередані пакети даних."
+    },
+    {
+      "id": "tech_diag_queue_accumulating_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_queue_accumulating_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_queue_accumulating_cause.mp3",
+      "text": "Можлива тимчасова недоступність Інтернету або затримка запису в таблицю."
+    },
+    {
+      "id": "tech_diag_queue_accumulating_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_queue_accumulating_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_queue_accumulating_action.mp3",
+      "text": "Перевірте інтернет-канал приймача та проконтролюйте розвантаження буфера."
+    },
+    {
+      "id": "tech_diag_buffer_overflow_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_buffer_overflow_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_buffer_overflow_fact.mp3",
+      "text": "Зафіксовано відкидання пакетів через переповнення буфера приймача."
+    },
+    {
+      "id": "tech_diag_buffer_overflow_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_buffer_overflow_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_buffer_overflow_cause.mp3",
+      "text": "Можливо, накопичення непереданих даних перевищило місткість черги."
+    },
+    {
+      "id": "tech_diag_buffer_overflow_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_buffer_overflow_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_buffer_overflow_action.mp3",
+      "text": "Невідкладно відновіть інтернет-з’єднання приймача для запобігання подальшим втратам даних."
+    },
+    {
+      "id": "tech_diag_flash_usage_high_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_flash_usage_high_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_flash_usage_high_fact.mp3",
+      "text": "Зафіксовано високий рівень заповнення енергонезалежної пам’яті."
+    },
+    {
+      "id": "tech_diag_flash_usage_high_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_flash_usage_high_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_flash_usage_high_cause.mp3",
+      "text": "Можлива причина — накопичення пакетів без передавання на сервер."
+    },
+    {
+      "id": "tech_diag_flash_usage_high_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_flash_usage_high_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_flash_usage_high_action.mp3",
+      "text": "Перевірте інтернет-з’єднання приймача, щоб накопичені дані передалися до таблиці."
+    },
+    {
+      "id": "tech_diag_flash_not_ready_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_flash_not_ready_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_flash_not_ready_fact.mp3",
+      "text": "Енергонезалежна пам’ять не готова — захист від втрати накопичених даних обмежений."
+    },
+    {
+      "id": "tech_diag_flash_not_ready_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_flash_not_ready_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_flash_not_ready_cause.mp3",
+      "text": "Можливий збій ініціалізації розділу пам’яті або нестабільне живлення приймача."
+    },
+    {
+      "id": "tech_diag_flash_not_ready_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_flash_not_ready_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_flash_not_ready_action.mp3",
+      "text": "Перевірте стан пам’яті та стабільність живлення приймача."
+    },
+    {
+      "id": "tech_diag_flash_corrupt_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_flash_corrupt_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_flash_corrupt_fact.mp3",
+      "text": "Зафіксовано нові пошкоджені записи в енергонезалежній пам’яті — захист даних обмежений."
+    },
+    {
+      "id": "tech_diag_flash_corrupt_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_flash_corrupt_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_flash_corrupt_cause.mp3",
+      "text": "Можливе аварійне знеструмлення під час запису або зношення флешпам’яті."
+    },
+    {
+      "id": "tech_diag_flash_corrupt_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_flash_corrupt_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_flash_corrupt_action.mp3",
+      "text": "Перевірте стан пам’яті та блок живлення приймача."
+    },
+    {
+      "id": "tech_diag_flash_errors_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_flash_errors_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_flash_errors_fact.mp3",
+      "text": "Зафіксовано нові помилки читання або запису пам’яті — захист даних може бути обмежений."
+    },
+    {
+      "id": "tech_diag_flash_errors_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_flash_errors_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_flash_errors_cause.mp3",
+      "text": "Можливе просідання живлення або короткочасний збій доступу до флешпам’яті."
+    },
+    {
+      "id": "tech_diag_flash_errors_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_flash_errors_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_flash_errors_action.mp3",
+      "text": "Перевірте стан пам’яті та проконтролюйте, чи не зростає кількість помилок."
+    },
+    {
+      "id": "tech_diag_clock_invalid_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_clock_invalid_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_clock_invalid_fact.mp3",
+      "text": "Годинник приймача не синхронізований — достовірність часових позначок обмежена."
+    },
+    {
+      "id": "tech_diag_clock_invalid_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_clock_invalid_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_clock_invalid_cause.mp3",
+      "text": "Можлива відсутність доступу до сервера точного часу або затримка мережі після перезапуску."
+    },
+    {
+      "id": "tech_diag_clock_invalid_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_clock_invalid_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_clock_invalid_action.mp3",
+      "text": "Перевірте доступ приймача до Інтернету; пакети з невідомим часом не використовуються для рекомендацій поливу."
+    },
+    {
+      "id": "tech_diag_unknown_time_excluded_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_unknown_time_excluded_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_unknown_time_excluded_fact.mp3",
+      "text": "Виявлено пакети з невідомим часом вимірювання, які виключено з актуальних рекомендацій поливу."
+    },
+    {
+      "id": "tech_diag_unknown_time_excluded_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_unknown_time_excluded_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_unknown_time_excluded_action.mp3",
+      "text": "Перевірте синхронізацію часу приймача для збереження повноти часової шкали."
+    },
+    {
+      "id": "tech_diag_upload_errors_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_upload_errors_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_upload_errors_fact.mp3",
+      "text": "Зафіксовано помилки передавання даних від приймача до таблиці."
+    },
+    {
+      "id": "tech_diag_upload_errors_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_upload_errors_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_upload_errors_cause.mp3",
+      "text": "Можливі тимчасові збої інтернет-з’єднання або обмеження відповіді сервера."
+    },
+    {
+      "id": "tech_diag_upload_errors_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_upload_errors_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_upload_errors_action.mp3",
+      "text": "Перевірте стабільність вайфай та код відповіді передавання в розділі діагностики."
+    },
+    {
+      "id": "tech_diag_frequent_reboots_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_frequent_reboots_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_frequent_reboots_fact.mp3",
+      "text": "Зафіксовано багаторазові перезапуски приймача за обраний період."
+    },
+    {
+      "id": "tech_diag_frequent_reboots_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_frequent_reboots_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_frequent_reboots_cause.mp3",
+      "text": "Можливе нестабільне живлення, перевантаження по пам’яті або спрацювання сторожового таймера."
+    },
+    {
+      "id": "tech_diag_frequent_reboots_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_frequent_reboots_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_frequent_reboots_action.mp3",
+      "text": "Перевірте блок живлення, кабель та причину останнього перезапуску."
+    },
+    {
+      "id": "tech_diag_wifi_events_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_wifi_events_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_wifi_events_fact.mp3",
+      "text": "Зафіксовано мережеві події бездротового зв’язку приймача."
+    },
+    {
+      "id": "tech_diag_wifi_events_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_wifi_events_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_wifi_events_cause.mp3",
+      "text": "Можливі перемикання точки доступу, перешкоди або нестабільність роутера."
+    },
+    {
+      "id": "tech_diag_wifi_events_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_wifi_events_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_wifi_events_action.mp3",
+      "text": "Перегляньте історію мережевих подій та затримки доставки в технічній діагностиці."
+    },
+    {
+      "id": "tech_diag_wifi_weak_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_wifi_weak_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_wifi_weak_fact.mp3",
+      "text": "Зафіксовано слабкий рівень сигналу вайфай на приймачі."
+    },
+    {
+      "id": "tech_diag_wifi_weak_cause",
+      "category": "technical",
+      "filename": "technical/tech_diag_wifi_weak_cause.mp3",
+      "path": "/audio/uk/technical/tech_diag_wifi_weak_cause.mp3",
+      "text": "Можливі причини — відстань до маршрутизатора або екранування сигналу."
+    },
+    {
+      "id": "tech_diag_wifi_weak_action",
+      "category": "technical",
+      "filename": "technical/tech_diag_wifi_weak_action.mp3",
+      "path": "/audio/uk/technical/tech_diag_wifi_weak_action.mp3",
+      "text": "Поліпшіть розташування приймача або роутера для стабільнішого передавання даних."
+    },
+    {
+      "id": "tech_diag_recovery_confirmed_fact",
+      "category": "technical",
+      "filename": "technical/tech_diag_recovery_confirmed_fact.mp3",
+      "path": "/audio/uk/technical/tech_diag_recovery_confirmed_fact.mp3",
+      "text": "За телеметрією підтверджено відновлення окремих функцій приймача."
+    },
+    {
+      "id": "tech_diag_recovery_confirmed_note",
+      "category": "technical",
+      "filename": "technical/tech_diag_recovery_confirmed_note.mp3",
+      "path": "/audio/uk/technical/tech_diag_recovery_confirmed_note.mp3",
+      "text": "Це не гарантує збереження всіх вимірювань. Докладні результати наведено у звіті."
     }
   ]
 }

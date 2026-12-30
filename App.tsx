@@ -81,7 +81,7 @@ import LoginScreen from './components/LoginScreen';
 import UserProfileMenu from './components/UserProfileMenu';
 import LoginStatsModal from './components/LoginStatsModal';
 import EmptyFarmOnboarding from './components/EmptyFarmOnboarding';
-import DemoModeBanner from './components/DemoModeBanner';
+import DashboardGuide, { DASHBOARD_GUIDE_STORAGE_KEY } from './components/DashboardGuide';
 import DemoIrrigationSimulator from './components/DemoIrrigationSimulator';
 import DemoProductInfoCard from './components/DemoProductInfoCard';
 import { isAdminEmail, recordDemoFunnelEvent } from './services/loginStatsService';
@@ -232,7 +232,6 @@ export interface LocationState {
 }
 
 const DEFAULT_LOCATION: LocationState = { lat: 51.6578, lon: 24.5264, label: 'Ратне' };
-const DEMO_WELCOME_TIP_STORAGE_KEY = 'smart_irrigation_demo_welcome_tip_v1';
 
 const DEMO_PROFILE: UserProfileData = {
   uid: 'demo',
@@ -257,7 +256,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   isDemoMode = false,
 }) => {
   const { lang, setLang, t } = useLanguage();
-  const { signInWithGoogle, exitDemoMode, authLoading, authError } = useAuth();
+  const { signInWithGoogle, authLoading } = useAuth();
 
   const initialDemoBundle = useMemo(
     () => (isDemoMode ? createInitialDemoFarmBundle() : null),
@@ -369,14 +368,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   >({});
   const [demoSimulatedTotalCount, setDemoSimulatedTotalCount] = useState<number>(0);
   const [demoConfigModified, setDemoConfigModified] = useState<boolean>(false);
-  const [showDemoWelcomeTip, setShowDemoWelcomeTip] = useState<boolean>(() => {
-    if (!isDemoMode) return false;
-    try {
-      return sessionStorage.getItem(DEMO_WELCOME_TIP_STORAGE_KEY) !== 'dismissed';
-    } catch {
-      return true;
-    }
-  });
+  const [isDashboardGuideOpen, setIsDashboardGuideOpen] = useState<boolean>(false);
+  const hasAutoOpenedGuideRef = useRef<boolean>(false);
 
   const [location, setLocation] = useState<LocationState>(() => {
     if (isDemoMode) {
@@ -2078,13 +2071,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     fetchCustomStationsWeather(true);
   };
 
-  const handleDismissDemoWelcomeTip = useCallback(() => {
-    setShowDemoWelcomeTip(false);
-    try {
-      sessionStorage.setItem(DEMO_WELCOME_TIP_STORAGE_KEY, 'dismissed');
-    } catch {
-      // Ignore storage write errors
-    }
+  const handleStartGuide = useCallback(() => {
+    setIsChartView(false);
+    setIsDashboardGuideOpen(true);
   }, []);
 
   const handleDemoCreateOwnFarm = useCallback(() => {
@@ -2505,6 +2494,46 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     lang,
   ]);
 
+  useEffect(() => {
+    if (
+      hasAutoOpenedGuideRef.current ||
+      isChartView ||
+      !enterprisesLoaded ||
+      !activeEnterprise ||
+      isLoading ||
+      filteredDashboardSensors.length === 0 ||
+      isQuickSetupOpen ||
+      isConfigModalOpen ||
+      isEnterpriseModalOpen ||
+      isInstructionsOpen
+    ) {
+      return;
+    }
+    try {
+      if (localStorage.getItem(DASHBOARD_GUIDE_STORAGE_KEY) === 'true') {
+        hasAutoOpenedGuideRef.current = true;
+        return;
+      }
+    } catch {
+      // Continue and show guide if storage is restricted
+    }
+    hasAutoOpenedGuideRef.current = true;
+    const timer = window.setTimeout(() => {
+      setIsDashboardGuideOpen(true);
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [
+    isChartView,
+    enterprisesLoaded,
+    activeEnterprise,
+    isLoading,
+    filteredDashboardSensors.length,
+    isQuickSetupOpen,
+    isConfigModalOpen,
+    isEnterpriseModalOpen,
+    isInstructionsOpen,
+  ]);
+
   const chartSensors = selectedSensors.length > 0 ? selectedSensors : sensorColumns;
   const chartColors = chartSensors.map((s) => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
   const activeForecastSensor =
@@ -2591,6 +2620,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   enterpriseCount={enterprises.length}
                   onOpenEnterprises={openEnterpriseListModal}
                   onOpenLoginStats={canViewLoginStats ? () => setIsLoginStatsOpen(true) : undefined}
+                  hasDemoChanges={hasDemoChanges}
+                  onResetDemo={isDemoMode ? handleResetDemo : undefined}
+                  onCreateOwnFarm={isDemoMode ? handleDemoCreateOwnFarm : undefined}
+                  onStartGuide={handleStartGuide}
                   compact
                 />
               </div>
@@ -2599,19 +2632,6 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
           <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 pt-3.5 pb-36 lg:pb-24 sm:pt-5 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4">
             <main className="w-full flex flex-col items-center">
-            {isDemoMode && (
-              <DemoModeBanner
-                hasDemoChanges={hasDemoChanges}
-                simulatedEventsCount={demoSimulatedTotalCount}
-                authLoading={authLoading}
-                authError={authError}
-                showWelcomeTip={showDemoWelcomeTip}
-                onDismissWelcomeTip={handleDismissDemoWelcomeTip}
-                onResetDemo={handleResetDemo}
-                onCreateOwnFarm={handleDemoCreateOwnFarm}
-                onExitDemo={exitDemoMode}
-              />
-            )}
             {!enterprisesLoaded || isAutoBindingBrowserData ? (
               <div className="mt-20 flex flex-col items-center gap-3">
                 <Loader />
@@ -2811,6 +2831,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   onSensorFocus={handleFocusSensor}
                   onResetView={() => setSelectedSensors([...sensorColumns])}
                   onClearFilter={() => setOverviewFilter('all')}
+                  onStartGuide={handleStartGuide}
                   sortMode={sortMode}
                   onToggleSortMode={handleToggleSortMode}
                   onOpenSensorConfig={(sensor) => handleOpenConfigModal(sensor, 5)}
@@ -2911,6 +2932,10 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   enterpriseCount={enterprises.length}
                   onOpenEnterprises={openEnterpriseListModal}
                   onOpenLoginStats={canViewLoginStats ? () => setIsLoginStatsOpen(true) : undefined}
+                  hasDemoChanges={hasDemoChanges}
+                  onResetDemo={isDemoMode ? handleResetDemo : undefined}
+                  onCreateOwnFarm={isDemoMode ? handleDemoCreateOwnFarm : undefined}
+                  onStartGuide={handleStartGuide}
                   compact
                 />
               </div>
@@ -2922,18 +2947,6 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
               <Loader />
             ) : (
               <div className="w-full">
-                {isDemoMode && (
-                  <DemoModeBanner
-                    compact
-                    hasDemoChanges={hasDemoChanges}
-                    simulatedEventsCount={demoSimulatedTotalCount}
-                    authLoading={authLoading}
-                    authError={authError}
-                    onResetDemo={handleResetDemo}
-                    onCreateOwnFarm={handleDemoCreateOwnFarm}
-                    onExitDemo={exitDemoMode}
-                  />
-                )}
                 <div
                   className={`bg-white dark:bg-gray-900 p-2.5 sm:p-4 rounded-[1.5rem] sm:rounded-[2rem] shadow-2xl border border-gray-300 dark:border-gray-800 relative transition-all flex flex-col gap-2 sm:gap-2.5 ${
                     isShowingForecast
@@ -3122,6 +3135,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           location={location}
           onLocationChange={handleLocationChange}
           onOpenInstructions={() => setIsInstructionsOpen(true)}
+          onStartGuide={handleStartGuide}
           onOpenConfig={() => handleOpenConfigModal(null, 1)}
           onOpenQuickSetup={
             sensorColumns.length > 0
@@ -3247,6 +3261,12 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       <InstructionsModal
         isOpen={isInstructionsOpen}
         onClose={() => setIsInstructionsOpen(false)}
+      />
+
+      <DashboardGuide
+        isOpen={isDashboardGuideOpen && !isChartView}
+        isDemoMode={isDemoMode}
+        onClose={() => setIsDashboardGuideOpen(false)}
       />
 
       {canViewLoginStats && (

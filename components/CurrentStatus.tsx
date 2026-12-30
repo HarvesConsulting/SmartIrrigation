@@ -12,6 +12,7 @@ import {
   ChevronDown,
   Clock,
   CloudRain,
+  Compass,
   Droplets,
   EyeOff,
   FlaskConical,
@@ -87,6 +88,7 @@ interface CurrentStatusProps {
   onSensorFocus?: (sensorName: string) => void;
   onResetView?: () => void;
   onClearFilter?: () => void;
+  onStartGuide?: () => void;
   isGrid?: boolean;
   isDemoMode?: boolean;
 }
@@ -1263,6 +1265,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   onSensorFocus,
   onResetView,
   onClearFilter,
+  onStartGuide,
   isGrid = false,
   isDemoMode = false,
 }) => {
@@ -1290,7 +1293,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   const prevDataPoint = lastPoints.length >= 2 ? lastPoints[lastPoints.length - 2] : undefined;
   const prevPrevDataPoint = lastPoints.length >= 3 ? lastPoints[lastPoints.length - 3] : undefined;
 
-  const renderCard = (sensor: string) => {
+  const renderCard = (sensor: string, index: number) => {
     const rawVal = latestDataPoint[sensor];
     const rawAdc = Number(latestDataPoint[`raw_${sensor}`] ?? rawVal);
 
@@ -1520,6 +1523,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
     return (
       <motion.div
         key={sensor}
+        data-guide={isGrid && index === 0 ? 'first-field-card' : undefined}
         role="button"
         tabIndex={0}
         layout
@@ -1584,31 +1588,33 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         </div>
 
         {/* 3. Speedometer Moisture Gauge with Animated Rate-of-Change Indicator & Forecast Tooltip */}
-        <MoistureZoneScale
-          sensorKey={sensor}
-          evaluation={evaluation}
-          decision={decision}
-          preIrrAw={preIrrAw}
-          currentValueLabel={moisturePrimaryValue}
-          isUnavailable={isReadingUnavailable}
-          tooltipData={{
-            trend: moistureTrend,
-            whenLabel: decision.whenLabel,
-            nextIrrigationDate: forecast?.nextIrrigationDate ?? null,
-            isForecastDateUndetermined,
-            forecastUnavailableReason,
-            decisionCode: decision.code,
-            decisionSubtitle: decision.subtitle,
-            irrRec,
-            hasActiveUnifiedNorm,
-            missingAreaOrFlow: Boolean(missingAreaOrFlow),
-            matchingSector,
-            forecastEffectiveRainMm,
-            onOpenSensorConfig: onOpenSensorConfig
-              ? () => onOpenSensorConfig(sensor)
-              : undefined,
-          }}
-        />
+        <div data-guide={isGrid && index === 0 ? 'speedometer-area' : undefined} className="w-full">
+          <MoistureZoneScale
+            sensorKey={sensor}
+            evaluation={evaluation}
+            decision={decision}
+            preIrrAw={preIrrAw}
+            currentValueLabel={moisturePrimaryValue}
+            isUnavailable={isReadingUnavailable}
+            tooltipData={{
+              trend: moistureTrend,
+              whenLabel: decision.whenLabel,
+              nextIrrigationDate: forecast?.nextIrrigationDate ?? null,
+              isForecastDateUndetermined,
+              forecastUnavailableReason,
+              decisionCode: decision.code,
+              decisionSubtitle: decision.subtitle,
+              irrRec,
+              hasActiveUnifiedNorm,
+              missingAreaOrFlow: Boolean(missingAreaOrFlow),
+              matchingSector,
+              forecastEffectiveRainMm,
+              onOpenSensorConfig: onOpenSensorConfig
+                ? () => onOpenSensorConfig(sensor)
+                : undefined,
+            }}
+          />
+        </div>
 
         {/* 5. Simplified Farmer Metrics Row: Available Water / Index + Soil Temperature + Daily Water Use */}
         <div className="grid grid-cols-2 gap-3 w-full pt-0.5">
@@ -2098,21 +2104,53 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   if (isGrid) {
     return (
       <div className="w-full space-y-3">
-        {/* Toolbar: Count + Priority Sort Toggle + Persisted Extended Data Toggle */}
+        {/* Toolbar: Animated Guide Trigger (+ active filter pill) | Priority Sort + Extended Data */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-gray-600 dark:text-gray-400 tabular-nums">
-            {totalSensorCount !== undefined && totalSensorCount !== displaySensors.length
-              ? t(
-                  `Показано ${displaySensors.length} з ${totalSensorCount} станцій`,
-                  `Showing ${displaySensors.length} of ${totalSensorCount} stations`
-                )
-              : t(
-                  `Усі станції (${displaySensors.length})`,
-                  `All stations (${displaySensors.length})`
-                )}
-          </p>
-
           <div className="flex flex-wrap items-center gap-2">
+            {onStartGuide && (
+              <button
+                type="button"
+                onClick={onStartGuide}
+                className="group inline-flex items-center gap-2 min-h-[40px] sm:min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-gray-900 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/80 hover:border-emerald-500 dark:hover:border-emerald-500 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/40 shadow-sm transition-all whitespace-nowrap shrink-0 active:scale-95"
+                title={t('Запустити анімований гід по дашборду', 'Launch animated dashboard guide')}
+              >
+                <span className="relative flex items-center justify-center w-5 h-5 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 shrink-0">
+                  <Compass className="w-3.5 h-3.5 transition-transform duration-300 group-hover:rotate-45" />
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 animate-ping opacity-75"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500"
+                  />
+                </span>
+                <span>{t('Гід', 'Guide')}</span>
+              </button>
+            )}
+
+            {totalSensorCount !== undefined && totalSensorCount !== displaySensors.length && (
+              <div className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/60 text-xs font-semibold text-emerald-800 dark:text-emerald-200 tabular-nums">
+                <span>
+                  {t(
+                    `Показано ${displaySensors.length} з ${totalSensorCount}`,
+                    `Showing ${displaySensors.length} of ${totalSensorCount}`
+                  )}
+                </span>
+                {onClearFilter && (
+                  <button
+                    type="button"
+                    onClick={onClearFilter}
+                    className="text-[11px] font-black underline underline-offset-2 hover:text-emerald-950 dark:hover:text-white"
+                  >
+                    {t('Скинути', 'Reset')}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div data-guide="dashboard-toolbar" className="flex flex-wrap items-center gap-2">
             {onToggleSortMode && (
               <button
                 type="button"

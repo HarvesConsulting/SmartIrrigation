@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Building2, LogOut, ChevronDown, CheckCircle2, Eye, LogIn, ArrowLeftRight, BarChart3 } from 'lucide-react';
+import { Building2, LogOut, ChevronDown, CheckCircle2, Eye, LogIn, ArrowLeftRight, BarChart3, Compass, RotateCcw } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { isAdminEmail } from '../services/loginStatsService';
@@ -8,6 +8,10 @@ interface UserProfileMenuProps {
   enterpriseCount: number;
   onOpenEnterprises: () => void;
   onOpenLoginStats?: () => void;
+  hasDemoChanges?: boolean;
+  onResetDemo?: () => void;
+  onCreateOwnFarm?: () => void;
+  onStartGuide?: () => void;
   compact?: boolean;
 }
 
@@ -15,6 +19,10 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
   enterpriseCount,
   onOpenEnterprises,
   onOpenLoginStats,
+  hasDemoChanges = false,
+  onResetDemo,
+  onCreateOwnFarm,
+  onStartGuide,
   compact = false,
 }) => {
   const { user, profile, isDemoMode, signInWithGoogle, signOutUser, exitDemoMode, authLoading } = useAuth();
@@ -48,11 +56,12 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
       <div className="relative shrink-0" ref={menuRef}>
         <button
           type="button"
+          data-guide="demo-profile-btn"
           onClick={() => setOpen((prev) => !prev)}
           className={`flex items-center gap-2 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/70 hover:border-amber-400 dark:hover:border-amber-600 text-amber-900 dark:text-amber-200 shadow-sm transition-all active:scale-95 ${
             compact ? 'p-1 pr-2' : 'p-1 sm:pl-1.5 sm:pr-2.5'
           }`}
-          title={t('Демо-режим', 'Demo mode')}
+          title={t('Демо-режим · Harvest Demo Farm', 'Demo mode · Harvest Demo Farm')}
           aria-expanded={open}
           aria-haspopup="menu"
         >
@@ -74,7 +83,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
         {open && (
           <div
             role="menu"
-            className="absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-2xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150"
+            className="absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-2xl overflow-hidden z-50 animate-in fade-in zoom-in-95 duration-150"
           >
             <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
@@ -82,12 +91,12 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-black text-gray-900 dark:text-white truncate">
-                  {t('Демо-режим', 'Demo mode')}
+                  {t('Harvest Demo Farm', 'Harvest Demo Farm')}
                 </p>
                 <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400 leading-snug mt-0.5">
                   {t(
-                    'Ознайомчий перегляд без синхронізації в хмару',
-                    'Preview mode without cloud sync'
+                    'Модельні дані · 15 липня 2027 · ізольований режим',
+                    'Modeled data · Jul 15, 2027 · isolated sandbox'
                   )}
                 </p>
               </div>
@@ -99,13 +108,45 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
                 disabled={authLoading}
                 onClick={async () => {
                   setOpen(false);
-                  await signInWithGoogle();
+                  if (onCreateOwnFarm) {
+                    onCreateOwnFarm();
+                  } else {
+                    await signInWithGoogle();
+                  }
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors disabled:opacity-50"
               >
-                <LogIn className="w-4 h-4" />
-                {t('Увійти через Google', 'Sign in with Google')}
+                <LogIn className="w-4 h-4 shrink-0" />
+                {t('Створити своє господарство', 'Create your own farm')}
               </button>
+
+              {hasDemoChanges && onResetDemo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onResetDemo();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors"
+                >
+                  <RotateCcw className="w-4 h-4 shrink-0" />
+                  {t('Відновити демонстрацію', 'Reset demo')}
+                </button>
+              )}
+
+              {onStartGuide && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onStartGuide();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+                >
+                  <Compass className="w-4 h-4 shrink-0" />
+                  {t('Інтерактивний гід', 'Interactive guide')}
+                </button>
+              )}
 
               <button
                 type="button"
@@ -115,7 +156,7 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4 shrink-0" />
                 {t('Вийти з демо-режиму', 'Exit demo mode')}
               </button>
             </div>
@@ -235,6 +276,20 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
               >
                 <BarChart3 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 {t('Статистика входів', 'Login statistics')}
+              </button>
+            )}
+
+            {onStartGuide && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onStartGuide();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-colors"
+              >
+                <Compass className="w-4 h-4 shrink-0" />
+                {t('Інтерактивний гід', 'Interactive guide')}
               </button>
             )}
 

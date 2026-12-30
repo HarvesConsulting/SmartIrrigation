@@ -4,7 +4,7 @@ import { RefreshIcon } from './icons/RefreshIcon';
 import { ZoomResetIcon } from './icons/ZoomResetIcon';
 import { ChartIcon } from './icons/ChartIcon';
 import { BookOpenIcon } from './icons/BookOpenIcon';
-import { Menu, X, Building2, Sparkles, MapPin } from 'lucide-react';
+import { Menu, X, Building2, Sparkles, MapPin, Compass } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getLocalizedCityName } from '../utils/i18nHelpers';
 import { UKRAINE_LOCATIONS } from '../constants/ukraineLocations';
@@ -27,6 +27,7 @@ interface ControlsProps {
   location: LocationState;
   onLocationChange: (loc: LocationState) => void;
   onOpenInstructions: () => void;
+  onStartGuide?: () => void;
   onOpenConfig: () => void;
   onOpenQuickSetup?: () => void;
   onOpenEnterprises: () => void;
@@ -51,6 +52,7 @@ const Controls: React.FC<ControlsProps> = ({
   location,
   onLocationChange,
   onOpenInstructions,
+  onStartGuide,
   onOpenConfig,
   onOpenQuickSetup,
   onOpenEnterprises,
@@ -129,12 +131,18 @@ const Controls: React.FC<ControlsProps> = ({
           </button>
 
           {sensorStatus && (
-            <div className="order-1 lg:order-2 w-full lg:w-auto pb-1.5 lg:pb-0 border-b border-gray-100 dark:border-gray-800 lg:border-b-0 flex items-center justify-center lg:justify-start min-w-0">
+            <div
+              data-guide="bottom-sensor-status"
+              className="order-1 lg:order-2 w-full lg:w-auto pb-1.5 lg:pb-0 border-b border-gray-100 dark:border-gray-800 lg:border-b-0 flex items-center justify-center lg:justify-start min-w-0"
+            >
               <BottomSensorStatus {...sensorStatus} />
             </div>
           )}
 
-          <div className="order-2 lg:order-1 flex items-center justify-between sm:justify-start w-full lg:w-auto gap-1 sm:gap-2.5 shrink-0">
+          <div
+            data-guide="bottom-controls"
+            className="order-2 lg:order-1 flex items-center justify-between sm:justify-start w-full lg:w-auto gap-1 sm:gap-2.5 shrink-0"
+          >
             {/* Combined Sandwich Menu */}
             <div className="relative" ref={sandwichMenuRef}>
               <button
@@ -247,7 +255,23 @@ const Controls: React.FC<ControlsProps> = ({
                   )}
 
                   {/* Info Section */}
-                  <div className="p-1.5">
+                  <div className="p-1.5 space-y-1">
+                    {onStartGuide && (
+                      <button
+                        onClick={() => {
+                          onStartGuide();
+                          setIsSandwichMenuOpen(false);
+                        }}
+                        className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all group"
+                      >
+                        <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-all shrink-0">
+                          <Compass className="w-4 h-4" />
+                        </div>
+                        <span className="text-xs font-black uppercase tracking-tight">
+                          {t('Інтерактивний гід', 'Interactive guide')}
+                        </span>
+                      </button>
+                    )}
                     <button
                       onClick={() => {
                         onOpenInstructions();

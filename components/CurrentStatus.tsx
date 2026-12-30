@@ -18,6 +18,7 @@ import {
   FlaskConical,
   Settings,
   SlidersHorizontal,
+  Thermometer,
   Timer,
   Waves,
 } from 'lucide-react';
@@ -34,7 +35,9 @@ import type {
   SparklinePoint,
 } from '../types';
 import { evaluateMoisture, getDefaultDryWetAdc } from '../utils/moistureModel';
+import { resolveStationAgronomics } from '../utils/waterBalance';
 import { BATTERY_CORRECTION, evaluateStationBattery } from '../utils/batteryUtils';
+import VegetationTimeline from './VegetationTimeline';
 import { useLanguage } from '../contexts/LanguageContext';
 import {
   getLocalizedBatteryStatus,
@@ -587,7 +590,6 @@ const MoistureZoneScale: React.FC<{
   const reactId = useId();
   const safeId = `${sensorKey.replace(/[^a-zA-Z0-9_-]/g, '_')}-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const maskId = `speedo-mask-${safeId}`;
-  const waveClipId = `wave-clip-${safeId}`;
   const waveClipCompactId = `wave-clip-sm-${safeId}`;
 
   // Threshold marker geometry at 65% (63 deg from +X axis)
@@ -648,35 +650,14 @@ const MoistureZoneScale: React.FC<{
       aria-label={t('Шкала рівня вологості ґрунту у вигляді спідометра', 'Soil moisture speedometer gauge')}
     >
       <div
-        className="relative w-full max-w-[232px] flex flex-col items-center"
+        className="relative w-full max-w-[196px] flex flex-col items-center"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
       >
-        {/* Animated Moisture Change-Rate Indicator directly above the speedometer needle */}
-        {trend.kind !== 'unavailable' && (
-          <button
-            type="button"
-            onClick={handleToggleTooltip}
-            onFocus={() => setIsHovered(true)}
-            onBlur={() => setIsHovered(false)}
-            aria-expanded={showTooltip}
-            aria-label={`${trend.title}. ${t(
-              'Наведіть або натисніть для прогнозу дати та норми поливу',
-              'Hover or tap for forecasted irrigation date and norm'
-            )}`}
-            className="relative z-10 -mb-2.5 inline-flex items-center justify-center min-w-[44px] min-h-[28px] px-2 py-0.5 rounded-lg hover:bg-gray-100/90 dark:hover:bg-gray-800/80 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 cursor-pointer"
-          >
-            <MoistureRateGlyph
-              kind={trend.kind}
-              decisionCode={decisionCode}
-              clipId={waveClipId}
-            />
-          </button>
-        )}
-
         <svg
-          viewBox="0 0 220 118"
-          className="w-full h-auto block overflow-visible"
+          viewBox="0 0 220 116"
+          onClick={handleToggleTooltip}
+          className="w-full h-auto block overflow-visible cursor-pointer"
           role="img"
           aria-label={currentTooltipText}
         >
@@ -1055,17 +1036,25 @@ const MoistureZoneScale: React.FC<{
         )}
       </div>
 
-      {/* Always-visible moisture & threshold caption so mobile users never rely on hover */}
-      <div className="mt-0.5 flex items-center justify-center gap-2 text-[11px] font-medium text-gray-500 dark:text-gray-400 tabular-nums">
-        <span>
-          {isAgronomic ? t('Доступна вода', 'Available water') : t('Індекс вологості', 'Moisture index')}:{' '}
-          <strong className="font-black text-gray-900 dark:text-white">{currentValueLabel}</strong>
-        </span>
-        <span aria-hidden="true" className="text-gray-300 dark:text-gray-700">·</span>
-        <span>
-          {t('Поріг', 'Thr.')}:{' '}
-          <strong className="font-bold text-gray-700 dark:text-gray-200">{thresholdDisplay}</strong>
-        </span>
+      {/* Single Primary Available Water / Moisture Index Readout + Pre-irrigation Threshold */}
+      <div className="mt-1 flex flex-col items-center text-center tabular-nums">
+        <div
+          className={`text-2xl sm:text-[26px] font-black leading-none tracking-tight ${
+            isUnavailable
+              ? 'text-gray-400 dark:text-gray-500'
+              : 'text-gray-900 dark:text-white'
+          }`}
+        >
+          {currentValueLabel}
+        </div>
+        <div className="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
+          <span>{isAgronomic ? t('Доступна вода', 'Available water') : t('Індекс вологості', 'Moisture index')}</span>
+          <span aria-hidden="true" className="text-gray-300 dark:text-gray-700">·</span>
+          <span>
+            {t('Поріг', 'Thr.')}{' '}
+            <strong className="font-bold text-gray-700 dark:text-gray-200">{thresholdDisplay}</strong>
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -1085,9 +1074,9 @@ const CompactSparkline: React.FC<{
 
   if (points.length < 2) {
     return (
-      <div className="h-9 w-full rounded-xl bg-gray-50/80 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-800/80 flex items-center justify-center">
+      <div className="h-8 w-full rounded-lg bg-gray-50/80 dark:bg-gray-800/40 border border-gray-100 dark:border-gray-800/80 flex items-center justify-center">
         <span className="text-[10px] font-medium text-gray-400 dark:text-gray-500">
-          {t('Недостатньо точок за період', 'Not enough points for period')}
+          {t('Недостатньо даних за період', 'Not enough points')}
         </span>
       </div>
     );
@@ -1110,7 +1099,8 @@ const CompactSparkline: React.FC<{
   let yMin = dataMin;
   let yMax = dataMax;
   const hasThreshold = threshold !== undefined && threshold !== null && !isNaN(threshold);
-  const maxThresholdPad = isAgronomic ? 18 : 35;
+  // Both agronomic AW% (0..100+) and relative index (0..100) share a comparable percentage scale
+  const maxThresholdPad = 35;
   if (
     hasThreshold &&
     threshold! >= dataMin - maxThresholdPad &&
@@ -1120,7 +1110,7 @@ const CompactSparkline: React.FC<{
     if (threshold! > yMax) yMax = threshold!;
   }
 
-  const minSpan = isAgronomic ? 4 : 8;
+  const minSpan = isAgronomic ? 8 : 8;
   if (yMax - yMin < minSpan) {
     const mid = (yMin + yMax) / 2;
     yMin = mid - minSpan / 2;
@@ -1133,7 +1123,7 @@ const CompactSparkline: React.FC<{
   const ySpan = Math.max(0.001, domainMax - domainMin);
 
   const W = 240;
-  const H = 36;
+  const H = 32;
   const padX = 4;
   const padY = 4;
   const plotW = W - padX * 2;
@@ -1187,7 +1177,7 @@ const CompactSparkline: React.FC<{
   const thresholdY = showThresholdLine ? toY(threshold!) : null;
 
   return (
-    <div className="relative h-9 w-full rounded-xl bg-gray-50/90 dark:bg-gray-800/45 border border-gray-100 dark:border-gray-800/80 overflow-hidden">
+    <div className="relative h-8 w-full rounded-lg bg-gray-50/90 dark:bg-gray-800/45 border border-gray-100 dark:border-gray-800/80 overflow-hidden">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-full block">
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -1318,6 +1308,37 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
 
     const isActive = activeSensors.includes(sensor);
     const isAgronomic = evaluation.mode === 'agronomic';
+    const fallbackAgro =
+      isAgronomic && (!evaluation.cropId || !evaluation.stageId) && calibration?.agronomicSettings?.cropId
+        ? resolveStationAgronomics(calibration, threshold)
+        : null;
+    const timelineAgro = isAgronomic
+      ? evaluation.cropId && evaluation.stageId
+        ? {
+            cropId: evaluation.cropId,
+            stageId: evaluation.stageId,
+            stageName: evaluation.stageName,
+            plantingDate: evaluation.plantingDate,
+            vegetationDays: evaluation.vegetationDays,
+            daysSincePlanting: evaluation.daysSincePlanting,
+            stageProgressPct: evaluation.stageProgressPct,
+            isAutoStage: evaluation.isAutoStage,
+            isNurseryMode: evaluation.isNurseryMode,
+          }
+        : fallbackAgro
+        ? {
+            cropId: fallbackAgro.cropId,
+            stageId: fallbackAgro.stageId,
+            stageName: fallbackAgro.stageName,
+            plantingDate: fallbackAgro.plantingDate,
+            vegetationDays: fallbackAgro.vegetationDays,
+            daysSincePlanting: fallbackAgro.daysSincePlanting,
+            stageProgressPct: fallbackAgro.stageProgressPct,
+            isAutoStage: fallbackAgro.isAutoStage,
+            isNurseryMode: fallbackAgro.isNurseryMode,
+          }
+        : null
+      : null;
     const soilName = getLocalizedSoilName(evaluation.soilId || calibration?.soilTypeId, lang);
     const localizedStage = getLocalizedStageName(
       evaluation.cropId,
@@ -1379,24 +1400,12 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
       }
     }
 
-    // Sparkline points & 24h/period min–max range
+    // Sparkline points (AW% in agronomic mode, relative 0..100 index in relative mode)
     const sparkPoints = sparkline24hBySensor?.[sensor] || [];
-    let rangeDisplay = '—';
-    if (sparkPoints.length >= 2) {
-      let minV = sparkPoints[0].value;
-      let maxV = sparkPoints[0].value;
-      for (let i = 1; i < sparkPoints.length; i++) {
-        const v = sparkPoints[i].value;
-        if (v < minV) minV = v;
-        if (v > maxV) maxV = v;
-      }
-      const suffix = isAgronomic ? (showExtendedData ? '% VWC' : '%') : '';
-      rangeDisplay = `${formatDecimal(minV, lang)}–${formatDecimal(maxV, lang)}${suffix}`;
-    }
 
     const recentReaction =
       !isOffline && !isError && evaluation.state !== 'AIR' && evaluation.state !== 'OUT_OF_RANGE'
-        ? detectRecentIrrigationReaction(sparkPoints, isAgronomic, lang)
+        ? detectRecentIrrigationReaction(live24hPoints ?? [], isAgronomic, lang)
         : null;
 
     const awPercent = evaluation.awPercent;
@@ -1443,10 +1452,6 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
       : evaluation.index !== null
       ? formatDecimal(evaluation.index, lang)
       : '—';
-
-    const moistureMetricLabel = isAgronomic
-      ? t('Доступна вода', 'Available water')
-      : t('Індекс вологості', 'Moisture index');
 
     // Effective forecast rain sum (from existing model forecastDays — zero independent calculation)
     const forecastEffectiveRainMm =
@@ -1532,28 +1537,28 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         transition={{ duration: 0.2 }}
         onClick={() => onSensorFocus?.(sensor)}
         onKeyDown={handleCardKeyDown}
-        className={`group relative hover:z-30 focus-within:z-30 flex flex-col gap-3 p-4 sm:p-5 rounded-2xl transition-all duration-150 border text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 ${
+        className={`group relative hover:z-30 focus-within:z-30 flex flex-col gap-2.5 p-3.5 sm:p-4 rounded-2xl transition-all duration-150 border text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 ${
           isGrid
-            ? 'w-full min-h-[340px] bg-white dark:bg-gray-900 border-gray-200/90 dark:border-gray-800 hover:border-green-400/80 dark:hover:border-green-700 shadow-sm hover:shadow-md'
-            : `flex-shrink-0 snap-center min-w-[270px] sm:min-w-[310px] ${
+            ? 'w-full bg-white dark:bg-gray-900 border-gray-200/90 dark:border-gray-800 hover:border-green-400/80 dark:hover:border-green-700 shadow-sm hover:shadow-md'
+            : `flex-shrink-0 snap-center min-w-[260px] sm:min-w-[300px] ${
                 isActive
                   ? 'bg-white dark:bg-gray-800 shadow-md border-green-400 dark:border-green-700 z-20'
                   : 'bg-white/75 dark:bg-gray-800/75 opacity-70 hover:opacity-100 border-gray-200 dark:border-gray-700'
               }`
         }`}
       >
-        {/* 1. Header: Field & Crop, Area, Connection Status, Battery */}
+        {/* 1. Header: Field & Crop, Sensor #, Soil Type, Area, Connection Status, Battery */}
         <div className="flex items-start justify-between gap-2 w-full">
           <div className="min-w-0 flex-1">
             <h2
-              className={`text-[15px] sm:text-base font-bold leading-snug tracking-tight line-clamp-2 break-words ${
+              className={`text-[15px] font-bold leading-snug tracking-tight line-clamp-2 break-words ${
                 isOffline ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-white'
               }`}
               title={primaryTitle}
             >
               {primaryTitle}
             </h2>
-            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-medium text-gray-500 dark:text-gray-400 tabular-nums">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-medium text-gray-500 dark:text-gray-400 tabular-nums">
               <span className="truncate">{sensorSubtitle}</span>
               <span aria-hidden="true" className="text-gray-300 dark:text-gray-600">·</span>
               <span className="truncate">{soilName}</span>
@@ -1568,7 +1573,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-col items-end gap-1 shrink-0">
+          <div className="flex flex-col items-end gap-0.5 shrink-0">
             <span className={`inline-flex items-center gap-1 text-[11px] font-bold whitespace-nowrap ${stationStatusClass}`}>
               <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${stationStatusDotClass}`} />
               {stationStatusText}
@@ -1578,10 +1583,10 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         </div>
 
         {/* 2. Primary Agronomic Status Banner */}
-        <div className={`w-full rounded-xl px-3 py-2.5 ${decision.surfaceClass}`}>
+        <div className={`w-full rounded-xl px-2.5 py-2 ${decision.surfaceClass}`}>
           <div className="flex items-center gap-2 min-w-0">
             <DecisionIcon code={decision.code} />
-            <p className={`text-sm sm:text-[15px] font-black leading-tight ${decision.titleClass}`}>
+            <p className={`text-[13.5px] sm:text-sm font-black leading-tight ${decision.titleClass}`}>
               {farmerStatusTitle}
             </p>
           </div>
@@ -1616,65 +1621,43 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
           />
         </div>
 
-        {/* 5. Simplified Farmer Metrics Row: Available Water / Index + Soil Temperature + Daily Water Use */}
-        <div className="grid grid-cols-2 gap-3 w-full pt-0.5">
-          {/* Moisture Metric */}
-          <div className="min-w-0 pr-2 border-r border-gray-100 dark:border-gray-800">
-            <div className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate">
-              {moistureMetricLabel}
-            </div>
-            <div
-              className={`mt-1 text-xl sm:text-2xl font-black leading-none tracking-tight tabular-nums ${
-                isReadingUnavailable
-                  ? 'text-gray-400 dark:text-gray-500'
-                  : 'text-gray-900 dark:text-white'
+        {/* 4. Compact Single-Row Soil Temperature */}
+        <div className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-gray-50/90 dark:bg-gray-800/45 border border-gray-100 dark:border-gray-800/80">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600 dark:text-gray-300 min-w-0 truncate">
+            <Thermometer
+              className={`w-3.5 h-3.5 shrink-0 ${
+                isTempCold
+                  ? 'text-red-500 dark:text-red-400'
+                  : 'text-amber-500 dark:text-amber-400'
               }`}
-            >
-              {moisturePrimaryValue}
-            </div>
-            <div className="mt-1 text-[11px] font-medium text-gray-500 dark:text-gray-400 truncate">
-              {isAgronomic
-                ? todayEtcMm !== null && !isReadingUnavailable
-                  ? `${t('Витрата за добу', 'Daily use')}: ${formatDecimal(todayEtcMm, lang)} ${t('мм', 'mm')}`
-                  : t('Запас у кореневій зоні', 'Root zone reserve')
-                : t('Шкала 0–100', '0–100 scale')}
-            </div>
-          </div>
+            />
+            <span className="truncate">{t('Температура ґрунту', 'Soil temperature')}</span>
+          </span>
 
-          {/* Soil Temperature */}
-          <div className="min-w-0 pl-1">
-            <div className="text-xs font-medium text-gray-500 dark:text-gray-400 truncate">
-              {t('Температура ґрунту', 'Soil temperature')}
-            </div>
-            <div className="mt-1 flex items-center gap-1">
-              {!isOffline && !isError && hasTemp ? (
-                <>
-                  <TempTrendArrow current={tempValue} previous={effectiveTempPrevValue} />
-                  <span
-                    className={`text-xl sm:text-2xl font-black leading-none tracking-tight tabular-nums ${
-                      isTempCold
-                        ? 'text-red-600 dark:text-red-400'
-                        : 'text-gray-900 dark:text-white'
-                    }`}
-                  >
-                    {formatDecimal(tempValue, lang)} °C
-                  </span>
-                </>
-              ) : (
-                <span className="text-xl sm:text-2xl font-black leading-none text-gray-300 dark:text-gray-600 tabular-nums">
-                  —
+          <div className="flex items-center gap-1 shrink-0 tabular-nums">
+            {!isOffline && !isError && hasTemp ? (
+              <>
+                <TempTrendArrow current={tempValue} previous={effectiveTempPrevValue} />
+                <span
+                  className={`text-sm font-black leading-none ${
+                    isTempCold
+                      ? 'text-red-600 dark:text-red-400'
+                      : 'text-gray-900 dark:text-white'
+                  }`}
+                >
+                  {formatDecimal(tempValue, lang)} °C
                 </span>
-              )}
-            </div>
-            {isTempCold ? (
-              <div className="mt-1 text-[11px] font-semibold text-red-600 dark:text-red-400 truncate">
-                {t('Холодний ґрунт (< 8 °C)', 'Cold soil (< 8 °C)')}
-              </div>
-            ) : !isOffline && !isError && hasTemp ? (
-              <div className="mt-1 text-[11px] font-medium text-gray-400 dark:text-gray-500 truncate">
-                {t('У зоні коренів', 'In root zone')}
-              </div>
-            ) : null}
+                {isTempCold && (
+                  <span className="ml-0.5 text-[10px] font-bold text-red-600 dark:text-red-400">
+                    (&lt;8°)
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="text-sm font-black leading-none text-gray-300 dark:text-gray-600">
+                —
+              </span>
+            )}
           </div>
         </div>
 
@@ -2072,15 +2055,14 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
           </div>
         )}
 
-        {/* 7. Compact Footer: Period Trend Sparkline */}
-        <div className="w-full pt-2.5 mt-auto border-t border-gray-100 dark:border-gray-800 space-y-1.5">
-          <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
-            <span className="text-gray-500 dark:text-gray-400 truncate">
-              {t('Динаміка за', 'Trend')} {compactPeriodLabel}:{' '}
-              <strong className="font-bold text-gray-700 dark:text-gray-200">{rangeDisplay}</strong>
+        {/* 6. Compact Footer: AW / Index Sparkline + Vegetation Timeline + Details Link */}
+        <div className="w-full pt-2 mt-auto border-t border-gray-100 dark:border-gray-800 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-[10.5px] font-medium text-gray-500 dark:text-gray-400">
+            <span className="truncate">
+              {t('Динаміка за', 'Trend')} {compactPeriodLabel}
             </span>
-            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 shrink-0 group-hover:underline">
-              {t('Детальніше →', 'Details →')}
+            <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
+              {isAgronomic ? 'AW %' : t('Індекс', 'Index')}
             </span>
           </div>
 
@@ -2091,11 +2073,31 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             isAgronomic={isAgronomic}
             threshold={
               isAgronomic
-                ? evaluation.thresholdVwc
+                ? preIrrAw
                 : decision.relativeThreshold ?? threshold ?? 70
             }
             windowMs={sparklineWindowMs}
           />
+
+          {timelineAgro && (
+            <VegetationTimeline
+              cropId={timelineAgro.cropId}
+              stageId={timelineAgro.stageId}
+              stageName={timelineAgro.stageName}
+              plantingDate={timelineAgro.plantingDate}
+              vegetationDays={timelineAgro.vegetationDays}
+              daysSincePlanting={timelineAgro.daysSincePlanting}
+              stageProgressPct={timelineAgro.stageProgressPct}
+              isAutoStage={timelineAgro.isAutoStage}
+              isNurseryMode={timelineAgro.isNurseryMode}
+            />
+          )}
+
+          <div className="pt-1 flex items-center justify-end">
+            <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 group-hover:underline">
+              {t('Детальніше →', 'Details →')}
+            </span>
+          </div>
         </div>
       </motion.div>
     );

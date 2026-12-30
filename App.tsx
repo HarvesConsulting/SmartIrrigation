@@ -1822,7 +1822,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         const evalRes = evaluateMoisture(rawValue, calibration, threshold);
         if (evalRes.state === 'AIR' || evalRes.state === 'OUT_OF_RANGE') continue;
 
-        const metricValue = isAgronomic ? evalRes.vwc : evalRes.index;
+        const metricValue = isAgronomic ? evalRes.awPercent : evalRes.index;
         if (metricValue === null || metricValue === undefined || isNaN(metricValue)) continue;
 
         points.push({ timestamp: pt.timestamp, value: metricValue });

@@ -81,12 +81,12 @@ const DashboardGuide: React.FC<DashboardGuideProps> = ({
       {
         id: 'speedometer',
         selector: '[data-guide="speedometer-area"]',
-        titleUa: 'Спідометр та швидкість зміни вологи',
-        titleEn: 'Moisture gauge & rate indicator',
+        titleUa: 'Спідометр вологості та прогноз',
+        titleEn: 'Moisture gauge & forecast',
         bodyUa:
-          'Стрілка вказує поточну вологість відносно порогу поливу, а анімована стрілка чи хвиля вгорі — як швидко змінюється волога. Наведіть або натисніть на спідометр, щоб побачити дату поливу й норму.',
+          'Стрілка показує поточний рівень доступної води відносно передполивного порогу. Наведіть або натисніть на спідометр, щоб побачити прогнозовану дату поливу, норму та тривалість.',
         bodyEn:
-          'The needle shows moisture relative to the threshold, while the animated arrow or wave above shows how fast it is changing. Hover or tap the gauge for the irrigation date and norm.',
+          'The needle shows available water relative to the pre-irrigation threshold. Hover or tap the gauge to see the forecasted irrigation date, norm, and duration.',
         accentClass: 'bg-blue-600 text-white',
         ringColor: '#3b82f6',
         icon: <Gauge className="w-4 h-4" />,

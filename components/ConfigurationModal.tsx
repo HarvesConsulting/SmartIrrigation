@@ -27,6 +27,7 @@ import {
   Home,
   Calendar,
   Clock,
+  Columns3,
 } from 'lucide-react';
 import type {
   SensorCalibration,
@@ -49,6 +50,7 @@ import SharedFieldPicker, {
   type CreateSharedFieldRequest,
   type CreateSharedSeasonRequest,
 } from './SharedFieldPicker';
+import SensorComparisonView from './SensorComparisonView';
 import { applySharedFieldToStationConfig } from '../utils/harvestFieldMapping';
 import {
   DEFAULT_IRRIGATION_EFFICIENCY,
@@ -292,6 +294,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   const [isDirty, setIsDirty] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [isCompareMode, setIsCompareMode] = useState(false);
+  const [compareSensors, setCompareSensors] = useState<string[]>([]);
 
   // Sync draft state only when modal opens so typing & wizard edits remain instant
   useEffect(() => {
@@ -320,6 +324,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       setShowAdvancedAgro(false);
       setShowBatteryTable(false);
       setBatteryPreviewVoltageBySensor({});
+      setIsCompareMode(false);
+      setCompareSensors([]);
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = 'unset';
@@ -341,7 +347,25 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
     setCalibrationTab('sensor');
     setShowAdvancedAgro(false);
     setShowBatteryTable(false);
+    setIsCompareMode(false);
   }, []);
+
+  const handleToggleCompareMode = useCallback(() => {
+    setIsCompareMode((prev) => {
+      if (!prev) {
+        setCompareSensors((existing) => {
+          const valid = existing.filter((s) => sensorColumns.includes(s));
+          if (valid.length >= 2) return valid;
+          const ordered = [
+            currentSensor,
+            ...sensorColumns.filter((s) => s !== currentSensor),
+          ].filter(Boolean);
+          return ordered.slice(0, Math.min(2, ordered.length));
+        });
+      }
+      return !prev;
+    });
+  }, [currentSensor, sensorColumns]);
 
   const handleToggleSelected = useCallback((sensor: string) => {
     setDraftSelected((prev) =>
@@ -1073,7 +1097,9 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       onClick={handleSaveAndClose}
     >
       <div
-        className="w-full max-w-5xl bg-white dark:bg-gray-900 rounded-t-[1.75rem] sm:rounded-[1.75rem] shadow-2xl border border-gray-200 dark:border-gray-800 overflow-hidden flex flex-col h-[92vh] sm:h-[86vh] max-h-[820px]"
+        className={`w-full ${
+          isCompareMode ? 'max-w-6xl' : 'max-w-5xl'
+        } bg-white dark:bg-gray-900 rounded-t-[1.75rem] sm:rounded-[1.75rem] shadow-2xl border border-gray-200 dark:border-gray-800 overflow-hidden flex flex-col h-[92vh] sm:h-[86vh] max-h-[820px] transition-[max-width] duration-200`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
@@ -1126,6 +1152,26 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {sensorColumns.length >= 2 && (
+              <button
+                type="button"
+                onClick={handleToggleCompareMode}
+                aria-pressed={isCompareMode}
+                className={`min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-all active:scale-95 ${
+                  isCompareMode
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400'
+                }`}
+                title={t(
+                  'Порівняти налаштування 2 або більше датчиків',
+                  'Compare settings of 2 or more sensors'
+                )}
+              >
+                <Columns3 className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">{t('Порівняти', 'Compare')}</span>
+              </button>
+            )}
+
             {onSwitchToQuick && sensorColumns.length > 0 && (
               <div
                 className="hidden md:inline-flex items-center p-1 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80"
@@ -1211,6 +1257,20 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
               )}
             </p>
           </div>
+        ) : isCompareMode ? (
+          <SensorComparisonView
+            sensorColumns={sensorColumns}
+            selectedForCompare={compareSensors}
+            onChangeSelectedForCompare={setCompareSensors}
+            selectedSensors={draftSelected}
+            sensorLabels={draftLabels}
+            preIrrigationThresholds={draftThresholds}
+            sensorCalibrations={draftCalibrations}
+            sharedFields={sharedFields}
+            sharedSeasons={sharedSeasons}
+            onEditSensor={handleSelectStation}
+            onBackToSettings={() => setIsCompareMode(false)}
+          />
         ) : (
           <div className="flex-grow flex flex-col lg:flex-row min-h-0 overflow-hidden">
             {/* Left Sidebar (Desktop) / Top Horizontal Station Selector (Mobile) */}

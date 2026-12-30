@@ -1,6 +1,6 @@
 id,category,filename,text
-common_intro_short,common,common/common_intro_short.mp3,Короткий агрономічний звіт по господарству.
-common_intro_detailed,common,common/common_intro_detailed.mp3,Детальний агрономічний звіт по господарству.
+common_intro_short,common,common/common_intro_short.mp3,Короткий агрономічний звіт про стан господарства.
+common_intro_detailed,common,common/common_intro_detailed.mp3,Детальний агрономічний звіт про стан господарства.
 common_no_stations,common,common/common_no_stations.mp3,Наразі не підключено жодної станції моніторингу вологості ґрунту.
 common_in_system,common,common/common_in_system.mp3,У системі
 common_all_optimal,common,common/common_all_optimal.mp3,"Усі ділянки перебувають в оптимальному стані, терміновий полив наразі не потрібен."
@@ -160,8 +160,10 @@ num_1000_few,numbers,numbers/num_1000_few.mp3,тисячі
 num_1000_many,numbers,numbers/num_1000_many.mp3,тисяч
 num_minus,numbers,numbers/num_minus.mp3,мінус
 num_whole_one,numbers,numbers/num_whole_one.mp3,ціла
+num_whole_few,numbers,numbers/num_whole_few.mp3,цілі
 num_whole_many,numbers,numbers/num_whole_many.mp3,цілих
 num_tenth_one,numbers,numbers/num_tenth_one.mp3,десята
+num_tenth_few,numbers,numbers/num_tenth_few.mp3,десяті
 num_tenth_many,numbers,numbers/num_tenth_many.mp3,десятих
 crop_tomato,crops,crops/crop_tomato.mp3,Томати.
 crop_pepper,crops,crops/crop_pepper.mp3,Перець.
@@ -199,7 +201,7 @@ stage_fruit_fill,growth-stages,growth-stages/stage_fruit_fill.mp3,Фаза на�
 stage_bulk_fill,growth-stages,growth-stages/stage_bulk_fill.mp3,Фаза наливу маси.
 stage_ripening,growth-stages,growth-stages/stage_ripening.mp3,Фаза дозрівання.
 stage_maturity_cabbage,growth-stages,growth-stages/stage_maturity_cabbage.mp3,Фаза технічної стиглості.
-stage_harvest,growth-stages,growth-stages/stage_harvest.mp3,Фаза збору урожаю.
+stage_harvest,growth-stages,growth-stages/stage_harvest.mp3,Фаза збирання врожаю.
 stage_late_cucumber,growth-stages,growth-stages/stage_late_cucumber.mp3,Фаза пізнього збору.
 stage_late_zucchini,growth-stages,growth-stages/stage_late_zucchini.mp3,Фаза завершення збору.
 stage_ripening_onion,growth-stages,growth-stages/stage_ripening_onion.mp3,Фаза дозрівання та підсушування.
@@ -224,9 +226,9 @@ status_prepare,irrigation-status,irrigation-status/status_prepare.mp3,"Воло�
 status_optimal,irrigation-status,irrigation-status/status_optimal.mp3,"Вологість у межах норми, полив наразі не потрібен."
 status_no_irrigation_short,irrigation-status,irrigation-status/status_no_irrigation_short.mp3,Полив наразі не потрібен.
 status_above_fc,irrigation-status,irrigation-status/status_above_fc.mp3,Рівень вологи вище польової вологоємності.
-trend_rising_fast,irrigation-status,irrigation-status/trend_rising_fast.mp3,Вологість ґрунту помітно зростає після поливу або опадів.
+trend_rising_fast,irrigation-status,irrigation-status/trend_rising_fast.mp3,Зафіксовано помітне підвищення вологості ґрунту.
 trend_falling_fast,irrigation-status,irrigation-status/trend_falling_fast.mp3,Вологість ґрунту знижується прискореними темпами.
-trend_slow,irrigation-status,irrigation-status/trend_slow.mp3,"Динаміка вологості спокійна, без різких перепадів."
+trend_slow,irrigation-status,irrigation-status/trend_slow.mp3,Вологість ґрунту змінюється без різких перепадів.
 rec_irrigate_soon,recommendations,recommendations/rec_irrigate_soon.mp3,Рекомендується провести полив найближчим часом до відновлення оптимального запасу вологи.
 rec_do_not_irrigate_overwet,recommendations,recommendations/rec_do_not_irrigate_overwet.mp3,"Полив наразі не потрібен, утримайтеся від зрошення до природного підсихання ґрунту."
 rec_prepare_system,recommendations,recommendations/rec_prepare_system.mp3,"Підготуйте систему зрошення, полив може знадобитися найближчим часом."
@@ -276,12 +278,90 @@ unit_day_few,units,units/unit_day_few.mp3,дні.
 unit_day_many,units,units/unit_day_many.mp3,днів.
 tech_offline,technical,technical/tech_offline.mp3,Станція наразі не передає актуальні дані. Агрономічна оцінка вологості тимчасово недоступна.
 tech_offline_check,technical,technical/tech_offline_check.mp3,Рекомендується перевірити зв'язок і живлення станції.
-tech_sensor_air,technical,technical/tech_sensor_air.mp3,"Датчик показує контакт із повітрям. Агрономічна оцінка недоступна, перевірте щільність встановлення сенсора в ґрунті."
+tech_sensor_air,technical,technical/tech_sensor_air.mp3,"Показники датчика можуть свідчити про контакт із повітрям. Агрономічна оцінка недоступна, перевірте щільність встановлення сенсора в ґрунті."
 tech_sensor_out_of_range,technical,technical/tech_sensor_out_of_range.mp3,"Зафіксовано некоректний сигнал поза робочим діапазоном датчика. Перевірте кабель, роз'єми та калібрування станції."
 tech_sensor_delay,technical,technical/tech_sensor_delay.mp3,"Виявлено технічну затримку або збій у передачі даних. Поточна агрономічна оцінка недоступна, перевірте станцію."
-tech_battery_low,technical,technical/tech_battery_low.mp3,Зверніть увагу: низький заряд акумулятора станції становить
-tech_battery_critical,technical,technical/tech_battery_critical.mp3,Увага: критично низький заряд акумулятора станції становить
+tech_battery_low,technical,technical/tech_battery_low.mp3,Зверніть увагу: низький рівень заряду акумулятора станції. Залишилося
+tech_battery_critical,technical,technical/tech_battery_critical.mp3,Увага: критично низький рівень заряду акумулятора станції. Залишилося
 tech_battery_recharge,technical,technical/tech_battery_recharge.mp3,Потрібна термінова підзарядка.
 tech_battery_ok,technical,technical/tech_battery_ok.mp3,Технічний стан станції в нормі.
 tech_summary_low_battery_1,technical,technical/tech_summary_low_battery_1.mp3,Зверніть увагу: на одній станції зафіксовано низький заряд акумулятора.
 tech_summary_low_battery_many,technical,technical/tech_summary_low_battery_many.mp3,Зверніть увагу: на кількох станціях зафіксовано низький заряд акумулятора.
+tech_intro,technical,technical/tech_intro.mp3,Технічний звіт про стан господарства.
+tech_no_data,technical,technical/tech_no_data.mp3,Технічні діагностичні дані наразі недоступні.
+tech_summary_issues,technical,technical/tech_summary_issues.mp3,"За результатами діагностики зафіксовано проблеми, що потребують уваги."
+tech_summary_info,technical,technical/tech_summary_info.mp3,Зафіксовано інформаційні події. Докладні показники доступні в текстовому звіті.
+tech_target_receiver,technical,technical/tech_target_receiver.mp3,Приймач номер
+tech_target_receiver_generic,technical,technical/tech_target_receiver_generic.mp3,"Стосовно приймача, зазначеного в текстовому звіті."
+tech_target_station_generic,technical,technical/tech_target_station_generic.mp3,"Стосовно станції, зазначеної в текстовому звіті."
+tech_details_on_screen,technical,technical/tech_details_on_screen.mp3,Додаткові дані та точні показники наведено у текстовому звіті.
+tech_morning_alerts,technical,technical/tech_morning_alerts.mp3,"Технічні попередження, що впливають на планування поливу."
+tech_reliability_note,technical,technical/tech_reliability_note.mp3,Зверніть увагу на достовірність даних цієї станції. Подробиці наведено в текстовому звіті.
+common_summary_urgent_one_tail,common,common/common_summary_urgent_one_tail.mp3,ділянка потребує термінового поливу.
+common_summary_overwet_one_tail,common,common/common_summary_overwet_one_tail.mp3,ділянка має надлишок вологи.
+common_summary_prepare_one_tail,common,common/common_summary_prepare_one_tail.mp3,ділянка готується до поливу.
+common_summary_optimal_one_tail,common,common/common_summary_optimal_one_tail.mp3,ділянка в оптимальному стані.
+common_summary_unavailable_one_tail,common,common/common_summary_unavailable_one_tail.mp3,станція без актуальних даних.
+common_intro_morning,common,common/common_intro_morning.mp3,Ранковий звіт про стан господарства.
+tech_diag_system_normal,technical,technical/tech_diag_system_normal.mp3,У межах доступних діагностичних даних активних несправностей не виявлено.
+tech_diag_common_outage_fact,technical,technical/tech_diag_common_outage_fact.mp3,Від усіх датчиків господарства немає актуальних даних.
+tech_diag_common_outage_cause,technical,technical/tech_diag_common_outage_cause.mp3,"Імовірна спільна причина пов’язана з приймачем, живленням або каналом передавання даних."
+tech_diag_common_outage_action,technical,technical/tech_diag_common_outage_action.mp3,"Насамперед перевірте електроживлення приймача, доступність мережі Інтернет та стан антени."
+tech_diag_rx_offline_fact,technical,technical/tech_diag_rx_offline_fact.mp3,Немає актуального контрольного повідомлення від приймача.
+tech_diag_rx_offline_cause,technical,technical/tech_diag_rx_offline_cause.mp3,"Можлива відсутність мережі Інтернет, збій живлення або тимчасова помилка передавання даних."
+tech_diag_rx_offline_action,technical,technical/tech_diag_rx_offline_action.mp3,Перевірте електроживлення приймача та доступність мережі Інтернет.
+tech_diag_rx_delayed_fact,technical,technical/tech_diag_rx_delayed_fact.mp3,Зафіксовано затримку діагностичного звіту приймача.
+tech_diag_rx_delayed_cause,technical,technical/tech_diag_rx_delayed_cause.mp3,Можливий нестабільний зв’язок вайфай або короткочасна затримка передавання.
+tech_diag_rx_delayed_action,technical,technical/tech_diag_rx_delayed_action.mp3,Проконтролюйте наступний цикл зв’язку та стабільність інтернет-каналу.
+tech_diag_station_offline_fact,technical,technical/tech_diag_station_offline_fact.mp3,Станція не передає актуальні вимірювання.
+tech_diag_station_offline_cause,technical,technical/tech_diag_station_offline_cause.mp3,"Імовірна локальна проблема живлення датчика, антени або умов радіозв’язку."
+tech_diag_station_offline_action,technical,technical/tech_diag_station_offline_action.mp3,"Перевірте живлення датчика, антену та умови радіозв’язку на ділянці."
+tech_diag_station_sensor_fault_fact,technical,technical/tech_diag_station_sensor_fault_fact.mp3,Зафіксовано некоректний сигнал сенсора вологості. Агрономічна оцінка недоступна.
+tech_diag_station_sensor_fault_cause,technical,technical/tech_diag_station_sensor_fault_cause.mp3,"Можливе порушення контакту зонда з ґрунтом, пошкодження кабелю або збій роз’єму."
+tech_diag_station_sensor_fault_action,technical,technical/tech_diag_station_sensor_fault_action.mp3,"Перевірте щільність встановлення сенсора в ґрунті, кабель та роз’єми."
+tech_diag_radio_degraded_fact,technical,technical/tech_diag_radio_degraded_fact.mp3,За період спостереження зафіксовано стійке погіршення якості радіозв’язку датчика.
+tech_diag_radio_degraded_cause,technical,technical/tech_diag_radio_degraded_cause.mp3,"Можливе екранування сигналу рослинністю, зміщення антени або вплив перешкод."
+tech_diag_radio_degraded_action,technical,technical/tech_diag_radio_degraded_action.mp3,"Перевірте орієнтацію антени, висоту встановлення та відсутність перешкод на трасі сигналу."
+tech_diag_battery_critical_fact,technical,technical/tech_diag_battery_critical_fact.mp3,Зафіксовано критично низький скоригований заряд акумулятора станції.
+tech_diag_battery_critical_cause,technical,technical/tech_diag_battery_critical_cause.mp3,Можливе виснаження акумулятора або недостатнє підзаряджання елемента живлення.
+tech_diag_battery_critical_action,technical,technical/tech_diag_battery_critical_action.mp3,Заплануйте невідкладне обслуговування або заміну акумулятора станції.
+tech_diag_battery_low_fact,technical,technical/tech_diag_battery_low_fact.mp3,Зафіксовано знижений скоригований заряд акумулятора станції.
+tech_diag_battery_low_cause,technical,technical/tech_diag_battery_low_cause.mp3,Можлива причина — розряд акумулятора або недостатнє підзаряджання.
+tech_diag_battery_low_action,technical,technical/tech_diag_battery_low_action.mp3,Заплануйте планову перевірку та підзаряджання акумулятора.
+tech_diag_queue_accumulating_fact,technical,technical/tech_diag_queue_accumulating_fact.mp3,У буфері приймача накопичуються непередані пакети даних.
+tech_diag_queue_accumulating_cause,technical,technical/tech_diag_queue_accumulating_cause.mp3,Можлива тимчасова недоступність Інтернету або затримка запису в таблицю.
+tech_diag_queue_accumulating_action,technical,technical/tech_diag_queue_accumulating_action.mp3,Перевірте інтернет-канал приймача та проконтролюйте розвантаження буфера.
+tech_diag_buffer_overflow_fact,technical,technical/tech_diag_buffer_overflow_fact.mp3,Зафіксовано відкидання пакетів через переповнення буфера приймача.
+tech_diag_buffer_overflow_cause,technical,technical/tech_diag_buffer_overflow_cause.mp3,"Можливо, накопичення непереданих даних перевищило місткість черги."
+tech_diag_buffer_overflow_action,technical,technical/tech_diag_buffer_overflow_action.mp3,Невідкладно відновіть інтернет-з’єднання приймача для запобігання подальшим втратам даних.
+tech_diag_flash_usage_high_fact,technical,technical/tech_diag_flash_usage_high_fact.mp3,Зафіксовано високий рівень заповнення енергонезалежної пам’яті.
+tech_diag_flash_usage_high_cause,technical,technical/tech_diag_flash_usage_high_cause.mp3,Можлива причина — накопичення пакетів без передавання на сервер.
+tech_diag_flash_usage_high_action,technical,technical/tech_diag_flash_usage_high_action.mp3,"Перевірте інтернет-з’єднання приймача, щоб накопичені дані передалися до таблиці."
+tech_diag_flash_not_ready_fact,technical,technical/tech_diag_flash_not_ready_fact.mp3,Енергонезалежна пам’ять не готова — захист від втрати накопичених даних обмежений.
+tech_diag_flash_not_ready_cause,technical,technical/tech_diag_flash_not_ready_cause.mp3,Можливий збій ініціалізації розділу пам’яті або нестабільне живлення приймача.
+tech_diag_flash_not_ready_action,technical,technical/tech_diag_flash_not_ready_action.mp3,Перевірте стан пам’яті та стабільність живлення приймача.
+tech_diag_flash_corrupt_fact,technical,technical/tech_diag_flash_corrupt_fact.mp3,Зафіксовано нові пошкоджені записи в енергонезалежній пам’яті — захист даних обмежений.
+tech_diag_flash_corrupt_cause,technical,technical/tech_diag_flash_corrupt_cause.mp3,Можливе аварійне знеструмлення під час запису або зношення флешпам’яті.
+tech_diag_flash_corrupt_action,technical,technical/tech_diag_flash_corrupt_action.mp3,Перевірте стан пам’яті та блок живлення приймача.
+tech_diag_flash_errors_fact,technical,technical/tech_diag_flash_errors_fact.mp3,Зафіксовано нові помилки читання або запису пам’яті — захист даних може бути обмежений.
+tech_diag_flash_errors_cause,technical,technical/tech_diag_flash_errors_cause.mp3,Можливе просідання живлення або короткочасний збій доступу до флешпам’яті.
+tech_diag_flash_errors_action,technical,technical/tech_diag_flash_errors_action.mp3,"Перевірте стан пам’яті та проконтролюйте, чи не зростає кількість помилок."
+tech_diag_clock_invalid_fact,technical,technical/tech_diag_clock_invalid_fact.mp3,Годинник приймача не синхронізований — достовірність часових позначок обмежена.
+tech_diag_clock_invalid_cause,technical,technical/tech_diag_clock_invalid_cause.mp3,Можлива відсутність доступу до сервера точного часу або затримка мережі після перезапуску.
+tech_diag_clock_invalid_action,technical,technical/tech_diag_clock_invalid_action.mp3,Перевірте доступ приймача до Інтернету; пакети з невідомим часом не використовуються для рекомендацій поливу.
+tech_diag_unknown_time_excluded_fact,technical,technical/tech_diag_unknown_time_excluded_fact.mp3,"Виявлено пакети з невідомим часом вимірювання, які виключено з актуальних рекомендацій поливу."
+tech_diag_unknown_time_excluded_action,technical,technical/tech_diag_unknown_time_excluded_action.mp3,Перевірте синхронізацію часу приймача для збереження повноти часової шкали.
+tech_diag_upload_errors_fact,technical,technical/tech_diag_upload_errors_fact.mp3,Зафіксовано помилки передавання даних від приймача до таблиці.
+tech_diag_upload_errors_cause,technical,technical/tech_diag_upload_errors_cause.mp3,Можливі тимчасові збої інтернет-з’єднання або обмеження відповіді сервера.
+tech_diag_upload_errors_action,technical,technical/tech_diag_upload_errors_action.mp3,Перевірте стабільність вайфай та код відповіді передавання в розділі діагностики.
+tech_diag_frequent_reboots_fact,technical,technical/tech_diag_frequent_reboots_fact.mp3,Зафіксовано багаторазові перезапуски приймача за обраний період.
+tech_diag_frequent_reboots_cause,technical,technical/tech_diag_frequent_reboots_cause.mp3,"Можливе нестабільне живлення, перевантаження по пам’яті або спрацювання сторожового таймера."
+tech_diag_frequent_reboots_action,technical,technical/tech_diag_frequent_reboots_action.mp3,"Перевірте блок живлення, кабель та причину останнього перезапуску."
+tech_diag_wifi_events_fact,technical,technical/tech_diag_wifi_events_fact.mp3,Зафіксовано мережеві події бездротового зв’язку приймача.
+tech_diag_wifi_events_cause,technical,technical/tech_diag_wifi_events_cause.mp3,"Можливі перемикання точки доступу, перешкоди або нестабільність роутера."
+tech_diag_wifi_events_action,technical,technical/tech_diag_wifi_events_action.mp3,Перегляньте історію мережевих подій та затримки доставки в технічній діагностиці.
+tech_diag_wifi_weak_fact,technical,technical/tech_diag_wifi_weak_fact.mp3,Зафіксовано слабкий рівень сигналу вайфай на приймачі.
+tech_diag_wifi_weak_cause,technical,technical/tech_diag_wifi_weak_cause.mp3,Можливі причини — відстань до маршрутизатора або екранування сигналу.
+tech_diag_wifi_weak_action,technical,technical/tech_diag_wifi_weak_action.mp3,Поліпшіть розташування приймача або роутера для стабільнішого передавання даних.
+tech_diag_recovery_confirmed_fact,technical,technical/tech_diag_recovery_confirmed_fact.mp3,За телеметрією підтверджено відновлення окремих функцій приймача.
+tech_diag_recovery_confirmed_note,technical,technical/tech_diag_recovery_confirmed_note.mp3,Це не гарантує збереження всіх вимірювань. Докладні результати наведено у звіті.

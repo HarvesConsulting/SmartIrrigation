@@ -1,3 +1,5 @@
+import { TECHNICAL_VOICE_MESSAGE_CATALOG } from './technicalVoiceCatalog';
+
 /**
  * Ukrainian Autonomous Voice Agronomist 2.0 — Static Audio Phrase Catalog.
  *
@@ -41,7 +43,7 @@ export interface UkAudioManifest {
   phrases: UkAudioPhraseEntry[];
 }
 
-export const UK_AUDIO_MANIFEST_VERSION = '2.0.0';
+export const UK_AUDIO_MANIFEST_VERSION = '2.1.0';
 export const UK_AUDIO_BASE_PATH = '/audio/uk';
 export const UK_AUDIO_MANIFEST_URL = `${UK_AUDIO_BASE_PATH}/manifest.json`;
 
@@ -72,8 +74,8 @@ function entry(category: UkAudioCategory, id: string, text: string): UkAudioPhra
 // 1. Common & summary phrases (common/)
 // ============================================================================
 const COMMON_PHRASES: UkAudioPhraseEntry[] = [
-  entry('common', 'common_intro_short', 'Короткий агрономічний звіт по господарству.'),
-  entry('common', 'common_intro_detailed', 'Детальний агрономічний звіт по господарству.'),
+  entry('common', 'common_intro_short', 'Короткий агрономічний звіт про стан господарства.'),
+  entry('common', 'common_intro_detailed', 'Детальний агрономічний звіт про стан господарства.'),
   entry(
     'common',
     'common_no_stations',
@@ -222,8 +224,10 @@ const NUMBER_PHRASES: UkAudioPhraseEntry[] = [
   // Negative & decimal connectors
   entry('numbers', 'num_minus', 'мінус'),
   entry('numbers', 'num_whole_one', 'ціла'),
+  entry('numbers', 'num_whole_few', 'цілі'),
   entry('numbers', 'num_whole_many', 'цілих'),
   entry('numbers', 'num_tenth_one', 'десята'),
+  entry('numbers', 'num_tenth_few', 'десяті'),
   entry('numbers', 'num_tenth_many', 'десятих'),
 ];
 
@@ -273,7 +277,7 @@ const GROWTH_STAGE_PHRASES: UkAudioPhraseEntry[] = [
   entry('growth-stages', 'stage_bulk_fill', 'Фаза наливу маси.'),
   entry('growth-stages', 'stage_ripening', 'Фаза дозрівання.'),
   entry('growth-stages', 'stage_maturity_cabbage', 'Фаза технічної стиглості.'),
-  entry('growth-stages', 'stage_harvest', 'Фаза збору урожаю.'),
+  entry('growth-stages', 'stage_harvest', 'Фаза збирання врожаю.'),
   entry('growth-stages', 'stage_late_cucumber', 'Фаза пізнього збору.'),
   entry('growth-stages', 'stage_late_zucchini', 'Фаза завершення збору.'),
   entry('growth-stages', 'stage_ripening_onion', 'Фаза дозрівання та підсушування.'),
@@ -322,7 +326,7 @@ const IRRIGATION_STATUS_PHRASES: UkAudioPhraseEntry[] = [
   entry(
     'irrigation-status',
     'trend_rising_fast',
-    'Вологість ґрунту помітно зростає після поливу або опадів.'
+    'Зафіксовано помітне підвищення вологості ґрунту.'
   ),
   entry(
     'irrigation-status',
@@ -332,7 +336,7 @@ const IRRIGATION_STATUS_PHRASES: UkAudioPhraseEntry[] = [
   entry(
     'irrigation-status',
     'trend_slow',
-    'Динаміка вологості спокійна, без різких перепадів.'
+    'Вологість ґрунту змінюється без різких перепадів.'
   ),
 ];
 
@@ -433,7 +437,7 @@ const TECHNICAL_PHRASES: UkAudioPhraseEntry[] = [
   entry(
     'technical',
     'tech_sensor_air',
-    'Датчик показує контакт із повітрям. Агрономічна оцінка недоступна, перевірте щільність встановлення сенсора в ґрунті.'
+    'Показники датчика можуть свідчити про контакт із повітрям. Агрономічна оцінка недоступна, перевірте щільність встановлення сенсора в ґрунті.'
   ),
   entry(
     'technical',
@@ -448,12 +452,12 @@ const TECHNICAL_PHRASES: UkAudioPhraseEntry[] = [
   entry(
     'technical',
     'tech_battery_low',
-    'Зверніть увагу: низький заряд акумулятора станції становить'
+    'Зверніть увагу: низький рівень заряду акумулятора станції. Залишилося'
   ),
   entry(
     'technical',
     'tech_battery_critical',
-    'Увага: критично низький заряд акумулятора станції становить'
+    'Увага: критично низький рівень заряду акумулятора станції. Залишилося'
   ),
   entry('technical', 'tech_battery_recharge', 'Потрібна термінова підзарядка.'),
   entry('technical', 'tech_battery_ok', 'Технічний стан станції в нормі.'),
@@ -479,6 +483,23 @@ export const UK_AUDIO_PHRASES: UkAudioPhraseEntry[] = [
   ...RECOMMENDATION_PHRASES,
   ...UNIT_PHRASES,
   ...TECHNICAL_PHRASES,
+  entry('technical', 'tech_intro', 'Технічний звіт про стан господарства.'),
+  entry('technical', 'tech_no_data', 'Технічні діагностичні дані наразі недоступні.'),
+  entry('technical', 'tech_summary_issues', 'За результатами діагностики зафіксовано проблеми, що потребують уваги.'),
+  entry('technical', 'tech_summary_info', 'Зафіксовано інформаційні події. Докладні показники доступні в текстовому звіті.'),
+  entry('technical', 'tech_target_receiver', 'Приймач номер'),
+  entry('technical', 'tech_target_receiver_generic', 'Стосовно приймача, зазначеного в текстовому звіті.'),
+  entry('technical', 'tech_target_station_generic', 'Стосовно станції, зазначеної в текстовому звіті.'),
+  entry('technical', 'tech_details_on_screen', 'Додаткові дані та точні показники наведено у текстовому звіті.'),
+  entry('technical', 'tech_morning_alerts', 'Технічні попередження, що впливають на планування поливу.'),
+  entry('technical', 'tech_reliability_note', 'Зверніть увагу на достовірність даних цієї станції. Подробиці наведено в текстовому звіті.'),
+  entry('common', 'common_summary_urgent_one_tail', 'ділянка потребує термінового поливу.'),
+  entry('common', 'common_summary_overwet_one_tail', 'ділянка має надлишок вологи.'),
+  entry('common', 'common_summary_prepare_one_tail', 'ділянка готується до поливу.'),
+  entry('common', 'common_summary_optimal_one_tail', 'ділянка в оптимальному стані.'),
+  entry('common', 'common_summary_unavailable_one_tail', 'станція без актуальних даних.'),
+  entry('common', 'common_intro_morning', 'Ранковий звіт про стан господарства.'),
+  ...Object.values(TECHNICAL_VOICE_MESSAGE_CATALOG).map(p => entry('technical', p.id, p.templateUk)),
 ];
 
 export const UK_AUDIO_PHRASE_BY_ID: ReadonlyMap<string, UkAudioPhraseEntry> = new Map(

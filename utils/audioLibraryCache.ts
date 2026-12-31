@@ -205,7 +205,7 @@ export class AudioLibraryCache {
     }
 
     try {
-      const response = await fetch(url, { cache: 'default' });
+      const response = await fetch(url, { cache: 'no-cache' }); // Revalidate HTTP cache after a manifest-version change.
       const responseClone = cache && response.ok ? response.clone() : null;
       const blob = await extractValidatedAudioBlob(response);
       if (!blob) {

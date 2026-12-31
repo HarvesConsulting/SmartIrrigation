@@ -568,3 +568,9 @@ natural_temp_47,natural,natural/natural_temp_47.mp3,Температура ґр�
 natural_temp_48,natural,natural/natural_temp_48.mp3,Температура ґрунту становить сорок вісім градусів Цельсія.
 natural_temp_49,natural,natural/natural_temp_49.mp3,Температура ґрунту становить сорок дев'ять градусів Цельсія.
 natural_temp_50,natural,natural/natural_temp_50.mp3,Температура ґрунту становить п'ятдесят градусів Цельсія.
+natural_count_stations_2,natural,natural/natural_count_stations_2.mp3,У системі дві станції.
+natural_summary_urgent_2,natural,natural/natural_summary_urgent_2.mp3,Дві ділянки потребують термінового поливу.
+natural_summary_overwet_2,natural,natural/natural_summary_overwet_2.mp3,Дві ділянки мають надлишок вологи.
+natural_summary_prepare_2,natural,natural/natural_summary_prepare_2.mp3,Дві ділянки готуються до поливу.
+natural_summary_optimal_2,natural,natural/natural_summary_optimal_2.mp3,Дві ділянки в оптимальному стані.
+natural_summary_unavailable_2,natural,natural/natural_summary_unavailable_2.mp3,Дві станції без актуальних даних.

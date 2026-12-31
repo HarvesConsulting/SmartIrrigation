@@ -1,10 +1,10 @@
 {
-  "version": "2.2.0",
+  "version": "2.2.1",
   "language": "uk-UA",
   "format": "mp3",
   "basePath": "/audio/uk",
   "generatedFor": "HolosTTS",
-  "totalPhrases": 569,
+  "totalPhrases": 575,
   "categories": [
     "common",
     "numbers",
@@ -4000,6 +4000,48 @@
       "filename": "natural/natural_temp_50.mp3",
       "path": "/audio/uk/natural/natural_temp_50.mp3",
       "text": "Температура ґрунту становить п'ятдесят градусів Цельсія."
+    },
+    {
+      "id": "natural_count_stations_2",
+      "category": "natural",
+      "filename": "natural/natural_count_stations_2.mp3",
+      "path": "/audio/uk/natural/natural_count_stations_2.mp3",
+      "text": "У системі дві станції."
+    },
+    {
+      "id": "natural_summary_urgent_2",
+      "category": "natural",
+      "filename": "natural/natural_summary_urgent_2.mp3",
+      "path": "/audio/uk/natural/natural_summary_urgent_2.mp3",
+      "text": "Дві ділянки потребують термінового поливу."
+    },
+    {
+      "id": "natural_summary_overwet_2",
+      "category": "natural",
+      "filename": "natural/natural_summary_overwet_2.mp3",
+      "path": "/audio/uk/natural/natural_summary_overwet_2.mp3",
+      "text": "Дві ділянки мають надлишок вологи."
+    },
+    {
+      "id": "natural_summary_prepare_2",
+      "category": "natural",
+      "filename": "natural/natural_summary_prepare_2.mp3",
+      "path": "/audio/uk/natural/natural_summary_prepare_2.mp3",
+      "text": "Дві ділянки готуються до поливу."
+    },
+    {
+      "id": "natural_summary_optimal_2",
+      "category": "natural",
+      "filename": "natural/natural_summary_optimal_2.mp3",
+      "path": "/audio/uk/natural/natural_summary_optimal_2.mp3",
+      "text": "Дві ділянки в оптимальному стані."
+    },
+    {
+      "id": "natural_summary_unavailable_2",
+      "category": "natural",
+      "filename": "natural/natural_summary_unavailable_2.mp3",
+      "path": "/audio/uk/natural/natural_summary_unavailable_2.mp3",
+      "text": "Дві станції без актуальних даних."
     }
   ]
 }

@@ -88,10 +88,10 @@ describe('Ukrainian HolosTTS Audio Library Catalog & Files', () => {
     }
   });
 
-  it('includes all 203 complete natural recordings and retains the 366 previous phrases', () => {
+  it('includes all 209 complete natural recordings and retains the 366 previous phrase IDs', () => {
     const natural = UK_AUDIO_PHRASES.filter(p => p.category === 'natural');
-    expect(natural).toHaveLength(203);
-    expect(UK_AUDIO_PHRASES).toHaveLength(569);
+    expect(natural).toHaveLength(209);
+    expect(UK_AUDIO_PHRASES).toHaveLength(575);
     for (const p of natural) {
       expect(fs.existsSync(path.resolve('public', p.path.slice(1)))).toBe(true);
     }
@@ -136,6 +136,31 @@ describe('Ukrainian HolosTTS Audio Library Catalog & Files', () => {
 });
 
 describe('Ukrainian Numeral Grammar & Agronomic Report Sequencer', () => {
+  it('plays complete phrases for exactly two stations and two stations in each report category', () => {
+    const empty = { totalStations: 2, urgentCount: 0, overwetCount: 0, prepareCount: 0, optimalCount: 0, unavailableCount: 0, lowBatteryCount: 0 };
+    for (const mode of ['short', 'detailed', 'morning'] as const) {
+      const two = buildFarmSummaryAudioSegment({ ...empty, urgentCount: 1, optimalCount: 1 }, mode);
+      expect(collectUniquePhraseIds([two])).toContain('natural_count_stations_2');
+      expect(collectUniquePhraseIds([two])).not.toContain('num_2_fem');
+      expect(renderAudioSequenceToText(two.items)).toContain('У системі дві станції.');
+      for (const category of ['urgent', 'overwet', 'prepare', 'optimal', 'unavailable'] as const) {
+        const other = category === 'urgent' ? 'optimal' : 'urgent';
+        const stats = { ...empty, totalStations: 4, [`${category}Count`]: 2, [`${other}Count`]: 2 };
+        const segment = buildFarmSummaryAudioSegment(stats, mode);
+        const ids = collectUniquePhraseIds([segment]);
+        expect(ids).toContain(`natural_summary_${category}_2`);
+        expect(ids).not.toContain('num_2_fem');
+      }
+      const many = buildFarmSummaryAudioSegment({ ...empty, totalStations: 22, urgentCount: 22 }, mode);
+      expect(collectUniquePhraseIds([many])).toContain('num_20');
+      expect(collectUniquePhraseIds([many])).toContain('num_2_fem');
+      expect(collectUniquePhraseIds([many])).not.toContain('natural_count_stations_2');
+      expect(collectUniquePhraseIds([many])).not.toContain('natural_summary_urgent_2');
+    }
+    expect(integerToUkPhraseIds(2, 'masc')).toEqual(['num_2']);
+    expect(integerToUkPhraseIds(2, 'fem')).toEqual(['num_2_fem']);
+  });
+
   it('declines integers, compound numbers >100, feminine counts, and decimals naturally in Ukrainian', () => {
     const speakIds = (ids: string[]) =>
       ids.map((id) => UK_AUDIO_PHRASE_BY_ID.get(id)?.text ?? '').join(' ');

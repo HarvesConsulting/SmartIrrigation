@@ -44,7 +44,7 @@ export interface UkAudioManifest {
   phrases: UkAudioPhraseEntry[];
 }
 
-export const UK_AUDIO_MANIFEST_VERSION = '2.2.0';
+export const UK_AUDIO_MANIFEST_VERSION = '2.2.1';
 export const UK_AUDIO_BASE_PATH = '/audio/uk';
 export const UK_AUDIO_MANIFEST_URL = `${UK_AUDIO_BASE_PATH}/manifest.json`;
 
@@ -705,6 +705,12 @@ export const UK_AUDIO_PHRASES: UkAudioPhraseEntry[] = [
   entry('natural', "natural_temp_48", "Температура ґрунту становить сорок вісім градусів Цельсія."),
   entry('natural', "natural_temp_49", "Температура ґрунту становить сорок дев'ять градусів Цельсія."),
   entry('natural', "natural_temp_50", "Температура ґрунту становить п'ятдесят градусів Цельсія."),
+  entry('natural', "natural_count_stations_2", "У системі дві станції."),
+  entry('natural', "natural_summary_urgent_2", "Дві ділянки потребують термінового поливу."),
+  entry('natural', "natural_summary_overwet_2", "Дві ділянки мають надлишок вологи."),
+  entry('natural', "natural_summary_prepare_2", "Дві ділянки готуються до поливу."),
+  entry('natural', "natural_summary_optimal_2", "Дві ділянки в оптимальному стані."),
+  entry('natural', "natural_summary_unavailable_2", "Дві станції без актуальних даних."),
 ];
 
 export const UK_AUDIO_PHRASE_BY_ID: ReadonlyMap<string, UkAudioPhraseEntry> = new Map(

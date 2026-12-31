@@ -493,6 +493,9 @@ function appendSummaryCategoryCount(
   if (count <= 0) return;
   if (count === 1) {
     pushPhrase(items, oneId);
+  } else if (count === 2) {
+    const naturalId = oneId.replace(/^common_summary_/, 'natural_summary_').replace(/_1$/, '_2');
+    pushNaturalOrFallback(items, naturalId, [...integerToUkPhraseIds(2, 'fem'), fewId]);
   } else {
     pushPhrases(items, integerToUkPhraseIds(count, 'fem'));
     pushPhrase(items, ukPlural(count, oneId.replace(/_1$/, '_one_tail'), fewId, manyId));
@@ -517,8 +520,14 @@ export function buildFarmSummaryAudioSegment(
     return { id: 'summary', items };
   }
 
-  pushPhrase(items, 'common_in_system');
-  pushPhrases(items, numberWithUnitToUkPhraseIds(stats.totalStations, 'station'));
+  if (stats.totalStations === 2) {
+    pushNaturalOrFallback(items, 'natural_count_stations_2', [
+      'common_in_system', ...numberWithUnitToUkPhraseIds(2, 'station')
+    ]);
+  } else {
+    pushPhrase(items, 'common_in_system');
+    pushPhrases(items, numberWithUnitToUkPhraseIds(stats.totalStations, 'station'));
+  }
   pushPause(items, PAUSE_SENTENCE_MS);
 
   if (

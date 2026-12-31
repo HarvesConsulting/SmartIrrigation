@@ -26,12 +26,18 @@ import {
 } from './ukAudioManifest';
 import {
   buildStationAudioSegment,
+  buildFarmSummaryAudioSegment,
+  buildTechnicalFindingAudioSegment,
+  buildTechnicalReportAudioSegments,
+  buildMorningReportAudioSegments,
   collectUniquePhraseIds,
   decimalToUkPhraseIds,
   integerToUkPhraseIds,
   numberWithUnitToUkPhraseIds,
   renderAudioSequenceToText,
 } from './ukAudioSequencer';
+import { TECHNICAL_VOICE_MESSAGE_CATALOG } from './technicalVoiceCatalog';
+import type { TechnicalDiagnosticFinding, VoiceTechnicalDiagnosticsReport } from './voiceTechnicalDiagnostics';
 import { buildVoiceStationSnapshots, generateFarmReport } from './voiceAgronomistReport';
 import { AudioLibraryCache, extractValidatedAudioBlob } from './audioLibraryCache';
 import { VoiceAgronomistPlayer } from './audioFragmentPlayer';
@@ -82,7 +88,22 @@ describe('Ukrainian HolosTTS Audio Library Catalog & Files', () => {
     }
   });
 
-  it('keeps public/audio/uk/manifest.json, audio_phrases.csv, and empty category folders synced without fake audio files', () => {
+  it('includes all 203 complete natural recordings and retains the 366 previous phrases', () => {
+    const natural = UK_AUDIO_PHRASES.filter(p => p.category === 'natural');
+    expect(natural).toHaveLength(203);
+    expect(UK_AUDIO_PHRASES).toHaveLength(569);
+    for (const p of natural) {
+      expect(fs.existsSync(path.resolve('public', p.path.slice(1)))).toBe(true);
+    }
+    for (let n = 1; n <= 30; n++) expect(UK_AUDIO_PHRASE_BY_ID.has(`natural_station_${n}`)).toBe(true);
+    for (let n = 0; n <= 100; n++) expect(UK_AUDIO_PHRASE_BY_ID.has(`natural_aw_${n}`)).toBe(true);
+    for (let n = -10; n <= 50; n++) {
+      const id = n < 0 ? `natural_temp_neg_${-n}` : `natural_temp_${n}`;
+      expect(UK_AUDIO_PHRASE_BY_ID.has(id)).toBe(true);
+    }
+  });
+
+  it('keeps public/audio/uk/manifest.json, audio_phrases.csv, and category folders synced, allowing generated MP3 files', () => {
     const manifestPath = path.resolve('public/audio/uk/manifest.json');
     const csvPath = path.resolve('audio_phrases.csv');
 
@@ -101,7 +122,15 @@ describe('Ukrainian HolosTTS Audio Library Catalog & Files', () => {
       expect(fs.existsSync(dir)).toBe(true);
       const files = fs.readdirSync(dir);
       const audioFiles = files.filter((f) => /\.(mp3|wav|ogg|m4a)$/i.test(f));
-      expect(audioFiles).toHaveLength(0);
+      for (const file of audioFiles) {
+        expect(file.endsWith('.mp3')).toBe(true);
+        expect(UK_AUDIO_PHRASE_BY_ID.has(path.basename(file, '.mp3'))).toBe(true);
+        const bytes = fs.readFileSync(path.join(dir, file));
+        expect(bytes.length).toBeGreaterThan(128);
+        const id3 = bytes.subarray(0, 3).toString() === 'ID3';
+        const mpegFrame = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+        expect(id3 || mpegFrame).toBe(true);
+      }
     }
   });
 });
@@ -131,10 +160,10 @@ describe('Ukrainian Numeral Grammar & Agronomic Report Sequencer', () => {
       "дев'ятнадцять цілих вісім десятих градуса Цельсія."
     );
     expect(speakIds(numberWithUnitToUkPhraseIds(21.4, 'degree', true))).toBe(
-      'двадцять одна ціла чотири десятих градуса Цельсія.'
+      'двадцять одна ціла чотири десяті градуса Цельсія.'
     );
     expect(speakIds(numberWithUnitToUkPhraseIds(4.1, 'mm_day', true))).toBe(
-      'чотири цілих одна десята міліметра на добу.'
+      'чотири цілі одна десята міліметра на добу.'
     );
     expect(speakIds(numberWithUnitToUkPhraseIds(20.0, 'degree', true))).toBe(
       'двадцять градусів Цельсія.'
@@ -205,11 +234,25 @@ describe('Ukrainian Numeral Grammar & Agronomic Report Sequencer', () => {
     const spoken = renderAudioSequenceToText(detailedSeg.items);
 
     expect(spoken).toContain('Станція номер три');
-    expect(spoken).toContain('Огірок.');
+    expect(spoken).toContain('Культура огірок.');
     expect(spoken).toContain('Фаза росту батогів.');
     expect(spoken).toContain('Запас доступної води становить сімдесят вісім відсотків.');
     expect(spoken).toContain('Полив наразі не потрібен.');
     expect(spoken).not.toContain('Південна ділянка за посадкою');
+
+    // Complete sentences are selected for supported values, without rounding
+    // fractional temperatures to fit the recordings.
+    expect(collectUniquePhraseIds([detailedSeg])).toEqual(expect.arrayContaining([
+      'natural_station_3', 'natural_crop_cucumber', 'natural_aw_78', 'common_soil_temp_is',
+    ]));
+    const ids = (patch: Partial<typeof snapshot>) =>
+      collectUniquePhraseIds([buildStationAudioSegment({ ...snapshot, ...patch }, 'detailed')]);
+    expect(ids({ soilTempC: 20 })).toContain('natural_temp_20');
+    expect(ids({ soilTempC: -1 })).toContain('natural_temp_neg_1');
+    expect(ids({ soilTempC: 19.8 })).toContain('common_soil_temp_is');
+    expect(ids({ soilTempC: 51 })).toContain('common_soil_temp_is');
+    expect(ids({ stationNumber: 31 })).toContain('common_station_number');
+    expect(ids({ evaluation: { ...snapshot.evaluation, awPercent: 120 } })).toContain('common_aw_is');
 
     // Full custom name remains in the text report
     const farmReport = generateFarmReport({
@@ -451,5 +494,55 @@ describe('AudioLibraryCache & Missing-Library Fallback', () => {
         (globalThis as Record<string, unknown>).SpeechSynthesisUtterance = origUtterance;
       }
     }
+  });
+});
+
+
+describe('Offline technical and morning audio', () => {
+  const finding: TechnicalDiagnosticFinding = {
+    id: 'rx-warning', code: 'receiver_flash_not_ready', priority: 'critical',
+    targetType: 'receiver', targetId: 'RX-01', targetLabel: 'RX-01',
+    affectsAgronomicReliability: true, isRecovery: false, title: 'Пам’ять',
+    confirmedFact: 'Пам’ять недоступна', probableCause: null, recommendedAction: null,
+    displayText: 'Пам’ять недоступна', speechText: 'Пам’ять недоступна',
+    messageIds: ['tech_diag_flash_not_ready_fact', 'tech_diag_flash_not_ready_action'],
+  };
+  const diagnostics: VoiceTechnicalDiagnosticsReport = {
+    overallPriority: 'critical', hasDetailedTelemetry: true, hasReceiverTelemetry: true,
+    hasDataProtectionTelemetry: true, period: '24h',
+    counts: { critical: 1, attention: 0, info: 0, recovery: 0 },
+    summaryDisplayText: 'Проблема', summarySpeechText: 'Проблема',
+    findings: [finding], morningFindings: [finding], recoveryFindings: [],
+    stationReliabilityNotes: {}, messageIds: finding.messageIds,
+  };
+  const stats = { totalStations: 21, urgentCount: 21, overwetCount: 0, prepareCount: 0, optimalCount: 0, unavailableCount: 0, lowBatteryCount: 0 };
+
+  it('registers every structured diagnostic phrase and preserves segment IDs', () => {
+    for (const id of Object.keys(TECHNICAL_VOICE_MESSAGE_CATALOG)) {
+      expect(UK_AUDIO_PHRASE_BY_ID.has(id)).toBe(true);
+    }
+    const segment = buildTechnicalFindingAudioSegment(finding, []);
+    expect(segment.id).toBe(finding.id);
+    expect(renderAudioSequenceToText(segment.items)).toContain('Приймач номер один');
+    expect(renderAudioSequenceToText(segment.items)).toContain('захист від втрати');
+    const report = buildTechnicalReportAudioSegments(diagnostics, []);
+    expect(report.map(s => s.id)).toEqual(['summary', finding.id]);
+    expect(report[1].items.length).toBeGreaterThan(1);
+    const morning = buildMorningReportAudioSegments([], stats, [finding]);
+    expect(morning.map(s => s.id)).toEqual(['summary', finding.id]);
+    expect(collectUniquePhraseIds(morning)).toContain('tech_diag_flash_not_ready_fact');
+    expect(renderAudioSequenceToText(buildFarmSummaryAudioSegment(stats, 'morning').items)).toContain('двадцять одна ділянка потребує');
+  });
+
+  it('does not report normal operation without diagnostic data', () => {
+    const result = buildTechnicalReportAudioSegments(null, []);
+    expect(renderAudioSequenceToText(result[0].items)).toContain('недоступні');
+    expect(collectUniquePhraseIds(result)).not.toContain('tech_diag_system_normal');
+  });
+
+  it('uses an explicit screen-details fallback for unregistered messages', () => {
+    const segment = buildTechnicalFindingAudioSegment({ ...finding, targetId: 'custom-gateway', messageIds: [] }, []);
+    expect(collectUniquePhraseIds([segment])).toContain('tech_target_receiver_generic');
+    expect(collectUniquePhraseIds([segment])).toContain('tech_details_on_screen');
   });
 });

@@ -1,3 +1,4 @@
+import type { TechnicalDiagnosticFinding, VoiceTechnicalDiagnosticsReport } from './voiceTechnicalDiagnostics';
 import type { IrrigationForecastResult, IrrigationRecommendationResult, SectorIrrigationSummary } from '../types';
 import type { VoiceFarmSummaryStats, VoiceReportMode, VoiceStationSnapshot } from './voiceAgronomistReport';
 import { ukPlural } from './speechController';
@@ -41,6 +42,22 @@ function pushPhrase(items: AudioSequenceItem[], phraseId: string | null | undefi
   if (!phraseId) return;
   if (!UK_AUDIO_PHRASE_BY_ID.has(phraseId)) return;
   items.push({ type: 'phrase', phraseId });
+}
+
+// Prefer a complete recorded sentence; retain the original compositional speech
+// when a value or crop is outside the natural phrase catalog.
+function pushNaturalOrFallback(items: AudioSequenceItem[], naturalId: string, fallback: string[]): void {
+  if (UK_AUDIO_PHRASE_BY_ID.has(naturalId)) {
+    pushPhrase(items, naturalId);
+  } else {
+    pushPhrases(items, fallback);
+  }
+}
+
+function appendStationNumber(items: AudioSequenceItem[], stationNumber: number): void {
+  pushNaturalOrFallback(items, `natural_station_${stationNumber}`, [
+    'common_station_number', ...integerToUkPhraseIds(stationNumber, 'masc')
+  ]);
 }
 
 function pushPhrases(items: AudioSequenceItem[], phraseIds: ReadonlyArray<string>): void {
@@ -145,8 +162,8 @@ export function integerToUkPhraseIds(
  *
  * Examples:
  * - 19.8 -> ['num_19', 'num_whole_many', 'num_8', 'num_tenth_many'] ("дев'ятнадцять цілих вісім десятих")
- * - 21.4 -> ['num_20', 'num_1_fem', 'num_whole_one', 'num_4', 'num_tenth_many'] ("двадцять одна ціла чотири десятих")
- * - 4.1  -> ['num_4', 'num_whole_many', 'num_1_fem', 'num_tenth_one'] ("чотири цілих одна десята")
+ * - 21.4 -> ['num_20', 'num_1_fem', 'num_whole_one', 'num_4', 'num_tenth_few'] ("двадцять одна ціла чотири десяті")
+ * - 4.1  -> ['num_4', 'num_whole_few', 'num_1_fem', 'num_tenth_one'] ("чотири цілі одна десята")
  */
 export function decimalToUkPhraseIds(
   rawValue: number,
@@ -174,10 +191,10 @@ export function decimalToUkPhraseIds(
   if (isNegative) out.push('num_minus');
 
   out.push(...integerToUkPhraseIds(intPart, 'fem'));
-  out.push(ukPlural(intPart, 'num_whole_one', 'num_whole_many', 'num_whole_many'));
+  out.push(ukPlural(intPart, 'num_whole_one', 'num_whole_few', 'num_whole_many'));
 
   out.push(...integerToUkPhraseIds(tenth, 'fem'));
-  out.push(tenth === 1 ? 'num_tenth_one' : 'num_tenth_many');
+  out.push(ukPlural(tenth, 'num_tenth_one', 'num_tenth_few', 'num_tenth_many'));
 
   return { phraseIds: out, isFractional: true };
 }
@@ -478,7 +495,7 @@ function appendSummaryCategoryCount(
     pushPhrase(items, oneId);
   } else {
     pushPhrases(items, integerToUkPhraseIds(count, 'fem'));
-    pushPhrase(items, ukPlural(count, fewId, fewId, manyId));
+    pushPhrase(items, ukPlural(count, oneId.replace(/_1$/, '_one_tail'), fewId, manyId));
   }
   pushPause(items, PAUSE_SENTENCE_MS);
 }
@@ -492,7 +509,7 @@ export function buildFarmSummaryAudioSegment(
 ): AudioReportSegment {
   const items: AudioSequenceItem[] = [];
 
-  pushPhrase(items, mode === 'short' || mode === 'morning' ? 'common_intro_short' : 'common_intro_detailed');
+  pushPhrase(items, mode === 'morning' ? 'common_intro_morning' : mode === 'short' ? 'common_intro_short' : 'common_intro_detailed');
   pushPause(items, PAUSE_SENTENCE_MS);
 
   if (stats.totalStations === 0) {
@@ -576,14 +593,13 @@ export function buildStationAudioSegment(
   const stationNum = snapshot.stationNumber ?? snapshot.originalIndex + 1;
 
   // Station number announcement: «Станція номер три.»
-  pushPhrase(items, 'common_station_number');
-  pushPhrases(items, integerToUkPhraseIds(stationNum, 'masc'));
+  appendStationNumber(items, stationNum);
   pushPause(items, PAUSE_SENTENCE_MS);
 
   // Crop name (if configured)
   const cropPhraseId = resolveCropPhraseId(snapshot.cropId);
   if (cropPhraseId) {
-    pushPhrase(items, cropPhraseId);
+    pushNaturalOrFallback(items, `natural_${cropPhraseId}`, [cropPhraseId]);
     pushPause(items, PAUSE_CLAUSE_MS);
   }
 
@@ -692,8 +708,10 @@ export function buildStationAudioSegment(
 
   // Available water (AW%) & pre-irrigation threshold (or relative index)
   if (snapshot.isAgronomic && snapshot.evaluation.awPercent !== null) {
-    pushPhrase(items, 'common_aw_is');
-    pushPhrases(items, numberWithUnitToUkPhraseIds(Math.round(snapshot.evaluation.awPercent), 'percent'));
+    const aw = Math.round(snapshot.evaluation.awPercent);
+    pushNaturalOrFallback(items, `natural_aw_${aw}`, [
+      'common_aw_is', ...numberWithUnitToUkPhraseIds(aw, 'percent')
+    ]);
     pushPause(items, PAUSE_SENTENCE_MS);
 
     pushPhrase(items, 'common_threshold_is');
@@ -717,8 +735,11 @@ export function buildStationAudioSegment(
 
   // Soil temperature
   if (snapshot.soilTempC !== null) {
-    pushPhrase(items, 'common_soil_temp_is');
-    pushPhrases(items, numberWithUnitToUkPhraseIds(snapshot.soilTempC, 'degree', true));
+    const temp = snapshot.soilTempC;
+    const tempId = temp < 0 ? `natural_temp_neg_${Math.abs(temp)}` : `natural_temp_${temp}`;
+    pushNaturalOrFallback(items, tempId, [
+      'common_soil_temp_is', ...numberWithUnitToUkPhraseIds(temp, 'degree', true)
+    ]);
     pushPause(items, PAUSE_SENTENCE_MS);
   }
 
@@ -824,6 +845,99 @@ export function buildFarmAudioSegments(
   }
 
   return segments;
+}
+
+/**
+ * Local technical speech is deliberately a concise paraphrase of the existing
+ * finding. Dynamic text, receiver identifiers that cannot be read as numbers,
+ * and precise metrics remain in the text report.
+ */
+export function buildTechnicalFindingAudioSegment(
+  finding: TechnicalDiagnosticFinding,
+  snapshots: ReadonlyArray<VoiceStationSnapshot>,
+): AudioReportSegment {
+  const items: AudioSequenceItem[] = [];
+  if (finding.targetType === 'station') {
+    const station = snapshots.find(s => s.sensorKey === finding.targetId);
+    if (station && Number.isSafeInteger(station.stationNumber) && station.stationNumber > 0) {
+      appendStationNumber(items, station.stationNumber);
+    } else {
+      pushPhrase(items, 'tech_target_station_generic');
+    }
+    pushPause(items, PAUSE_SENTENCE_MS);
+  } else if (finding.targetType === 'receiver') {
+    const match = /^RX-(\d{1,6})$/i.exec(finding.targetId);
+    if (match && Number(match[1]) > 0) {
+      pushPhrase(items, 'tech_target_receiver');
+      pushPhrases(items, integerToUkPhraseIds(Number(match[1])));
+    } else {
+      pushPhrase(items, 'tech_target_receiver_generic');
+    }
+    pushPause(items, PAUSE_SENTENCE_MS);
+  }
+
+  const valid = finding.messageIds.length > 0 &&
+    finding.messageIds.every(id => UK_AUDIO_PHRASE_BY_ID.has(id));
+  if (!valid) {
+    // Never silently omit a finding whose speech template is not registered.
+    pushPhrase(items, 'tech_details_on_screen');
+  } else {
+    for (const id of finding.messageIds) {
+      pushPhrase(items, id);
+      pushPause(items, PAUSE_SENTENCE_MS);
+    }
+  }
+  pushPause(items, PAUSE_SECTION_MS);
+  return { id: finding.id, items };
+}
+
+export function buildTechnicalReportAudioSegments(
+  diagnostics: VoiceTechnicalDiagnosticsReport | null | undefined,
+  snapshots: ReadonlyArray<VoiceStationSnapshot>,
+): AudioReportSegment[] {
+  const items: AudioSequenceItem[] = [];
+  pushPhrase(items, 'tech_intro');
+  pushPause(items, PAUSE_SENTENCE_MS);
+  if (!diagnostics || (!diagnostics.hasDetailedTelemetry && !diagnostics.hasReceiverTelemetry && snapshots.length === 0)) {
+    pushPhrase(items, 'tech_no_data');
+  } else if (diagnostics.counts.critical > 0 || diagnostics.counts.attention > 0) {
+    pushPhrase(items, 'tech_summary_issues');
+  } else if (diagnostics.counts.info > 0 || diagnostics.counts.recovery > 0) {
+    pushPhrase(items, 'tech_summary_info');
+  } else if (!diagnostics.findings.some(f => f.code === 'system_normal')) {
+    pushPhrase(items, 'tech_diag_system_normal');
+  }
+  pushPause(items, PAUSE_SECTION_MS);
+  return [
+    { id: 'summary', items },
+    ...(diagnostics?.findings ?? []).map(f => buildTechnicalFindingAudioSegment(f, snapshots)),
+  ];
+}
+
+export function buildMorningReportAudioSegments(
+  snapshots: ReadonlyArray<VoiceStationSnapshot>,
+  stats: VoiceFarmSummaryStats,
+  findings: ReadonlyArray<TechnicalDiagnosticFinding>,
+): AudioReportSegment[] {
+  const [summary, ...stations] = buildFarmAudioSegments(snapshots, stats, 'morning');
+  if (findings.length) {
+    pushPhrase(summary.items, 'tech_morning_alerts');
+    pushPause(summary.items, PAUSE_SECTION_MS);
+  }
+  return [summary, ...findings.map(f => buildTechnicalFindingAudioSegment(f, snapshots)), ...stations];
+}
+
+export function appendStationReliabilityAudio(
+  segments: AudioReportSegment[],
+  notes: Readonly<Record<string, string>>,
+): AudioReportSegment[] {
+  return segments.map(segment => {
+    if (!notes[segment.id]) return segment;
+    const items: AudioSequenceItem[] = [];
+    pushPhrase(items, 'tech_reliability_note');
+    pushPause(items, PAUSE_SENTENCE_MS);
+    return { ...segment, items: [...items, ...segment.items] };
+  });
 }
 
 /**

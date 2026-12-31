@@ -1,6 +1,6 @@
 id,category,filename,text
-common_intro_short,common,common/common_intro_short.mp3,Короткий агрономічний звіт по господарству.
-common_intro_detailed,common,common/common_intro_detailed.mp3,Детальний агрономічний звіт по господарству.
+common_intro_short,common,common/common_intro_short.mp3,Короткий агрономічний звіт про стан господарства.
+common_intro_detailed,common,common/common_intro_detailed.mp3,Детальний агрономічний звіт про стан господарства.
 common_no_stations,common,common/common_no_stations.mp3,Наразі не підключено жодної станції моніторингу вологості ґрунту.
 common_in_system,common,common/common_in_system.mp3,У системі
 common_all_optimal,common,common/common_all_optimal.mp3,"Усі ділянки перебувають в оптимальному стані, терміновий полив наразі не потрібен."
@@ -160,8 +160,10 @@ num_1000_few,numbers,numbers/num_1000_few.mp3,тисячі
 num_1000_many,numbers,numbers/num_1000_many.mp3,тисяч
 num_minus,numbers,numbers/num_minus.mp3,мінус
 num_whole_one,numbers,numbers/num_whole_one.mp3,ціла
+num_whole_few,numbers,numbers/num_whole_few.mp3,цілі
 num_whole_many,numbers,numbers/num_whole_many.mp3,цілих
 num_tenth_one,numbers,numbers/num_tenth_one.mp3,десята
+num_tenth_few,numbers,numbers/num_tenth_few.mp3,десяті
 num_tenth_many,numbers,numbers/num_tenth_many.mp3,десятих
 crop_tomato,crops,crops/crop_tomato.mp3,Томати.
 crop_pepper,crops,crops/crop_pepper.mp3,Перець.
@@ -199,7 +201,7 @@ stage_fruit_fill,growth-stages,growth-stages/stage_fruit_fill.mp3,Фаза на�
 stage_bulk_fill,growth-stages,growth-stages/stage_bulk_fill.mp3,Фаза наливу маси.
 stage_ripening,growth-stages,growth-stages/stage_ripening.mp3,Фаза дозрівання.
 stage_maturity_cabbage,growth-stages,growth-stages/stage_maturity_cabbage.mp3,Фаза технічної стиглості.
-stage_harvest,growth-stages,growth-stages/stage_harvest.mp3,Фаза збору урожаю.
+stage_harvest,growth-stages,growth-stages/stage_harvest.mp3,Фаза збирання врожаю.
 stage_late_cucumber,growth-stages,growth-stages/stage_late_cucumber.mp3,Фаза пізнього збору.
 stage_late_zucchini,growth-stages,growth-stages/stage_late_zucchini.mp3,Фаза завершення збору.
 stage_ripening_onion,growth-stages,growth-stages/stage_ripening_onion.mp3,Фаза дозрівання та підсушування.
@@ -224,9 +226,9 @@ status_prepare,irrigation-status,irrigation-status/status_prepare.mp3,"Воло�
 status_optimal,irrigation-status,irrigation-status/status_optimal.mp3,"Вологість у межах норми, полив наразі не потрібен."
 status_no_irrigation_short,irrigation-status,irrigation-status/status_no_irrigation_short.mp3,Полив наразі не потрібен.
 status_above_fc,irrigation-status,irrigation-status/status_above_fc.mp3,Рівень вологи вище польової вологоємності.
-trend_rising_fast,irrigation-status,irrigation-status/trend_rising_fast.mp3,Вологість ґрунту помітно зростає після поливу або опадів.
+trend_rising_fast,irrigation-status,irrigation-status/trend_rising_fast.mp3,Зафіксовано помітне підвищення вологості ґрунту.
 trend_falling_fast,irrigation-status,irrigation-status/trend_falling_fast.mp3,Вологість ґрунту знижується прискореними темпами.
-trend_slow,irrigation-status,irrigation-status/trend_slow.mp3,"Динаміка вологості спокійна, без різких перепадів."
+trend_slow,irrigation-status,irrigation-status/trend_slow.mp3,Вологість ґрунту змінюється без різких перепадів.
 rec_irrigate_soon,recommendations,recommendations/rec_irrigate_soon.mp3,Рекомендується провести полив найближчим часом до відновлення оптимального запасу вологи.
 rec_do_not_irrigate_overwet,recommendations,recommendations/rec_do_not_irrigate_overwet.mp3,"Полив наразі не потрібен, утримайтеся від зрошення до природного підсихання ґрунту."
 rec_prepare_system,recommendations,recommendations/rec_prepare_system.mp3,"Підготуйте систему зрошення, полив може знадобитися найближчим часом."
@@ -276,12 +278,293 @@ unit_day_few,units,units/unit_day_few.mp3,дні.
 unit_day_many,units,units/unit_day_many.mp3,днів.
 tech_offline,technical,technical/tech_offline.mp3,Станція наразі не передає актуальні дані. Агрономічна оцінка вологості тимчасово недоступна.
 tech_offline_check,technical,technical/tech_offline_check.mp3,Рекомендується перевірити зв'язок і живлення станції.
-tech_sensor_air,technical,technical/tech_sensor_air.mp3,"Датчик показує контакт із повітрям. Агрономічна оцінка недоступна, перевірте щільність встановлення сенсора в ґрунті."
+tech_sensor_air,technical,technical/tech_sensor_air.mp3,"Показники датчика можуть свідчити про контакт із повітрям. Агрономічна оцінка недоступна, перевірте щільність встановлення сенсора в ґрунті."
 tech_sensor_out_of_range,technical,technical/tech_sensor_out_of_range.mp3,"Зафіксовано некоректний сигнал поза робочим діапазоном датчика. Перевірте кабель, роз'єми та калібрування станції."
 tech_sensor_delay,technical,technical/tech_sensor_delay.mp3,"Виявлено технічну затримку або збій у передачі даних. Поточна агрономічна оцінка недоступна, перевірте станцію."
-tech_battery_low,technical,technical/tech_battery_low.mp3,Зверніть увагу: низький заряд акумулятора станції становить
-tech_battery_critical,technical,technical/tech_battery_critical.mp3,Увага: критично низький заряд акумулятора станції становить
+tech_battery_low,technical,technical/tech_battery_low.mp3,Зверніть увагу: низький рівень заряду акумулятора станції. Залишилося
+tech_battery_critical,technical,technical/tech_battery_critical.mp3,Увага: критично низький рівень заряду акумулятора станції. Залишилося
 tech_battery_recharge,technical,technical/tech_battery_recharge.mp3,Потрібна термінова підзарядка.
 tech_battery_ok,technical,technical/tech_battery_ok.mp3,Технічний стан станції в нормі.
 tech_summary_low_battery_1,technical,technical/tech_summary_low_battery_1.mp3,Зверніть увагу: на одній станції зафіксовано низький заряд акумулятора.
 tech_summary_low_battery_many,technical,technical/tech_summary_low_battery_many.mp3,Зверніть увагу: на кількох станціях зафіксовано низький заряд акумулятора.
+tech_intro,technical,technical/tech_intro.mp3,Технічний звіт про стан господарства.
+tech_no_data,technical,technical/tech_no_data.mp3,Технічні діагностичні дані наразі недоступні.
+tech_summary_issues,technical,technical/tech_summary_issues.mp3,"За результатами діагностики зафіксовано проблеми, що потребують уваги."
+tech_summary_info,technical,technical/tech_summary_info.mp3,Зафіксовано інформаційні події. Докладні показники доступні в текстовому звіті.
+tech_target_receiver,technical,technical/tech_target_receiver.mp3,Приймач номер
+tech_target_receiver_generic,technical,technical/tech_target_receiver_generic.mp3,"Стосовно приймача, зазначеного в текстовому звіті."
+tech_target_station_generic,technical,technical/tech_target_station_generic.mp3,"Стосовно станції, зазначеної в текстовому звіті."
+tech_details_on_screen,technical,technical/tech_details_on_screen.mp3,Додаткові дані та точні показники наведено у текстовому звіті.
+tech_morning_alerts,technical,technical/tech_morning_alerts.mp3,"Технічні попередження, що впливають на планування поливу."
+tech_reliability_note,technical,technical/tech_reliability_note.mp3,Зверніть увагу на достовірність даних цієї станції. Подробиці наведено в текстовому звіті.
+common_summary_urgent_one_tail,common,common/common_summary_urgent_one_tail.mp3,ділянка потребує термінового поливу.
+common_summary_overwet_one_tail,common,common/common_summary_overwet_one_tail.mp3,ділянка має надлишок вологи.
+common_summary_prepare_one_tail,common,common/common_summary_prepare_one_tail.mp3,ділянка готується до поливу.
+common_summary_optimal_one_tail,common,common/common_summary_optimal_one_tail.mp3,ділянка в оптимальному стані.
+common_summary_unavailable_one_tail,common,common/common_summary_unavailable_one_tail.mp3,станція без актуальних даних.
+common_intro_morning,common,common/common_intro_morning.mp3,Ранковий звіт про стан господарства.
+tech_diag_system_normal,technical,technical/tech_diag_system_normal.mp3,У межах доступних діагностичних даних активних несправностей не виявлено.
+tech_diag_common_outage_fact,technical,technical/tech_diag_common_outage_fact.mp3,Від усіх датчиків господарства немає актуальних даних.
+tech_diag_common_outage_cause,technical,technical/tech_diag_common_outage_cause.mp3,"Імовірна спільна причина пов’язана з приймачем, живленням або каналом передавання даних."
+tech_diag_common_outage_action,technical,technical/tech_diag_common_outage_action.mp3,"Насамперед перевірте електроживлення приймача, доступність мережі Інтернет та стан антени."
+tech_diag_rx_offline_fact,technical,technical/tech_diag_rx_offline_fact.mp3,Немає актуального контрольного повідомлення від приймача.
+tech_diag_rx_offline_cause,technical,technical/tech_diag_rx_offline_cause.mp3,"Можлива відсутність мережі Інтернет, збій живлення або тимчасова помилка передавання даних."
+tech_diag_rx_offline_action,technical,technical/tech_diag_rx_offline_action.mp3,Перевірте електроживлення приймача та доступність мережі Інтернет.
+tech_diag_rx_delayed_fact,technical,technical/tech_diag_rx_delayed_fact.mp3,Зафіксовано затримку діагностичного звіту приймача.
+tech_diag_rx_delayed_cause,technical,technical/tech_diag_rx_delayed_cause.mp3,Можливий нестабільний зв’язок вайфай або короткочасна затримка передавання.
+tech_diag_rx_delayed_action,technical,technical/tech_diag_rx_delayed_action.mp3,Проконтролюйте наступний цикл зв’язку та стабільність інтернет-каналу.
+tech_diag_station_offline_fact,technical,technical/tech_diag_station_offline_fact.mp3,Станція не передає актуальні вимірювання.
+tech_diag_station_offline_cause,technical,technical/tech_diag_station_offline_cause.mp3,"Імовірна локальна проблема живлення датчика, антени або умов радіозв’язку."
+tech_diag_station_offline_action,technical,technical/tech_diag_station_offline_action.mp3,"Перевірте живлення датчика, антену та умови радіозв’язку на ділянці."
+tech_diag_station_sensor_fault_fact,technical,technical/tech_diag_station_sensor_fault_fact.mp3,Зафіксовано некоректний сигнал сенсора вологості. Агрономічна оцінка недоступна.
+tech_diag_station_sensor_fault_cause,technical,technical/tech_diag_station_sensor_fault_cause.mp3,"Можливе порушення контакту зонда з ґрунтом, пошкодження кабелю або збій роз’єму."
+tech_diag_station_sensor_fault_action,technical,technical/tech_diag_station_sensor_fault_action.mp3,"Перевірте щільність встановлення сенсора в ґрунті, кабель та роз’єми."
+tech_diag_radio_degraded_fact,technical,technical/tech_diag_radio_degraded_fact.mp3,За період спостереження зафіксовано стійке погіршення якості радіозв’язку датчика.
+tech_diag_radio_degraded_cause,technical,technical/tech_diag_radio_degraded_cause.mp3,"Можливе екранування сигналу рослинністю, зміщення антени або вплив перешкод."
+tech_diag_radio_degraded_action,technical,technical/tech_diag_radio_degraded_action.mp3,"Перевірте орієнтацію антени, висоту встановлення та відсутність перешкод на трасі сигналу."
+tech_diag_battery_critical_fact,technical,technical/tech_diag_battery_critical_fact.mp3,Зафіксовано критично низький скоригований заряд акумулятора станції.
+tech_diag_battery_critical_cause,technical,technical/tech_diag_battery_critical_cause.mp3,Можливе виснаження акумулятора або недостатнє підзаряджання елемента живлення.
+tech_diag_battery_critical_action,technical,technical/tech_diag_battery_critical_action.mp3,Заплануйте невідкладне обслуговування або заміну акумулятора станції.
+tech_diag_battery_low_fact,technical,technical/tech_diag_battery_low_fact.mp3,Зафіксовано знижений скоригований заряд акумулятора станції.
+tech_diag_battery_low_cause,technical,technical/tech_diag_battery_low_cause.mp3,Можлива причина — розряд акумулятора або недостатнє підзаряджання.
+tech_diag_battery_low_action,technical,technical/tech_diag_battery_low_action.mp3,Заплануйте планову перевірку та підзаряджання акумулятора.
+tech_diag_queue_accumulating_fact,technical,technical/tech_diag_queue_accumulating_fact.mp3,У буфері приймача накопичуються непередані пакети даних.
+tech_diag_queue_accumulating_cause,technical,technical/tech_diag_queue_accumulating_cause.mp3,Можлива тимчасова недоступність Інтернету або затримка запису в таблицю.
+tech_diag_queue_accumulating_action,technical,technical/tech_diag_queue_accumulating_action.mp3,Перевірте інтернет-канал приймача та проконтролюйте розвантаження буфера.
+tech_diag_buffer_overflow_fact,technical,technical/tech_diag_buffer_overflow_fact.mp3,Зафіксовано відкидання пакетів через переповнення буфера приймача.
+tech_diag_buffer_overflow_cause,technical,technical/tech_diag_buffer_overflow_cause.mp3,"Можливо, накопичення непереданих даних перевищило місткість черги."
+tech_diag_buffer_overflow_action,technical,technical/tech_diag_buffer_overflow_action.mp3,Невідкладно відновіть інтернет-з’єднання приймача для запобігання подальшим втратам даних.
+tech_diag_flash_usage_high_fact,technical,technical/tech_diag_flash_usage_high_fact.mp3,Зафіксовано високий рівень заповнення енергонезалежної пам’яті.
+tech_diag_flash_usage_high_cause,technical,technical/tech_diag_flash_usage_high_cause.mp3,Можлива причина — накопичення пакетів без передавання на сервер.
+tech_diag_flash_usage_high_action,technical,technical/tech_diag_flash_usage_high_action.mp3,"Перевірте інтернет-з’єднання приймача, щоб накопичені дані передалися до таблиці."
+tech_diag_flash_not_ready_fact,technical,technical/tech_diag_flash_not_ready_fact.mp3,Енергонезалежна пам’ять не готова — захист від втрати накопичених даних обмежений.
+tech_diag_flash_not_ready_cause,technical,technical/tech_diag_flash_not_ready_cause.mp3,Можливий збій ініціалізації розділу пам’яті або нестабільне живлення приймача.
+tech_diag_flash_not_ready_action,technical,technical/tech_diag_flash_not_ready_action.mp3,Перевірте стан пам’яті та стабільність живлення приймача.
+tech_diag_flash_corrupt_fact,technical,technical/tech_diag_flash_corrupt_fact.mp3,Зафіксовано нові пошкоджені записи в енергонезалежній пам’яті — захист даних обмежений.
+tech_diag_flash_corrupt_cause,technical,technical/tech_diag_flash_corrupt_cause.mp3,Можливе аварійне знеструмлення під час запису або зношення флешпам’яті.
+tech_diag_flash_corrupt_action,technical,technical/tech_diag_flash_corrupt_action.mp3,Перевірте стан пам’яті та блок живлення приймача.
+tech_diag_flash_errors_fact,technical,technical/tech_diag_flash_errors_fact.mp3,Зафіксовано нові помилки читання або запису пам’яті — захист даних може бути обмежений.
+tech_diag_flash_errors_cause,technical,technical/tech_diag_flash_errors_cause.mp3,Можливе просідання живлення або короткочасний збій доступу до флешпам’яті.
+tech_diag_flash_errors_action,technical,technical/tech_diag_flash_errors_action.mp3,"Перевірте стан пам’яті та проконтролюйте, чи не зростає кількість помилок."
+tech_diag_clock_invalid_fact,technical,technical/tech_diag_clock_invalid_fact.mp3,Годинник приймача не синхронізований — достовірність часових позначок обмежена.
+tech_diag_clock_invalid_cause,technical,technical/tech_diag_clock_invalid_cause.mp3,Можлива відсутність доступу до сервера точного часу або затримка мережі після перезапуску.
+tech_diag_clock_invalid_action,technical,technical/tech_diag_clock_invalid_action.mp3,Перевірте доступ приймача до Інтернету; пакети з невідомим часом не використовуються для рекомендацій поливу.
+tech_diag_unknown_time_excluded_fact,technical,technical/tech_diag_unknown_time_excluded_fact.mp3,"Виявлено пакети з невідомим часом вимірювання, які виключено з актуальних рекомендацій поливу."
+tech_diag_unknown_time_excluded_action,technical,technical/tech_diag_unknown_time_excluded_action.mp3,Перевірте синхронізацію часу приймача для збереження повноти часової шкали.
+tech_diag_upload_errors_fact,technical,technical/tech_diag_upload_errors_fact.mp3,Зафіксовано помилки передавання даних від приймача до таблиці.
+tech_diag_upload_errors_cause,technical,technical/tech_diag_upload_errors_cause.mp3,Можливі тимчасові збої інтернет-з’єднання або обмеження відповіді сервера.
+tech_diag_upload_errors_action,technical,technical/tech_diag_upload_errors_action.mp3,Перевірте стабільність вайфай та код відповіді передавання в розділі діагностики.
+tech_diag_frequent_reboots_fact,technical,technical/tech_diag_frequent_reboots_fact.mp3,Зафіксовано багаторазові перезапуски приймача за обраний період.
+tech_diag_frequent_reboots_cause,technical,technical/tech_diag_frequent_reboots_cause.mp3,"Можливе нестабільне живлення, перевантаження по пам’яті або спрацювання сторожового таймера."
+tech_diag_frequent_reboots_action,technical,technical/tech_diag_frequent_reboots_action.mp3,"Перевірте блок живлення, кабель та причину останнього перезапуску."
+tech_diag_wifi_events_fact,technical,technical/tech_diag_wifi_events_fact.mp3,Зафіксовано мережеві події бездротового зв’язку приймача.
+tech_diag_wifi_events_cause,technical,technical/tech_diag_wifi_events_cause.mp3,"Можливі перемикання точки доступу, перешкоди або нестабільність роутера."
+tech_diag_wifi_events_action,technical,technical/tech_diag_wifi_events_action.mp3,Перегляньте історію мережевих подій та затримки доставки в технічній діагностиці.
+tech_diag_wifi_weak_fact,technical,technical/tech_diag_wifi_weak_fact.mp3,Зафіксовано слабкий рівень сигналу вайфай на приймачі.
+tech_diag_wifi_weak_cause,technical,technical/tech_diag_wifi_weak_cause.mp3,Можливі причини — відстань до маршрутизатора або екранування сигналу.
+tech_diag_wifi_weak_action,technical,technical/tech_diag_wifi_weak_action.mp3,Поліпшіть розташування приймача або роутера для стабільнішого передавання даних.
+tech_diag_recovery_confirmed_fact,technical,technical/tech_diag_recovery_confirmed_fact.mp3,За телеметрією підтверджено відновлення окремих функцій приймача.
+tech_diag_recovery_confirmed_note,technical,technical/tech_diag_recovery_confirmed_note.mp3,Це не гарантує збереження всіх вимірювань. Докладні результати наведено у звіті.
+natural_station_1,natural,natural/natural_station_1.mp3,Станція номер один.
+natural_station_2,natural,natural/natural_station_2.mp3,Станція номер два.
+natural_station_3,natural,natural/natural_station_3.mp3,Станція номер три.
+natural_station_4,natural,natural/natural_station_4.mp3,Станція номер чотири.
+natural_station_5,natural,natural/natural_station_5.mp3,Станція номер п'ять.
+natural_station_6,natural,natural/natural_station_6.mp3,Станція номер шість.
+natural_station_7,natural,natural/natural_station_7.mp3,Станція номер сім.
+natural_station_8,natural,natural/natural_station_8.mp3,Станція номер вісім.
+natural_station_9,natural,natural/natural_station_9.mp3,Станція номер дев'ять.
+natural_station_10,natural,natural/natural_station_10.mp3,Станція номер десять.
+natural_station_11,natural,natural/natural_station_11.mp3,Станція номер одинадцять.
+natural_station_12,natural,natural/natural_station_12.mp3,Станція номер дванадцять.
+natural_station_13,natural,natural/natural_station_13.mp3,Станція номер тринадцять.
+natural_station_14,natural,natural/natural_station_14.mp3,Станція номер чотирнадцять.
+natural_station_15,natural,natural/natural_station_15.mp3,Станція номер п'ятнадцять.
+natural_station_16,natural,natural/natural_station_16.mp3,Станція номер шістнадцять.
+natural_station_17,natural,natural/natural_station_17.mp3,Станція номер сімнадцять.
+natural_station_18,natural,natural/natural_station_18.mp3,Станція номер вісімнадцять.
+natural_station_19,natural,natural/natural_station_19.mp3,Станція номер дев'ятнадцять.
+natural_station_20,natural,natural/natural_station_20.mp3,Станція номер двадцять.
+natural_station_21,natural,natural/natural_station_21.mp3,Станція номер двадцять один.
+natural_station_22,natural,natural/natural_station_22.mp3,Станція номер двадцять два.
+natural_station_23,natural,natural/natural_station_23.mp3,Станція номер двадцять три.
+natural_station_24,natural,natural/natural_station_24.mp3,Станція номер двадцять чотири.
+natural_station_25,natural,natural/natural_station_25.mp3,Станція номер двадцять п'ять.
+natural_station_26,natural,natural/natural_station_26.mp3,Станція номер двадцять шість.
+natural_station_27,natural,natural/natural_station_27.mp3,Станція номер двадцять сім.
+natural_station_28,natural,natural/natural_station_28.mp3,Станція номер двадцять вісім.
+natural_station_29,natural,natural/natural_station_29.mp3,Станція номер двадцять дев'ять.
+natural_station_30,natural,natural/natural_station_30.mp3,Станція номер тридцять.
+natural_crop_tomato,natural,natural/natural_crop_tomato.mp3,Культура томати.
+natural_crop_pepper,natural,natural/natural_crop_pepper.mp3,Культура перець.
+natural_crop_eggplant,natural,natural/natural_crop_eggplant.mp3,Культура баклажан.
+natural_crop_cabbage,natural,natural/natural_crop_cabbage.mp3,Культура капуста.
+natural_crop_broccoli,natural,natural/natural_crop_broccoli.mp3,Культура броколі.
+natural_crop_cucumber,natural,natural/natural_crop_cucumber.mp3,Культура огірок.
+natural_crop_zucchini,natural,natural/natural_crop_zucchini.mp3,Культура кабачок.
+natural_crop_onion,natural,natural/natural_crop_onion.mp3,Культура цибуля.
+natural_crop_carrot,natural,natural/natural_crop_carrot.mp3,Культура морква.
+natural_crop_watermelon,natural,natural/natural_crop_watermelon.mp3,Культура кавун.
+natural_crop_celery,natural,natural/natural_crop_celery.mp3,Культура селера.
+natural_aw_0,natural,natural/natural_aw_0.mp3,Запас доступної води становить нуль відсотків.
+natural_aw_1,natural,natural/natural_aw_1.mp3,Запас доступної води становить один відсоток.
+natural_aw_2,natural,natural/natural_aw_2.mp3,Запас доступної води становить два відсотки.
+natural_aw_3,natural,natural/natural_aw_3.mp3,Запас доступної води становить три відсотки.
+natural_aw_4,natural,natural/natural_aw_4.mp3,Запас доступної води становить чотири відсотки.
+natural_aw_5,natural,natural/natural_aw_5.mp3,Запас доступної води становить п'ять відсотків.
+natural_aw_6,natural,natural/natural_aw_6.mp3,Запас доступної води становить шість відсотків.
+natural_aw_7,natural,natural/natural_aw_7.mp3,Запас доступної води становить сім відсотків.
+natural_aw_8,natural,natural/natural_aw_8.mp3,Запас доступної води становить вісім відсотків.
+natural_aw_9,natural,natural/natural_aw_9.mp3,Запас доступної води становить дев'ять відсотків.
+natural_aw_10,natural,natural/natural_aw_10.mp3,Запас доступної води становить десять відсотків.
+natural_aw_11,natural,natural/natural_aw_11.mp3,Запас доступної води становить одинадцять відсотків.
+natural_aw_12,natural,natural/natural_aw_12.mp3,Запас доступної води становить дванадцять відсотків.
+natural_aw_13,natural,natural/natural_aw_13.mp3,Запас доступної води становить тринадцять відсотків.
+natural_aw_14,natural,natural/natural_aw_14.mp3,Запас доступної води становить чотирнадцять відсотків.
+natural_aw_15,natural,natural/natural_aw_15.mp3,Запас доступної води становить п'ятнадцять відсотків.
+natural_aw_16,natural,natural/natural_aw_16.mp3,Запас доступної води становить шістнадцять відсотків.
+natural_aw_17,natural,natural/natural_aw_17.mp3,Запас доступної води становить сімнадцять відсотків.
+natural_aw_18,natural,natural/natural_aw_18.mp3,Запас доступної води становить вісімнадцять відсотків.
+natural_aw_19,natural,natural/natural_aw_19.mp3,Запас доступної води становить дев'ятнадцять відсотків.
+natural_aw_20,natural,natural/natural_aw_20.mp3,Запас доступної води становить двадцять відсотків.
+natural_aw_21,natural,natural/natural_aw_21.mp3,Запас доступної води становить двадцять один відсоток.
+natural_aw_22,natural,natural/natural_aw_22.mp3,Запас доступної води становить двадцять два відсотки.
+natural_aw_23,natural,natural/natural_aw_23.mp3,Запас доступної води становить двадцять три відсотки.
+natural_aw_24,natural,natural/natural_aw_24.mp3,Запас доступної води становить двадцять чотири відсотки.
+natural_aw_25,natural,natural/natural_aw_25.mp3,Запас доступної води становить двадцять п'ять відсотків.
+natural_aw_26,natural,natural/natural_aw_26.mp3,Запас доступної води становить двадцять шість відсотків.
+natural_aw_27,natural,natural/natural_aw_27.mp3,Запас доступної води становить двадцять сім відсотків.
+natural_aw_28,natural,natural/natural_aw_28.mp3,Запас доступної води становить двадцять вісім відсотків.
+natural_aw_29,natural,natural/natural_aw_29.mp3,Запас доступної води становить двадцять дев'ять відсотків.
+natural_aw_30,natural,natural/natural_aw_30.mp3,Запас доступної води становить тридцять відсотків.
+natural_aw_31,natural,natural/natural_aw_31.mp3,Запас доступної води становить тридцять один відсоток.
+natural_aw_32,natural,natural/natural_aw_32.mp3,Запас доступної води становить тридцять два відсотки.
+natural_aw_33,natural,natural/natural_aw_33.mp3,Запас доступної води становить тридцять три відсотки.
+natural_aw_34,natural,natural/natural_aw_34.mp3,Запас доступної води становить тридцять чотири відсотки.
+natural_aw_35,natural,natural/natural_aw_35.mp3,Запас доступної води становить тридцять п'ять відсотків.
+natural_aw_36,natural,natural/natural_aw_36.mp3,Запас доступної води становить тридцять шість відсотків.
+natural_aw_37,natural,natural/natural_aw_37.mp3,Запас доступної води становить тридцять сім відсотків.
+natural_aw_38,natural,natural/natural_aw_38.mp3,Запас доступної води становить тридцять вісім відсотків.
+natural_aw_39,natural,natural/natural_aw_39.mp3,Запас доступної води становить тридцять дев'ять відсотків.
+natural_aw_40,natural,natural/natural_aw_40.mp3,Запас доступної води становить сорок відсотків.
+natural_aw_41,natural,natural/natural_aw_41.mp3,Запас доступної води становить сорок один відсоток.
+natural_aw_42,natural,natural/natural_aw_42.mp3,Запас доступної води становить сорок два відсотки.
+natural_aw_43,natural,natural/natural_aw_43.mp3,Запас доступної води становить сорок три відсотки.
+natural_aw_44,natural,natural/natural_aw_44.mp3,Запас доступної води становить сорок чотири відсотки.
+natural_aw_45,natural,natural/natural_aw_45.mp3,Запас доступної води становить сорок п'ять відсотків.
+natural_aw_46,natural,natural/natural_aw_46.mp3,Запас доступної води становить сорок шість відсотків.
+natural_aw_47,natural,natural/natural_aw_47.mp3,Запас доступної води становить сорок сім відсотків.
+natural_aw_48,natural,natural/natural_aw_48.mp3,Запас доступної води становить сорок вісім відсотків.
+natural_aw_49,natural,natural/natural_aw_49.mp3,Запас доступної води становить сорок дев'ять відсотків.
+natural_aw_50,natural,natural/natural_aw_50.mp3,Запас доступної води становить п'ятдесят відсотків.
+natural_aw_51,natural,natural/natural_aw_51.mp3,Запас доступної води становить п'ятдесят один відсоток.
+natural_aw_52,natural,natural/natural_aw_52.mp3,Запас доступної води становить п'ятдесят два відсотки.
+natural_aw_53,natural,natural/natural_aw_53.mp3,Запас доступної води становить п'ятдесят три відсотки.
+natural_aw_54,natural,natural/natural_aw_54.mp3,Запас доступної води становить п'ятдесят чотири відсотки.
+natural_aw_55,natural,natural/natural_aw_55.mp3,Запас доступної води становить п'ятдесят п'ять відсотків.
+natural_aw_56,natural,natural/natural_aw_56.mp3,Запас доступної води становить п'ятдесят шість відсотків.
+natural_aw_57,natural,natural/natural_aw_57.mp3,Запас доступної води становить п'ятдесят сім відсотків.
+natural_aw_58,natural,natural/natural_aw_58.mp3,Запас доступної води становить п'ятдесят вісім відсотків.
+natural_aw_59,natural,natural/natural_aw_59.mp3,Запас доступної води становить п'ятдесят дев'ять відсотків.
+natural_aw_60,natural,natural/natural_aw_60.mp3,Запас доступної води становить шістдесят відсотків.
+natural_aw_61,natural,natural/natural_aw_61.mp3,Запас доступної води становить шістдесят один відсоток.
+natural_aw_62,natural,natural/natural_aw_62.mp3,Запас доступної води становить шістдесят два відсотки.
+natural_aw_63,natural,natural/natural_aw_63.mp3,Запас доступної води становить шістдесят три відсотки.
+natural_aw_64,natural,natural/natural_aw_64.mp3,Запас доступної води становить шістдесят чотири відсотки.
+natural_aw_65,natural,natural/natural_aw_65.mp3,Запас доступної води становить шістдесят п'ять відсотків.
+natural_aw_66,natural,natural/natural_aw_66.mp3,Запас доступної води становить шістдесят шість відсотків.
+natural_aw_67,natural,natural/natural_aw_67.mp3,Запас доступної води становить шістдесят сім відсотків.
+natural_aw_68,natural,natural/natural_aw_68.mp3,Запас доступної води становить шістдесят вісім відсотків.
+natural_aw_69,natural,natural/natural_aw_69.mp3,Запас доступної води становить шістдесят дев'ять відсотків.
+natural_aw_70,natural,natural/natural_aw_70.mp3,Запас доступної води становить сімдесят відсотків.
+natural_aw_71,natural,natural/natural_aw_71.mp3,Запас доступної води становить сімдесят один відсоток.
+natural_aw_72,natural,natural/natural_aw_72.mp3,Запас доступної води становить сімдесят два відсотки.
+natural_aw_73,natural,natural/natural_aw_73.mp3,Запас доступної води становить сімдесят три відсотки.
+natural_aw_74,natural,natural/natural_aw_74.mp3,Запас доступної води становить сімдесят чотири відсотки.
+natural_aw_75,natural,natural/natural_aw_75.mp3,Запас доступної води становить сімдесят п'ять відсотків.
+natural_aw_76,natural,natural/natural_aw_76.mp3,Запас доступної води становить сімдесят шість відсотків.
+natural_aw_77,natural,natural/natural_aw_77.mp3,Запас доступної води становить сімдесят сім відсотків.
+natural_aw_78,natural,natural/natural_aw_78.mp3,Запас доступної води становить сімдесят вісім відсотків.
+natural_aw_79,natural,natural/natural_aw_79.mp3,Запас доступної води становить сімдесят дев'ять відсотків.
+natural_aw_80,natural,natural/natural_aw_80.mp3,Запас доступної води становить вісімдесят відсотків.
+natural_aw_81,natural,natural/natural_aw_81.mp3,Запас доступної води становить вісімдесят один відсоток.
+natural_aw_82,natural,natural/natural_aw_82.mp3,Запас доступної води становить вісімдесят два відсотки.
+natural_aw_83,natural,natural/natural_aw_83.mp3,Запас доступної води становить вісімдесят три відсотки.
+natural_aw_84,natural,natural/natural_aw_84.mp3,Запас доступної води становить вісімдесят чотири відсотки.
+natural_aw_85,natural,natural/natural_aw_85.mp3,Запас доступної води становить вісімдесят п'ять відсотків.
+natural_aw_86,natural,natural/natural_aw_86.mp3,Запас доступної води становить вісімдесят шість відсотків.
+natural_aw_87,natural,natural/natural_aw_87.mp3,Запас доступної води становить вісімдесят сім відсотків.
+natural_aw_88,natural,natural/natural_aw_88.mp3,Запас доступної води становить вісімдесят вісім відсотків.
+natural_aw_89,natural,natural/natural_aw_89.mp3,Запас доступної води становить вісімдесят дев'ять відсотків.
+natural_aw_90,natural,natural/natural_aw_90.mp3,Запас доступної води становить дев'яносто відсотків.
+natural_aw_91,natural,natural/natural_aw_91.mp3,Запас доступної води становить дев'яносто один відсоток.
+natural_aw_92,natural,natural/natural_aw_92.mp3,Запас доступної води становить дев'яносто два відсотки.
+natural_aw_93,natural,natural/natural_aw_93.mp3,Запас доступної води становить дев'яносто три відсотки.
+natural_aw_94,natural,natural/natural_aw_94.mp3,Запас доступної води становить дев'яносто чотири відсотки.
+natural_aw_95,natural,natural/natural_aw_95.mp3,Запас доступної води становить дев'яносто п'ять відсотків.
+natural_aw_96,natural,natural/natural_aw_96.mp3,Запас доступної води становить дев'яносто шість відсотків.
+natural_aw_97,natural,natural/natural_aw_97.mp3,Запас доступної води становить дев'яносто сім відсотків.
+natural_aw_98,natural,natural/natural_aw_98.mp3,Запас доступної води становить дев'яносто вісім відсотків.
+natural_aw_99,natural,natural/natural_aw_99.mp3,Запас доступної води становить дев'яносто дев'ять відсотків.
+natural_aw_100,natural,natural/natural_aw_100.mp3,Запас доступної води становить сто відсотків.
+natural_temp_neg_10,natural,natural/natural_temp_neg_10.mp3,Температура ґрунту становить мінус десять градусів Цельсія.
+natural_temp_neg_9,natural,natural/natural_temp_neg_9.mp3,Температура ґрунту становить мінус дев'ять градусів Цельсія.
+natural_temp_neg_8,natural,natural/natural_temp_neg_8.mp3,Температура ґрунту становить мінус вісім градусів Цельсія.
+natural_temp_neg_7,natural,natural/natural_temp_neg_7.mp3,Температура ґрунту становить мінус сім градусів Цельсія.
+natural_temp_neg_6,natural,natural/natural_temp_neg_6.mp3,Температура ґрунту становить мінус шість градусів Цельсія.
+natural_temp_neg_5,natural,natural/natural_temp_neg_5.mp3,Температура ґрунту становить мінус п'ять градусів Цельсія.
+natural_temp_neg_4,natural,natural/natural_temp_neg_4.mp3,Температура ґрунту становить мінус чотири градуси Цельсія.
+natural_temp_neg_3,natural,natural/natural_temp_neg_3.mp3,Температура ґрунту становить мінус три градуси Цельсія.
+natural_temp_neg_2,natural,natural/natural_temp_neg_2.mp3,Температура ґрунту становить мінус два градуси Цельсія.
+natural_temp_neg_1,natural,natural/natural_temp_neg_1.mp3,Температура ґрунту становить мінус один градус Цельсія.
+natural_temp_0,natural,natural/natural_temp_0.mp3,Температура ґрунту становить нуль градусів Цельсія.
+natural_temp_1,natural,natural/natural_temp_1.mp3,Температура ґрунту становить один градус Цельсія.
+natural_temp_2,natural,natural/natural_temp_2.mp3,Температура ґрунту становить два градуси Цельсія.
+natural_temp_3,natural,natural/natural_temp_3.mp3,Температура ґрунту становить три градуси Цельсія.
+natural_temp_4,natural,natural/natural_temp_4.mp3,Температура ґрунту становить чотири градуси Цельсія.
+natural_temp_5,natural,natural/natural_temp_5.mp3,Температура ґрунту становить п'ять градусів Цельсія.
+natural_temp_6,natural,natural/natural_temp_6.mp3,Температура ґрунту становить шість градусів Цельсія.
+natural_temp_7,natural,natural/natural_temp_7.mp3,Температура ґрунту становить сім градусів Цельсія.
+natural_temp_8,natural,natural/natural_temp_8.mp3,Температура ґрунту становить вісім градусів Цельсія.
+natural_temp_9,natural,natural/natural_temp_9.mp3,Температура ґрунту становить дев'ять градусів Цельсія.
+natural_temp_10,natural,natural/natural_temp_10.mp3,Температура ґрунту становить десять градусів Цельсія.
+natural_temp_11,natural,natural/natural_temp_11.mp3,Температура ґрунту становить одинадцять градусів Цельсія.
+natural_temp_12,natural,natural/natural_temp_12.mp3,Температура ґрунту становить дванадцять градусів Цельсія.
+natural_temp_13,natural,natural/natural_temp_13.mp3,Температура ґрунту становить тринадцять градусів Цельсія.
+natural_temp_14,natural,natural/natural_temp_14.mp3,Температура ґрунту становить чотирнадцять градусів Цельсія.
+natural_temp_15,natural,natural/natural_temp_15.mp3,Температура ґрунту становить п'ятнадцять градусів Цельсія.
+natural_temp_16,natural,natural/natural_temp_16.mp3,Температура ґрунту становить шістнадцять градусів Цельсія.
+natural_temp_17,natural,natural/natural_temp_17.mp3,Температура ґрунту становить сімнадцять градусів Цельсія.
+natural_temp_18,natural,natural/natural_temp_18.mp3,Температура ґрунту становить вісімнадцять градусів Цельсія.
+natural_temp_19,natural,natural/natural_temp_19.mp3,Температура ґрунту становить дев'ятнадцять градусів Цельсія.
+natural_temp_20,natural,natural/natural_temp_20.mp3,Температура ґрунту становить двадцять градусів Цельсія.
+natural_temp_21,natural,natural/natural_temp_21.mp3,Температура ґрунту становить двадцять один градус Цельсія.
+natural_temp_22,natural,natural/natural_temp_22.mp3,Температура ґрунту становить двадцять два градуси Цельсія.
+natural_temp_23,natural,natural/natural_temp_23.mp3,Температура ґрунту становить двадцять три градуси Цельсія.
+natural_temp_24,natural,natural/natural_temp_24.mp3,Температура ґрунту становить двадцять чотири градуси Цельсія.
+natural_temp_25,natural,natural/natural_temp_25.mp3,Температура ґрунту становить двадцять п'ять градусів Цельсія.
+natural_temp_26,natural,natural/natural_temp_26.mp3,Температура ґрунту становить двадцять шість градусів Цельсія.
+natural_temp_27,natural,natural/natural_temp_27.mp3,Температура ґрунту становить двадцять сім градусів Цельсія.
+natural_temp_28,natural,natural/natural_temp_28.mp3,Температура ґрунту становить двадцять вісім градусів Цельсія.
+natural_temp_29,natural,natural/natural_temp_29.mp3,Температура ґрунту становить двадцять дев'ять градусів Цельсія.
+natural_temp_30,natural,natural/natural_temp_30.mp3,Температура ґрунту становить тридцять градусів Цельсія.
+natural_temp_31,natural,natural/natural_temp_31.mp3,Температура ґрунту становить тридцять один градус Цельсія.
+natural_temp_32,natural,natural/natural_temp_32.mp3,Температура ґрунту становить тридцять два градуси Цельсія.
+natural_temp_33,natural,natural/natural_temp_33.mp3,Температура ґрунту становить тридцять три градуси Цельсія.
+natural_temp_34,natural,natural/natural_temp_34.mp3,Температура ґрунту становить тридцять чотири градуси Цельсія.
+natural_temp_35,natural,natural/natural_temp_35.mp3,Температура ґрунту становить тридцять п'ять градусів Цельсія.
+natural_temp_36,natural,natural/natural_temp_36.mp3,Температура ґрунту становить тридцять шість градусів Цельсія.
+natural_temp_37,natural,natural/natural_temp_37.mp3,Температура ґрунту становить тридцять сім градусів Цельсія.
+natural_temp_38,natural,natural/natural_temp_38.mp3,Температура ґрунту становить тридцять вісім градусів Цельсія.
+natural_temp_39,natural,natural/natural_temp_39.mp3,Температура ґрунту становить тридцять дев'ять градусів Цельсія.
+natural_temp_40,natural,natural/natural_temp_40.mp3,Температура ґрунту становить сорок градусів Цельсія.
+natural_temp_41,natural,natural/natural_temp_41.mp3,Температура ґрунту становить сорок один градус Цельсія.
+natural_temp_42,natural,natural/natural_temp_42.mp3,Температура ґрунту становить сорок два градуси Цельсія.
+natural_temp_43,natural,natural/natural_temp_43.mp3,Температура ґрунту становить сорок три градуси Цельсія.
+natural_temp_44,natural,natural/natural_temp_44.mp3,Температура ґрунту становить сорок чотири градуси Цельсія.
+natural_temp_45,natural,natural/natural_temp_45.mp3,Температура ґрунту становить сорок п'ять градусів Цельсія.
+natural_temp_46,natural,natural/natural_temp_46.mp3,Температура ґрунту становить сорок шість градусів Цельсія.
+natural_temp_47,natural,natural/natural_temp_47.mp3,Температура ґрунту становить сорок сім градусів Цельсія.
+natural_temp_48,natural,natural/natural_temp_48.mp3,Температура ґрунту становить сорок вісім градусів Цельсія.
+natural_temp_49,natural,natural/natural_temp_49.mp3,Температура ґрунту становить сорок дев'ять градусів Цельсія.
+natural_temp_50,natural,natural/natural_temp_50.mp3,Температура ґрунту становить п'ятдесят градусів Цельсія.

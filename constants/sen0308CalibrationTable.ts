@@ -192,13 +192,23 @@ export const getSen0308DerivedManualPoints = (
 
 /**
  * Determines whether a station should use the built-in experimental SEN0308 curve.
- * Default is FALSE so SEN0308 uses the fixed agronomic reference points (FC 0 / PWP 850)
- * unless the user explicitly enables the experimental 19-point table.
+ * Default is TRUE for SEN0308 so newly configured stations use the 19-point experimental table
+ * unless the user explicitly switches to manual 3-point calibration (`useExperimentalCurve === false`)
+ * or already has explicit manual PWP/FC points saved without the boolean flag.
  */
 export const shouldUseSen0308ExperimentalTable = (
   model: SensorModel,
   points?: AgronomicCalibrationPoints
 ): boolean => {
   if (model !== 'SEN0308') return false;
-  return points?.useExperimentalCurve === true;
+  if (typeof points?.useExperimentalCurve === 'boolean') {
+    return points.useExperimentalCurve;
+  }
+  const hasExplicitManualPoints =
+    typeof points?.rawPwp === 'number' &&
+    !isNaN(points.rawPwp) &&
+    typeof points?.rawFc === 'number' &&
+    !isNaN(points.rawFc) &&
+    points.rawPwp !== points.rawFc;
+  return !hasExplicitManualPoints;
 };

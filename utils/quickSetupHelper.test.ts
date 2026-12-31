@@ -167,6 +167,7 @@ describe('Stage 5 Quick Setup Helper', () => {
     expect(mergedIncomplete.sensorCalibrations[sensor].irrigationSystem?.areaHa).toBeUndefined();
     expect(mergedIncomplete.sensorCalibrations[sensor].irrigationSystem?.flowM3H).toBeUndefined();
     expect(mergedIncomplete.sensorCalibrations[sensor].agronomicPoints?.verified).toBe(false);
+    expect(mergedIncomplete.sensorCalibrations[sensor].agronomicPoints?.useExperimentalCurve).toBe(true);
 
     const capsIncomplete = buildQuickSetupCapabilities(incompleteDraft, undefined, 'ua');
     expect(capsIncomplete.isIndicativeSoil).toBe(true);

@@ -5,12 +5,17 @@ import {
   AlertTriangle,
   ArrowLeft,
   BatteryCharging,
+  Braces,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
   Cpu,
   Database,
+  Download,
+  FileSpreadsheet,
+  FileText,
   HardDrive,
   Info,
   Lock,
@@ -54,6 +59,10 @@ import {
   formatUptime,
   generateDiagnosticAlerts,
 } from '../utils/diagnosticsEngine';
+import {
+  downloadDiagnosticsReport,
+  type DiagnosticsReportFormat,
+} from '../utils/diagnosticsReportExport';
 import DiagnosticsCharts from './DiagnosticsCharts';
 import WifiNetworkPanel from './WifiNetworkPanel';
 import Loader from './Loader';
@@ -953,7 +962,28 @@ const TechnicalDiagnosticsView: React.FC<TechnicalDiagnosticsViewProps> = ({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedReceiverId, setSelectedReceiverId] = useState<string | null>(null);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState<boolean>(false);
+  const [lastDownloadedFormat, setLastDownloadedFormat] = useState<DiagnosticsReportFormat | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isExportMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
+        setIsExportMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsExportMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isExportMenuOpen]);
 
   const verifiedBoundIds = useMemo(
     () => (enterprise.boundReceiverIds ?? []).map((id) => id.trim()).filter(Boolean),
@@ -1099,6 +1129,44 @@ const TechnicalDiagnosticsView: React.FC<TechnicalDiagnosticsViewProps> = ({
   const onlineStationsCount = stations.filter((s) => !s.isOffline).length;
   const criticalAlertCount = alerts.filter((a) => a.severity === 'critical').length;
 
+  const handleDownloadReport = useCallback(
+    (format: DiagnosticsReportFormat) => {
+      if (!dataset) return;
+      downloadDiagnosticsReport(
+        {
+          enterpriseName: enterpriseDisplayName,
+          enterpriseId: enterprise.id,
+          period,
+          dataset,
+          visibleReceivers,
+          stations,
+          alerts,
+          isDemoMode,
+          isEn,
+          locale,
+        },
+        format
+      );
+      setIsExportMenuOpen(false);
+      setLastDownloadedFormat(format);
+      window.setTimeout(() => {
+        setLastDownloadedFormat((prev) => (prev === format ? null : prev));
+      }, 2200);
+    },
+    [
+      dataset,
+      enterpriseDisplayName,
+      enterprise.id,
+      period,
+      visibleReceivers,
+      stations,
+      alerts,
+      isDemoMode,
+      isEn,
+      locale,
+    ]
+  );
+
   return (
     <div className="w-full min-h-screen min-h-[100dvh] bg-gray-200 dark:bg-black flex flex-col">
       {/* Top Bar */}
@@ -1159,6 +1227,109 @@ const TechnicalDiagnosticsView: React.FC<TechnicalDiagnosticsViewProps> = ({
                   {isEn ? opt.labelEn : opt.labelUk}
                 </button>
               ))}
+            </div>
+
+            {/* Download Report Menu */}
+            <div className="relative shrink-0" ref={exportMenuRef}>
+              <button
+                type="button"
+                onClick={() => setIsExportMenuOpen((prev) => !prev)}
+                disabled={!dataset || isLoading}
+                aria-expanded={isExportMenuOpen}
+                aria-haspopup="menu"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-100 text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                title={t('Завантажити звіт технічної діагностики', 'Download technical diagnostics report')}
+              >
+                {lastDownloadedFormat ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span className="hidden sm:inline whitespace-nowrap">
+                  {lastDownloadedFormat
+                    ? t('Звіт збережено', 'Report saved')
+                    : t('Завантажити звіт', 'Download report')}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-gray-500 dark:text-gray-400 transition-transform duration-150 ${
+                    isExportMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {isExportMenuOpen && dataset && (
+                <div
+                  role="menu"
+                  aria-label={t('Формат звіту діагностики', 'Diagnostics report format')}
+                  className="absolute right-0 top-full mt-2 w-[276px] bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 p-1.5 z-50"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleDownloadReport('html')}
+                    className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors flex items-start gap-2.5"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                      <FileText className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-gray-900 dark:text-gray-100">
+                        {t('Повний звіт (HTML / друк PDF)', 'Full Report (HTML / Print PDF)')}
+                      </div>
+                      <div className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug mt-0.5">
+                        {t(
+                          'Оформлений документ із таблицями, приймачами й попередженнями',
+                          'Formatted document with tables, receivers, and alerts'
+                        )}
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleDownloadReport('csv')}
+                    className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors flex items-start gap-2.5"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
+                      <FileSpreadsheet className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-gray-900 dark:text-gray-100">
+                        {t('Таблиця для Excel (CSV)', 'Spreadsheet for Excel (CSV)')}
+                      </div>
+                      <div className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug mt-0.5">
+                        {t(
+                          'Зведення, попередження, приймачі й датчики в UTF-8',
+                          'Summary, alerts, receivers, and sensors in UTF-8'
+                        )}
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleDownloadReport('json')}
+                    className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors flex items-start gap-2.5"
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 flex items-center justify-center shrink-0 mt-0.5">
+                      <Braces className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-gray-900 dark:text-gray-100">
+                        {t('Технічний знімок (JSON)', 'Technical Snapshot (JSON)')}
+                      </div>
+                      <div className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug mt-0.5">
+                        {t(
+                          'Структурована телеметрія для інженерного аналізу',
+                          'Structured telemetry for engineering support'
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              )}
             </div>
 
             <button

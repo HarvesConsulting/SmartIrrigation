@@ -124,7 +124,7 @@ export const getSuggestedAgronomicPoints = (model: SensorModel): AgronomicCalibr
     };
   }
   return {
-    useExperimentalCurve: false,
+    useExperimentalCurve: true,
     rawAir: SEN0308_EXPERIMENTAL_DEFAULT_AIR,
     rawPwp: 850,
     rawFc: 0,

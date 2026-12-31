@@ -756,6 +756,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         mode: 'agronomic',
         agronomicPoints: {
           ...defaults,
+          useExperimentalCurve: false,
           rawAir: current.agronomicPoints?.rawAir ?? defaults.rawAir,
         },
       };
@@ -1640,35 +1641,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <button
                             type="button"
-                            onClick={() => handleToggleSen0308Source(false)}
-                            className={`text-left p-3 rounded-xl border transition-colors ${
-                              !useSen0308Experimental
-                                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 dark:border-emerald-600'
-                                : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-black text-gray-900 dark:text-white">
-                                {t('Опорні точки (PWP / FC / SAT)', 'Reference points (PWP / FC / SAT)')}
-                              </span>
-                              {!useSen0308Experimental && (
-                                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                              )}
-                            </div>
-                            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                              {t(
-                                'За замовчуванням · верхня межа 0, PWP 850 (можна підкоригувати вручну)',
-                                'Default · upper limit 0, PWP 850 (can be refined manually)'
-                              )}
-                            </p>
-                          </button>
-
-                          <button
-                            type="button"
                             onClick={() => handleToggleSen0308Source(true)}
                             className={`text-left p-3 rounded-xl border transition-colors ${
                               useSen0308Experimental
-                                ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-500 dark:border-blue-600'
+                                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-500 dark:border-emerald-600'
                                 : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
                             }`}
                           >
@@ -1677,13 +1653,38 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                 {t('Експериментальна таблиця SEN0308', 'SEN0308 experimental table')}
                               </span>
                               {useSen0308Experimental && (
+                                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                              {t(
+                                'За замовчуванням · 19 точок (0–3100 RAW) під піщаний, суглинковий і глинистий ґрунти',
+                                'Default · 19 points (0–3100 RAW) for sandy, loam, and clay soils'
+                              )}
+                            </p>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSen0308Source(false)}
+                            className={`text-left p-3 rounded-xl border transition-colors ${
+                              !useSen0308Experimental
+                                ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-500 dark:border-blue-600'
+                                : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-black text-gray-900 dark:text-white">
+                                {t('Опорні точки (PWP / FC / SAT)', 'Reference points (PWP / FC / SAT)')}
+                              </span>
+                              {!useSen0308Experimental && (
                                 <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                               )}
                             </div>
                             <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
                               {t(
-                                'Опційно · 19 точок (0–3100 RAW) під піщаний, суглинковий і глинистий ґрунти',
-                                'Optional · 19 points (0–3100 RAW) for sandy, loam, and clay soils'
+                                'Опційно · ручні точки (верхня межа 0, PWP 850 — можна підкоригувати вручну)',
+                                'Optional · manual points (upper limit 0, PWP 850 — can be refined manually)'
                               )}
                             </p>
                           </button>
@@ -1859,13 +1860,16 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             </span>
                             <button
                               type="button"
-                              onClick={() =>
-                                handleUpdateCalibration(currentSensor, (current) => ({
-                                  ...current,
-                                  mode: 'agronomic',
-                                  agronomicPoints: getSuggestedAgronomicPoints(effectiveModel),
-                                }))
-                              }
+                                onClick={() =>
+                                  handleUpdateCalibration(currentSensor, (current) => ({
+                                    ...current,
+                                    mode: 'agronomic',
+                                    agronomicPoints: {
+                                      ...getSuggestedAgronomicPoints(effectiveModel),
+                                      useExperimentalCurve: false,
+                                    },
+                                  }))
+                                }
                               className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
                             >
                               <Sparkles className="w-3.5 h-3.5" />

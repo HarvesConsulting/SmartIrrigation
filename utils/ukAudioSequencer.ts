@@ -383,6 +383,13 @@ function appendNormPhrases(
   return true;
 }
 
+/** Use the complete recording for 1–30 days; keep the compositional fallback for longer forecasts. */
+function appendInDaysPhrases(items: AudioSequenceItem[], days: number): void {
+  pushNaturalOrFallback(items, `natural_in_days_${Math.round(days)}`, [
+    'common_in_time', ...numberWithUnitToUkPhraseIds(days, 'day'),
+  ]);
+}
+
 function appendNextIrrigationForecastPhrases(
   items: AudioSequenceItem[],
   snapshot: VoiceStationSnapshot,
@@ -416,8 +423,7 @@ function appendNextIrrigationForecastPhrases(
     }
     if (typeof forecast.daysUntilIrrigation === 'number' && forecast.daysUntilIrrigation > 2) {
       pushPhrase(items, leadPhraseId);
-      pushPhrase(items, 'common_in_time');
-      pushPhrases(items, numberWithUnitToUkPhraseIds(forecast.daysUntilIrrigation, 'day'));
+      appendInDaysPhrases(items, forecast.daysUntilIrrigation);
       return true;
     }
     if (forecast.status === 'rain_expected') {
@@ -440,13 +446,13 @@ function appendNextIrrigationForecastPhrases(
   if (fallbackHours !== null && Number.isFinite(fallbackHours) && fallbackHours > 0) {
     pushPhrase(items, leadPhraseId);
     pushPhrase(items, 'common_approx');
-    pushPhrase(items, 'common_in_time');
     if (fallbackHours < 24) {
+      pushPhrase(items, 'common_in_time');
       const hrs = Math.max(1, Math.round(fallbackHours));
       pushPhrases(items, numberWithUnitToUkPhraseIds(hrs, 'hour_acc'));
     } else {
       const days = Math.max(1, Math.round(fallbackHours / 24));
-      pushPhrases(items, numberWithUnitToUkPhraseIds(days, 'day'));
+      appendInDaysPhrases(items, days);
     }
     return true;
   }
@@ -493,6 +499,9 @@ function appendSummaryCategoryCount(
   if (count <= 0) return;
   if (count === 1) {
     pushPhrase(items, oneId);
+  } else if (count === 2) {
+    const naturalId = oneId.replace(/^common_summary_/, 'natural_summary_').replace(/_1$/, '_2');
+    pushNaturalOrFallback(items, naturalId, [...integerToUkPhraseIds(2, 'fem'), fewId]);
   } else {
     pushPhrases(items, integerToUkPhraseIds(count, 'fem'));
     pushPhrase(items, ukPlural(count, oneId.replace(/_1$/, '_one_tail'), fewId, manyId));
@@ -517,8 +526,14 @@ export function buildFarmSummaryAudioSegment(
     return { id: 'summary', items };
   }
 
-  pushPhrase(items, 'common_in_system');
-  pushPhrases(items, numberWithUnitToUkPhraseIds(stats.totalStations, 'station'));
+  if (stats.totalStations === 2) {
+    pushNaturalOrFallback(items, 'natural_count_stations_2', [
+      'common_in_system', ...numberWithUnitToUkPhraseIds(2, 'station')
+    ]);
+  } else {
+    pushPhrase(items, 'common_in_system');
+    pushPhrases(items, numberWithUnitToUkPhraseIds(stats.totalStations, 'station'));
+  }
   pushPause(items, PAUSE_SENTENCE_MS);
 
   if (

@@ -1,10 +1,10 @@
 {
-  "version": "2.2.0",
+  "version": "2.2.2",
   "language": "uk-UA",
   "format": "mp3",
   "basePath": "/audio/uk",
   "generatedFor": "HolosTTS",
-  "totalPhrases": 569,
+  "totalPhrases": 605,
   "categories": [
     "common",
     "numbers",
@@ -1941,21 +1941,21 @@
       "category": "units",
       "filename": "units/unit_day_one.mp3",
       "path": "/audio/uk/units/unit_day_one.mp3",
-      "text": "день."
+      "text": "День."
     },
     {
       "id": "unit_day_few",
       "category": "units",
       "filename": "units/unit_day_few.mp3",
       "path": "/audio/uk/units/unit_day_few.mp3",
-      "text": "дні."
+      "text": "Дні."
     },
     {
       "id": "unit_day_many",
       "category": "units",
       "filename": "units/unit_day_many.mp3",
       "path": "/audio/uk/units/unit_day_many.mp3",
-      "text": "днів."
+      "text": "Днів."
     },
     {
       "id": "tech_offline",
@@ -4000,6 +4000,258 @@
       "filename": "natural/natural_temp_50.mp3",
       "path": "/audio/uk/natural/natural_temp_50.mp3",
       "text": "Температура ґрунту становить п'ятдесят градусів Цельсія."
+    },
+    {
+      "id": "natural_count_stations_2",
+      "category": "natural",
+      "filename": "natural/natural_count_stations_2.mp3",
+      "path": "/audio/uk/natural/natural_count_stations_2.mp3",
+      "text": "У системі дві станції."
+    },
+    {
+      "id": "natural_summary_urgent_2",
+      "category": "natural",
+      "filename": "natural/natural_summary_urgent_2.mp3",
+      "path": "/audio/uk/natural/natural_summary_urgent_2.mp3",
+      "text": "Дві ділянки потребують термінового поливу."
+    },
+    {
+      "id": "natural_summary_overwet_2",
+      "category": "natural",
+      "filename": "natural/natural_summary_overwet_2.mp3",
+      "path": "/audio/uk/natural/natural_summary_overwet_2.mp3",
+      "text": "Дві ділянки мають надлишок вологи."
+    },
+    {
+      "id": "natural_summary_prepare_2",
+      "category": "natural",
+      "filename": "natural/natural_summary_prepare_2.mp3",
+      "path": "/audio/uk/natural/natural_summary_prepare_2.mp3",
+      "text": "Дві ділянки готуються до поливу."
+    },
+    {
+      "id": "natural_summary_optimal_2",
+      "category": "natural",
+      "filename": "natural/natural_summary_optimal_2.mp3",
+      "path": "/audio/uk/natural/natural_summary_optimal_2.mp3",
+      "text": "Дві ділянки в оптимальному стані."
+    },
+    {
+      "id": "natural_summary_unavailable_2",
+      "category": "natural",
+      "filename": "natural/natural_summary_unavailable_2.mp3",
+      "path": "/audio/uk/natural/natural_summary_unavailable_2.mp3",
+      "text": "Дві станції без актуальних даних."
+    },
+    {
+      "id": "natural_in_days_1",
+      "category": "natural",
+      "filename": "natural/natural_in_days_1.mp3",
+      "path": "/audio/uk/natural/natural_in_days_1.mp3",
+      "text": "через один день."
+    },
+    {
+      "id": "natural_in_days_2",
+      "category": "natural",
+      "filename": "natural/natural_in_days_2.mp3",
+      "path": "/audio/uk/natural/natural_in_days_2.mp3",
+      "text": "через два дні."
+    },
+    {
+      "id": "natural_in_days_3",
+      "category": "natural",
+      "filename": "natural/natural_in_days_3.mp3",
+      "path": "/audio/uk/natural/natural_in_days_3.mp3",
+      "text": "через три дні."
+    },
+    {
+      "id": "natural_in_days_4",
+      "category": "natural",
+      "filename": "natural/natural_in_days_4.mp3",
+      "path": "/audio/uk/natural/natural_in_days_4.mp3",
+      "text": "через чотири дні."
+    },
+    {
+      "id": "natural_in_days_5",
+      "category": "natural",
+      "filename": "natural/natural_in_days_5.mp3",
+      "path": "/audio/uk/natural/natural_in_days_5.mp3",
+      "text": "через п'ять днів."
+    },
+    {
+      "id": "natural_in_days_6",
+      "category": "natural",
+      "filename": "natural/natural_in_days_6.mp3",
+      "path": "/audio/uk/natural/natural_in_days_6.mp3",
+      "text": "через шість днів."
+    },
+    {
+      "id": "natural_in_days_7",
+      "category": "natural",
+      "filename": "natural/natural_in_days_7.mp3",
+      "path": "/audio/uk/natural/natural_in_days_7.mp3",
+      "text": "через сім днів."
+    },
+    {
+      "id": "natural_in_days_8",
+      "category": "natural",
+      "filename": "natural/natural_in_days_8.mp3",
+      "path": "/audio/uk/natural/natural_in_days_8.mp3",
+      "text": "через вісім днів."
+    },
+    {
+      "id": "natural_in_days_9",
+      "category": "natural",
+      "filename": "natural/natural_in_days_9.mp3",
+      "path": "/audio/uk/natural/natural_in_days_9.mp3",
+      "text": "через дев'ять днів."
+    },
+    {
+      "id": "natural_in_days_10",
+      "category": "natural",
+      "filename": "natural/natural_in_days_10.mp3",
+      "path": "/audio/uk/natural/natural_in_days_10.mp3",
+      "text": "через десять днів."
+    },
+    {
+      "id": "natural_in_days_11",
+      "category": "natural",
+      "filename": "natural/natural_in_days_11.mp3",
+      "path": "/audio/uk/natural/natural_in_days_11.mp3",
+      "text": "через одинадцять днів."
+    },
+    {
+      "id": "natural_in_days_12",
+      "category": "natural",
+      "filename": "natural/natural_in_days_12.mp3",
+      "path": "/audio/uk/natural/natural_in_days_12.mp3",
+      "text": "через дванадцять днів."
+    },
+    {
+      "id": "natural_in_days_13",
+      "category": "natural",
+      "filename": "natural/natural_in_days_13.mp3",
+      "path": "/audio/uk/natural/natural_in_days_13.mp3",
+      "text": "через тринадцять днів."
+    },
+    {
+      "id": "natural_in_days_14",
+      "category": "natural",
+      "filename": "natural/natural_in_days_14.mp3",
+      "path": "/audio/uk/natural/natural_in_days_14.mp3",
+      "text": "через чотирнадцять днів."
+    },
+    {
+      "id": "natural_in_days_15",
+      "category": "natural",
+      "filename": "natural/natural_in_days_15.mp3",
+      "path": "/audio/uk/natural/natural_in_days_15.mp3",
+      "text": "через п'ятнадцять днів."
+    },
+    {
+      "id": "natural_in_days_16",
+      "category": "natural",
+      "filename": "natural/natural_in_days_16.mp3",
+      "path": "/audio/uk/natural/natural_in_days_16.mp3",
+      "text": "через шістнадцять днів."
+    },
+    {
+      "id": "natural_in_days_17",
+      "category": "natural",
+      "filename": "natural/natural_in_days_17.mp3",
+      "path": "/audio/uk/natural/natural_in_days_17.mp3",
+      "text": "через сімнадцять днів."
+    },
+    {
+      "id": "natural_in_days_18",
+      "category": "natural",
+      "filename": "natural/natural_in_days_18.mp3",
+      "path": "/audio/uk/natural/natural_in_days_18.mp3",
+      "text": "через вісімнадцять днів."
+    },
+    {
+      "id": "natural_in_days_19",
+      "category": "natural",
+      "filename": "natural/natural_in_days_19.mp3",
+      "path": "/audio/uk/natural/natural_in_days_19.mp3",
+      "text": "через дев'ятнадцять днів."
+    },
+    {
+      "id": "natural_in_days_20",
+      "category": "natural",
+      "filename": "natural/natural_in_days_20.mp3",
+      "path": "/audio/uk/natural/natural_in_days_20.mp3",
+      "text": "через двадцять днів."
+    },
+    {
+      "id": "natural_in_days_21",
+      "category": "natural",
+      "filename": "natural/natural_in_days_21.mp3",
+      "path": "/audio/uk/natural/natural_in_days_21.mp3",
+      "text": "через двадцять один день."
+    },
+    {
+      "id": "natural_in_days_22",
+      "category": "natural",
+      "filename": "natural/natural_in_days_22.mp3",
+      "path": "/audio/uk/natural/natural_in_days_22.mp3",
+      "text": "через двадцять два дні."
+    },
+    {
+      "id": "natural_in_days_23",
+      "category": "natural",
+      "filename": "natural/natural_in_days_23.mp3",
+      "path": "/audio/uk/natural/natural_in_days_23.mp3",
+      "text": "через двадцять три дні."
+    },
+    {
+      "id": "natural_in_days_24",
+      "category": "natural",
+      "filename": "natural/natural_in_days_24.mp3",
+      "path": "/audio/uk/natural/natural_in_days_24.mp3",
+      "text": "через двадцять чотири дні."
+    },
+    {
+      "id": "natural_in_days_25",
+      "category": "natural",
+      "filename": "natural/natural_in_days_25.mp3",
+      "path": "/audio/uk/natural/natural_in_days_25.mp3",
+      "text": "через двадцять п'ять днів."
+    },
+    {
+      "id": "natural_in_days_26",
+      "category": "natural",
+      "filename": "natural/natural_in_days_26.mp3",
+      "path": "/audio/uk/natural/natural_in_days_26.mp3",
+      "text": "через двадцять шість днів."
+    },
+    {
+      "id": "natural_in_days_27",
+      "category": "natural",
+      "filename": "natural/natural_in_days_27.mp3",
+      "path": "/audio/uk/natural/natural_in_days_27.mp3",
+      "text": "через двадцять сім днів."
+    },
+    {
+      "id": "natural_in_days_28",
+      "category": "natural",
+      "filename": "natural/natural_in_days_28.mp3",
+      "path": "/audio/uk/natural/natural_in_days_28.mp3",
+      "text": "через двадцять вісім днів."
+    },
+    {
+      "id": "natural_in_days_29",
+      "category": "natural",
+      "filename": "natural/natural_in_days_29.mp3",
+      "path": "/audio/uk/natural/natural_in_days_29.mp3",
+      "text": "через двадцять дев'ять днів."
+    },
+    {
+      "id": "natural_in_days_30",
+      "category": "natural",
+      "filename": "natural/natural_in_days_30.mp3",
+      "path": "/audio/uk/natural/natural_in_days_30.mp3",
+      "text": "через тридцять днів."
     }
   ]
 }

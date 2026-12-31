@@ -44,7 +44,7 @@ export interface UkAudioManifest {
   phrases: UkAudioPhraseEntry[];
 }
 
-export const UK_AUDIO_MANIFEST_VERSION = '2.2.0';
+export const UK_AUDIO_MANIFEST_VERSION = '2.2.2';
 export const UK_AUDIO_BASE_PATH = '/audio/uk';
 export const UK_AUDIO_MANIFEST_URL = `${UK_AUDIO_BASE_PATH}/manifest.json`;
 
@@ -417,9 +417,9 @@ const UNIT_PHRASES: UkAudioPhraseEntry[] = [
   entry('units', 'unit_minute_few', 'хвилини.'),
   entry('units', 'unit_minute_many', 'хвилин.'),
 
-  entry('units', 'unit_day_one', 'день.'),
-  entry('units', 'unit_day_few', 'дні.'),
-  entry('units', 'unit_day_many', 'днів.'),
+  entry('units', 'unit_day_one', 'День.'),
+  entry('units', 'unit_day_few', 'Дні.'),
+  entry('units', 'unit_day_many', 'Днів.'),
 ];
 
 // ============================================================================
@@ -705,6 +705,42 @@ export const UK_AUDIO_PHRASES: UkAudioPhraseEntry[] = [
   entry('natural', "natural_temp_48", "Температура ґрунту становить сорок вісім градусів Цельсія."),
   entry('natural', "natural_temp_49", "Температура ґрунту становить сорок дев'ять градусів Цельсія."),
   entry('natural', "natural_temp_50", "Температура ґрунту становить п'ятдесят градусів Цельсія."),
+  entry('natural', "natural_count_stations_2", "У системі дві станції."),
+  entry('natural', "natural_summary_urgent_2", "Дві ділянки потребують термінового поливу."),
+  entry('natural', "natural_summary_overwet_2", "Дві ділянки мають надлишок вологи."),
+  entry('natural', "natural_summary_prepare_2", "Дві ділянки готуються до поливу."),
+  entry('natural', "natural_summary_optimal_2", "Дві ділянки в оптимальному стані."),
+  entry('natural', "natural_summary_unavailable_2", "Дві станції без актуальних даних."),
+  entry('natural', "natural_in_days_1", "через один день."),
+  entry('natural', "natural_in_days_2", "через два дні."),
+  entry('natural', "natural_in_days_3", "через три дні."),
+  entry('natural', "natural_in_days_4", "через чотири дні."),
+  entry('natural', "natural_in_days_5", "через п'ять днів."),
+  entry('natural', "natural_in_days_6", "через шість днів."),
+  entry('natural', "natural_in_days_7", "через сім днів."),
+  entry('natural', "natural_in_days_8", "через вісім днів."),
+  entry('natural', "natural_in_days_9", "через дев'ять днів."),
+  entry('natural', "natural_in_days_10", "через десять днів."),
+  entry('natural', "natural_in_days_11", "через одинадцять днів."),
+  entry('natural', "natural_in_days_12", "через дванадцять днів."),
+  entry('natural', "natural_in_days_13", "через тринадцять днів."),
+  entry('natural', "natural_in_days_14", "через чотирнадцять днів."),
+  entry('natural', "natural_in_days_15", "через п'ятнадцять днів."),
+  entry('natural', "natural_in_days_16", "через шістнадцять днів."),
+  entry('natural', "natural_in_days_17", "через сімнадцять днів."),
+  entry('natural', "natural_in_days_18", "через вісімнадцять днів."),
+  entry('natural', "natural_in_days_19", "через дев'ятнадцять днів."),
+  entry('natural', "natural_in_days_20", "через двадцять днів."),
+  entry('natural', "natural_in_days_21", "через двадцять один день."),
+  entry('natural', "natural_in_days_22", "через двадцять два дні."),
+  entry('natural', "natural_in_days_23", "через двадцять три дні."),
+  entry('natural', "natural_in_days_24", "через двадцять чотири дні."),
+  entry('natural', "natural_in_days_25", "через двадцять п'ять днів."),
+  entry('natural', "natural_in_days_26", "через двадцять шість днів."),
+  entry('natural', "natural_in_days_27", "через двадцять сім днів."),
+  entry('natural', "natural_in_days_28", "через двадцять вісім днів."),
+  entry('natural', "natural_in_days_29", "через двадцять дев'ять днів."),
+  entry('natural', "natural_in_days_30", "через тридцять днів."),
 ];
 
 export const UK_AUDIO_PHRASE_BY_ID: ReadonlyMap<string, UkAudioPhraseEntry> = new Map(

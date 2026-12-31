@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo, useRef, startTransition } from 'react';
-import { AudioLines, Building2, CalendarClock, ChevronDown, Droplets, AlertTriangle, RefreshCw, Sparkles, Thermometer, X } from 'lucide-react';
+import { AudioLines, Building2, CalendarClock, Droplets, AlertTriangle, RefreshCw, Sparkles, Thermometer, X } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import {
   getRecentSheetData,
@@ -2617,7 +2617,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
               {/* Embedded Top-Bar Moisture Monitor (Desktop center slot) */}
               {activeEnterprise && !firestoreError && !fetchError && sensorColumns.length > 0 && (
-                <div className="hidden lg:flex flex-1 min-w-[280px] max-w-[580px] mx-1 xl:mx-3">
+                <div className="hidden lg:flex flex-1 min-w-[280px] max-w-[680px] mx-1 xl:mx-3">
                   <TopBarMoistureMonitor
                     sensorColumns={sensorColumns}
                     sparklineBySensor={sparklineBySensor}
@@ -2668,43 +2668,6 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                     </svg>
                   )}
                 </button>
-                {activeEnterprise &&
-                  (isDemoMode ? (
-                    <div
-                      className="min-h-[36px] sm:min-h-[40px] flex items-center gap-1 sm:gap-2 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100 shadow-sm max-w-[100px] sm:max-w-[200px]"
-                      title={t('Демонстраційне господарство Harvest Demo Farm', 'Harvest Demo Farm')}
-                    >
-                      <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span className="text-[11px] sm:text-xs font-black truncate">
-                        {activeEnterprise.name}
-                      </span>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={openEnterpriseListModal}
-                      className="min-h-[36px] sm:min-h-[40px] flex items-center gap-1 sm:gap-2 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-900 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[96px] sm:max-w-[200px]"
-                      title={t('Обрати або додати підприємство (Google Таблицю)', 'Select or add a farm (Google Sheet)')}
-                    >
-                      <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span className="text-[11px] sm:text-xs font-black truncate">
-                        {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
-                      </span>
-                      <ChevronDown className="w-3 h-3 sm:w-4 sm:h-4 text-gray-400 shrink-0" />
-                    </button>
-                  ))}
-                {canViewLoginStats && (
-                  <button
-                    type="button"
-                    onClick={() => setIsLoginStatsOpen(true)}
-                    className="hidden sm:flex min-h-[40px] items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-800 dark:text-gray-100 shadow-sm transition-all active:scale-95"
-                    title={t('Статистика входу унікальних користувачів', 'Unique user login statistics')}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-600 dark:text-emerald-400 shrink-0"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>
-                    <span className="hidden xl:inline text-xs font-black">
-                      {t('Статистика', 'Stats')}
-                    </span>
-                  </button>
-                )}
                 <UserProfileMenu
                   enterpriseCount={enterprises.length}
                   onOpenEnterprises={openEnterpriseListModal}
@@ -2998,26 +2961,6 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
               </div>
 
               <div className="flex items-center gap-1 sm:gap-3 shrink-0">
-                {activeEnterprise &&
-                  (isDemoMode ? (
-                    <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-xs font-black text-amber-950 dark:text-amber-100">
-                      <Building2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                      <span className="truncate max-w-[165px]">
-                        {activeEnterprise.name}
-                      </span>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={openEnterpriseListModal}
-                      className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-black text-gray-800 dark:text-gray-200 hover:border-emerald-500 dark:hover:border-emerald-500 transition-all"
-                    >
-                      <Building2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                      <span className="truncate max-w-[160px]">
-                        {getLocalizedEnterpriseName(activeEnterprise.name, lang)}
-                      </span>
-                    </button>
-                  ))}
-
                 <div className="hidden sm:flex flex-col items-end">
                   <span className="text-[10px] font-black text-gray-400 dark:text-gray-500 uppercase leading-none">
                     {t('Зараз перегляд', 'Now viewing')}
@@ -3272,9 +3215,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
               : undefined
           }
           onOpenEnterprises={openEnterpriseListModal}
+          onOpenLoginStats={canViewLoginStats ? () => setIsLoginStatsOpen(true) : undefined}
           activeEnterpriseName={getLocalizedEnterpriseName(activeEnterprise.name, lang)}
           lastUpdated={lastUpdated}
-          etData={etData}
           isDemoMode={isDemoMode}
           sensorStatus={
             !firestoreError && !fetchError

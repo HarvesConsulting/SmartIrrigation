@@ -15,9 +15,10 @@ interface TimeRangePickerProps {
   availableDateBounds: DateBounds | null;
   onSelectPreset: (range: Exclude<TimeRange, 'custom'>) => void;
   onSelectCustomRange: (range: CustomDateRange) => void;
+  onAfterSelect?: () => void;
   placement?: 'top' | 'bottom';
   align?: 'left' | 'right';
-  variant?: 'dock' | 'header';
+  variant?: 'dock' | 'header' | 'inline';
 }
 
 export const toLocalDateInputValue = (timestamp: number): string => {
@@ -71,12 +72,14 @@ const TimeRangePicker: React.FC<TimeRangePickerProps> = ({
   availableDateBounds,
   onSelectPreset,
   onSelectCustomRange,
+  onAfterSelect,
   placement = 'top',
   align = 'left',
   variant = 'dock',
 }) => {
   const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
+  const [isCustomExpanded, setIsCustomExpanded] = useState(timeRange === 'custom');
   const [draftStart, setDraftStart] = useState<string>('');
   const [draftEnd, setDraftEnd] = useState<string>('');
   const [popoverStyle, setPopoverStyle] = useState<React.CSSProperties>({});
@@ -89,7 +92,7 @@ const TimeRangePicker: React.FC<TimeRangePickerProps> = ({
   const defaultStartIso = clampIsoDate(shiftIsoDate(defaultEndIso, -6), availableDateBounds);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (variant !== 'inline' && !isOpen) return;
     if (customDateRange) {
       setDraftStart(customDateRange.startDate);
       setDraftEnd(customDateRange.endDate);
@@ -97,10 +100,10 @@ const TimeRangePicker: React.FC<TimeRangePickerProps> = ({
       setDraftStart(defaultStartIso);
       setDraftEnd(defaultEndIso);
     }
-  }, [isOpen, customDateRange, defaultStartIso, defaultEndIso]);
+  }, [variant, isOpen, customDateRange, defaultStartIso, defaultEndIso]);
 
   useLayoutEffect(() => {
-    if (!isOpen) return;
+    if (variant === 'inline' || !isOpen) return;
     const updatePosition = () => {
       const trigger = triggerRef.current;
       if (!trigger || typeof window === 'undefined') return;
@@ -142,10 +145,10 @@ const TimeRangePicker: React.FC<TimeRangePickerProps> = ({
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [isOpen, placement, align]);
+  }, [variant, isOpen, placement, align]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (variant === 'inline' || !isOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
       const insideTrigger = containerRef.current?.contains(target);
@@ -165,7 +168,7 @@ const TimeRangePicker: React.FC<TimeRangePickerProps> = ({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen]);
+  }, [variant, isOpen]);
 
   const activeLabel =
     timeRange === 'custom' && customDateRange
@@ -186,6 +189,7 @@ const TimeRangePicker: React.FC<TimeRangePickerProps> = ({
     const endDate = draftStart <= draftEnd ? draftEnd : draftStart;
     onSelectCustomRange({ startDate, endDate });
     setIsOpen(false);
+    onAfterSelect?.();
   };
 
   const handleQuickDays = (days: number) => {
@@ -195,6 +199,7 @@ const TimeRangePicker: React.FC<TimeRangePickerProps> = ({
     setDraftEnd(endDate);
     onSelectCustomRange({ startDate, endDate });
     setIsOpen(false);
+    onAfterSelect?.();
   };
 
   const presets: Array<{ id: Exclude<TimeRange, 'custom'>; label: string }> = [
@@ -202,6 +207,146 @@ const TimeRangePicker: React.FC<TimeRangePickerProps> = ({
     { id: '7d', label: t('7 днів', '7 days') },
     { id: 'all', label: t('Весь час', 'All time') },
   ];
+
+  if (variant === 'inline') {
+    return (
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[10px] font-black uppercase text-gray-400 dark:text-gray-400 tracking-widest">
+            <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>{t('Інтервал даних', 'Time interval')}</span>
+          </div>
+          <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 tabular-nums truncate">
+            {activeLabel}
+          </span>
+        </div>
+
+        {/* Fast presets */}
+        <div className="grid grid-cols-3 gap-1 p-1 bg-gray-100 dark:bg-gray-900 rounded-xl">
+          {presets.map((preset) => {
+            const isActive = timeRange === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  onSelectPreset(preset.id);
+                  onAfterSelect?.();
+                }}
+                className={`min-h-[34px] px-2 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                  isActive
+                    ? 'bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 shadow-sm'
+                    : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={() => handleQuickDays(14)}
+            className="min-h-[34px] px-2 py-1.5 rounded-lg text-[11px] font-semibold text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-900/80 hover:bg-gray-100 dark:hover:bg-gray-900 border border-gray-200/80 dark:border-gray-700/80 transition-colors whitespace-nowrap"
+          >
+            {t('14 днів', '14 days')}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleQuickDays(30)}
+            className="min-h-[34px] px-2 py-1.5 rounded-lg text-[11px] font-semibold text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-900/80 hover:bg-gray-100 dark:hover:bg-gray-900 border border-gray-200/80 dark:border-gray-700/80 transition-colors whitespace-nowrap"
+          >
+            {t('30 днів', '30 days')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsCustomExpanded((prev) => !prev)}
+            aria-expanded={isCustomExpanded}
+            className={`min-h-[34px] px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1 ${
+              isCustomExpanded || timeRange === 'custom'
+                ? 'bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300'
+                : 'text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-900/80 hover:bg-gray-100 dark:hover:bg-gray-900 border-gray-200/80 dark:border-gray-700/80'
+            }`}
+          >
+            <span>{t('Дати', 'Dates')}</span>
+            <ChevronDown
+              className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
+                isCustomExpanded ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+        </div>
+
+        {isCustomExpanded && (
+          <form
+            onSubmit={handleApplyCustom}
+            className="pt-2 border-t border-gray-100 dark:border-gray-700/80 space-y-2"
+          >
+            {availableDateBounds && (
+              <div className="flex items-center justify-between text-[10px] font-medium text-gray-400 dark:text-gray-500 tabular-nums">
+                <span>{t('Доступний діапазон', 'Available range')}</span>
+                <span>
+                  {formatShortDateLabel(availableDateBounds.minDate)} –{' '}
+                  {formatShortDateLabel(availableDateBounds.maxDate)}
+                </span>
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-1.5">
+              <label className="block space-y-1 min-w-0">
+                <span className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400">
+                  {t('Від', 'From')}
+                </span>
+                <input
+                  type="date"
+                  value={draftStart}
+                  min={availableDateBounds?.minDate}
+                  max={availableDateBounds?.maxDate || todayIso}
+                  onChange={(e) => setDraftStart(e.target.value)}
+                  className="w-full min-w-0 px-2 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-[11px] font-semibold text-gray-900 dark:text-gray-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  required
+                />
+              </label>
+
+              <label className="block space-y-1 min-w-0">
+                <span className="block text-[10px] font-semibold text-gray-500 dark:text-gray-400">
+                  {t('До', 'To')}
+                </span>
+                <input
+                  type="date"
+                  value={draftEnd}
+                  min={availableDateBounds?.minDate}
+                  max={availableDateBounds?.maxDate || todayIso}
+                  onChange={(e) => setDraftEnd(e.target.value)}
+                  className="w-full min-w-0 px-2 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-[11px] font-semibold text-gray-900 dark:text-gray-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  required
+                />
+              </label>
+            </div>
+
+            {isReversed && (
+              <p className="text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                {t(
+                  'Початкова дата пізніша за кінцеву — діапазон буде впорядковано.',
+                  'Start date is after end date — range will be sorted automatically.'
+                )}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={!isValidDraft}
+              className="w-full min-h-[36px] py-1.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              <Check className="w-3.5 h-3.5" />
+              {t('Показати період', 'Apply period')}
+            </button>
+          </form>
+        )}
+      </div>
+    );
+  }
 
   const popoverNode = isOpen ? (
     <div

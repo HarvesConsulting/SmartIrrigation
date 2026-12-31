@@ -265,17 +265,21 @@ function extractShortWhenLabel(
   return { label: raw, isUndetermined: false };
 }
 
+function sanitizeVoiceTitle(text: string): string {
+  return text.replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim();
+}
+
 function buildTrendSentence(trend: MoistureChangeRateInfo, lang: Language): string | null {
   if (trend.kind === 'unavailable') return null;
 
   if (lang === 'ua') {
     switch (trend.kind) {
       case 'rising_fast':
-        return 'Зафіксовано помітне підвищення вологості ґрунту.';
+        return 'Вологість помітно зростає.';
       case 'falling_fast':
-        return 'Вологість ґрунту знижується прискореними темпами.';
+        return 'Вологість швидко знижується.';
       case 'slow':
-        return 'Вологість ґрунту змінюється без різких перепадів.';
+        return 'Вологість змінюється рівномірно.';
       default:
         return null;
     }
@@ -283,11 +287,11 @@ function buildTrendSentence(trend: MoistureChangeRateInfo, lang: Language): stri
 
   switch (trend.kind) {
     case 'rising_fast':
-      return 'Soil moisture is rising noticeably after irrigation or rainfall.';
+      return 'Moisture is rising noticeably.';
     case 'falling_fast':
-      return 'Soil moisture is declining rapidly.';
+      return 'Moisture is dropping rapidly.';
     case 'slow':
-      return 'Soil moisture dynamics are steady with no sharp changes.';
+      return 'Moisture is changing steadily.';
     default:
       return null;
   }
@@ -321,23 +325,23 @@ function buildNormPhrase(
   const isIndicative = Boolean(irrRec.isIndicative || (isAgronomic && calibrationVerified === false));
 
   if (lang === 'ua') {
-    const normWord = isIndicative ? 'орієнтовна норма поливу' : 'рекомендована норма поливу';
+    const normWord = isIndicative ? 'орієнтовна норма' : 'норма поливу';
     if (compact) {
-      const parts = [`${normWord} — ${m3Ha} м³/га`];
-      if (durationStr) parts.push(`тривалість близько ${durationStr}`);
+      const parts = [`${normWord} ${m3Ha} м³/га`];
+      if (durationStr) parts.push(`близько ${durationStr}`);
       return `${parts.join(', ')}.`;
     }
 
-    const parts: string[] = [`${normWord.charAt(0).toUpperCase()}${normWord.slice(1)} становить ${m3Ha} м³/га`];
+    const parts: string[] = [`${normWord.charAt(0).toUpperCase()}${normWord.slice(1)}: ${m3Ha} м³/га`];
     if (totalVol !== null) {
-      parts.push(`загальний об’єм на ділянку — ${totalVol} м³`);
+      parts.push(`об’єм ${totalVol} м³`);
     }
     if (durationStr) {
-      parts.push(`орієнтовна тривалість поливу — ${durationStr}`);
+      parts.push(`тривалість ${durationStr}`);
     }
     let sentence = `${parts.join(', ')}.`;
     if (irrRec.splitApplications > 1 && irrRec.perApplicationM3Ha) {
-      sentence += ` Рекомендується розділити полив на ${ukFormatCount(
+      sentence += ` Розділіть на ${ukFormatCount(
         irrRec.splitApplications,
         'прийом',
         'прийоми',
@@ -347,23 +351,23 @@ function buildNormPhrase(
     return sentence;
   }
 
-  const normLabel = isIndicative ? 'indicative irrigation norm' : 'recommended irrigation norm';
+  const normLabel = isIndicative ? 'indicative norm' : 'irrigation norm';
   if (compact) {
-    const parts = [`${normLabel} is ${m3Ha} m³/ha`];
-    if (durationStr) parts.push(`duration around ${durationStr}`);
+    const parts = [`${normLabel} ${m3Ha} m³/ha`];
+    if (durationStr) parts.push(`about ${durationStr}`);
     return `${parts.join(', ')}.`;
   }
 
-  const parts: string[] = [`The ${normLabel} is ${m3Ha} m³/ha`];
+  const parts: string[] = [`${normLabel.charAt(0).toUpperCase()}${normLabel.slice(1)}: ${m3Ha} m³/ha`];
   if (totalVol !== null) {
-    parts.push(`total field volume is ${totalVol} m³`);
+    parts.push(`total ${totalVol} m³`);
   }
   if (durationStr) {
-    parts.push(`estimated run time is ${durationStr}`);
+    parts.push(`duration ${durationStr}`);
   }
   let sentence = `${parts.join(', ')}.`;
   if (irrRec.splitApplications > 1 && irrRec.perApplicationM3Ha) {
-    sentence += ` Consider splitting into ${irrRec.splitApplications} applications of ${Math.round(irrRec.perApplicationM3Ha)} m³/ha each.`;
+    sentence += ` Split into ${irrRec.splitApplications} applications of ${Math.round(irrRec.perApplicationM3Ha)} m³/ha.`;
   }
   return sentence;
 }
@@ -486,10 +490,11 @@ export function buildVoiceStationSnapshots(params: BuildVoiceSnapshotsParams): V
       evaluation,
       lang,
     });
-    const resolvedTitle =
+    const resolvedTitle = sanitizeVoiceTitle(
       customLabel && titleAlreadyMentionsCrop(customLabel, resolvedCropId, cropName)
         ? customLabel
-        : primaryTitle;
+        : primaryTitle
+    );
 
     const parsedStationNum = Number.parseInt(extractStationId(sensor), 10);
     const stationNumber =
@@ -597,7 +602,9 @@ export function generateSensorReport(
   options?: GenerateSensorReportOptions
 ): VoiceSensorReportItem {
   const effectiveMode: 'short' | 'detailed' = mode === 'detailed' ? 'detailed' : 'short';
-  const normalizedReliabilityWarning = reliabilityWarning?.trim() || null;
+  const normalizedReliabilityWarning = reliabilityWarning?.trim()
+    ? sanitizeVoiceTitle(reliabilityWarning.trim())
+    : null;
   const priorityRank = getVoiceReportPriority(snapshot.decision.code);
   const statusLabel = getFarmerStatusLabel(snapshot.decision.code, lang);
   const displaySubject = buildStationIntroSubject(snapshot, lang, false);
@@ -633,19 +640,19 @@ export function generateSensorReport(
     speechSentences.push(spokenOverride ?? text);
   };
 
-  // 1. Offline or Sensor Issue — never invent moisture values or treat missing readings as 0
+  // 1. Offline or Sensor Issue: never invent moisture values or treat missing readings as 0
   if (snapshot.decision.code === 'offline' || snapshot.decision.code === 'sensor_issue') {
     if (lang === 'ua') {
       if (snapshot.decision.code === 'offline') {
         pushBoth(
-          `${displaySubject}: станція не передає актуальні дані, оцінка вологості тимчасово недоступна.`,
-          `${speechSubject}: станція не передає актуальні дані, оцінка вологості тимчасово недоступна.`
+          `${displaySubject}: немає актуальних даних, оцінка вологості недоступна.`,
+          `${speechSubject}: немає актуальних даних, оцінка вологості недоступна.`
         );
         if (!normalizedReliabilityWarning) {
           pushBoth(
             effectiveMode === 'detailed'
-              ? `Перевірте зв’язок ${snapshot.sensorSubtitle.toLowerCase()}, живлення станції та передавач.`
-              : 'Рекомендується перевірити зв’язок і живлення датчика.'
+              ? `Перевірте зв’язок ${snapshot.sensorSubtitle.toLowerCase()} та живлення.`
+              : 'Перевірте зв’язок і живлення датчика.'
           );
         }
       } else {
@@ -653,65 +660,60 @@ export function generateSensorReport(
         const isOutOfRange = snapshot.evaluation.state === 'OUT_OF_RANGE';
         if (isAir) {
           pushBoth(
-            `${displaySubject}: датчик показує контакт із повітрям, агрономічна оцінка недоступна.`,
-            `${speechSubject}: датчик показує контакт із повітрям, агрономічна оцінка недоступна.`
+            `${displaySubject}: контакт із повітрям, оцінка недоступна. Перевірте встановлення датчика в ґрунті.`,
+            `${speechSubject}: контакт із повітрям, оцінка недоступна. Перевірте встановлення датчика в ґрунті.`
           );
-          pushBoth('Перевірте щільність встановлення сенсора в ґрунті.');
         } else if (isOutOfRange) {
           pushBoth(
-            `${displaySubject}: сигнал поза робочим діапазоном датчика, агрономічна оцінка недоступна.`,
-            `${speechSubject}: сигнал поза робочим діапазоном датчика, агрономічна оцінка недоступна.`
+            `${displaySubject}: сигнал поза діапазоном, оцінка недоступна. Перевірте кабель і калібрування.`,
+            `${speechSubject}: сигнал поза діапазоном, оцінка недоступна. Перевірте кабель і калібрування.`
           );
-          pushBoth('Перевірте кабель, роз’єми та калібрування станції.');
         } else {
           pushBoth(
-            `${displaySubject}: зафіксовано затримку або збій передавання даних, оцінка вологості недоступна.`,
-            `${speechSubject}: зафіксовано затримку або збій передавання даних, оцінка вологості недоступна.`
+            `${displaySubject}: збій передавання даних, оцінка недоступна. Перевірте станцію.`,
+            `${speechSubject}: збій передавання даних, оцінка недоступна. Перевірте станцію.`
           );
-          pushBoth('Рекомендується перевірити станцію.');
         }
       }
       if (shouldEmitInlineBattery && snapshot.battery.percent !== null) {
         pushBoth(
           batteryWarning === 'critical'
-            ? `Критично низький заряд акумулятора — ${snapshot.battery.percent}%.`
-            : `Низький заряд акумулятора — ${snapshot.battery.percent}%.`
+            ? `Критично низький заряд акумулятора: ${snapshot.battery.percent}%.`
+            : `Низький заряд акумулятора: ${snapshot.battery.percent}%.`
         );
       }
     } else {
       if (snapshot.decision.code === 'offline') {
         pushBoth(
-          `${displaySubject}: the station is offline, so moisture assessment is unavailable.`,
-          `${speechSubject}: the station is offline, so moisture assessment is unavailable.`
+          `${displaySubject}: station offline, moisture assessment unavailable.`,
+          `${speechSubject}: station offline, moisture assessment unavailable.`
         );
         if (!normalizedReliabilityWarning) {
           pushBoth(
             effectiveMode === 'detailed'
-              ? `Check connectivity, power supply, and transmitter status for ${snapshot.sensorSubtitle}.`
-              : 'Please check station connectivity and power.'
+              ? `Check connectivity and power for ${snapshot.sensorSubtitle}.`
+              : 'Check station connectivity and power.'
           );
         }
       } else {
         const isAir = snapshot.evaluation.state === 'AIR';
         if (isAir) {
           pushBoth(
-            `${displaySubject}: the sensor reports air contact; agronomic assessment is unavailable.`,
-            `${speechSubject}: the sensor reports air contact; agronomic assessment is unavailable.`
+            `${displaySubject}: air contact detected, assessment unavailable. Check probe seating in soil.`,
+            `${speechSubject}: air contact detected, assessment unavailable. Check probe seating in soil.`
           );
-          pushBoth('Check that the probe is firmly seated in the soil.');
         } else {
           pushBoth(
-            `${displaySubject}: a sensor anomaly or signal delay was detected; assessment is unavailable.`,
-            `${speechSubject}: a sensor anomaly or signal delay was detected; assessment is unavailable.`
+            `${displaySubject}: signal delay or sensor fault, assessment unavailable. Inspect the station.`,
+            `${speechSubject}: signal delay or sensor fault, assessment unavailable. Inspect the station.`
           );
-          pushBoth('Please inspect the station.');
         }
       }
       if (shouldEmitInlineBattery && snapshot.battery.percent !== null) {
         pushBoth(
           batteryWarning === 'critical'
-            ? `Battery is critically low at ${snapshot.battery.percent}%.`
-            : `Battery charge is low at ${snapshot.battery.percent}%.`
+            ? `Critically low battery: ${snapshot.battery.percent}%.`
+            : `Low battery: ${snapshot.battery.percent}%.`
         );
       }
     }
@@ -742,7 +744,7 @@ export function generateSensorReport(
     };
   }
 
-  // 2. Active valid station: SHORT / MORNING MODE (concise, non-repetitive, no number overload)
+  // 2. Active valid station: SHORT / MORNING MODE (concise, non-repetitive, dash-free)
   if (effectiveMode === 'short') {
     const compactNorm =
       snapshot.decision.code === 'irrigate_now'
@@ -761,34 +763,34 @@ export function generateSensorReport(
         case 'irrigate_now': {
           if (compactNorm) {
             pushBoth(
-              `${displaySubject}: потрібен терміновий полив, ${compactNorm}`,
-              `${speechSubject}: потрібен терміновий полив, ${compactNorm}`
+              `${displaySubject}: терміновий полив, ${compactNorm}`,
+              `${speechSubject}: терміновий полив, ${compactNorm}`
             );
           } else {
             pushBoth(
-              `${displaySubject}: потрібен терміновий полив — вологість нижче передполивного порогу.`,
-              `${speechSubject}: потрібен терміновий полив, вологість опустилася нижче передполивного порогу.`
+              `${displaySubject}: потрібен терміновий полив, вологість нижче порогу.`,
+              `${speechSubject}: потрібен терміновий полив, вологість нижче порогу.`
             );
           }
           break;
         }
         case 'overwet': {
           pushBoth(
-            `${displaySubject}: зафіксовано надлишок вологи, полив наразі не потрібен.`,
-            `${speechSubject}: зафіксовано надлишок вологи, утримайтеся від поливу до підсихання ґрунту.`
+            `${displaySubject}: надлишок вологи, полив не потрібен.`,
+            `${speechSubject}: надлишок вологи, полив не потрібен.`
           );
           break;
         }
         case 'prepare': {
           if (whenLabel) {
             pushBoth(
-              `${displaySubject}: вологість наближається до порогу, орієнтовний полив — ${whenLabel.toLowerCase()}.`,
-              `${speechSubject}: вологість наближається до порогу, орієнтовний полив ${whenLabel.toLowerCase()}.`
+              `${displaySubject}: вологість біля порогу, полив орієнтовно ${whenLabel.toLowerCase()}.`,
+              `${speechSubject}: вологість біля порогу, полив орієнтовно ${whenLabel.toLowerCase()}.`
             );
           } else {
             pushBoth(
-              `${displaySubject}: вологість наближається до порогу — підготуйте систему зрошення.`,
-              `${speechSubject}: вологість наближається до порогу, підготуйте систему зрошення.`
+              `${displaySubject}: вологість біля порогу, підготуйте полив.`,
+              `${speechSubject}: вологість біля порогу, підготуйте полив.`
             );
           }
           break;
@@ -797,13 +799,13 @@ export function generateSensorReport(
         default: {
           if (whenLabel && !isUndetermined) {
             pushBoth(
-              `${displaySubject}: вологість у нормі, полив не потрібен. Наступний полив орієнтовно ${whenLabel.toLowerCase()}.`,
-              `${speechSubject}: вологість у нормі, полив не потрібен. Наступний полив орієнтовно ${whenLabel.toLowerCase()}.`
+              `${displaySubject}: вологість у нормі, наступний полив ${whenLabel.toLowerCase()}.`,
+              `${speechSubject}: вологість у нормі, наступний полив ${whenLabel.toLowerCase()}.`
             );
           } else {
             pushBoth(
-              `${displaySubject}: вологість у межах норми, полив наразі не потрібен.`,
-              `${speechSubject}: вологість у межах норми, полив наразі не потрібен.`
+              `${displaySubject}: вологість у нормі, полив не потрібен.`,
+              `${speechSubject}: вологість у нормі, полив не потрібен.`
             );
           }
           break;
@@ -811,41 +813,41 @@ export function generateSensorReport(
       }
 
       if (shouldEmitInlineBattery && batteryWarning === 'critical' && snapshot.battery.percent !== null) {
-        pushBoth(`Критично низький заряд акумулятора — ${snapshot.battery.percent}%.`);
+        pushBoth(`Критично низький заряд акумулятора: ${snapshot.battery.percent}%.`);
       }
     } else {
       switch (snapshot.decision.code) {
         case 'irrigate_now': {
           if (compactNorm) {
             pushBoth(
-              `${displaySubject}: urgent irrigation needed; ${compactNorm}`,
-              `${speechSubject}: urgent irrigation needed, ${compactNorm}`
+              `${displaySubject}: urgent irrigation, ${compactNorm}`,
+              `${speechSubject}: urgent irrigation, ${compactNorm}`
             );
           } else {
             pushBoth(
-              `${displaySubject}: urgent irrigation needed — moisture is below the pre-irrigation threshold.`,
-              `${speechSubject}: urgent irrigation needed, moisture is below the pre-irrigation threshold.`
+              `${displaySubject}: urgent irrigation needed, moisture below threshold.`,
+              `${speechSubject}: urgent irrigation needed, moisture below threshold.`
             );
           }
           break;
         }
         case 'overwet': {
           pushBoth(
-            `${displaySubject}: excess moisture detected — hold off on irrigation.`,
-            `${speechSubject}: excess moisture detected, hold off on irrigation.`
+            `${displaySubject}: excess moisture, hold off on irrigation.`,
+            `${speechSubject}: excess moisture, hold off on irrigation.`
           );
           break;
         }
         case 'prepare': {
           if (whenLabel) {
             pushBoth(
-              `${displaySubject}: moisture is approaching the threshold; irrigation expected ${whenLabel.toLowerCase()}.`,
-              `${speechSubject}: moisture is approaching the threshold, irrigation expected ${whenLabel.toLowerCase()}.`
+              `${displaySubject}: approaching threshold, irrigation ${whenLabel.toLowerCase()}.`,
+              `${speechSubject}: approaching threshold, irrigation ${whenLabel.toLowerCase()}.`
             );
           } else {
             pushBoth(
-              `${displaySubject}: moisture is approaching the threshold — prepare your irrigation system.`,
-              `${speechSubject}: moisture is approaching the threshold, prepare your irrigation system.`
+              `${displaySubject}: approaching threshold, prepare irrigation.`,
+              `${speechSubject}: approaching threshold, prepare irrigation.`
             );
           }
           break;
@@ -854,13 +856,13 @@ export function generateSensorReport(
         default: {
           if (whenLabel && !isUndetermined) {
             pushBoth(
-              `${displaySubject}: moisture is optimal, no irrigation needed. Next irrigation: ${whenLabel.toLowerCase()}.`,
-              `${speechSubject}: moisture is optimal, no irrigation needed. Next irrigation ${whenLabel.toLowerCase()}.`
+              `${displaySubject}: moisture optimal, next irrigation ${whenLabel.toLowerCase()}.`,
+              `${speechSubject}: moisture optimal, next irrigation ${whenLabel.toLowerCase()}.`
             );
           } else {
             pushBoth(
-              `${displaySubject}: soil moisture is optimal, no irrigation needed.`,
-              `${speechSubject}: soil moisture is optimal, no irrigation needed.`
+              `${displaySubject}: moisture optimal, no irrigation needed.`,
+              `${speechSubject}: moisture optimal, no irrigation needed.`
             );
           }
           break;
@@ -868,7 +870,7 @@ export function generateSensorReport(
       }
 
       if (shouldEmitInlineBattery && batteryWarning === 'critical' && snapshot.battery.percent !== null) {
-        pushBoth(`Battery is critically low at ${snapshot.battery.percent}%.`);
+        pushBoth(`Critically low battery: ${snapshot.battery.percent}%.`);
       }
     }
 
@@ -898,7 +900,7 @@ export function generateSensorReport(
     };
   }
 
-  // 3. Active valid station: DETAILED MODE (full agronomist briefing, clean display vs speech)
+  // 3. Active valid station: DETAILED MODE (concise agronomist briefing, clean display vs speech, dash-free)
   const awPercent = snapshot.evaluation.awPercent;
   const relIndex = snapshot.evaluation.index;
   const detailedNorm = buildNormPhrase(
@@ -916,23 +918,23 @@ export function generateSensorReport(
     const speechContextParts: string[] = [];
 
     if (snapshot.stageName) {
-      const stagePrefix = snapshot.isNurseryMode ? 'розсада, фаза' : 'фаза розвитку';
+      const stagePrefix = snapshot.isNurseryMode ? 'розсада, фаза:' : 'фаза:';
       const daySuffix =
         typeof snapshot.daysSincePlanting === 'number' && snapshot.daysSincePlanting > 0
           ? `, ${snapshot.daysSincePlanting}-й день вегетації`
           : '';
-      const stageText = `${stagePrefix} — ${snapshot.stageName.toLowerCase()}${daySuffix}`;
+      const stageText = `${stagePrefix} ${snapshot.stageName.toLowerCase()}${daySuffix}`;
       displayContextParts.push(stageText);
       speechContextParts.push(stageText);
     }
     if (snapshot.soilName) {
-      const soilPhrase = `тип ґрунту — ${snapshot.soilName.toLowerCase()}`;
+      const soilPhrase = `ґрунт: ${snapshot.soilName.toLowerCase()}`;
       displayContextParts.push(soilPhrase);
       speechContextParts.push(soilPhrase);
     }
     if (!snapshot.isAgronomic) {
       displayContextParts.push(`відносний режим (${snapshot.sensorModel})`);
-      speechContextParts.push('відносний режим вимірювання');
+      speechContextParts.push('відносний режим');
     }
 
     displaySentences.push(
@@ -946,72 +948,67 @@ export function generateSensorReport(
         : `${speechSubject}.`
     );
 
-    // Primary moisture metric (strictly AW% in agronomic mode, index in relative mode)
     if (snapshot.isAgronomic && awPercent !== null) {
       const awRounded = Math.round(awPercent);
       const excessNote =
         snapshot.decision.code === 'overwet'
-          ? ' — вище польової вологоємності, є надлишок вологи'
+          ? ', надлишок вологи вище польової вологоємності'
           : '';
       pushBoth(
-        `Доступна вода становить ${awRounded}% при передполивному порозі ${snapshot.preIrrigationThreshold}%${excessNote}.`
+        `Доступна вода: ${awRounded}% при порозі ${snapshot.preIrrigationThreshold}%${excessNote}.`
       );
     } else if (!snapshot.isAgronomic && relIndex !== null) {
       pushBoth(
-        `Відносний індекс вологості становить ${Math.round(relIndex)} із 100 при порозі поливу ${snapshot.preIrrigationThreshold}.`
+        `Відносний індекс вологості: ${Math.round(relIndex)} із 100 при порозі ${snapshot.preIrrigationThreshold}.`
       );
     }
 
-    // Soil temperature & moisture dynamics
     if (snapshot.soilTempC !== null) {
-      pushBoth(`Температура ґрунту — ${formatNum(snapshot.soilTempC, 'ua', 1)} °C.`);
+      pushBoth(`Температура ґрунту: ${formatNum(snapshot.soilTempC, 'ua', 1)} °C.`);
     }
     if (trendSentence) {
       pushBoth(trendSentence);
     }
     if (snapshot.dailyEtcMm !== null) {
-      pushBoth(
-        `Добова витрата вологи культурою становить ${formatNum(snapshot.dailyEtcMm, 'ua', 1)} мм/д.`
-      );
+      pushBoth(`Добова витрата вологи: ${formatNum(snapshot.dailyEtcMm, 'ua', 1)} мм/д.`);
     }
 
-    // Forecast & action recommendation (concise, no redundant filler)
     if (snapshot.decision.code === 'irrigate_now') {
       if (detailedNorm) {
         pushBoth(`Потрібен терміновий полив. ${detailedNorm}`);
       } else {
-        pushBoth('Потрібен терміновий полив до відновлення оптимального запасу вологи.');
+        pushBoth('Потрібен терміновий полив.');
       }
     } else if (snapshot.decision.code === 'overwet') {
-      pushBoth('У кореневій зоні надлишок вологи — полив наразі заборонений до природного підсихання ґрунту.');
+      pushBoth('Надлишок вологи, полив заборонений до підсихання ґрунту.');
     } else if (snapshot.decision.code === 'prepare') {
       if (whenLabel) {
-        pushBoth(`Підготуйтеся до поливу: прогноз досягнення порогу — ${whenLabel.toLowerCase()}.`);
+        pushBoth(`Підготуйте полив: орієнтовно ${whenLabel.toLowerCase()}.`);
       } else {
-        pushBoth('Підготуйтеся до поливу: для точної дати наразі недостатньо прогнозних даних.');
+        pushBoth('Підготуйте полив, даних для точної дати недостатньо.');
       }
       if (detailedNorm) {
         pushBoth(detailedNorm);
       }
     } else {
       if (whenLabel && !isUndetermined) {
-        pushBoth(`Запас вологи оптимальний, полив не потрібен. Орієнтовний наступний полив — ${whenLabel.toLowerCase()}.`);
+        pushBoth(`Полив не потрібен, наступний орієнтовно ${whenLabel.toLowerCase()}.`);
       } else if (!snapshot.isAgronomic) {
-        pushBoth('Вологість у нормі, полив не потрібен. Для прогнозу дати увімкніть агрономічний режим.');
+        pushBoth('Полив не потрібен. Для прогнозу дати увімкніть агрономічний режим.');
       } else if (snapshot.forecast?.weatherState === 'stale') {
-        pushBoth('Запас вологи оптимальний, полив не потрібен. Погодні дані застаріли — оновіть прогноз для визначення дати.');
+        pushBoth('Полив не потрібен. Оновіть прогноз погоди для визначення дати.');
       } else if (!snapshot.forecast || !snapshot.forecast.weatherForecastAvailable) {
-        pushBoth('Запас вологи оптимальний, полив не потрібен. Недостатньо погодних даних для прогнозу дати наступного поливу.');
+        pushBoth('Полив не потрібен. Недостатньо погодних даних для прогнозу дати.');
       } else {
-        pushBoth('Запас вологи оптимальний, полив не потрібен. Дата наступного поливу за поточним прогнозом ще не визначена.');
+        pushBoth('Полив не потрібен. Дата наступного поливу не визначена.');
       }
     }
 
     if (shouldEmitInlineBattery && snapshot.battery.percent !== null) {
       pushBoth(
         batteryWarning === 'critical'
-          ? `Критично низький заряд акумулятора — ${snapshot.battery.percent}%, потрібна термінова підзарядка.`
-          : `Низький заряд акумулятора — ${snapshot.battery.percent}%.`
+          ? `Критично низький заряд акумулятора: ${snapshot.battery.percent}%, потрібна підзарядка.`
+          : `Низький заряд акумулятора: ${snapshot.battery.percent}%.`
       );
     }
   } else {
@@ -1019,12 +1016,12 @@ export function generateSensorReport(
     const speechContextParts: string[] = [];
 
     if (snapshot.stageName) {
-      const stagePrefix = snapshot.isNurseryMode ? 'seedling nursery, stage' : 'growth stage';
+      const stagePrefix = snapshot.isNurseryMode ? 'nursery, stage:' : 'stage:';
       const daySuffix =
         typeof snapshot.daysSincePlanting === 'number' && snapshot.daysSincePlanting > 0
           ? `, day ${snapshot.daysSincePlanting}`
           : '';
-      const stageText = `${stagePrefix}: ${snapshot.stageName}${daySuffix}`;
+      const stageText = `${stagePrefix} ${snapshot.stageName}${daySuffix}`;
       displayContextParts.push(stageText);
       speechContextParts.push(stageText);
     }
@@ -1035,7 +1032,7 @@ export function generateSensorReport(
     }
     if (!snapshot.isAgronomic) {
       displayContextParts.push(`relative mode (${snapshot.sensorModel})`);
-      speechContextParts.push('relative measurement mode');
+      speechContextParts.push('relative mode');
     }
 
     displaySentences.push(
@@ -1052,62 +1049,62 @@ export function generateSensorReport(
     if (snapshot.isAgronomic && awPercent !== null) {
       const awRounded = Math.round(awPercent);
       const excessNote =
-        snapshot.decision.code === 'overwet' ? ' — above field capacity with excess water' : '';
+        snapshot.decision.code === 'overwet' ? ', above field capacity' : '';
       pushBoth(
-        `Available water is ${awRounded}% against a pre-irrigation threshold of ${snapshot.preIrrigationThreshold}%${excessNote}.`
+        `Available water: ${awRounded}%, threshold ${snapshot.preIrrigationThreshold}%${excessNote}.`
       );
     } else if (!snapshot.isAgronomic && relIndex !== null) {
       pushBoth(
-        `Relative moisture index is ${Math.round(relIndex)} out of 100 with a threshold of ${snapshot.preIrrigationThreshold}.`
+        `Relative moisture index: ${Math.round(relIndex)}/100, threshold ${snapshot.preIrrigationThreshold}.`
       );
     }
 
     if (snapshot.soilTempC !== null) {
-      pushBoth(`Soil temperature is ${formatNum(snapshot.soilTempC, 'en', 1)} °C.`);
+      pushBoth(`Soil temperature: ${formatNum(snapshot.soilTempC, 'en', 1)} °C.`);
     }
     if (trendSentence) {
       pushBoth(trendSentence);
     }
     if (snapshot.dailyEtcMm !== null) {
-      pushBoth(`Daily crop water use is ${formatNum(snapshot.dailyEtcMm, 'en', 1)} mm/day.`);
+      pushBoth(`Daily water use: ${formatNum(snapshot.dailyEtcMm, 'en', 1)} mm/day.`);
     }
 
     if (snapshot.decision.code === 'irrigate_now') {
       if (detailedNorm) {
-        pushBoth(`Urgent irrigation is needed. ${detailedNorm}`);
+        pushBoth(`Urgent irrigation needed. ${detailedNorm}`);
       } else {
-        pushBoth('Urgent irrigation is needed to restore optimal root-zone moisture.');
+        pushBoth('Urgent irrigation needed.');
       }
     } else if (snapshot.decision.code === 'overwet') {
-      pushBoth('Excess moisture in the root zone — hold off on irrigation until excess water drains.');
+      pushBoth('Excess moisture, hold off on irrigation until drainage.');
     } else if (snapshot.decision.code === 'prepare') {
       if (whenLabel) {
-        pushBoth(`Prepare to irrigate: projected threshold timing is ${whenLabel.toLowerCase()}.`);
+        pushBoth(`Prepare to irrigate, expected ${whenLabel.toLowerCase()}.`);
       } else {
-        pushBoth('Prepare to irrigate: insufficient forecast data for an exact date.');
+        pushBoth('Prepare to irrigate, insufficient forecast data for an exact date.');
       }
       if (detailedNorm) {
         pushBoth(detailedNorm);
       }
     } else {
       if (whenLabel && !isUndetermined) {
-        pushBoth(`Optimal moisture reserve, no irrigation needed. Next irrigation: ${whenLabel.toLowerCase()}.`);
+        pushBoth(`No irrigation needed, next expected ${whenLabel.toLowerCase()}.`);
       } else if (!snapshot.isAgronomic) {
-        pushBoth('Moisture is optimal, no irrigation needed. Switch to agronomic mode to forecast the next date.');
+        pushBoth('No irrigation needed. Switch to agronomic mode to forecast the next date.');
       } else if (snapshot.forecast?.weatherState === 'stale') {
-        pushBoth('Moisture is optimal, no irrigation needed. Weather data is stale — refresh the forecast.');
+        pushBoth('No irrigation needed. Weather data is stale, refresh the forecast.');
       } else if (!snapshot.forecast || !snapshot.forecast.weatherForecastAvailable) {
-        pushBoth('Moisture is optimal, no irrigation needed. Insufficient weather data to predict the next date.');
+        pushBoth('No irrigation needed. Insufficient weather data for a date forecast.');
       } else {
-        pushBoth('Moisture is optimal, no irrigation needed. Next irrigation date is currently undetermined.');
+        pushBoth('No irrigation needed. Next irrigation date is undetermined.');
       }
     }
 
     if (shouldEmitInlineBattery && snapshot.battery.percent !== null) {
       pushBoth(
         batteryWarning === 'critical'
-          ? `Station battery is critically low at ${snapshot.battery.percent}% and needs immediate recharging.`
-          : `Station battery is low at ${snapshot.battery.percent}%.`
+          ? `Critically low battery: ${snapshot.battery.percent}%, recharge needed.`
+          : `Low battery: ${snapshot.battery.percent}%.`
       );
     }
   }
@@ -1159,17 +1156,17 @@ function buildFarmSummaryText(
     const techSummary =
       technicalDiagnostics?.summaryDisplayText ??
       (lang === 'ua'
-        ? 'Технічні діагностичні дані наразі недоступні.'
-        : 'Technical diagnostics data is currently unavailable.');
+        ? 'Технічні дані наразі недоступні.'
+        : 'Technical diagnostics data is unavailable.');
     return lang === 'ua'
-      ? `Технічний звіт про стан господарства «${enterpriseName}». ${techSummary}`
-      : `Technical diagnostics report for ${enterpriseName}. ${techSummary}`;
+      ? `Технічний звіт «${enterpriseName}». ${techSummary}`
+      : `Technical report for ${enterpriseName}. ${techSummary}`;
   }
 
   if (totalStations === 0) {
     return lang === 'ua'
-      ? `Господарство «${enterpriseName}». Наразі не підключено жодної станції моніторингу вологості ґрунту. Додайте станцію або підключіть Google Таблицю, щоб отримати агрономічний звіт.`
-      : `Farm "${enterpriseName}". No soil moisture monitoring stations are currently connected. Add a station or connect a spreadsheet to generate an agronomic report.`;
+      ? `«${enterpriseName}»: не підключено жодної станції. Додайте станцію або підключіть Google Таблицю.`
+      : `${enterpriseName}: no monitoring stations connected. Add a station or connect a spreadsheet.`;
   }
 
   const parts: string[] = [];
@@ -1186,10 +1183,10 @@ function buildFarmSummaryText(
       mode === 'morning'
         ? 'Ранковий звіт'
         : mode === 'short'
-        ? 'Короткий агрономічний звіт'
+        ? 'Короткий звіт'
         : 'Детальний агрономічний звіт';
     const stationsPhrase = ukFormatCount(totalStations, 'станція', 'станції', 'станцій');
-    parts.push(`${modePrefix} про стан господарства «${enterpriseName}». У системі ${stationsPhrase}.`);
+    parts.push(`${modePrefix} «${enterpriseName}»: ${stationsPhrase}.`);
 
     if (
       urgentCount === 0 &&
@@ -1198,9 +1195,9 @@ function buildFarmSummaryText(
       unavailableCount === 0 &&
       optimalCount === totalStations
     ) {
-      parts.push('Усі ділянки перебувають в оптимальному стані, терміновий полив наразі не потрібен.');
+      parts.push('Усі ділянки в оптимальному стані, полив не потрібен.');
     } else if (unavailableCount === totalStations) {
-      parts.push('Усі станції наразі без актуальних даних або потребують технічної перевірки.');
+      parts.push('Усі станції без актуальних даних, потрібна перевірка.');
     } else {
       const breakdown: string[] = [];
       if (urgentCount > 0) {
@@ -1210,7 +1207,7 @@ function buildFarmSummaryText(
       }
       if (overwetCount > 0) {
         breakdown.push(
-          `${ukFormatCount(overwetCount, 'ділянка має', 'ділянки мають', 'ділянок мають')} надлишок вологи`
+          `${ukFormatCount(overwetCount, 'ділянка', 'ділянки', 'ділянок')} із надлишком вологи`
         );
       }
       if (prepareCount > 0) {
@@ -1220,12 +1217,12 @@ function buildFarmSummaryText(
       }
       if (optimalCount > 0) {
         breakdown.push(
-          `${ukFormatCount(optimalCount, 'ділянка', 'ділянки', 'ділянок')} в оптимальному стані`
+          `${ukFormatCount(optimalCount, 'ділянка', 'ділянки', 'ділянок')} у нормі`
         );
       }
       if (unavailableCount > 0) {
         breakdown.push(
-          `${ukFormatCount(unavailableCount, 'станція', 'станції', 'станцій')} без актуальних даних`
+          `${ukFormatCount(unavailableCount, 'станція', 'станції', 'станцій')} без даних`
         );
       }
       if (breakdown.length > 0) {
@@ -1236,7 +1233,7 @@ function buildFarmSummaryText(
 
     if (lowBatteryCount > 0 && !morningCoversBattery) {
       parts.push(
-        `Зверніть увагу: на ${ukFormatCount(lowBatteryCount, 'станції', 'станціях', 'станціях')} зафіксовано низький заряд акумулятора.`
+        `Низький заряд акумулятора на ${ukFormatCount(lowBatteryCount, 'станції', 'станціях', 'станціях')}.`
       );
     }
 
@@ -1244,26 +1241,24 @@ function buildFarmSummaryText(
       const importantCount = technicalDiagnostics.morningFindings.length;
       if (importantCount > 0) {
         parts.push(
-          `Зафіксовано ${ukFormatCount(
+          `Виявлено ${ukFormatCount(
             importantCount,
-            'технічну подію, що впливає',
-            'технічні події, що впливають',
-            'технічних подій, що впливають'
-          )} на достовірність даних або планування поливу.`
+            'важливу технічну подію',
+            'важливі технічні події',
+            'важливих технічних подій'
+          )}.`
         );
       } else {
-        parts.push(
-          'Технічних проблем, які обмежують достовірність даних чи планування поливу, не виявлено.'
-        );
+        parts.push('Критичних технічних проблем не виявлено.');
       }
     }
   } else {
     const modePrefix =
       mode === 'morning'
-        ? 'Morning briefing'
+        ? 'Morning report'
         : mode === 'short'
-        ? 'Short agronomic briefing'
-        : 'Detailed agronomic report';
+        ? 'Short report'
+        : 'Detailed report';
     const stationWord = totalStations === 1 ? 'station' : 'stations';
     parts.push(`${modePrefix} for ${enterpriseName}. Monitoring ${totalStations} ${stationWord}.`);
 
@@ -1274,9 +1269,9 @@ function buildFarmSummaryText(
       unavailableCount === 0 &&
       optimalCount === totalStations
     ) {
-      parts.push('All fields are in optimal moisture condition, and no irrigation is needed right now.');
+      parts.push('All fields are optimal, no irrigation needed.');
     } else if (unavailableCount === totalStations) {
-      parts.push('All stations currently have unavailable readings or require a technical check.');
+      parts.push('All stations are offline or need a check.');
     } else {
       const breakdown: string[] = [];
       if (urgentCount > 0) {
@@ -1286,13 +1281,13 @@ function buildFarmSummaryText(
         breakdown.push(`${overwetCount} ${overwetCount === 1 ? 'field has' : 'fields have'} excess moisture`);
       }
       if (prepareCount > 0) {
-        breakdown.push(`${prepareCount} ${prepareCount === 1 ? 'field should' : 'fields should'} prepare for irrigation`);
+        breakdown.push(`${prepareCount} ${prepareCount === 1 ? 'field' : 'fields'} approaching threshold`);
       }
       if (optimalCount > 0) {
-        breakdown.push(`${optimalCount} ${optimalCount === 1 ? 'field is' : 'fields are'} optimal`);
+        breakdown.push(`${optimalCount} ${optimalCount === 1 ? 'field' : 'fields'} optimal`);
       }
       if (unavailableCount > 0) {
-        breakdown.push(`${unavailableCount} ${unavailableCount === 1 ? 'station is' : 'stations are'} offline or reporting issues`);
+        breakdown.push(`${unavailableCount} ${unavailableCount === 1 ? 'station' : 'stations'} offline`);
       }
       if (breakdown.length > 0) {
         const joined = breakdown.join(', ');
@@ -1302,7 +1297,7 @@ function buildFarmSummaryText(
 
     if (lowBatteryCount > 0 && !morningCoversBattery) {
       parts.push(
-        `Note: ${lowBatteryCount} ${lowBatteryCount === 1 ? 'station has' : 'stations have'} a low battery.`
+        `Low battery on ${lowBatteryCount} ${lowBatteryCount === 1 ? 'station' : 'stations'}.`
       );
     }
 
@@ -1310,14 +1305,12 @@ function buildFarmSummaryText(
       const importantCount = technicalDiagnostics.morningFindings.length;
       if (importantCount > 0) {
         parts.push(
-          `Technical reliability notice: ${importantCount} important ${
+          `${importantCount} technical ${
             importantCount === 1 ? 'issue affects' : 'issues affect'
-          } data reliability or irrigation planning.`
+          } data or irrigation.`
         );
       } else {
-        parts.push(
-          'No technical issues affecting data reliability or irrigation planning were detected within available data.'
-        );
+        parts.push('No critical technical issues detected.');
       }
     }
   }
@@ -1344,7 +1337,9 @@ export interface GenerateFarmReportParams {
  */
 export function generateFarmReport(params: GenerateFarmReportParams): VoiceFarmReport {
   const { snapshots, mode, lang, generatedAt = new Date(), technicalDiagnostics = null } = params;
-  const localizedEnterpriseName = getLocalizedEnterpriseName(params.enterpriseName, lang);
+  const localizedEnterpriseName = sanitizeVoiceTitle(
+    getLocalizedEnterpriseName(params.enterpriseName, lang)
+  );
 
   const orderedSnapshots = [...snapshots].sort((a, b) => {
     const pDiff = getVoiceReportPriority(a.decision.code) - getVoiceReportPriority(b.decision.code);

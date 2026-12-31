@@ -4,14 +4,12 @@ import { RefreshIcon } from './icons/RefreshIcon';
 import { ZoomResetIcon } from './icons/ZoomResetIcon';
 import { ChartIcon } from './icons/ChartIcon';
 import { BookOpenIcon } from './icons/BookOpenIcon';
-import { Menu, X, Building2, Sparkles, MapPin, Compass, Activity } from 'lucide-react';
+import { Menu, X, Building2, Sparkles, MapPin, Compass, Activity, BarChart3 } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getLocalizedCityName } from '../utils/i18nHelpers';
 import { UKRAINE_LOCATIONS } from '../constants/ukraineLocations';
-import type { ETData } from '../services/weatherService';
 import TimeRangePicker, { type DateBounds } from './TimeRangePicker';
 import BottomSensorStatus, { type BottomSensorStatusProps } from './BottomSensorStatus';
-import BottomWeatherWidget from './BottomWeatherWidget';
 
 interface ControlsProps {
   selectedSensors: string[];
@@ -31,10 +29,10 @@ interface ControlsProps {
   onOpenConfig: () => void;
   onOpenQuickSetup?: () => void;
   onOpenDiagnostics?: () => void;
+  onOpenLoginStats?: () => void;
   onOpenEnterprises: () => void;
   activeEnterpriseName: string;
   lastUpdated: Date | null;
-  etData: ETData | null;
   isDemoMode?: boolean;
   sensorStatus?: BottomSensorStatusProps;
 }
@@ -57,10 +55,10 @@ const Controls: React.FC<ControlsProps> = ({
   onOpenConfig,
   onOpenQuickSetup,
   onOpenDiagnostics,
+  onOpenLoginStats,
   onOpenEnterprises,
   activeEnterpriseName,
   lastUpdated,
-  etData,
   isDemoMode = false,
   sensorStatus,
 }) => {
@@ -105,7 +103,7 @@ const Controls: React.FC<ControlsProps> = ({
       </button>
 
       <div
-        className={`fixed bottom-0 left-0 right-0 z-40 w-full bg-white dark:bg-black backdrop-blur-xl border-t border-gray-300 dark:border-gray-800 px-2 sm:px-4 py-1.5 sm:py-2.5 shadow-[0_-20px_50px_-15px_rgba(0,0,0,0.3)] transition-transform duration-300 ${
+        className={`fixed bottom-0 left-0 right-0 z-40 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border-t border-gray-200/90 dark:border-gray-800 px-2.5 sm:px-4 py-1.5 sm:py-2 shadow-[0_-16px_40px_-16px_rgba(0,0,0,0.22)] transition-transform duration-300 ${
           isManuallyVisible
             ? 'translate-y-0'
             : '[@media(orientation:landscape)_and_(max-height:500px)]:translate-y-full'
@@ -132,22 +130,25 @@ const Controls: React.FC<ControlsProps> = ({
             </svg>
           </button>
 
+          {/* Station Status Embedded Monitor (Top row on mobile, centered instrument on desktop) */}
           {sensorStatus && (
             <div
               data-guide="bottom-sensor-status"
-              className="order-1 lg:order-2 w-full lg:w-auto pb-1.5 lg:pb-0 border-b border-gray-100 dark:border-gray-800 lg:border-b-0 flex items-center justify-center lg:justify-start min-w-0"
+              className="order-1 lg:order-2 w-full lg:flex-1 lg:max-w-[780px] flex items-center justify-center min-w-0"
             >
               <BottomSensorStatus {...sensorStatus} />
             </div>
           )}
 
+          {/* Left Controls: Sandwich Menu, Configuration, Refresh, Zoom Reset */}
           <div
             data-guide="bottom-controls"
-            className="order-2 lg:order-1 flex items-center justify-between sm:justify-start w-full lg:w-auto gap-1 sm:gap-2.5 shrink-0"
+            className="order-2 lg:order-1 flex items-center justify-between sm:justify-start w-full lg:w-auto gap-1 sm:gap-2 shrink-0"
           >
             {/* Combined Sandwich Menu */}
             <div className="relative" ref={sandwichMenuRef}>
               <button
+                type="button"
                 onClick={() => setIsSandwichMenuOpen(!isSandwichMenuOpen)}
                 className={`min-w-[38px] min-h-[38px] sm:min-w-[40px] sm:min-h-[40px] p-1.5 sm:p-2.5 rounded-xl flex items-center justify-center transition-all duration-200 ${
                   isSandwichMenuOpen
@@ -155,13 +156,15 @@ const Controls: React.FC<ControlsProps> = ({
                     : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'
                 }`}
                 title={t('Меню', 'Menu')}
+                aria-expanded={isSandwichMenuOpen}
+                aria-label={t('Меню', 'Menu')}
               >
                 {isSandwichMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
 
               {isSandwichMenuOpen && (
-                <div className="absolute bottom-full left-0 mb-3 w-[min(288px,calc(100vw-1.25rem))] max-h-[70dvh] overflow-y-auto bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-100 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 z-50">
-                  {/* Enterprise Section */}
+                <div className="absolute bottom-full left-0 mb-3 w-[min(320px,calc(100vw-1.25rem))] max-h-[75dvh] overflow-y-auto bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200/90 dark:border-gray-700 py-2 animate-in slide-in-from-bottom-2 duration-200 z-50">
+                  {/* Enterprise & Primary Actions Section */}
                   <div className="p-1.5 border-b border-gray-100 dark:border-gray-700 space-y-1">
                     {isDemoMode ? (
                       <div className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200">
@@ -179,6 +182,7 @@ const Controls: React.FC<ControlsProps> = ({
                       </div>
                     ) : (
                       <button
+                        type="button"
                         onClick={() => {
                           onOpenEnterprises();
                           setIsSandwichMenuOpen(false);
@@ -198,8 +202,10 @@ const Controls: React.FC<ControlsProps> = ({
                         </div>
                       </button>
                     )}
+
                     {onOpenQuickSetup && (
                       <button
+                        type="button"
                         onClick={() => {
                           onOpenQuickSetup();
                           setIsSandwichMenuOpen(false);
@@ -219,6 +225,7 @@ const Controls: React.FC<ControlsProps> = ({
                         </div>
                       </button>
                     )}
+
                     {onOpenDiagnostics && (
                       <button
                         type="button"
@@ -241,6 +248,42 @@ const Controls: React.FC<ControlsProps> = ({
                         </div>
                       </button>
                     )}
+
+                    {onOpenLoginStats && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenLoginStats();
+                          setIsSandwichMenuOpen(false);
+                        }}
+                        className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all group"
+                      >
+                        <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-all shrink-0">
+                          <BarChart3 className="w-4 h-4" />
+                        </div>
+                        <div className="text-left min-w-0">
+                          <span className="text-xs font-black tracking-tight block">
+                            {t('Статистика', 'Stats')}
+                          </span>
+                          <span className="text-[10px] font-medium text-gray-400 truncate block">
+                            {t('Статистика входу унікальних користувачів', 'Unique user login statistics')}
+                          </span>
+                        </div>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Inline Time Range / Interval Selector inside Sandwich Menu */}
+                  <div className="px-3.5 py-3 border-b border-gray-100 dark:border-gray-700">
+                    <TimeRangePicker
+                      timeRange={timeRange}
+                      customDateRange={customDateRange}
+                      availableDateBounds={availableDateBounds}
+                      onSelectPreset={onTimeRangeChange}
+                      onSelectCustomRange={onCustomDateRangeChange}
+                      onAfterSelect={() => setIsSandwichMenuOpen(false)}
+                      variant="inline"
+                    />
                   </div>
 
                   {/* Expanded Location Dropdown Section */}
@@ -282,6 +325,7 @@ const Controls: React.FC<ControlsProps> = ({
                   <div className="p-1.5 space-y-1">
                     {onStartGuide && (
                       <button
+                        type="button"
                         onClick={() => {
                           onStartGuide();
                           setIsSandwichMenuOpen(false);
@@ -297,6 +341,7 @@ const Controls: React.FC<ControlsProps> = ({
                       </button>
                     )}
                     <button
+                      type="button"
                       onClick={() => {
                         onOpenInstructions();
                         setIsSandwichMenuOpen(false);
@@ -317,6 +362,7 @@ const Controls: React.FC<ControlsProps> = ({
 
             {/* Configuration Button -> Opens Configuration Modal */}
             <button
+              type="button"
               onClick={onOpenConfig}
               className="min-h-[38px] sm:min-h-[40px] px-1.5 sm:px-3 py-1.5 sm:py-2 rounded-xl flex items-center gap-1 sm:gap-2 transition-all duration-200 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 shrink-0"
               title={t('Конфігурація та калібрування датчиків', 'Sensor configuration & calibration')}
@@ -326,26 +372,15 @@ const Controls: React.FC<ControlsProps> = ({
                 {t('Конфігурація', 'Configuration')}
               </span>
               {selectedSensors.length > 0 && (
-                <span className="text-[10px] font-black px-1.5 rounded-full bg-blue-600 text-white">
+                <span className="text-[10px] font-black px-1.5 rounded-full bg-blue-600 text-white tabular-nums">
                   {selectedSensors.length}
                 </span>
               )}
             </button>
 
-            {/* Time Range (presets + custom manual date range) */}
-            <TimeRangePicker
-              timeRange={timeRange}
-              customDateRange={customDateRange}
-              availableDateBounds={availableDateBounds}
-              onSelectPreset={onTimeRangeChange}
-              onSelectCustomRange={onCustomDateRangeChange}
-              placement="top"
-              align="left"
-              variant="dock"
-            />
-
             <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
               <button
+                type="button"
                 onClick={onRefresh}
                 disabled={isRefreshing}
                 className={`min-w-[38px] min-h-[38px] sm:min-w-[40px] sm:min-h-[40px] p-1.5 sm:p-2.5 rounded-xl flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 transition-all ${
@@ -358,6 +393,7 @@ const Controls: React.FC<ControlsProps> = ({
 
               {zoomDomain && (
                 <button
+                  type="button"
                   onClick={onZoomReset}
                   className="min-w-[38px] min-h-[38px] sm:min-w-[40px] sm:min-h-[40px] p-1.5 sm:p-2.5 bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-xl flex items-center justify-center hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all"
                   title={t('Скинути масштаб', 'Reset zoom')}
@@ -365,33 +401,28 @@ const Controls: React.FC<ControlsProps> = ({
                   <ZoomResetIcon className="w-5 h-5" />
                 </button>
               )}
-
-              <BottomWeatherWidget
-                etData={etData}
-                locationLabel={location.label}
-                isDemoMode={isDemoMode}
-              />
             </div>
           </div>
 
-          <div className="order-3 hidden xl:flex items-center gap-4 shrink-0">
+          {/* Right Timestamp (Desktop >= xl) */}
+          <div className="order-3 hidden xl:flex items-center gap-2 shrink-0 text-[11px] font-semibold text-gray-500 dark:text-gray-400 tabular-nums">
             {lastUpdated && (
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 dark:bg-gray-900 rounded-full border border-gray-100 dark:border-gray-800">
-                <div
-                  className={`w-2 h-2 rounded-full ${
-                    isDemoMode ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'
+              <>
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    isDemoMode ? 'bg-amber-500' : 'bg-emerald-500'
                   }`}
-                ></div>
-                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                />
+                <span className="uppercase tracking-wider text-[10px] font-bold">
                   {isDemoMode
-                    ? t('МОДЕЛЬ: 15.07.2027 12:00', 'MODELED: 15.07.2027 12:00')
-                    : `${t('ОНОВЛЕНО', 'UPDATED')}: ${lastUpdated.toLocaleTimeString(locale, {
+                    ? t('Модель 15.07.2027 12:00', 'Modeled 15.07.2027 12:00')
+                    : `${t('Оновлено', 'Updated')} ${lastUpdated.toLocaleTimeString(locale, {
                         hour: '2-digit',
                         minute: '2-digit',
                         second: '2-digit',
                       })}`}
                 </span>
-              </div>
+              </>
             )}
           </div>
         </div>

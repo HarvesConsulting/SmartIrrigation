@@ -227,7 +227,9 @@ describe('Voice Agronomist report generator', () => {
     expect(report.stats.optimalCount).toBe(2);
     expect(report.stats.urgentCount).toBe(0);
     expect(report.summaryDisplayText).toContain('АгроСвіт');
-    expect(report.summaryDisplayText).toContain('Усі ділянки перебувають в оптимальному стані');
+    expect(report.summaryDisplayText).toContain('Усі ділянки в оптимальному стані');
+    expect(report.fullDisplayText).not.toMatch(/[—–]/);
+    expect(report.fullSpeechText).not.toMatch(/[—–]/);
     expect(report.speechSegments).toHaveLength(3); // summary + 2 stations
   });
 
@@ -428,13 +430,14 @@ describe('Voice Agronomist report generator', () => {
     const nurseryReport = report.stationReports.find((r) => r.sensorKey === sNursery)!;
 
     expect(relativeReport.isAgronomic).toBe(false);
-    expect(relativeReport.displayText).toContain('Відносний індекс вологості становить 68');
+    expect(relativeReport.displayText).toContain('Відносний індекс вологості: 68');
     expect(relativeReport.displayText).toContain('V1.2');
     expect(nurseryReport.displayText).toContain('розсада');
     expect(nurseryReport.displayText).toContain('19-й день вегетації');
     expect(nurseryReport.batteryWarning).toBe('critical');
     expect(report.stats.lowBatteryCount).toBeGreaterThanOrEqual(1);
-    expect(report.summaryDisplayText).toContain('низький заряд акумулятора');
+    expect(report.summaryDisplayText).toMatch(/низький заряд акумулятора/i);
+    expect(report.fullDisplayText).not.toMatch(/[—–]/);
   });
 
   it('handles a farm with zero connected stations cleanly', () => {
@@ -552,6 +555,9 @@ describe('Voice Agronomist report generator', () => {
     });
     expect(enReport.summaryDisplayText).toContain('Harvest Demo Farm');
     expect(enReport.summaryDisplayText).toContain('Monitoring 4 stations');
+    expect(uaShort.fullDisplayText).not.toMatch(/[—–]/);
+    expect(uaDetailed.fullDisplayText).not.toMatch(/[—–]/);
+    expect(enReport.fullDisplayText).not.toMatch(/[—–]/);
   });
 
   it('prevents duplicate crop names, agrees Ukrainian numerals/soil gender, and separates display vs speech text cleanly', () => {
@@ -631,9 +637,11 @@ describe('Voice Agronomist report generator', () => {
     // No duplicate crop name like "Поле №1 — Томат (Томати)"
     expect(st.displayText).not.toContain('(Томати)');
     expect(st.speechText).not.toMatch(/томат.*томати/i);
-    // Proper Ukrainian numeral agreement for splitApplications (2 прийоми) and soil gender (тип ґрунту — ...)
+    // Proper Ukrainian numeral agreement for splitApplications (2 прийоми) and soil label without dashes
     expect(st.displayText).toContain('2 прийоми');
-    expect(st.displayText).toContain("тип ґрунту — торф'яний");
+    expect(st.displayText).toContain("ґрунт: торф'яний");
+    expect(report.fullDisplayText).not.toMatch(/[—–]/);
+    expect(report.fullSpeechText).not.toMatch(/[—–]/);
     // No duplicate battery warning when reliabilityNote already states battery issue
     const batteryMentions = st.displayText.match(/акумулятор/gi) ?? [];
     expect(batteryMentions).toHaveLength(1);

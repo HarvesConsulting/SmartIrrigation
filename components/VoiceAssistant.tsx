@@ -870,8 +870,8 @@ const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
                 <Activity className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
                 <span className="leading-relaxed">
                   {t(
-                    'Для повного аналізу радіосигналу (RSSI/SNR), приймача та LittleFS відкрийте розділ «Технічна діагностика» — дані автоматично підхопляться з кешу без повторних запитів.',
-                    'Open "Technical Diagnostics" once to cache radio (RSSI/SNR), receiver, and LittleFS telemetry for deeper analysis without extra requests.'
+                    'Для аналізу радіосигналу (RSSI/SNR), приймача та LittleFS відкрийте «Технічну діагностику»: дані підхопляться з кешу без додаткових запитів.',
+                    'Open "Technical Diagnostics" once to cache radio (RSSI/SNR), receiver, and LittleFS telemetry without extra requests.'
                   )}
                 </span>
               </div>

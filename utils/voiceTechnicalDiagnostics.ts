@@ -139,6 +139,10 @@ export interface BuildVoiceTechnicalDiagnosticsParams {
 // Formatting Helpers
 // ============================================================================
 
+function sanitizeDashes(text: string): string {
+  return text.replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim();
+}
+
 function composeThreePartText(
   confirmedFact: string,
   probableCause: string | null,
@@ -184,8 +188,8 @@ function composeNaturalFindingSpeech(params: {
   // Strip code-style parenthetical tokens & noisy sensor subtitles from spoken fact
   let speechFact = stripParentheticalSensorSubtitle(confirmedFact)
     .replace(/\s*\(\s*clock_valid\s*=\s*false\s*\)/gi, '')
-    .replace(/повідомляє\s+flash_ready\s*=\s*false\s*[—–-]\s*/gi, 'повідомляє, що енергонезалежна пам’ять не готова, тому ')
-    .replace(/reports\s+flash_ready\s*=\s*false,\s*so\s*/gi, 'reports that non-volatile flash storage is not ready, so ')
+    .replace(/повідомляє\s+flash_ready\s*=\s*false[,;:]?\s*/gi, 'повідомляє, що енергонезалежна пам’ять не готова, ')
+    .replace(/reports\s+flash_ready\s*=\s*false[,;:]?\s*/gi, 'reports that non-volatile flash storage is not ready, ')
     .replace(/із\s+time_quality\s*=\s*unknown/gi, 'із невідомим часом вимірювання')
     .replace(/had\s+time_quality\s*=\s*unknown/gi, 'had an unknown measurement timestamp')
     .replace(/\s+/g, ' ')
@@ -212,7 +216,7 @@ function composeNaturalFindingSpeech(params: {
   if (probableCause) {
     const cleanCause = lowercaseFirstUnlessAcronym(probableCause.trim());
     sentences.push(
-      lang === 'ua' ? `Ймовірна причина — ${cleanCause}` : `Probable cause: ${cleanCause}`
+      lang === 'ua' ? `Ймовірна причина: ${cleanCause}` : `Probable cause: ${cleanCause}`
     );
   }
   if (recommendedAction) {
@@ -238,18 +242,24 @@ function makeFinding(params: {
   messageIds: TechnicalVoiceMessageId[];
   lang: Language;
 }): TechnicalDiagnosticFinding {
+  const cleanTargetLabel = sanitizeDashes(params.targetLabel);
+  const cleanTitle = sanitizeDashes(params.title);
+  const cleanFact = sanitizeDashes(params.confirmedFact);
+  const cleanCause = params.probableCause ? sanitizeDashes(params.probableCause) : null;
+  const cleanAction = params.recommendedAction ? sanitizeDashes(params.recommendedAction) : null;
+
   const displayText = composeThreePartText(
-    params.confirmedFact,
-    params.probableCause,
-    params.recommendedAction,
+    cleanFact,
+    cleanCause,
+    cleanAction,
     params.lang
   );
   const speechText = composeNaturalFindingSpeech({
     targetType: params.targetType,
-    targetLabel: params.targetLabel,
-    confirmedFact: params.confirmedFact,
-    probableCause: params.probableCause,
-    recommendedAction: params.recommendedAction,
+    targetLabel: cleanTargetLabel,
+    confirmedFact: cleanFact,
+    probableCause: cleanCause,
+    recommendedAction: cleanAction,
     lang: params.lang,
   });
   return {
@@ -258,13 +268,13 @@ function makeFinding(params: {
     priority: params.priority,
     targetType: params.targetType,
     targetId: params.targetId,
-    targetLabel: params.targetLabel,
+    targetLabel: cleanTargetLabel,
     affectsAgronomicReliability: params.affectsAgronomicReliability,
     isRecovery: Boolean(params.isRecovery),
-    title: params.title,
-    confirmedFact: params.confirmedFact,
-    probableCause: params.probableCause,
-    recommendedAction: params.recommendedAction,
+    title: cleanTitle,
+    confirmedFact: cleanFact,
+    probableCause: cleanCause,
+    recommendedAction: cleanAction,
     displayText,
     speechText,
     messageIds: params.messageIds,
@@ -278,9 +288,9 @@ function resolveFriendlyStationLabel(
 ): string {
   const snap = snapshotByKey.get(sensorKey);
   if (snap) {
-    return `${snap.title} (${snap.sensorSubtitle})`;
+    return sanitizeDashes(`${snap.title} (${snap.sensorSubtitle})`);
   }
-  return stationSummaryLabel || sensorKey;
+  return sanitizeDashes(stationSummaryLabel || sensorKey);
 }
 
 // ============================================================================
@@ -411,24 +421,24 @@ export function buildVoiceTechnicalDiagnostics(
     );
     const loraFaultRx = visibleReceivers.find((rx) => rx.loraStatusOk === false);
     const rxContextUk = offlineRx
-      ? `Приймач ${offlineRx.receiverId} також не передає Heartbeat (останній зв’язок: ${
+      ? `Приймач ${offlineRx.receiverId} теж не передає Heartbeat (останній: ${
           offlineRx.lastHeartbeatDateStr || formatAgeMinutes(offlineRx.heartbeatAgeMinutes, false)
         }).`
       : loraFaultRx
-        ? `На приймачі ${loraFaultRx.receiverId} зафіксовано статус LoRa «${loraFaultRx.loraStatus}».`
+        ? `Приймач ${loraFaultRx.receiverId}: статус LoRa «${loraFaultRx.loraStatus}».`
         : anyReceiverOnline
-          ? 'Водночас приймач виходить на зв’язок, що може вказувати на спільний збій радіоканалу LoRa або антени приймача.'
-          : 'Стан приймача наразі недоступний у діагностиці, тому насамперед слід перевірити сам приймач і канал передавання.';
+          ? 'Приймач на зв’язку, що вказує на можливий збій LoRa або антени.'
+          : 'Дані приймача недоступні, перевірте його та канал передавання.';
 
     const rxContextEn = offlineRx
-      ? `Receiver ${offlineRx.receiverId} is also missing Heartbeat reports (last contact: ${
+      ? `Receiver ${offlineRx.receiverId} is also missing Heartbeat (last: ${
           offlineRx.lastHeartbeatDateStr || formatAgeMinutes(offlineRx.heartbeatAgeMinutes, true)
         }).`
       : loraFaultRx
-        ? `Receiver ${loraFaultRx.receiverId} reports LoRa status "${loraFaultRx.loraStatus}".`
+        ? `Receiver ${loraFaultRx.receiverId}: LoRa status "${loraFaultRx.loraStatus}".`
         : anyReceiverOnline
-          ? 'However, the receiver is still sending Heartbeats, pointing toward a shared LoRa radio or receiver antenna issue.'
-          : 'Receiver telemetry is not currently available, so the receiver and uplink channel should be checked first.';
+          ? 'Receiver is online, pointing to a shared LoRa radio or antenna issue.'
+          : 'Receiver telemetry unavailable; check the receiver and uplink first.';
 
     findings.push(
       makeFinding({
@@ -440,27 +450,27 @@ export function buildVoiceTechnicalDiagnostics(
         targetLabel: isEn ? 'Receiver & Data Channel' : 'Приймач і канал передавання',
         affectsAgronomicReliability: true,
         title: isEn
-          ? `All ${totalMonitoredStations} stations stopped reporting simultaneously`
-          : `Одночасна втрата даних від усіх ${totalMonitoredStations} ${ukPlural(
+          ? `All ${totalMonitoredStations} stations stopped reporting`
+          : `Втрата даних від усіх ${totalMonitoredStations} ${ukPlural(
               totalMonitoredStations,
               'датчика',
               'датчиків',
               'датчиків'
             )}`,
         confirmedFact: isEn
-          ? `No recent measurements are arriving from any of the ${totalMonitoredStations} farm stations. ${rxContextEn}`
-          : `Наразі не надходять свіжі вимірювання одночасно від усіх ${totalMonitoredStations} ${ukPlural(
+          ? `No recent readings from all ${totalMonitoredStations} stations. ${rxContextEn}`
+          : `Немає свіжих даних одночасно від усіх ${totalMonitoredStations} ${ukPlural(
               totalMonitoredStations,
               'станції',
               'станцій',
               'станцій'
-            )} господарства. ${rxContextUk}`,
+            )}. ${rxContextUk}`,
         probableCause: isEn
-          ? 'A shared upstream issue at the receiver, power supply, internet uplink, or LoRa antenna — rather than independent simultaneous failures of every field sensor.'
-          : 'Спільна причина на рівні приймача, його електроживлення, інтернет-каналу або приймальної антени LoRa, а не одночасна незалежна несправність усіх датчиків у полі.',
+          ? 'Shared issue at the receiver, power supply, internet uplink, or LoRa antenna rather than individual sensors.'
+          : 'Спільний збій приймача, живлення, інтернету або антени LoRa, а не окремих датчиків.',
         recommendedAction: isEn
-          ? 'Check receiver power, internet connectivity, and the LoRa antenna before inspecting individual field sensors.'
-          : 'Насамперед перевірте електроживлення приймача, доступність мережі Інтернет та підключення антени LoRa, перш ніж оглядати окремі датчики в полі.',
+          ? 'Check receiver power, internet, and LoRa antenna first.'
+          : 'Перевірте живлення приймача, Інтернет та антену LoRa.',
         messageIds: [
           'tech_diag_common_outage_fact',
           'tech_diag_common_outage_cause',
@@ -471,8 +481,8 @@ export function buildVoiceTechnicalDiagnostics(
     );
 
     const commonNote = isEn
-      ? 'Data stopped arriving simultaneously across all farm stations — check the receiver and uplink channel first.'
-      : 'Припинилися дані одночасно по всіх датчиках господарства — насамперед перевірте приймач і канал передавання.';
+      ? 'No data from any station; check the receiver and uplink first.'
+      : 'Припинилися дані по всіх датчиках, насамперед перевірте приймач і зв’язок.';
     for (const key of offlineStationKeys) {
       addReliabilityNote(key, commonNote);
     }
@@ -503,17 +513,17 @@ export function buildVoiceTechnicalDiagnostics(
           targetLabel: rx.receiverId,
           affectsAgronomicReliability: true,
           title: isEn
-            ? `Receiver ${rx.receiverId} is not communicating`
-            : `Приймач ${rx.receiverId} не виходить на зв’язок`,
+            ? `Receiver ${rx.receiverId} offline`
+            : `Приймач ${rx.receiverId} не на зв’язку`,
           confirmedFact: isEn
-            ? `Last confirmed Heartbeat from ${rx.receiverId} was recorded at ${lastTimeText}.`
-            : `Останній підтверджений зв’язок із приймачем ${rx.receiverId} зафіксовано ${lastTimeText}.`,
+            ? `Last confirmed Heartbeat from ${rx.receiverId}: ${lastTimeText}.`
+            : `Останній зв’язок із приймачем ${rx.receiverId}: ${lastTimeText}.`,
           probableCause: isEn
-            ? 'Possible loss of power, Wi-Fi/internet interruption, or a temporary Google Sheets upload issue. The exact cause is not confirmed, so this does not prove the receiver is powered off or faulty.'
-            : 'Можлива втрата електроживлення, відсутність Wi-Fi чи Інтернету або тимчасова помилка запису в таблицю. Точна причина наразі не встановлена, тому це не підтверджує вимкнення чи апаратну поломку приймача.',
+            ? 'Possible power loss, Wi-Fi/internet outage, or upload error; exact cause is unconfirmed.'
+            : 'Можлива втрата живлення, Wi-Fi/Інтернету або помилка запису в таблицю; точна причина не підтверджена.',
           recommendedAction: isEn
-            ? 'Check the receiver power supply and internet connectivity at the site.'
-            : 'Перевірте електроживлення приймача та доступність мережі Інтернет.',
+            ? 'Check receiver power supply and internet access.'
+            : 'Перевірте електроживлення приймача та доступ до Інтернету.',
           messageIds: [
             'tech_diag_rx_offline_fact',
             'tech_diag_rx_offline_cause',
@@ -534,17 +544,17 @@ export function buildVoiceTechnicalDiagnostics(
           targetLabel: rx.receiverId,
           affectsAgronomicReliability: false,
           title: isEn
-            ? `Delayed diagnostic report from receiver ${rx.receiverId}`
+            ? `Delayed report from ${rx.receiverId}`
             : `Затримка зв’язку приймача ${rx.receiverId}`,
           confirmedFact: isEn
-            ? `Last Heartbeat arrived ${ageText} (10–20 min delay window).`
-            : `Останній Heartbeat приймача ${rx.receiverId} надійшов ${ageText} (діапазон затримки 10–20 хв).`,
+            ? `Last Heartbeat arrived ${ageText} (10 to 20 min window).`
+            : `Останній Heartbeat приймача ${rx.receiverId} надійшов ${ageText} (затримка від 10 до 20 хв).`,
           probableCause: isEn
-            ? 'Unstable Wi-Fi signal, brief internet delay, or receiver restart.'
-            : 'Нестабільний сигнал Wi-Fi, короткочасна затримка мережі або перезапуск приймача.',
+            ? 'Unstable Wi-Fi, brief network delay, or receiver restart.'
+            : 'Нестабільний Wi-Fi, затримка мережі або перезапуск приймача.',
           recommendedAction: isEn
-            ? 'Monitor the next Heartbeat cycle and check Wi-Fi signal strength.'
-            : 'Спостерігайте за наступним циклом передавання та перевірте рівень Wi-Fi.',
+            ? 'Check the next cycle and Wi-Fi signal.'
+            : 'Проконтролюйте наступний цикл і рівень Wi-Fi.',
           messageIds: [
             'tech_diag_rx_delayed_fact',
             'tech_diag_rx_delayed_cause',
@@ -567,17 +577,17 @@ export function buildVoiceTechnicalDiagnostics(
           targetLabel: rx.receiverId,
           affectsAgronomicReliability: false,
           title: isEn
-            ? `LittleFS non-volatile storage unavailable (${rx.receiverId})`
-            : `Помилка енергонезалежної пам’яті LittleFS (${rx.receiverId})`,
+            ? `LittleFS unavailable (${rx.receiverId})`
+            : `Помилка пам’яті LittleFS (${rx.receiverId})`,
           confirmedFact: isEn
-            ? `Receiver ${rx.receiverId} reports flash_ready = false, so protection against buffered data loss during outages is limited.`
-            : `Приймач ${rx.receiverId} повідомляє flash_ready = false — захист від втрати накопичених даних при збої зв’язку обмежений.`,
+            ? `Receiver ${rx.receiverId} reports flash_ready = false, protection against buffered data loss is limited.`
+            : `Приймач ${rx.receiverId} повідомляє flash_ready = false, захист від втрати накопичених даних обмежений.`,
           probableCause: isEn
-            ? 'LittleFS partition mount error, sudden power interruption, or ESP32 flash wear.'
-            : 'Збій ініціалізації розділу LittleFS, аварійне знеструмлення або зношення флешпам’яті ESP32.',
+            ? 'LittleFS mount error, power interruption, or flash wear.'
+            : 'Збій ініціалізації LittleFS, знеструмлення або зношення пам’яті ESP32.',
           recommendedAction: isEn
-            ? 'Inspect LittleFS status and verify stable receiver power supply during scheduled maintenance.'
-            : 'Перевірте стан енергонезалежної пам’яті LittleFS та стабільність живлення приймача.',
+            ? 'Inspect LittleFS status and receiver power stability.'
+            : 'Перевірте стан LittleFS та стабільність живлення приймача.',
           messageIds: [
             'tech_diag_flash_not_ready_fact',
             'tech_diag_flash_not_ready_cause',
@@ -599,22 +609,22 @@ export function buildVoiceTechnicalDiagnostics(
           targetLabel: rx.receiverId,
           affectsAgronomicReliability: false,
           title: isEn
-            ? `New corrupt LittleFS records detected (${rx.receiverId})`
-            : `Нові пошкоджені записи в пам’яті LittleFS (${rx.receiverId})`,
+            ? `Corrupt LittleFS records (${rx.receiverId})`
+            : `Пошкоджені записи LittleFS (${rx.receiverId})`,
           confirmedFact: isEn
-            ? `flash_corrupt increased by +${dp.periodFlashDeltas.flashCorrupt} in the active period (boot-aware); protection against buffered data loss is limited.`
-            : `За активний період виявлено ${ukFormatCount(
+            ? `flash_corrupt increased by +${dp.periodFlashDeltas.flashCorrupt} in the period; protection against buffered data loss is limited.`
+            : `Виявлено ${ukFormatCount(
                 dp.periodFlashDeltas.flashCorrupt,
                 'новий пошкоджений запис',
                 'нові пошкоджені записи',
                 'нових пошкоджених записів'
-              )} у пам’яті LittleFS — захист від втрати накопичених даних обмежений.`,
+              )} у LittleFS, захист від втрати даних обмежений.`,
           probableCause: isEn
-            ? 'Sudden power loss during flash write, power brownout, or degraded flash memory blocks.'
-            : 'Раптове вимкнення живлення під час запису у пам’ять, просідання напруги або дефектні сектори флешпам’яті.',
+            ? 'Sudden power loss during write, brownout, or degraded flash blocks.'
+            : 'Вимкнення живлення під час запису, просідання напруги або дефектні сектори пам’яті.',
           recommendedAction: isEn
-            ? 'Inspect LittleFS status and check the 5V power supply stability.'
-            : 'Перевірте стан LittleFS та стабільність блока живлення приймача.',
+            ? 'Check LittleFS status and 5V power stability.'
+            : 'Перевірте стан LittleFS та блок живлення приймача.',
           messageIds: [
             'tech_diag_flash_corrupt_fact',
             'tech_diag_flash_corrupt_cause',
@@ -636,22 +646,22 @@ export function buildVoiceTechnicalDiagnostics(
           targetLabel: rx.receiverId,
           affectsAgronomicReliability: false,
           title: isEn
-            ? `New LittleFS read/write errors (${rx.receiverId})`
-            : `Нові помилки пам’яті LittleFS (${rx.receiverId})`,
+            ? `LittleFS read/write errors (${rx.receiverId})`
+            : `Помилки пам’яті LittleFS (${rx.receiverId})`,
           confirmedFact: isEn
-            ? `flash_errors increased by +${dp.periodFlashDeltas.flashErrors} in the active period; protection against buffered data loss may be limited.`
-            : `За активний період зафіксовано ${ukFormatCount(
+            ? `flash_errors increased by +${dp.periodFlashDeltas.flashErrors}; buffered data protection may be limited.`
+            : `Зафіксовано ${ukFormatCount(
                 dp.periodFlashDeltas.flashErrors,
                 'нову помилку',
                 'нові помилки',
                 'нових помилок'
-              )} читання та запису пам’яті LittleFS — захист від втрати накопичених даних може бути обмежений.`,
+              )} LittleFS, захист від втрати даних може бути обмежений.`,
           probableCause: isEn
-            ? 'Brief power dip during flash operations or flash memory wear.'
-            : 'Короткочасне просідання живлення під час запису або зношення флешпам’яті.',
+            ? 'Brief power dip during write or flash wear.'
+            : 'Просідання живлення під час запису або зношення флешпам’яті.',
           recommendedAction: isEn
-            ? 'Check LittleFS status and monitor whether the error counter keeps growing.'
-            : 'Перевірте стан LittleFS та проконтролюйте, чи не зростає лічильник помилок надалі.',
+            ? 'Check LittleFS status and watch for further error growth.'
+            : 'Перевірте стан LittleFS та динаміку лічильника помилок.',
           messageIds: [
             'tech_diag_flash_errors_fact',
             'tech_diag_flash_errors_cause',
@@ -679,17 +689,17 @@ export function buildVoiceTechnicalDiagnostics(
           targetLabel: rx.receiverId,
           affectsAgronomicReliability: true,
           title: isEn
-            ? `Receiver clock not synchronized (${rx.receiverId})`
-            : `Помилка синхронізації часу приймача (${rx.receiverId})`,
+            ? `Receiver clock unsynced (${rx.receiverId})`
+            : `Помилка синхронізації часу (${rx.receiverId})`,
           confirmedFact: isEn
-            ? `Receiver ${rx.receiverId} has reported clock_valid = false for ~${durMin} min — timestamp reliability may be limited.`
-            : `Годинник приймача ${rx.receiverId} не синхронізований уже близько ${durMin} хв (clock_valid = false) — достовірність часових позначок може бути обмежена.`,
+            ? `Receiver ${rx.receiverId} reported clock_valid = false for ~${durMin} min, timestamp reliability may be limited.`
+            : `Годинник приймача ${rx.receiverId} не синхронізований близько ${durMin} хв (clock_valid = false), достовірність часу обмежена.`,
           probableCause: isEn
-            ? 'No NTP server reachability, internet restriction, or delayed time sync after reboot.'
-            : 'Відсутність доступу до NTP-сервера точного часу, обмеження мережі або затримка синхронізації після перезапуску.',
+            ? 'No NTP access, network restriction, or delayed sync after reboot.'
+            : 'Немає доступу до NTP-сервера або затримка синхронізації після перезапуску.',
           recommendedAction: isEn
-            ? 'Verify internet access for NTP synchronization. Packets with unknown measurement time are excluded from current irrigation recommendations.'
-            : 'Перевірте доступ приймача до Інтернету для синхронізації часу; пакети з невідомим часом вимірювання не використовуються для актуальних рекомендацій щодо поливу.',
+            ? 'Check internet access for NTP; packets with unknown time are excluded from irrigation recommendations.'
+            : 'Перевірте доступ до Інтернету для NTP; пакети з невідомим часом виключені з рекомендацій поливу.',
           messageIds: [
             'tech_diag_clock_invalid_fact',
             'tech_diag_clock_invalid_cause',
@@ -700,9 +710,17 @@ export function buildVoiceTechnicalDiagnostics(
       );
     }
 
-    // 3d. Buffer Overflow (dropped_packets delta > 0) & Queue / Flash Accumulation (strictly using existing alerts — short-term small queue is NEVER a fault!)
+    // 3d. Buffer Overflow (dropped_packets delta > 0) & Queue / Flash Accumulation
     const overflowAlert = findAlert('receiver_buffer_overflow_loss', rx.receiverId);
     if (overflowAlert) {
+      const queueSuffixEn =
+        rx.queueSize !== null || rx.queueCapacity !== null
+          ? ` (queue: ${rx.queueSize ?? 'N/A'}/${rx.queueCapacity ?? 'N/A'})`
+          : '';
+      const queueSuffixUk =
+        rx.queueSize !== null || rx.queueCapacity !== null
+          ? ` (черга: ${rx.queueSize ?? 'н/д'}/${rx.queueCapacity ?? 'н/д'})`
+          : '';
       findings.push(
         makeFinding({
           id: `vtd_buffer_overflow_${rx.receiverId}`,
@@ -713,22 +731,22 @@ export function buildVoiceTechnicalDiagnostics(
           targetLabel: rx.receiverId,
           affectsAgronomicReliability: true,
           title: isEn
-            ? `Buffer overflow — packets dropped (${rx.receiverId})`
-            : `Переповнення буфера приймача (${rx.receiverId})`,
+            ? `Buffer overflow: packets dropped (${rx.receiverId})`
+            : `Переповнення буфера (${rx.receiverId})`,
           confirmedFact: isEn
-            ? `Receiver ${rx.receiverId} dropped ${rx.periodDeltas.droppedPackets} ${rx.periodDeltas.droppedPackets === 1 ? 'packet' : 'packets'} during the period (current queue: ${rx.queueSize ?? '—'}/${rx.queueCapacity ?? '—'}).`
-            : `За період приймач ${rx.receiverId} відкинув ${ukFormatCount(
+            ? `Receiver ${rx.receiverId} dropped ${rx.periodDeltas.droppedPackets} ${rx.periodDeltas.droppedPackets === 1 ? 'packet' : 'packets'}${queueSuffixEn}.`
+            : `Приймач ${rx.receiverId} відкинув ${ukFormatCount(
                 rx.periodDeltas.droppedPackets,
                 'пакет',
                 'пакети',
                 'пакетів'
-              )} через переповнення буфера (поточна черга: ${rx.queueSize ?? '—'}/${rx.queueCapacity ?? '—'}).`,
+              )} через переповнення буфера${queueSuffixUk}.`,
           probableCause: isEn
-            ? 'Prolonged inability to upload measurements to Google Sheets exceeded buffer capacity.'
-            : 'Тривала відсутність передавання даних до Google Таблиці перевищила місткість буфера.',
+            ? 'Prolonged inability to upload data to Google Sheets exceeded buffer capacity.'
+            : 'Тривала відсутність передавання до Google Таблиці перевищила місткість буфера.',
           recommendedAction: isEn
-            ? 'Restore receiver internet connectivity immediately and verify upload logs.'
-            : 'Невідкладно відновіть інтернет-з’єднання приймача та перевірте стан передавання даних.',
+            ? 'Restore receiver internet immediately and check uploads.'
+            : 'Невідкладно відновіть Інтернет на приймачі та перевірте передавання.',
           messageIds: [
             'tech_diag_buffer_overflow_fact',
             'tech_diag_buffer_overflow_cause',
@@ -743,29 +761,29 @@ export function buildVoiceTechnicalDiagnostics(
     if (queueAlert) {
       const priority: TechnicalDiagnosticPriority =
         queueAlert.severity === 'critical' ? 'critical' : 'attention';
-      const pctText = rx.queueFillPct !== null ? `${Math.round(rx.queueFillPct)}%` : '—';
+      const pctText = rx.queueFillPct !== null ? `${Math.round(rx.queueFillPct)}%` : null;
       const queueDetailsEn = [
-        pctText !== '—' ? pctText : null,
+        pctText,
         dp.flashPending !== null
           ? `${dp.flashPending} ${dp.flashPending === 1 ? 'packet' : 'packets'} in LittleFS`
           : null,
       ].filter(Boolean);
       const queueDetailsUk = [
-        pctText !== '—' ? pctText : null,
+        pctText,
         dp.flashPending !== null
-          ? `з них ${ukFormatCount(dp.flashPending, 'пакет', 'пакети', 'пакетів')} у LittleFS`
+          ? `${ukFormatCount(dp.flashPending, 'пакет', 'пакети', 'пакетів')} у LittleFS`
           : null,
       ].filter(Boolean);
       const queueCountTextUk =
         rx.queueSize !== null
           ? ukFormatCount(rx.queueSize, 'пакет', 'пакети', 'пакетів')
-          : '—';
+          : 'пакети';
       const reserveStr = formatReserveDuration(dp.reserve.reserveMinutes, isEn);
       const reserveText =
         dp.reserve.reserveMinutes !== null
           ? isEn
-            ? ` Estimated buffering reserve during internet outage: ~${reserveStr} (not power backup).`
-            : ` Орієнтовний резерв буферного накопичення без Інтернету: близько ${reserveStr} (не є резервом електроживлення).`
+            ? ` Buffering reserve without internet: ~${reserveStr} (not power backup).`
+            : ` Резерв буфера без Інтернету: ~${reserveStr} (не є резервом електроживлення).`
           : '';
 
       findings.push(
@@ -778,17 +796,17 @@ export function buildVoiceTechnicalDiagnostics(
           targetLabel: rx.receiverId,
           affectsAgronomicReliability: priority === 'critical',
           title: isEn
-            ? `Packet backlog accumulating in buffer (${rx.receiverId})`
-            : `Накопичення пакетів у буфері приймача (${rx.receiverId})`,
+            ? `Packet backlog in buffer (${rx.receiverId})`
+            : `Накопичення пакетів у буфері (${rx.receiverId})`,
           confirmedFact: isEn
-            ? `Queue holds ${rx.queueSize ?? '—'}${rx.queueCapacity !== null ? ` of ${rx.queueCapacity}` : ''} packets${queueDetailsEn.length > 0 ? ` (${queueDetailsEn.join(', ')})` : ''}.${reserveText}`
-            : `У черзі приймача накопичено ${queueCountTextUk}${rx.queueCapacity !== null ? ` із ${rx.queueCapacity}` : ''}${queueDetailsUk.length > 0 ? ` (${queueDetailsUk.join(', ')})` : ''}.${reserveText}`,
+            ? `Queue: ${rx.queueSize ?? 'N/A'}${rx.queueCapacity !== null ? ` of ${rx.queueCapacity}` : ''} packets${queueDetailsEn.length > 0 ? ` (${queueDetailsEn.join(', ')})` : ''}.${reserveText}`
+            : `У черзі ${queueCountTextUk}${rx.queueCapacity !== null ? ` із ${rx.queueCapacity}` : ''}${queueDetailsUk.length > 0 ? ` (${queueDetailsUk.join(', ')})` : ''}.${reserveText}`,
           probableCause: isEn
-            ? 'Unstable internet connection, temporary Google Sheets write errors, or slow upload response.'
-            : 'Нестабільне інтернет-з’єднання, тимчасові помилки запису в Google Таблицю або затримка відповіді сервера.',
+            ? 'Unstable internet, temporary Google Sheets errors, or slow upload.'
+            : 'Нестабільний Інтернет або тимчасові помилки запису в Google Таблицю.',
           recommendedAction: isEn
-            ? 'Check Wi-Fi signal and internet access on the receiver so buffered packets can drain.'
-            : 'Перевірте рівень Wi-Fi та доступ приймача до Інтернету, щоб накопичені пакети передалися до таблиці.',
+            ? 'Check Wi-Fi and internet access so buffered packets can upload.'
+            : 'Перевірте Wi-Fi та Інтернет приймача для розвантаження черги.',
           messageIds: [
             'tech_diag_queue_accumulating_fact',
             'tech_diag_queue_accumulating_cause',
@@ -803,12 +821,12 @@ export function buildVoiceTechnicalDiagnostics(
     if (flashUsageAlert) {
       const priority: TechnicalDiagnosticPriority =
         flashUsageAlert.severity === 'critical' ? 'critical' : 'attention';
-      const pctText = dp.flashFillPct !== null ? `${Math.round(dp.flashFillPct)}%` : '—';
+      const pctText = dp.flashFillPct !== null ? `${Math.round(dp.flashFillPct)}%` : isEn ? 'N/A' : 'н/д';
       const reserveStr = formatReserveDuration(dp.reserve.reserveMinutes, isEn);
       const pendingFlashUk =
         dp.flashPending !== null
           ? ukFormatCount(dp.flashPending, 'пакет', 'пакети', 'пакетів')
-          : '—';
+          : 'невідомо';
 
       findings.push(
         makeFinding({
@@ -820,17 +838,17 @@ export function buildVoiceTechnicalDiagnostics(
           targetLabel: rx.receiverId,
           affectsAgronomicReliability: priority === 'critical',
           title: isEn
-            ? `High LittleFS storage utilization (${rx.receiverId})`
-            : `Високе заповнення пам’яті LittleFS (${rx.receiverId})`,
+            ? `High LittleFS usage (${rx.receiverId})`
+            : `Високе заповнення LittleFS (${rx.receiverId})`,
           confirmedFact: isEn
-            ? `LittleFS storage is ${pctText} full (${dp.flashPending ?? '—'} pending packets; estimated buffering reserve: ${reserveStr}).`
-            : `Енергонезалежна пам’ять LittleFS заповнена на ${pctText} (у буфері ${pendingFlashUk}; орієнтовний резерв накопичення: ${reserveStr}).`,
+            ? `LittleFS is ${pctText} full (${dp.flashPending ?? 'N/A'} pending; reserve: ${reserveStr}).`
+            : `Пам’ять LittleFS заповнена на ${pctText} (у буфері ${pendingFlashUk}, резерв: ${reserveStr}).`,
           probableCause: isEn
-            ? 'Prolonged offline accumulation without upload to Google Sheets.'
-            : 'Тривале накопичення пакетів без можливості передавання в Google Таблицю.',
+            ? 'Prolonged offline accumulation without upload.'
+            : 'Тривале накопичення пакетів без передавання в таблицю.',
           recommendedAction: isEn
-            ? 'Restore receiver internet connectivity so stored LittleFS packets can be uploaded.'
-            : 'Відновіть інтернет-з’єднання приймача, щоб звільнити енергонезалежну пам’ять після передавання даних.',
+            ? 'Restore internet connectivity so LittleFS packets can upload.'
+            : 'Відновіть Інтернет приймача, щоб звільнити пам’ять.',
           messageIds: [
             'tech_diag_flash_usage_high_fact',
             'tech_diag_flash_usage_high_cause',
@@ -854,26 +872,26 @@ export function buildVoiceTechnicalDiagnostics(
           targetLabel: rx.receiverId,
           affectsAgronomicReliability: false,
           title: isEn
-            ? `Data upload errors on receiver ${rx.receiverId}`
+            ? `Upload errors (${rx.receiverId})`
             : `Помилки передавання даних (${rx.receiverId})`,
           confirmedFact: isEn
-            ? `${rx.periodDeltas.uploadErrors} upload ${rx.periodDeltas.uploadErrors === 1 ? 'error' : 'errors'} recorded in the period${
-                rx.lastHttpCode !== null ? ` (last HTTP ${rx.lastHttpCode})` : ''
+            ? `${rx.periodDeltas.uploadErrors} upload ${rx.periodDeltas.uploadErrors === 1 ? 'error' : 'errors'}${
+                rx.lastHttpCode !== null ? ` (HTTP ${rx.lastHttpCode})` : ''
               }.`
-            : `За період зафіксовано ${ukFormatCount(
+            : `Зафіксовано ${ukFormatCount(
                 rx.periodDeltas.uploadErrors,
                 'помилку',
                 'помилки',
                 'помилок'
-              )} передавання даних${
-                rx.lastHttpCode !== null ? ` (останній код HTTP ${rx.lastHttpCode})` : ''
+              )} передавання${
+                rx.lastHttpCode !== null ? ` (HTTP ${rx.lastHttpCode})` : ''
               }.`,
           probableCause: isEn
-            ? 'Temporary internet instability, Wi-Fi interference, or Google Apps Script rate limit.'
-            : 'Тимчасова нестабільність інтернет-каналу, завади Wi-Fi або обмеження відповіді Google Apps Script.',
+            ? 'Internet instability, Wi-Fi interference, or Google Apps Script limit.'
+            : 'Нестабільний інтернет, завади Wi-Fi або обмеження Google Apps Script.',
           recommendedAction: isEn
-            ? 'Monitor Wi-Fi quality and verify that the upload queue drains properly.'
-            : 'Проконтролюйте якість Wi-Fi та своєчасне розвантаження буфера приймача.',
+            ? 'Monitor Wi-Fi quality and queue drainage.'
+            : 'Проконтролюйте Wi-Fi та розвантаження черги.',
           messageIds: [
             'tech_diag_upload_errors_fact',
             'tech_diag_upload_errors_cause',
@@ -897,28 +915,28 @@ export function buildVoiceTechnicalDiagnostics(
           targetLabel: rx.receiverId,
           affectsAgronomicReliability: false,
           title: isEn
-            ? `Frequent receiver restarts (${rx.receiverId})`
-            : `Часті перезапуски приймача (${rx.receiverId})`,
+            ? `Frequent restarts (${rx.receiverId})`
+            : `Часті перезапуски (${rx.receiverId})`,
           confirmedFact: isEn
-            ? `${rx.periodDeltas.rebootCount} ${rx.periodDeltas.rebootCount === 1 ? 'restart' : 'restarts'} detected in the period (uptime: ${formatUptime(
+            ? `${rx.periodDeltas.rebootCount} ${rx.periodDeltas.rebootCount === 1 ? 'restart' : 'restarts'} (uptime: ${formatUptime(
                 rx.uptimeSec,
                 true
-              )}${reason ? `, last reset reason: ${reason}` : ''}).`
-            : `За період зафіксовано ${ukFormatCount(
+              )}${reason ? `, last: ${reason}` : ''}).`
+            : `Зафіксовано ${ukFormatCount(
                 rx.periodDeltas.rebootCount,
                 'перезапуск',
                 'перезапуски',
                 'перезапусків'
-              )} (час безперервної роботи: ${formatUptime(
+              )} (робота: ${formatUptime(
                 rx.uptimeSec,
                 false
-              )}${reason ? `, причина останнього перезапуску: ${reason}` : ''}).`,
+              )}${reason ? `, причина: ${reason}` : ''}).`,
           probableCause: isEn
-            ? 'Unstable 5 V power supply, brownout events, watchdog resets, or low ESP32 heap memory.'
-            : 'Нестабільне електроживлення 5 В, просідання напруги, спрацювання сторожового таймера або нестача оперативної пам’яті ESP32.',
+            ? 'Unstable 5V power, brownout, watchdog reset, or low ESP32 heap.'
+            : 'Нестабільне живлення 5 В, просідання напруги, watchdog або брак пам’яті ESP32.',
           recommendedAction: isEn
-            ? 'Inspect the power adapter, cable connections, and ESP32 free heap trend.'
-            : 'Перевірте блок живлення, контакти кабелю та динаміку вільної пам’яті ESP32.',
+            ? 'Check power adapter, cable, and ESP32 free heap.'
+            : 'Перевірте блок живлення, кабель та вільну пам’ять ESP32.',
           messageIds: [
             'tech_diag_frequent_reboots_fact',
             'tech_diag_frequent_reboots_cause',
@@ -944,17 +962,17 @@ export function buildVoiceTechnicalDiagnostics(
           targetLabel: rx.receiverId,
           affectsAgronomicReliability: false,
           title: isEn
-            ? `Weak Wi-Fi signal on receiver ${rx.receiverId}`
-            : `Слабкий сигнал Wi-Fi приймача ${rx.receiverId}`,
+            ? `Weak Wi-Fi (${rx.receiverId})`
+            : `Слабкий сигнал Wi-Fi (${rx.receiverId})`,
           confirmedFact: isEn
-            ? `Current Wi-Fi RSSI is ${rx.wifiRssi} dBm (${rx.wifiQuality}).`
-            : `Поточний рівень сигналу Wi-Fi становить ${rx.wifiRssi} dBm.`,
+            ? `Wi-Fi RSSI: ${rx.wifiRssi} dBm (${rx.wifiQuality}).`
+            : `Рівень сигналу Wi-Fi: ${rx.wifiRssi} dBm.`,
           probableCause: isEn
-            ? 'Distance from the router or physical obstructions shielding the Wi-Fi antenna.'
-            : 'Значна відстань до маршрутизатора або екранування сигналу стінами та конструкціями.',
+            ? 'Distance from router or physical obstructions.'
+            : 'Велика відстань до роутера або перешкоди для сигналу.',
           recommendedAction: isEn
-            ? 'Improve receiver placement or Wi-Fi router coverage to prevent upload delays.'
-            : 'Поліпшіть розташування приймача або маршрутизатора для стабільного передавання даних.',
+            ? 'Improve receiver placement or Wi-Fi coverage.'
+            : 'Поліпшіть розташування приймача або покриття Wi-Fi.',
           messageIds: [
             'tech_diag_wifi_weak_fact',
             'tech_diag_wifi_weak_cause',
@@ -981,14 +999,14 @@ export function buildVoiceTechnicalDiagnostics(
         affectsAgronomicReliability: false,
         title: isEn ? 'Wi-Fi network events' : 'Мережеві події Wi-Fi',
         confirmedFact: isEn
-          ? `Observed period increments: disconnects ${counts[0]}, reconnects ${counts[1]}, BSSID changes ${counts[2]}. Last reported disconnect reason code: ${network.lastDisconnectReason ?? 'unknown'}. Events are reported at heartbeat time.`
-          : `За період виявлено: роз’єднань ${counts[0]}, перепідключень ${counts[1]}, змін BSSID ${counts[2]}. Код останнього роз’єднання: ${network.lastDisconnectReason ?? 'невідомо'}. Події зафіксовано за часом Heartbeat.`,
+          ? `Period increments: disconnects ${counts[0]}, reconnects ${counts[1]}, BSSID changes ${counts[2]}. Last reason: ${network.lastDisconnectReason ?? 'unknown'}.`
+          : `За період: роз’єднань ${counts[0]}, перепідключень ${counts[1]}, змін BSSID ${counts[2]}. Останній код: ${network.lastDisconnectReason ?? 'невідомо'}.`,
         probableCause: isEn
-          ? 'Access point changes, radio interference, authentication or router instability are possible; the counters do not identify the root cause.'
-          : 'Можливі перемикання точки доступу, перешкоди, помилки автентифікації чи нестабільність роутера. Лічильники не доводять першопричину.',
+          ? 'AP switching, interference, auth errors, or router instability; counters alone do not confirm root cause.'
+          : 'Перемикання точки доступу, завади чи нестабільність роутера; лічильники не доводять першопричину.',
         recommendedAction: isEn
-          ? 'Compare BSSID history, RSSI and packet delivery delays; distinguish a Wi-Fi link outage from upstream internet loss.'
-          : 'Зіставте історію BSSID, RSSI та затримки доставки пакетів. Відокремте розрив Wi-Fi від зникнення інтернету.',
+          ? 'Compare BSSID history, RSSI, and delivery delays.'
+          : 'Зіставте історію BSSID, RSSI та затримки доставки.',
         messageIds: ['tech_diag_wifi_events_fact', 'tech_diag_wifi_events_cause', 'tech_diag_wifi_events_action'],
         lang,
       }));
@@ -1017,10 +1035,10 @@ export function buildVoiceTechnicalDiagnostics(
             'запис',
             'записи',
             'записів'
-          )} із LittleFS після перезапуску`
+          )} із LittleFS`
         );
         recoveryDetailsEn.push(
-          `recovered ${dp.periodFlashDeltas.flashRecovered} record(s) from LittleFS after restart`
+          `recovered ${dp.periodFlashDeltas.flashRecovered} record(s) from LittleFS`
         );
       }
       if (hasCatchupUpload) {
@@ -1029,33 +1047,28 @@ export function buildVoiceTechnicalDiagnostics(
         recoveryDetailsUk.push(
           `дозавантажено ${ukFormatCount(
             dp.deliveryDelay.delayedOver60sCount,
-            'буферизований пакет',
-            'буферизовані пакети',
-            'буферизованих пакетів'
-          )} (макс. затримка ${maxDel}, поточна черга: ${ukFormatCount(
-            rx.queueSize ?? 0,
             'пакет',
             'пакети',
             'пакетів'
-          )})`
+          )} (макс. затримка ${maxDel}, черга: ${rx.queueSize ?? 0})`
         );
         recoveryDetailsEn.push(
           `uploaded ${dp.deliveryDelay.delayedOver60sCount} buffered ${
             dp.deliveryDelay.delayedOver60sCount === 1 ? 'packet' : 'packets'
-          } (max delay ${maxDelEn}, current queue: ${rx.queueSize ?? 0})`
+          } (max delay ${maxDelEn}, queue: ${rx.queueSize ?? 0})`
         );
       }
       if (hasLoraRecovery) {
         recoveryDetailsUk.push(
-          `виконано ${ukFormatCount(
+          `${ukFormatCount(
             rx.periodDeltas.loraRecoveries,
             'відновлення',
             'відновлення',
             'відновлень'
-          )} модуля LoRa`
+          )} LoRa`
         );
         recoveryDetailsEn.push(
-          `completed ${rx.periodDeltas.loraRecoveries} LoRa recovery ${
+          `${rx.periodDeltas.loraRecoveries} LoRa recovery ${
             rx.periodDeltas.loraRecoveries === 1 ? 'cycle' : 'cycles'
           }`
         );
@@ -1069,11 +1082,11 @@ export function buildVoiceTechnicalDiagnostics(
         (rx.queueSize ?? 0) > 0;
 
       const completenessDisclaimerUk = hasKnownLossOrUncertainty
-        ? 'Повне збереження всіх вимірювань не підтверджено через зафіксовані втрати або залишок у черзі.'
-        : 'За підтвердженою телеметрією приймача відкинутих пакетів у буфері за період не зафіксовано (оцінка обмежується даними приймача).';
+        ? 'Повне збереження даних не підтверджено через втрати або залишок у черзі.'
+        : 'Відкинутих пакетів у буфері не зафіксовано (у межах телеметрії приймача).';
       const completenessDisclaimerEn = hasKnownLossOrUncertainty
-        ? 'Full data preservation is not guaranteed due to recorded drops, corrupt records, or remaining queue items.'
-        : 'No buffer drops were recorded by the receiver during this period (completeness is bounded to confirmed receiver telemetry).';
+        ? 'Full data preservation is not confirmed due to drops or remaining queue items.'
+        : 'No buffer drops recorded (bounded to receiver telemetry).';
 
       findings.push(
         makeFinding({
@@ -1086,11 +1099,11 @@ export function buildVoiceTechnicalDiagnostics(
           affectsAgronomicReliability: false,
           isRecovery: true,
           title: isEn
-            ? `Confirmed recovery on receiver ${rx.receiverId}`
-            : `Підтверджене відновлення роботи приймача ${rx.receiverId}`,
+            ? `Recovery confirmed (${rx.receiverId})`
+            : `Відновлення роботи приймача ${rx.receiverId}`,
           confirmedFact: isEn
-            ? `Receiver ${rx.receiverId} is back online: ${recoveryDetailsEn.join('; ')}. ${completenessDisclaimerEn}`
-            : `Зв’язок із приймачем ${rx.receiverId} актуальний: ${recoveryDetailsUk.join('; ')}. ${completenessDisclaimerUk}`,
+            ? `Receiver ${rx.receiverId} online: ${recoveryDetailsEn.join('; ')}. ${completenessDisclaimerEn}`
+            : `Приймач ${rx.receiverId} на зв’язку: ${recoveryDetailsUk.join('; ')}. ${completenessDisclaimerUk}`,
           probableCause: null,
           recommendedAction: null,
           messageIds: [
@@ -1115,14 +1128,14 @@ export function buildVoiceTechnicalDiagnostics(
           : formatAgeMinutes(st.lastMeasurementAgeMinutes, isEn);
 
         const peerContextUk = anyReceiverOnline
-          ? 'Приймач та інші станції при цьому працюють у штатному режимі.'
+          ? 'Приймач та інші станції працюють штатно.'
           : totalMonitoredStations > 1 && offlineStationKeys.size < totalMonitoredStations
-            ? 'Інші станції господарства продовжують передавати дані.'
+            ? 'Інші станції працюють.'
             : '';
         const peerContextEn = anyReceiverOnline
-          ? 'The receiver and other stations continue operating normally.'
+          ? 'Receiver and other stations operate normally.'
           : totalMonitoredStations > 1 && offlineStationKeys.size < totalMonitoredStations
-            ? 'Other farm stations continue transmitting data.'
+            ? 'Other stations remain online.'
             : '';
 
         findings.push(
@@ -1135,17 +1148,17 @@ export function buildVoiceTechnicalDiagnostics(
             targetLabel: friendlyLabel,
             affectsAgronomicReliability: true,
             title: isEn
-              ? `Station not transmitting data: ${friendlyLabel}`
+              ? `Station offline: ${friendlyLabel}`
               : `Станція не передає дані: ${friendlyLabel}`,
             confirmedFact: isEn
-              ? `No new packets from ${friendlyLabel} (last measurement: ${lastSeenText}). ${peerContextEn}`.trim()
-              : `Відсутні свіжі вимірювання від ${friendlyLabel} (останній пакет: ${lastSeenText}). ${peerContextUk}`.trim(),
+              ? `No fresh packets from ${friendlyLabel} (last: ${lastSeenText}). ${peerContextEn}`.trim()
+              : `Немає свіжих даних від ${friendlyLabel} (останній: ${lastSeenText}). ${peerContextUk}`.trim(),
             probableCause: isEn
-              ? 'Local station issue: depleted sensor battery, damaged/shifted antenna, or local radio obstruction.'
-              : 'Локальна проблема конкретної станції: розряд або відсутність живлення датчика, пошкодження антени чи локальні умови радіозв’язку.',
+              ? 'Depleted battery, damaged antenna, or local radio obstruction.'
+              : 'Розряд акумулятора, пошкодження антени або перешкоди радіозв’язку.',
             recommendedAction: isEn
-              ? 'Check the sensor power supply, antenna, and local radio link conditions.'
-              : 'Перевірте живлення датчика, антену та умови радіозв’язку.',
+              ? 'Check sensor power, antenna, and local radio link.'
+              : 'Перевірте живлення датчика, антену та радіозв’язок.',
             messageIds: [
               'tech_diag_station_offline_fact',
               'tech_diag_station_offline_cause',
@@ -1157,43 +1170,43 @@ export function buildVoiceTechnicalDiagnostics(
         addReliabilityNote(
           st.sensorKey,
           isEn
-            ? 'Station is currently offline — moisture readings are unavailable.'
-            : 'Станція не передає свіжі дані — актуальна оцінка вологості недоступна.'
+            ? 'Station offline, moisture readings unavailable.'
+            : 'Станція не передає дані, оцінка вологості недоступна.'
         );
       }
 
-      // 4b. Radio Degradation — strictly via existing `station_radio_degraded` alert AND >= 2 packets (NEVER from 1 isolated weak reading!)
+      // 4b. Radio Degradation: strictly via existing `station_radio_degraded` alert AND >= 2 packets
       const radioAlert = findAlert('station_radio_degraded', st.sensorKey);
       if (radioAlert && st.hasRadioMetrics && st.packetCountInPeriod >= 2) {
         const dynamicTrendUk =
           st.currentRssi !== null && st.avgRssi !== null && st.currentRssi < st.avgRssi - 4
-            ? ' із тенденцією до подальшого ослаблення'
+            ? ', сигнал слабшає'
             : '';
         const dynamicTrendEn =
           st.currentRssi !== null && st.avgRssi !== null && st.currentRssi < st.avgRssi - 4
-            ? ' with a downward trend'
+            ? ', weakening'
             : '';
         const lossPartUk =
           st.estimatedLossPct !== null && st.estimatedLossPct > 0
-            ? `, орієнтовні пропуски ~${st.estimatedLossPct}%`
+            ? `, пропуски ~${st.estimatedLossPct}%`
             : '';
         const lossPartEn =
           st.estimatedLossPct !== null && st.estimatedLossPct > 0
-            ? `, approx. missed packets ~${st.estimatedLossPct}%`
+            ? `, missed ~${st.estimatedLossPct}%`
             : '';
 
         const avgRssiStr =
           st.avgRssi !== null
             ? formatLocalizedDecimal(st.avgRssi, lang, Number.isInteger(st.avgRssi) ? 0 : 1)
-            : '—';
+            : isEn ? 'N/A' : 'н/д';
         const minRssiStr =
           st.minRssi !== null
             ? formatLocalizedDecimal(st.minRssi, lang, Number.isInteger(st.minRssi) ? 0 : 1)
-            : '—';
+            : isEn ? 'N/A' : 'н/д';
         const avgSnrStr =
-          st.avgSnr !== null ? formatLocalizedDecimal(st.avgSnr, lang, 1) : '—';
+          st.avgSnr !== null ? formatLocalizedDecimal(st.avgSnr, lang, 1) : isEn ? 'N/A' : 'н/д';
         const minSnrStr =
-          st.minSnr !== null ? formatLocalizedDecimal(st.minSnr, lang, 1) : '—';
+          st.minSnr !== null ? formatLocalizedDecimal(st.minSnr, lang, 1) : isEn ? 'N/A' : 'н/д';
 
         findings.push(
           makeFinding({
@@ -1205,17 +1218,17 @@ export function buildVoiceTechnicalDiagnostics(
             targetLabel: friendlyLabel,
             affectsAgronomicReliability: radioAlert.severity === 'critical',
             title: isEn
-              ? `Degraded LoRa radio link: ${friendlyLabel}`
-              : `Погіршення радіозв’язку: ${friendlyLabel}`,
+              ? `Weak LoRa link: ${friendlyLabel}`
+              : `Слабкий радіозв’язок: ${friendlyLabel}`,
             confirmedFact: isEn
-              ? `Across ${st.packetCountInPeriod} packets: avg RSSI ${avgRssiStr} dBm (min ${minRssiStr} dBm), avg SNR ${avgSnrStr} dB (min ${minSnrStr} dB)${dynamicTrendEn}${lossPartEn}.`
+              ? `Across ${st.packetCountInPeriod} packets: avg RSSI ${avgRssiStr} dBm (min ${minRssiStr}), avg SNR ${avgSnrStr} dB (min ${minSnrStr})${dynamicTrendEn}${lossPartEn}.`
               : `За ${ukFormatCount(st.packetCountInPeriod, 'пакет', 'пакети', 'пакетів')}: середній RSSI ${avgRssiStr} dBm (мін. ${minRssiStr} dBm), середній SNR ${avgSnrStr} dB (мін. ${minSnrStr} dB)${dynamicTrendUk}${lossPartUk}.`,
             probableCause: isEn
-              ? 'Signal attenuation by growing canopy, antenna tilt, moisture in connector, or local RF interference.'
-              : 'Послаблення сигналу через ріст рослинності, нахил антени, вологу в роз’ємі або локальні радіоперешкоди.',
+              ? 'Growing canopy, antenna tilt, moisture in connector, or RF interference.'
+              : 'Ріст рослинності, нахил антени, волога в роз’ємі або радіоперешкоди.',
             recommendedAction: isEn
-              ? 'Inspect the station antenna orientation, mounting height, and line-of-sight toward the receiver.'
-              : 'Перевірте антену датчика, висоту її встановлення та відсутність перешкод у напрямку приймача.',
+              ? 'Check antenna orientation, height, and line-of-sight.'
+              : 'Перевірте антену, висоту встановлення та напрямок на приймач.',
             messageIds: [
               'tech_diag_radio_degraded_fact',
               'tech_diag_radio_degraded_cause',
@@ -1227,12 +1240,12 @@ export function buildVoiceTechnicalDiagnostics(
         addReliabilityNote(
           st.sensorKey,
           isEn
-            ? `Unstable LoRa radio link (avg RSSI ${avgRssiStr} dBm, SNR ${avgSnrStr} dB).`
-            : `Нестабільний радіозв’язок LoRa (середній RSSI ${avgRssiStr} dBm, SNR ${avgSnrStr} dB).`
+            ? `Weak LoRa link (RSSI ${avgRssiStr} dBm, SNR ${avgSnrStr} dB).`
+            : `Нестабільний зв’язок LoRa (RSSI ${avgRssiStr} dBm, SNR ${avgSnrStr} dB).`
         );
       }
 
-      // 4c. Low / Critical Battery — strictly existing corrected evaluation; NEVER forecast time-to-empty!
+      // 4c. Low / Critical Battery: strictly existing corrected evaluation; NEVER forecast time-to-empty!
       if (st.battery.status === 'critical' || st.battery.status === 'low') {
         const isCritical = st.battery.status === 'critical';
         const voltText =
@@ -1253,20 +1266,20 @@ export function buildVoiceTechnicalDiagnostics(
             affectsAgronomicReliability: isCritical,
             title: isEn
               ? `${isCritical ? 'Critically low' : 'Low'} battery: ${friendlyLabel}`
-              : `${isCritical ? 'Критично низький' : 'Низький'} заряд акумулятора: ${friendlyLabel}`,
+              : `${isCritical ? 'Критично низький' : 'Низький'} заряд: ${friendlyLabel}`,
             confirmedFact: isEn
-              ? `Corrected battery reading for ${friendlyLabel} is ${batteryMetricText || 'below threshold'}.`
-              : `Скоригований показник акумулятора станції ${friendlyLabel} становить ${batteryMetricText || 'нижче порогу'}.`,
+              ? `Battery (${friendlyLabel}): ${batteryMetricText || 'below threshold'}.`
+              : `Акумулятор ${friendlyLabel}: ${batteryMetricText || 'нижче порогу'}.`,
             probableCause: isEn
-              ? 'Battery depletion during operation or insufficient solar/charging recovery.'
-              : 'Вичерпання ресурсу заряду під час роботи або недостатнє підзаряджання акумулятора.',
+              ? 'Battery depletion or insufficient charging.'
+              : 'Розряд акумулятора або недостатнє підзаряджання.',
             recommendedAction: isEn
               ? isCritical
-                ? 'Service or recharge/replace the station battery promptly to avoid losing readings.'
-                : 'Schedule routine battery recharging or inspection for this station.'
+                ? 'Recharge or replace the battery promptly.'
+                : 'Schedule battery recharging.'
               : isCritical
-                ? 'Заплануйте невідкладне обслуговування та заряджання або заміну акумулятора станції.'
-                : 'Заплануйте планове обслуговування та підзаряджання акумулятора цієї станції.',
+                ? 'Невідкладно зарядіть або замініть акумулятор.'
+                : 'Заплануйте підзарядку акумулятора.',
             messageIds: isCritical
               ? [
                   'tech_diag_battery_critical_fact',
@@ -1285,8 +1298,8 @@ export function buildVoiceTechnicalDiagnostics(
           addReliabilityNote(
             st.sensorKey,
             isEn
-              ? `Critically low battery (${batteryMetricText}) — risk of sudden telemetry loss.`
-              : `Критично низький заряд акумулятора (${batteryMetricText}) — можливе припинення передавання даних.`
+              ? `Critically low battery (${batteryMetricText}), risk of telemetry loss.`
+              : `Критично низький заряд акумулятора (${batteryMetricText}), можлива втрата зв’язку.`
           );
         }
       }
@@ -1303,22 +1316,22 @@ export function buildVoiceTechnicalDiagnostics(
             targetLabel: friendlyLabel,
             affectsAgronomicReliability: true,
             title: isEn
-              ? `Packets with unknown timestamp excluded: ${friendlyLabel}`
+              ? `Unknown-time packets excluded: ${friendlyLabel}`
               : `Виключено пакети з невідомим часом: ${friendlyLabel}`,
             confirmedFact: isEn
-              ? `${st.unknownTimePacketCount} packet(s) from ${friendlyLabel} had time_quality = unknown and were excluded from live moisture and irrigation calculations.`
-              : `Для станції ${friendlyLabel} виявлено ${st.unknownTimePacketCount} ${ukPlural(
+              ? `${st.unknownTimePacketCount} packet(s) from ${friendlyLabel} had time_quality = unknown and were excluded from live recommendations.`
+              : `Для ${friendlyLabel} виявлено ${st.unknownTimePacketCount} ${ukPlural(
                   st.unknownTimePacketCount,
                   'пакет',
                   'пакети',
                   'пакетів'
-                )} із time_quality = unknown — ці записи виключено з актуальних рекомендацій щодо поливу.`,
+                )} із time_quality = unknown, їх виключено з актуальних рекомендацій поливу.`,
             probableCause: isEn
-              ? 'Receiver clock was not synchronized when these packets were received.'
-              : 'Годинник приймача не був синхронізований у момент приймання цих пакетів.',
+              ? 'Receiver clock was unsynced at reception time.'
+              : 'Годинник приймача не був синхронізований під час приймання.',
             recommendedAction: isEn
-              ? 'Check receiver time synchronization so new measurements receive verified timestamps.'
-              : 'Перевірте синхронізацію годинника приймача для збереження достовірності часових позначок.',
+              ? 'Check receiver time synchronization.'
+              : 'Перевірте синхронізацію часу приймача.',
             messageIds: [
               'tech_diag_unknown_time_excluded_fact',
               'tech_diag_unknown_time_excluded_action',
@@ -1329,13 +1342,13 @@ export function buildVoiceTechnicalDiagnostics(
         addReliabilityNote(
           st.sensorKey,
           isEn
-            ? `Excluded ${st.unknownTimePacketCount} packet(s) with unknown measurement time from live recommendations.`
+            ? `Excluded ${st.unknownTimePacketCount} packet(s) with unknown time from recommendations.`
             : `Виключено ${st.unknownTimePacketCount} ${ukPlural(
                 st.unknownTimePacketCount,
                 'пакет',
                 'пакети',
                 'пакетів'
-              )} із невідомим часом вимірювання з актуальних рекомендацій.`
+              )} із невідомим часом з рекомендацій.`
         );
       }
 
@@ -1357,21 +1370,21 @@ export function buildVoiceTechnicalDiagnostics(
             targetLabel: friendlyLabel,
             affectsAgronomicReliability: true,
             title: isEn
-              ? `${isAir ? 'Sensor air contact' : 'Signal out of range'}: ${friendlyLabel}`
-              : `${isAir ? 'Контакт сенсора з повітрям' : 'Сигнал поза діапазоном'}: ${friendlyLabel}`,
+              ? `${isAir ? 'Air contact' : 'Signal out of range'}: ${friendlyLabel}`
+              : `${isAir ? 'Контакт із повітрям' : 'Сигнал поза діапазоном'}: ${friendlyLabel}`,
             confirmedFact: isEn
-              ? `${friendlyLabel} reports ${isAir ? 'air contact' : 'an out-of-range raw value'}, making soil moisture assessment unavailable.`
-              : `Станція ${friendlyLabel} передає ${isAir ? 'ознаку контакту з повітрям' : 'сигнал поза робочим діапазоном'}, тому оцінка вологості недоступна.`,
+              ? `${friendlyLabel} reports ${isAir ? 'air contact' : 'out-of-range signal'}, moisture assessment unavailable.`
+              : `${friendlyLabel}: ${isAir ? 'контакт із повітрям' : 'сигнал поза діапазоном'}, оцінка вологості недоступна.`,
             probableCause: isEn
               ? isAir
-                ? 'Loose soil contact around the probe or probe pulled out of the root zone.'
-                : 'Cable damage, wet connector, or probe calibration/hardware fault.'
+                ? 'Loose soil contact or probe pulled out.'
+                : 'Cable damage, wet connector, or sensor fault.'
               : isAir
-                ? 'Нещільний контакт зонда з ґрунтом або витягування датчика з кореневої зони.'
-                : 'Пошкодження кабелю, окиснення роз’єму або збій самого сенсора.',
+                ? 'Нещільний контакт із ґрунтом або зміщення датчика.'
+                : 'Пошкодження кабелю, окиснення роз’єму або збій сенсора.',
             recommendedAction: isEn
-              ? 'Inspect probe seating in soil, wiring, and connectors.'
-              : 'Перевірте щільність встановлення зонда в ґрунті, кабель і роз’єми.',
+              ? 'Check probe seating, cable, and connectors.'
+              : 'Перевірте встановлення датчика в ґрунті, кабель і роз’єми.',
             messageIds: [
               'tech_diag_station_sensor_fault_fact',
               'tech_diag_station_sensor_fault_cause',
@@ -1384,9 +1397,8 @@ export function buildVoiceTechnicalDiagnostics(
     }
   } else if (stationSnapshots.length > 0) {
     // Fallback when DiagnosticsDataset has NOT been loaded/cached yet (zero extra Google Sheets queries!)
-    // Use ONLY already-loaded live dashboard state — never fabricate radio/receiver/LittleFS metrics.
     for (const snap of stationSnapshots) {
-      const friendlyLabel = `${snap.title} (${snap.sensorSubtitle})`;
+      const friendlyLabel = sanitizeDashes(`${snap.title} (${snap.sensorSubtitle})`);
 
       if ((snap.isOffline || snap.decision.code === 'offline') && !allStationsOfflineSimultaneously) {
         findings.push(
@@ -1399,17 +1411,17 @@ export function buildVoiceTechnicalDiagnostics(
             targetLabel: friendlyLabel,
             affectsAgronomicReliability: true,
             title: isEn
-              ? `Station not transmitting data: ${friendlyLabel}`
+              ? `Station offline: ${friendlyLabel}`
               : `Станція не передає дані: ${friendlyLabel}`,
             confirmedFact: isEn
-              ? `${friendlyLabel} has no fresh measurement on the dashboard while other farm stations remain online.`
-              : `Станція ${friendlyLabel} не передає актуальні вимірювання, тоді як інші станції працюють.`,
+              ? `${friendlyLabel} has no fresh data while other stations are online.`
+              : `${friendlyLabel}: немає свіжих даних, інші станції працюють.`,
             probableCause: isEn
-              ? 'Local station issue: sensor battery, antenna, or local radio conditions.'
-              : 'Локальна проблема станції: живлення датчика, антена або умови радіозв’язку.',
+              ? 'Sensor battery, antenna, or local radio issue.'
+              : 'Живлення датчика, антена або радіозв’язок.',
             recommendedAction: isEn
-              ? 'Check sensor power, antenna, and radio link conditions.'
-              : 'Перевірте живлення датчика, антену та умови радіозв’язку.',
+              ? 'Check sensor power, antenna, and radio link.'
+              : 'Перевірте живлення, антену та радіозв’язок.',
             messageIds: [
               'tech_diag_station_offline_fact',
               'tech_diag_station_offline_cause',
@@ -1430,17 +1442,17 @@ export function buildVoiceTechnicalDiagnostics(
             targetLabel: friendlyLabel,
             affectsAgronomicReliability: true,
             title: isEn
-              ? `${isAir ? 'Sensor air contact' : 'Signal out of range'}: ${friendlyLabel}`
-              : `${isAir ? 'Контакт сенсора з повітрям' : 'Сигнал поза діапазоном'}: ${friendlyLabel}`,
+              ? `${isAir ? 'Air contact' : 'Signal out of range'}: ${friendlyLabel}`
+              : `${isAir ? 'Контакт із повітрям' : 'Сигнал поза діапазоном'}: ${friendlyLabel}`,
             confirmedFact: isEn
-              ? `${friendlyLabel} reports ${isAir ? 'air contact' : 'an out-of-range reading'}.`
-              : `Станція ${friendlyLabel} передає ${isAir ? 'контакт із повітрям' : 'сигнал поза робочим діапазоном'}.`,
+              ? `${friendlyLabel} reports ${isAir ? 'air contact' : 'out-of-range signal'}.`
+              : `${friendlyLabel}: ${isAir ? 'контакт із повітрям' : 'сигнал поза діапазоном'}.`,
             probableCause: isEn
-              ? 'Loose soil seating, cable damage, or connector issue.'
-              : 'Порушення контакту зонда з ґрунтом, пошкодження кабелю або збій роз’єму.',
+              ? 'Loose soil seating, cable, or connector issue.'
+              : 'Порушення контакту з ґрунтом, кабель або роз’єм.',
             recommendedAction: isEn
-              ? 'Inspect probe installation in soil, cable, and connectors.'
-              : 'Перевірте встановлення сенсора в ґрунті, кабель і роз’єми.',
+              ? 'Check probe installation, cable, and connectors.'
+              : 'Перевірте встановлення датчика, кабель і роз’єми.',
             messageIds: [
               'tech_diag_station_sensor_fault_fact',
               'tech_diag_station_sensor_fault_cause',
@@ -1471,20 +1483,20 @@ export function buildVoiceTechnicalDiagnostics(
             affectsAgronomicReliability: isCritical,
             title: isEn
               ? `${isCritical ? 'Critically low' : 'Low'} battery: ${friendlyLabel}`
-              : `${isCritical ? 'Критично низький' : 'Низький'} заряд акумулятора: ${friendlyLabel}`,
+              : `${isCritical ? 'Критично низький' : 'Низький'} заряд: ${friendlyLabel}`,
             confirmedFact: isEn
-              ? `Corrected battery level is ${batteryMetricText || 'below threshold'}.`
-              : `Скоригований заряд акумулятора становить ${batteryMetricText || 'нижче порогу'}.`,
+              ? `Battery: ${batteryMetricText || 'below threshold'}.`
+              : `Заряд акумулятора: ${batteryMetricText || 'нижче порогу'}.`,
             probableCause: isEn
               ? 'Battery depletion or insufficient recharging.'
-              : 'Розряд акумулятора або недостатнє підзаряджання.',
+              : 'Розряд або недостатнє підзаряджання.',
             recommendedAction: isEn
               ? isCritical
                 ? 'Recharge or replace the battery promptly.'
-                : 'Plan routine battery servicing for this station.'
+                : 'Plan battery recharging.'
               : isCritical
-                ? 'Невідкладно обслужіть або замініть акумулятор станції.'
-                : 'Заплануйте планове обслуговування акумулятора цієї станції.',
+                ? 'Невідкладно зарядіть або замініть акумулятор.'
+                : 'Заплануйте підзарядку акумулятора.',
             messageIds: isCritical
               ? [
                   'tech_diag_battery_critical_fact',
@@ -1514,7 +1526,6 @@ export function buildVoiceTechnicalDiagnostics(
     (f) => f.affectsAgronomicReliability && (f.priority === 'critical' || f.priority === 'attention')
   );
 
-  // If no faults exist, emit concise normal-operation status within available telemetry bounds
   const overallPriority: TechnicalDiagnosticPriority =
     criticalCount > 0
       ? 'critical'
@@ -1536,8 +1547,8 @@ export function buildVoiceTechnicalDiagnostics(
         affectsAgronomicReliability: false,
         title: isEn ? 'Normal system operation' : 'Штатна робота системи',
         confirmedFact: isEn
-          ? 'No active hardware, connectivity, or data protection faults were detected within the available diagnostic data.'
-          : 'У межах доступних діагностичних даних активних несправностей обладнання, зв’язку чи захисту даних не виявлено.',
+          ? 'No active equipment, link, or data protection faults detected.'
+          : 'Активних несправностей обладнання, зв’язку чи захисту даних не виявлено.',
         probableCause: null,
         recommendedAction: null,
         messageIds: ['tech_diag_system_normal'],
@@ -1551,17 +1562,17 @@ export function buildVoiceTechnicalDiagnostics(
     if (criticalCount === 0 && attentionCount === 0) {
       if (recoveryFindings.length > 0) {
         return isEn
-          ? `Hardware and communication are operating normally within available diagnostic data. Confirmed recovery events recorded: ${recoveryFindings.length}.`
-          : `Обладнання та зв’язок працюють у штатному режимі в межах доступних діагностичних даних. Зафіксовано ${ukFormatCount(
+          ? `Equipment and links operate normally. Confirmed recoveries: ${recoveryFindings.length}.`
+          : `Обладнання та зв’язок у штатному режимі. Зафіксовано ${ukFormatCount(
               recoveryFindings.length,
-              'підтверджене відновлення',
-              'підтверджені відновлення',
-              'підтверджених відновлень'
-            )} після збою.`;
+              'відновлення',
+              'відновлення',
+              'відновлень'
+            )}.`;
       }
       return isEn
-        ? 'All monitored equipment and communication channels are operating normally within the available diagnostic data.'
-        : 'Обладнання та канали зв’язку працюють у штатному режимі в межах доступних діагностичних даних.';
+        ? 'Equipment and communication operate normally.'
+        : 'Обладнання та зв’язок працюють у штатному режимі.';
     }
 
     const parts: string[] = [];
@@ -1574,12 +1585,10 @@ export function buildVoiceTechnicalDiagnostics(
       }
       if (recoveryFindings.length > 0) {
         parts.push(
-          `${recoveryFindings.length} confirmed recovery ${
-            recoveryFindings.length === 1 ? 'event' : 'events'
-          }`
+          `${recoveryFindings.length} ${recoveryFindings.length === 1 ? 'recovery' : 'recoveries'}`
         );
       }
-      return `Technical diagnostics summary: ${parts.join(', ')}.`;
+      return `Diagnostics found: ${parts.join(', ')}.`;
     }
 
     if (criticalCount > 0) {
@@ -1591,9 +1600,9 @@ export function buildVoiceTechnicalDiagnostics(
       parts.push(
         ukFormatCount(
           attentionCount,
-          'подію, що потребує уваги',
-          'події, що потребують уваги',
-          'подій, що потребують уваги'
+          'подію для уваги',
+          'події для уваги',
+          'подій для уваги'
         )
       );
     }
@@ -1601,18 +1610,18 @@ export function buildVoiceTechnicalDiagnostics(
       parts.push(
         ukFormatCount(
           recoveryFindings.length,
-          'підтверджене відновлення',
-          'підтверджені відновлення',
-          'підтверджених відновлень'
+          'відновлення',
+          'відновлення',
+          'відновлень'
         )
       );
     }
-    return `За результатами технічної діагностики зафіксовано: ${parts.join(', ')}.`;
+    return `Технічна діагностика виявила: ${parts.join(', ')}.`;
   })();
 
   const flattenedReliabilityNotes: Record<string, string> = {};
   for (const [k, notes] of Object.entries(stationReliabilityNotes)) {
-    flattenedReliabilityNotes[k] = notes.join(' ');
+    flattenedReliabilityNotes[k] = sanitizeDashes(notes.join(' '));
   }
 
   const allMessageIds = Array.from(

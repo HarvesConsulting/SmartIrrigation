@@ -302,7 +302,7 @@ describe('Voice Technical Diagnostics — 8 Core Scenarios & Guardrails', () => 
     );
     expect(battFinding).toBeDefined();
     expect(battFinding?.confirmedFact).toContain('%');
-    expect(battFinding?.recommendedAction).toMatch(/зарядити|замінити|обслуговування|підзарядку/i);
+    expect(battFinding?.recommendedAction).toMatch(/заряд|замін|обслуговування/i);
     // Guardrail: must NOT invent "залишилось N днів до розряду"
     expect(battFinding?.displayText).not.toMatch(/вистачить на|до повного розряду залишилось/i);
   });
@@ -711,7 +711,7 @@ describe('Voice Technical Diagnostics — 8 Core Scenarios & Guardrails', () => 
     });
 
     // Proper Ukrainian accusative & numeral agreement across findings
-    expect(diag.summaryDisplayText).toContain('За результатами технічної діагностики зафіксовано:');
+    expect(diag.summaryDisplayText).toContain('Технічна діагностика виявила:');
     expect(diag.findings.find((f) => f.code === 'receiver_flash_corrupt')?.confirmedFact).toContain('2 нові пошкоджені записи');
     expect(diag.findings.find((f) => f.code === 'receiver_flash_errors')?.confirmedFact).toContain('1 нову помилку');
     expect(diag.findings.find((f) => f.code === 'receiver_buffer_overflow')?.confirmedFact).toContain('2 пакети');
@@ -784,6 +784,8 @@ describe('Voice Technical Diagnostics — 8 Core Scenarios & Guardrails', () => 
       expect(rep.fullDisplayText.length).toBeGreaterThan(20);
       expect(rep.fullSpeechText.length).toBeGreaterThan(20);
       expect(rep.fullSpeechText).not.toEqual(rep.fullDisplayText);
+      expect(rep.fullDisplayText).not.toMatch(/[—–]/);
+      expect(rep.fullSpeechText).not.toMatch(/[—–]/);
       expect(rep.fullSpeechText).not.toMatch(
         /\b(?:dBm|dB|RSSI|SNR|Wi-Fi|LoRa|LittleFS|HTTP|NTP|ESP32|Heartbeat|uptime|flash_ready|clock_valid|time_quality)\b/
       );

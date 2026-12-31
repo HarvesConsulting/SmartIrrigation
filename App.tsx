@@ -86,6 +86,7 @@ import DemoIrrigationSimulator from './components/DemoIrrigationSimulator';
 import DemoProductInfoCard from './components/DemoProductInfoCard';
 import VoiceAssistant from './components/VoiceAssistant';
 import TechnicalDiagnosticsView from './components/TechnicalDiagnosticsView';
+import TopBarMoistureMonitor, { type HoveredGaugeMonitorPayload } from './components/TopBarMoistureMonitor';
 import { isAdminEmail, recordDemoFunnelEvent } from './services/loginStatsService';
 import {
   applySimulatedIrrigationToDemoRows,
@@ -277,6 +278,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   const [enterpriseModalInitialMode, setEnterpriseModalInitialMode] = useState<'list' | 'form'>('list');
   const [isLoginStatsOpen, setIsLoginStatsOpen] = useState<boolean>(false);
   const canViewLoginStats = !isDemoMode && isAdminEmail(user?.email);
+  const [hoveredGaugeMonitor, setHoveredGaugeMonitor] = useState<HoveredGaugeMonitorPayload | null>(null);
+  const [pinnedGaugeMonitor, setPinnedGaugeMonitor] = useState<HoveredGaugeMonitorPayload | null>(null);
   const [isOnboardingBusy, setIsOnboardingBusy] = useState<boolean>(false);
   const [isAutoBindingBrowserData, setIsAutoBindingBrowserData] = useState<boolean>(false);
 
@@ -2538,6 +2541,42 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     isInstructionsOpen,
   ]);
 
+  const activeGaugeMonitor = hoveredGaugeMonitor ?? pinnedGaugeMonitor;
+
+  const handleTogglePinGaugeMonitor = useCallback((payload: HoveredGaugeMonitorPayload) => {
+    setPinnedGaugeMonitor((prev) => (prev?.sensorKey === payload.sensorKey ? null : payload));
+  }, []);
+
+  const handleOpenCombinedChartFromMonitor = useCallback(() => {
+    setHoveredGaugeMonitor(null);
+    setPinnedGaugeMonitor(null);
+    setSelectedSensors([...sensorColumns]);
+    setChartViewMode('moisture');
+    setIsChartView(true);
+  }, [sensorColumns]);
+
+  useEffect(() => {
+    if (!pinnedGaugeMonitor) return;
+    const handleDismiss = (e: KeyboardEvent | MouseEvent) => {
+      if (e instanceof KeyboardEvent) {
+        if (e.key === 'Escape') setPinnedGaugeMonitor(null);
+      } else {
+        setPinnedGaugeMonitor(null);
+      }
+    };
+    window.addEventListener('keydown', handleDismiss);
+    window.addEventListener('click', handleDismiss);
+    return () => {
+      window.removeEventListener('keydown', handleDismiss);
+      window.removeEventListener('click', handleDismiss);
+    };
+  }, [pinnedGaugeMonitor]);
+
+  useEffect(() => {
+    setHoveredGaugeMonitor(null);
+    setPinnedGaugeMonitor(null);
+  }, [activeEnterprise?.id, isChartView, isDiagnosticsView]);
+
   const chartSensors = selectedSensors.length > 0 ? selectedSensors : sensorColumns;
   const chartColors = chartSensors.map((s) => COLORS[sensorColumns.indexOf(s) % COLORS.length]);
   const activeForecastSensor =
@@ -2566,8 +2605,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         <>
           {/* White Top Bar */}
           <header className="sticky top-0 z-30 w-full bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-b border-gray-200/90 dark:border-gray-800 shadow-sm">
-            <div className="w-full max-w-[1600px] mx-auto px-2.5 sm:px-4 py-2 sm:py-3.5 flex items-center justify-between gap-1.5 sm:gap-3">
-              <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+            <div className="w-full max-w-[1600px] mx-auto px-2.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-3">
+              <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
                 <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-emerald-600 dark:bg-emerald-500 text-white flex items-center justify-center shadow-sm shrink-0">
                   <Droplets className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.5} />
                 </div>
@@ -2575,6 +2614,26 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   {t('Розумний полив', 'Smart Irrigation')}
                 </h1>
               </div>
+
+              {/* Embedded Top-Bar Moisture Monitor (Desktop center slot) */}
+              {activeEnterprise && !firestoreError && !fetchError && sensorColumns.length > 0 && (
+                <div className="hidden lg:flex flex-1 min-w-[280px] max-w-[580px] mx-1 xl:mx-3">
+                  <TopBarMoistureMonitor
+                    sensorColumns={sensorColumns}
+                    sparklineBySensor={sparklineBySensor}
+                    sparklineWindowMs={sparklineWindowMs}
+                    colors={COLORS}
+                    activePeriodLabel={activePeriodLabel}
+                    activeGauge={activeGaugeMonitor}
+                    isPinned={Boolean(pinnedGaugeMonitor && !hoveredGaugeMonitor)}
+                    onUnpin={() => {
+                      setHoveredGaugeMonitor(null);
+                      setPinnedGaugeMonitor(null);
+                    }}
+                    onOpenFullChart={handleOpenCombinedChartFromMonitor}
+                  />
+                </div>
+              )}
 
               <div className="flex items-center gap-1 sm:gap-2 min-w-0 shrink-0">
                 {activeEnterprise && !firestoreError && !fetchError && (
@@ -2586,7 +2645,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                     aria-label={t('Голосовий агроном', 'Voice Agronomist')}
                   >
                     <AudioLines className="w-4 h-4 shrink-0" />
-                    <span className="hidden md:inline text-xs font-black whitespace-nowrap">
+                    <span className="hidden xl:inline text-xs font-black whitespace-nowrap">
                       {t('Голосовий агроном', 'Voice Agronomist')}
                     </span>
                   </button>
@@ -2612,7 +2671,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 {activeEnterprise &&
                   (isDemoMode ? (
                     <div
-                      className="min-h-[36px] sm:min-h-[40px] flex items-center gap-1 sm:gap-2 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100 shadow-sm max-w-[100px] sm:max-w-[230px]"
+                      className="min-h-[36px] sm:min-h-[40px] flex items-center gap-1 sm:gap-2 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-100 shadow-sm max-w-[100px] sm:max-w-[200px]"
                       title={t('Демонстраційне господарство Harvest Demo Farm', 'Harvest Demo Farm')}
                     >
                       <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -2623,7 +2682,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   ) : (
                     <button
                       onClick={openEnterpriseListModal}
-                      className="min-h-[36px] sm:min-h-[40px] flex items-center gap-1 sm:gap-2 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-900 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[96px] sm:max-w-[220px]"
+                      className="min-h-[36px] sm:min-h-[40px] flex items-center gap-1 sm:gap-2 px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-emerald-500 dark:hover:border-emerald-500 text-gray-900 dark:text-gray-100 shadow-sm transition-all active:scale-95 max-w-[96px] sm:max-w-[200px]"
                       title={t('Обрати або додати підприємство (Google Таблицю)', 'Select or add a farm (Google Sheet)')}
                     >
                       <Building2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -2641,7 +2700,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                     title={t('Статистика входу унікальних користувачів', 'Unique user login statistics')}
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-600 dark:text-emerald-400 shrink-0"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></svg>
-                    <span className="hidden md:inline text-xs font-black">
+                    <span className="hidden xl:inline text-xs font-black">
                       {t('Статистика', 'Stats')}
                     </span>
                   </button>
@@ -2666,6 +2725,27 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                 />
               </div>
             </div>
+
+            {/* Embedded Top-Bar Moisture Monitor (Compact strip for mobile & tablet < lg) */}
+            {activeEnterprise && !firestoreError && !fetchError && sensorColumns.length > 0 && (
+              <div className="lg:hidden w-full max-w-[1600px] mx-auto px-2.5 sm:px-4 pb-2">
+                <TopBarMoistureMonitor
+                  sensorColumns={sensorColumns}
+                  sparklineBySensor={sparklineBySensor}
+                  sparklineWindowMs={sparklineWindowMs}
+                  colors={COLORS}
+                  activePeriodLabel={activePeriodLabel}
+                  activeGauge={activeGaugeMonitor}
+                  isPinned={Boolean(pinnedGaugeMonitor && !hoveredGaugeMonitor)}
+                  onUnpin={() => {
+                    setHoveredGaugeMonitor(null);
+                    setPinnedGaugeMonitor(null);
+                  }}
+                  onOpenFullChart={handleOpenCombinedChartFromMonitor}
+                  compact
+                />
+              </div>
+            )}
           </header>
 
           <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-4 pt-3.5 pb-36 lg:pb-24 sm:pt-5 [@media(orientation:landscape)_and_(max-height:500px)]:pb-8 [@media(orientation:landscape)_and_(max-height:500px)]:pt-4">
@@ -2873,6 +2953,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   sortMode={sortMode}
                   onToggleSortMode={handleToggleSortMode}
                   onOpenSensorConfig={(sensor) => handleOpenConfigModal(sensor, 5)}
+                  activeMonitorSensorKey={activeGaugeMonitor?.sensorKey ?? null}
+                  onGaugeHoverChange={setHoveredGaugeMonitor}
+                  onGaugePinToggle={handleTogglePinGaugeMonitor}
                   isGrid={true}
                   isDemoMode={isDemoMode}
                 />

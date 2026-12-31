@@ -1,0 +1,3814 @@
+{
+  "version": "1.0.0",
+  "language": "uk",
+  "description": "Український словник аудіофрагментів модуля «Голосовий агроном» програми «Розумний полив 2.0» для майбутньої локальної аудіобібліотеки.",
+  "totalPhrases": 510,
+  "categoryCounts": {
+    "greetings": 12,
+    "overview": 20,
+    "fields": 18,
+    "crops": 22,
+    "growth_stages": 37,
+    "moisture": 25,
+    "irrigation": 16,
+    "forecast": 23,
+    "trends": 8,
+    "technical": 46,
+    "warnings": 21,
+    "recovery": 8,
+    "numbers": 152,
+    "units": 93,
+    "summary": 9
+  },
+  "categories": [
+    "greetings",
+    "overview",
+    "fields",
+    "crops",
+    "growth_stages",
+    "moisture",
+    "irrigation",
+    "forecast",
+    "trends",
+    "technical",
+    "warnings",
+    "recovery",
+    "numbers",
+    "units",
+    "summary"
+  ],
+  "phrases": [
+    {
+      "id": "greeting_good_morning",
+      "category": "greetings",
+      "text": "Доброго ранку.",
+      "filename": "greetings/greeting_good_morning.mp3",
+      "variables": []
+    },
+    {
+      "id": "greeting_good_afternoon",
+      "category": "greetings",
+      "text": "Доброго дня.",
+      "filename": "greetings/greeting_good_afternoon.mp3",
+      "variables": []
+    },
+    {
+      "id": "greeting_good_evening",
+      "category": "greetings",
+      "text": "Доброго вечора.",
+      "filename": "greetings/greeting_good_evening.mp3",
+      "variables": []
+    },
+    {
+      "id": "greeting_voice_agronomist_ready",
+      "category": "greetings",
+      "text": "Голосовий агроном системи «Розумний полив» готовий до звіту.",
+      "filename": "greetings/greeting_voice_agronomist_ready.mp3",
+      "variables": []
+    },
+    {
+      "id": "greeting_morning_report_intro",
+      "category": "greetings",
+      "text": "Ранковий звіт по господарству.",
+      "filename": "greetings/greeting_morning_report_intro.mp3",
+      "variables": []
+    },
+    {
+      "id": "greeting_morning_report_farm",
+      "category": "greetings",
+      "text": "Ранковий звіт по господарству {enterprise_name}.",
+      "filename": "greetings/greeting_morning_report_farm.mp3",
+      "variables": [
+        "enterprise_name"
+      ]
+    },
+    {
+      "id": "greeting_short_agronomic_intro",
+      "category": "greetings",
+      "text": "Короткий агрономічний звіт по господарству.",
+      "filename": "greetings/greeting_short_agronomic_intro.mp3",
+      "variables": []
+    },
+    {
+      "id": "greeting_short_agronomic_farm",
+      "category": "greetings",
+      "text": "Короткий агрономічний звіт по господарству {enterprise_name}.",
+      "filename": "greetings/greeting_short_agronomic_farm.mp3",
+      "variables": [
+        "enterprise_name"
+      ]
+    },
+    {
+      "id": "greeting_detailed_agronomic_intro",
+      "category": "greetings",
+      "text": "Детальний агрономічний звіт по господарству.",
+      "filename": "greetings/greeting_detailed_agronomic_intro.mp3",
+      "variables": []
+    },
+    {
+      "id": "greeting_detailed_agronomic_farm",
+      "category": "greetings",
+      "text": "Детальний агрономічний звіт по господарству {enterprise_name}.",
+      "filename": "greetings/greeting_detailed_agronomic_farm.mp3",
+      "variables": [
+        "enterprise_name"
+      ]
+    },
+    {
+      "id": "greeting_technical_report_intro",
+      "category": "greetings",
+      "text": "Технічний звіт по господарству.",
+      "filename": "greetings/greeting_technical_report_intro.mp3",
+      "variables": []
+    },
+    {
+      "id": "greeting_technical_report_farm",
+      "category": "greetings",
+      "text": "Технічний звіт по господарству {enterprise_name}.",
+      "filename": "greetings/greeting_technical_report_farm.mp3",
+      "variables": [
+        "enterprise_name"
+      ]
+    },
+    {
+      "id": "overview_in_system_stations",
+      "category": "overview",
+      "text": "У системі {count} {station_unit}.",
+      "filename": "overview/overview_in_system_stations.mp3",
+      "variables": [
+        "count",
+        "station_unit"
+      ]
+    },
+    {
+      "id": "overview_no_stations_connected",
+      "category": "overview",
+      "text": "Наразі не підключено жодної станції моніторингу вологості ґрунту.",
+      "filename": "overview/overview_no_stations_connected.mp3",
+      "variables": []
+    },
+    {
+      "id": "overview_add_station_prompt",
+      "category": "overview",
+      "text": "Додайте станцію або підключіть Google Таблицю, щоб отримати агрономічний звіт.",
+      "filename": "overview/overview_add_station_prompt.mp3",
+      "variables": []
+    },
+    {
+      "id": "overview_urgent_count_one",
+      "category": "overview",
+      "text": "{count} ділянка потребує термінового поливу.",
+      "filename": "overview/overview_urgent_count_one.mp3",
+      "variables": [
+        "count"
+      ]
+    },
+    {
+      "id": "overview_urgent_count_few",
+      "category": "overview",
+      "text": "{count} ділянки потребують термінового поливу.",
+      "filename": "overview/overview_urgent_count_few.mp3",
+      "variables": [
+        "count"
+      ]
+    },
+    {
+      "id": "overview_urgent_count_many",
+      "category": "overview",
+      "text": "{count} ділянок потребують термінового поливу.",
+      "filename": "overview/overview_urgent_count_many.mp3",
+      "variables": [
+        "count"
+      ]
+    },
+    {
+      "id": "overview_overwet_count_one",
+      "category": "overview",
+      "text": "{count} ділянка має надлишок вологи.",
+      "filename": "overview/overview_overwet_count_one.mp3",
+      "variables": [
+        "count"
+      ]
+    },
+    {
+      "id": "overview_overwet_count_few",
+      "category": "overview",
+      "text": "{count} ділянки мають надлишок вологи.",
+      "filename": "overview/overview_overwet_count_few.mp3",
+      "variables": [
+        "count"
+      ]
+    },
+    {
+      "id": "overview_overwet_count_many",
+      "category": "overview",
+      "text": "{count} ділянок мають надлишок вологи.",
+      "filename": "overview/overview_overwet_count_many.mp3",
+      "variables": [
+        "count"
+      ]
+    },
+    {
+      "id": "overview_prepare_count_one",
+      "category": "overview",
+      "text": "{count} ділянка готується до поливу.",
+      "filename": "overview/overview_prepare_count_one.mp3",
+      "variables": [
+        "count"
+      ]
+    },
+    {
+      "id": "overview_prepare_count_few",
+      "category": "overview",
+      "text": "{count} ділянки готуються до поливу.",
+      "filename": "overview/overview_prepare_count_few.mp3",
+      "variables": [
+        "count"
+      ]
+    },
+    {
+      "id": "overview_prepare_count_many",
+      "category": "overview",
+      "text": "{count} ділянок готуються до поливу.",
+      "filename": "overview/overview_prepare_count_many.mp3",
+      "variables": [
+        "count"
+      ]
+    },
+    {
+      "id": "overview_optimal_count",
+      "category": "overview",
+      "text": "{count} {plot_unit} в оптимальному стані.",
+      "filename": "overview/overview_optimal_count.mp3",
+      "variables": [
+        "count",
+        "plot_unit"
+      ]
+    },
+    {
+      "id": "overview_unavailable_count",
+      "category": "overview",
+      "text": "{count} {station_unit} без актуальних даних.",
+      "filename": "overview/overview_unavailable_count.mp3",
+      "variables": [
+        "count",
+        "station_unit"
+      ]
+    },
+    {
+      "id": "overview_morning_tech_events_one",
+      "category": "overview",
+      "text": "Зафіксовано {count} технічну подію, що впливає на достовірність даних або планування поливу.",
+      "filename": "overview/overview_morning_tech_events_one.mp3",
+      "variables": [
+        "count"
+      ]
+    },
+    {
+      "id": "overview_morning_tech_events_few",
+      "category": "overview",
+      "text": "Зафіксовано {count} технічні події, що впливають на достовірність даних або планування поливу.",
+      "filename": "overview/overview_morning_tech_events_few.mp3",
+      "variables": [
+        "count"
+      ]
+    },
+    {
+      "id": "overview_morning_tech_events_many",
+      "category": "overview",
+      "text": "Зафіксовано {count} технічних подій, що впливають на достовірність даних або планування поливу.",
+      "filename": "overview/overview_morning_tech_events_many.mp3",
+      "variables": [
+        "count"
+      ]
+    },
+    {
+      "id": "overview_morning_no_tech_issues",
+      "category": "overview",
+      "text": "Технічних проблем, які обмежують достовірність даних чи планування поливу, не виявлено.",
+      "filename": "overview/overview_morning_no_tech_issues.mp3",
+      "variables": []
+    },
+    {
+      "id": "overview_tech_critical_and_attention",
+      "category": "overview",
+      "text": "Виявлено {critical_count} {critical_unit} та {attention_count} {attention_unit} для перевірки.",
+      "filename": "overview/overview_tech_critical_and_attention.mp3",
+      "variables": [
+        "critical_count",
+        "critical_unit",
+        "attention_count",
+        "attention_unit"
+      ]
+    },
+    {
+      "id": "overview_tech_only_attention",
+      "category": "overview",
+      "text": "Критичних аварій не виявлено, але є {attention_count} {attention_unit}, що потребують уваги.",
+      "filename": "overview/overview_tech_only_attention.mp3",
+      "variables": [
+        "attention_count",
+        "attention_unit"
+      ]
+    },
+    {
+      "id": "field_station_number",
+      "category": "fields",
+      "text": "Станція номер {station_number}.",
+      "filename": "fields/field_station_number.mp3",
+      "variables": [
+        "station_number"
+      ]
+    },
+    {
+      "id": "field_sensor_number",
+      "category": "fields",
+      "text": "Датчик номер {sensor_number}.",
+      "filename": "fields/field_sensor_number.mp3",
+      "variables": [
+        "sensor_number"
+      ]
+    },
+    {
+      "id": "field_plot_number",
+      "category": "fields",
+      "text": "Ділянка номер {plot_number}.",
+      "filename": "fields/field_plot_number.mp3",
+      "variables": [
+        "plot_number"
+      ]
+    },
+    {
+      "id": "field_open_ground",
+      "category": "fields",
+      "text": "Відкритий ґрунт.",
+      "filename": "fields/field_open_ground.mp3",
+      "variables": []
+    },
+    {
+      "id": "field_greenhouse",
+      "category": "fields",
+      "text": "Теплиця.",
+      "filename": "fields/field_greenhouse.mp3",
+      "variables": []
+    },
+    {
+      "id": "field_greenhouse_number",
+      "category": "fields",
+      "text": "Теплиця номер {greenhouse_number}.",
+      "filename": "fields/field_greenhouse_number.mp3",
+      "variables": [
+        "greenhouse_number"
+      ]
+    },
+    {
+      "id": "field_tunnel",
+      "category": "fields",
+      "text": "Плівковий тунель.",
+      "filename": "fields/field_tunnel.mp3",
+      "variables": []
+    },
+    {
+      "id": "field_nursery",
+      "category": "fields",
+      "text": "Розсадник.",
+      "filename": "fields/field_nursery.mp3",
+      "variables": []
+    },
+    {
+      "id": "field_nursery_department",
+      "category": "fields",
+      "text": "Розсадне відділення.",
+      "filename": "fields/field_nursery_department.mp3",
+      "variables": []
+    },
+    {
+      "id": "field_sector_number",
+      "category": "fields",
+      "text": "Поливний сектор номер {sector_number}.",
+      "filename": "fields/field_sector_number.mp3",
+      "variables": [
+        "sector_number"
+      ]
+    },
+    {
+      "id": "field_block_number",
+      "category": "fields",
+      "text": "Блок номер {block_number}.",
+      "filename": "fields/field_block_number.mp3",
+      "variables": [
+        "block_number"
+      ]
+    },
+    {
+      "id": "field_field_number",
+      "category": "fields",
+      "text": "Поле номер {field_number}.",
+      "filename": "fields/field_field_number.mp3",
+      "variables": [
+        "field_number"
+      ]
+    },
+    {
+      "id": "field_orchard",
+      "category": "fields",
+      "text": "Садова ділянка.",
+      "filename": "fields/field_orchard.mp3",
+      "variables": []
+    },
+    {
+      "id": "field_berry_plot",
+      "category": "fields",
+      "text": "Ягідник.",
+      "filename": "fields/field_berry_plot.mp3",
+      "variables": []
+    },
+    {
+      "id": "field_receiver_channel",
+      "category": "fields",
+      "text": "Приймач і канал передавання даних.",
+      "filename": "fields/field_receiver_channel.mp3",
+      "variables": []
+    },
+    {
+      "id": "field_receiver_id",
+      "category": "fields",
+      "text": "Приймач {receiver_id}.",
+      "filename": "fields/field_receiver_id.mp3",
+      "variables": [
+        "receiver_id"
+      ]
+    },
+    {
+      "id": "field_relative_mode",
+      "category": "fields",
+      "text": "Відносний режим вимірювання.",
+      "filename": "fields/field_relative_mode.mp3",
+      "variables": []
+    },
+    {
+      "id": "field_agronomic_mode",
+      "category": "fields",
+      "text": "Агрономічний режим вимірювання.",
+      "filename": "fields/field_agronomic_mode.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_label_prefix",
+      "category": "crops",
+      "text": "Культура {crop_name}.",
+      "filename": "crops/crop_label_prefix.mp3",
+      "variables": [
+        "crop_name"
+      ]
+    },
+    {
+      "id": "crop_tomato_gen",
+      "category": "crops",
+      "text": "томатів",
+      "filename": "crops/crop_tomato_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_pepper_gen",
+      "category": "crops",
+      "text": "перцю",
+      "filename": "crops/crop_pepper_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_eggplant_gen",
+      "category": "crops",
+      "text": "баклажанів",
+      "filename": "crops/crop_eggplant_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_cabbage_gen",
+      "category": "crops",
+      "text": "капусти",
+      "filename": "crops/crop_cabbage_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_cucumber_gen",
+      "category": "crops",
+      "text": "огірків",
+      "filename": "crops/crop_cucumber_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_zucchini_gen",
+      "category": "crops",
+      "text": "кабачків",
+      "filename": "crops/crop_zucchini_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_onion_gen",
+      "category": "crops",
+      "text": "цибулі",
+      "filename": "crops/crop_onion_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_carrot_gen",
+      "category": "crops",
+      "text": "моркви",
+      "filename": "crops/crop_carrot_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_watermelon_gen",
+      "category": "crops",
+      "text": "кавуна",
+      "filename": "crops/crop_watermelon_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_celery_gen",
+      "category": "crops",
+      "text": "селери",
+      "filename": "crops/crop_celery_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_tomato",
+      "category": "crops",
+      "text": "Томати",
+      "filename": "crops/crop_tomato.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_pepper",
+      "category": "crops",
+      "text": "Перець",
+      "filename": "crops/crop_pepper.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_eggplant",
+      "category": "crops",
+      "text": "Баклажан",
+      "filename": "crops/crop_eggplant.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_cabbage",
+      "category": "crops",
+      "text": "Капуста",
+      "filename": "crops/crop_cabbage.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_broccoli",
+      "category": "crops",
+      "text": "Броколі",
+      "filename": "crops/crop_broccoli.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_cucumber",
+      "category": "crops",
+      "text": "Огірок",
+      "filename": "crops/crop_cucumber.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_zucchini",
+      "category": "crops",
+      "text": "Кабачок",
+      "filename": "crops/crop_zucchini.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_onion",
+      "category": "crops",
+      "text": "Цибуля",
+      "filename": "crops/crop_onion.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_carrot",
+      "category": "crops",
+      "text": "Морква",
+      "filename": "crops/crop_carrot.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_watermelon",
+      "category": "crops",
+      "text": "Кавун",
+      "filename": "crops/crop_watermelon.mp3",
+      "variables": []
+    },
+    {
+      "id": "crop_celery",
+      "category": "crops",
+      "text": "Селера",
+      "filename": "crops/crop_celery.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_prefix_regular",
+      "category": "growth_stages",
+      "text": "Фаза розвитку — {stage_name}.",
+      "filename": "growth_stages/stage_prefix_regular.mp3",
+      "variables": [
+        "stage_name"
+      ]
+    },
+    {
+      "id": "stage_prefix_nursery",
+      "category": "growth_stages",
+      "text": "Розсада, фаза — {stage_name}.",
+      "filename": "growth_stages/stage_prefix_nursery.mp3",
+      "variables": [
+        "stage_name"
+      ]
+    },
+    {
+      "id": "stage_vegetation_day",
+      "category": "growth_stages",
+      "text": "{day_ordinal} день вегетації.",
+      "filename": "growth_stages/stage_vegetation_day.mp3",
+      "variables": [
+        "day_ordinal"
+      ]
+    },
+    {
+      "id": "stage_pryzhyvlennya_rozsady",
+      "category": "growth_stages",
+      "text": "Приживлення розсади",
+      "filename": "growth_stages/stage_pryzhyvlennya_rozsady.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_vehetatyvnyy_rozvytok",
+      "category": "growth_stages",
+      "text": "Вегетативний розвиток",
+      "filename": "growth_stages/stage_vehetatyvnyy_rozvytok.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_tsvitinnya",
+      "category": "growth_stages",
+      "text": "Цвітіння",
+      "filename": "growth_stages/stage_tsvitinnya.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_formuvannya_plodiv",
+      "category": "growth_stages",
+      "text": "Формування плодів",
+      "filename": "growth_stages/stage_formuvannya_plodiv.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_dozrivannya",
+      "category": "growth_stages",
+      "text": "Дозрівання",
+      "filename": "growth_stages/stage_dozrivannya.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_formuvannya_rozetky",
+      "category": "growth_stages",
+      "text": "Формування розетки",
+      "filename": "growth_stages/stage_formuvannya_rozetky.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_zav_yazuvannya_holovky",
+      "category": "growth_stages",
+      "text": "Зав'язування головки",
+      "filename": "growth_stages/stage_zav_yazuvannya_holovky.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_nalyv_holovky",
+      "category": "growth_stages",
+      "text": "Налив головки",
+      "filename": "growth_stages/stage_nalyv_holovky.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_tekhnichna_styhlist",
+      "category": "growth_stages",
+      "text": "Технічна стиглість",
+      "filename": "growth_stages/stage_tekhnichna_styhlist.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_zakladannya_sutsvittya",
+      "category": "growth_stages",
+      "text": "Закладання суцвіття",
+      "filename": "growth_stages/stage_zakladannya_sutsvittya.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_formuvannya_holovky",
+      "category": "growth_stages",
+      "text": "Формування головки",
+      "filename": "growth_stages/stage_formuvannya_holovky.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_zbir_urozhayu",
+      "category": "growth_stages",
+      "text": "Збір урожаю",
+      "filename": "growth_stages/stage_zbir_urozhayu.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_skhody_abo_pryzhyvlennya",
+      "category": "growth_stages",
+      "text": "Сходи або приживлення",
+      "filename": "growth_stages/stage_skhody_abo_pryzhyvlennya.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_rist_batohiv",
+      "category": "growth_stages",
+      "text": "Ріст батогів",
+      "filename": "growth_stages/stage_rist_batohiv.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_plodonoshennya",
+      "category": "growth_stages",
+      "text": "Плодоношення",
+      "filename": "growth_stages/stage_plodonoshennya.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_pizniy_zbir",
+      "category": "growth_stages",
+      "text": "Пізній збір",
+      "filename": "growth_stages/stage_pizniy_zbir.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_zavershennya_zboru",
+      "category": "growth_stages",
+      "text": "Завершення збору",
+      "filename": "growth_stages/stage_zavershennya_zboru.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_skhody_abo_vkorinennya",
+      "category": "growth_stages",
+      "text": "Сходи або вкорінення",
+      "filename": "growth_stages/stage_skhody_abo_vkorinennya.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_rist_pera",
+      "category": "growth_stages",
+      "text": "Ріст пера",
+      "filename": "growth_stages/stage_rist_pera.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_formuvannya_tsybulyny",
+      "category": "growth_stages",
+      "text": "Формування цибулини",
+      "filename": "growth_stages/stage_formuvannya_tsybulyny.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_nalyv_tsybulyny",
+      "category": "growth_stages",
+      "text": "Налив цибулини",
+      "filename": "growth_stages/stage_nalyv_tsybulyny.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_dozrivannya_abo_pidsushuvannya",
+      "category": "growth_stages",
+      "text": "Дозрівання або підсушування",
+      "filename": "growth_stages/stage_dozrivannya_abo_pidsushuvannya.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_skhody",
+      "category": "growth_stages",
+      "text": "Сходи",
+      "filename": "growth_stages/stage_skhody.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_rist_hychky",
+      "category": "growth_stages",
+      "text": "Ріст гички",
+      "filename": "growth_stages/stage_rist_hychky.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_potovshchennya_koreneplodu",
+      "category": "growth_stages",
+      "text": "Потовщення коренеплоду",
+      "filename": "growth_stages/stage_potovshchennya_koreneplodu.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_aktyvnyy_nalyv",
+      "category": "growth_stages",
+      "text": "Активний налив",
+      "filename": "growth_stages/stage_aktyvnyy_nalyv.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_nalyv_plodiv",
+      "category": "growth_stages",
+      "text": "Налив плодів",
+      "filename": "growth_stages/stage_nalyv_plodiv.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_formuvannya_chereshkiv_abo_koreneplodu",
+      "category": "growth_stages",
+      "text": "Формування черешків або коренеплоду",
+      "filename": "growth_stages/stage_formuvannya_chereshkiv_abo_koreneplodu.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_nalyv_masy",
+      "category": "growth_stages",
+      "text": "Налив маси",
+      "filename": "growth_stages/stage_nalyv_masy.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_peredzbyralnyy_period",
+      "category": "growth_stages",
+      "text": "Передзбиральний період",
+      "filename": "growth_stages/stage_peredzbyralnyy_period.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_nursery_prorostannya_abo_skhody",
+      "category": "growth_stages",
+      "text": "Проростання або сходи",
+      "filename": "growth_stages/stage_nursery_prorostannya_abo_skhody.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_nursery_sim_yadoli_abo_pikiruvannya",
+      "category": "growth_stages",
+      "text": "Сім'ядолі або пікірування",
+      "filename": "growth_stages/stage_nursery_sim_yadoli_abo_pikiruvannya.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_nursery_aktyvnyy_rist_rozsady",
+      "category": "growth_stages",
+      "text": "Активний ріст розсади",
+      "filename": "growth_stages/stage_nursery_aktyvnyy_rist_rozsady.mp3",
+      "variables": []
+    },
+    {
+      "id": "stage_nursery_zahartuvannya_pered_vysadkoyu",
+      "category": "growth_stages",
+      "text": "Загартування перед висадкою",
+      "filename": "growth_stages/stage_nursery_zahartuvannya_pered_vysadkoyu.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_soil_type_prefix",
+      "category": "moisture",
+      "text": "Тип ґрунту — {soil_name}.",
+      "filename": "moisture/moisture_soil_type_prefix.mp3",
+      "variables": [
+        "soil_name"
+      ]
+    },
+    {
+      "id": "moisture_aw_with_threshold",
+      "category": "moisture",
+      "text": "Доступна вода становить {aw_percent} {percent_unit} при передполивному порозі {threshold_percent} {threshold_percent_unit}.",
+      "filename": "moisture/moisture_aw_with_threshold.mp3",
+      "variables": [
+        "aw_percent",
+        "percent_unit",
+        "threshold_percent",
+        "threshold_percent_unit"
+      ]
+    },
+    {
+      "id": "moisture_aw_only",
+      "category": "moisture",
+      "text": "Доступна вода становить {aw_percent} {percent_unit}.",
+      "filename": "moisture/moisture_aw_only.mp3",
+      "variables": [
+        "aw_percent",
+        "percent_unit"
+      ]
+    },
+    {
+      "id": "moisture_pre_irrigation_threshold",
+      "category": "moisture",
+      "text": "Передполивний поріг становить {threshold_percent} {percent_unit}.",
+      "filename": "moisture/moisture_pre_irrigation_threshold.mp3",
+      "variables": [
+        "threshold_percent",
+        "percent_unit"
+      ]
+    },
+    {
+      "id": "moisture_above_fc_excess",
+      "category": "moisture",
+      "text": "Вище польової вологоємності, є надлишок вологи.",
+      "filename": "moisture/moisture_above_fc_excess.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_relative_index_with_threshold",
+      "category": "moisture",
+      "text": "Відносний індекс вологості становить {index_value} зі ста при порозі поливу {threshold_value}.",
+      "filename": "moisture/moisture_relative_index_with_threshold.mp3",
+      "variables": [
+        "index_value",
+        "threshold_value"
+      ]
+    },
+    {
+      "id": "moisture_volumetric_content",
+      "category": "moisture",
+      "text": "Об’ємна вологість ґрунту становить {vwc_percent} {percent_unit}.",
+      "filename": "moisture/moisture_volumetric_content.mp3",
+      "variables": [
+        "vwc_percent",
+        "percent_unit"
+      ]
+    },
+    {
+      "id": "moisture_below_threshold",
+      "category": "moisture",
+      "text": "Вологість опустилася нижче передполивного порогу.",
+      "filename": "moisture/moisture_below_threshold.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_approaching_threshold",
+      "category": "moisture",
+      "text": "Вологість наближається до передполивного порогу.",
+      "filename": "moisture/moisture_approaching_threshold.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_optimal_in_norm",
+      "category": "moisture",
+      "text": "Вологість у межах норми, полив наразі не потрібен.",
+      "filename": "moisture/moisture_optimal_in_norm.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_optimal_reserve",
+      "category": "moisture",
+      "text": "Запас вологи оптимальний, полив не потрібен.",
+      "filename": "moisture/moisture_optimal_reserve.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_excess_detected",
+      "category": "moisture",
+      "text": "Зафіксовано надлишок вологи, утримайтеся від поливу до підсихання ґрунту.",
+      "filename": "moisture/moisture_excess_detected.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_root_zone_excess_hold",
+      "category": "moisture",
+      "text": "У кореневій зоні надлишок вологи, полив наразі заборонений до природного підсихання ґрунту.",
+      "filename": "moisture/moisture_root_zone_excess_hold.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_soil_temperature",
+      "category": "moisture",
+      "text": "Температура ґрунту становить {temperature_c} {degree_unit}.",
+      "filename": "moisture/moisture_soil_temperature.mp3",
+      "variables": [
+        "temperature_c",
+        "degree_unit"
+      ]
+    },
+    {
+      "id": "moisture_daily_etc",
+      "category": "moisture",
+      "text": "Добова витрата вологи культурою становить {etc_mm} {mm_per_day_unit}.",
+      "filename": "moisture/moisture_daily_etc.mp3",
+      "variables": [
+        "etc_mm",
+        "mm_per_day_unit"
+      ]
+    },
+    {
+      "id": "moisture_soil_sand",
+      "category": "moisture",
+      "text": "Піщаний",
+      "filename": "moisture/moisture_soil_sand.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_soil_sandy_loam",
+      "category": "moisture",
+      "text": "Супіщаний",
+      "filename": "moisture/moisture_soil_sandy_loam.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_soil_loam",
+      "category": "moisture",
+      "text": "Суглинковий",
+      "filename": "moisture/moisture_soil_loam.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_soil_clay_loam",
+      "category": "moisture",
+      "text": "Важкосуглинковий",
+      "filename": "moisture/moisture_soil_clay_loam.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_soil_clay",
+      "category": "moisture",
+      "text": "Глинистий",
+      "filename": "moisture/moisture_soil_clay.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_soil_peat_mix",
+      "category": "moisture",
+      "text": "Торф’яний",
+      "filename": "moisture/moisture_soil_peat_mix.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_soil_loamy_sand",
+      "category": "moisture",
+      "text": "Супісок легкий",
+      "filename": "moisture/moisture_soil_loamy_sand.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_soil_silt_loam",
+      "category": "moisture",
+      "text": "Пилуватий суглинок",
+      "filename": "moisture/moisture_soil_silt_loam.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_soil_sandy_clay_loam",
+      "category": "moisture",
+      "text": "Піщано-глинистий суглинок",
+      "filename": "moisture/moisture_soil_sandy_clay_loam.mp3",
+      "variables": []
+    },
+    {
+      "id": "moisture_soil_silty_clay_loam",
+      "category": "moisture",
+      "text": "Пилувато-глинистий суглинок",
+      "filename": "moisture/moisture_soil_silty_clay_loam.mp3",
+      "variables": []
+    },
+    {
+      "id": "irrigation_urgent_needed",
+      "category": "irrigation",
+      "text": "Потрібен терміновий полив.",
+      "filename": "irrigation/irrigation_urgent_needed.mp3",
+      "variables": []
+    },
+    {
+      "id": "irrigation_urgent_restore_optimal",
+      "category": "irrigation",
+      "text": "Потрібен терміновий полив до відновлення оптимального запасу вологи.",
+      "filename": "irrigation/irrigation_urgent_restore_optimal.mp3",
+      "variables": []
+    },
+    {
+      "id": "irrigation_urgent_below_threshold",
+      "category": "irrigation",
+      "text": "Потрібен терміновий полив, вологість опустилася нижче передполивного порогу.",
+      "filename": "irrigation/irrigation_urgent_below_threshold.mp3",
+      "variables": []
+    },
+    {
+      "id": "irrigation_prepare_system",
+      "category": "irrigation",
+      "text": "Вологість наближається до порогу, підготуйте систему зрошення.",
+      "filename": "irrigation/irrigation_prepare_system.mp3",
+      "variables": []
+    },
+    {
+      "id": "irrigation_prepare_soon",
+      "category": "irrigation",
+      "text": "Підготуйтеся до поливу найближчим часом.",
+      "filename": "irrigation/irrigation_prepare_soon.mp3",
+      "variables": []
+    },
+    {
+      "id": "irrigation_not_needed_now",
+      "category": "irrigation",
+      "text": "Полив наразі не потрібен.",
+      "filename": "irrigation/irrigation_not_needed_now.mp3",
+      "variables": []
+    },
+    {
+      "id": "irrigation_recommended_norm",
+      "category": "irrigation",
+      "text": "Рекомендована норма поливу становить {norm_m3_ha} {m3_ha_unit}.",
+      "filename": "irrigation/irrigation_recommended_norm.mp3",
+      "variables": [
+        "norm_m3_ha",
+        "m3_ha_unit"
+      ]
+    },
+    {
+      "id": "irrigation_indicative_norm",
+      "category": "irrigation",
+      "text": "Орієнтовна норма поливу становить {norm_m3_ha} {m3_ha_unit}.",
+      "filename": "irrigation/irrigation_indicative_norm.mp3",
+      "variables": [
+        "norm_m3_ha",
+        "m3_ha_unit"
+      ]
+    },
+    {
+      "id": "irrigation_total_volume_plot",
+      "category": "irrigation",
+      "text": "Загальний об’єм води на ділянку становить {volume_m3} {m3_unit}.",
+      "filename": "irrigation/irrigation_total_volume_plot.mp3",
+      "variables": [
+        "volume_m3",
+        "m3_unit"
+      ]
+    },
+    {
+      "id": "irrigation_total_volume_sector",
+      "category": "irrigation",
+      "text": "Загальний об’єм води на поливний сектор становить {volume_m3} {m3_unit}.",
+      "filename": "irrigation/irrigation_total_volume_sector.mp3",
+      "variables": [
+        "volume_m3",
+        "m3_unit"
+      ]
+    },
+    {
+      "id": "irrigation_duration_hours_minutes",
+      "category": "irrigation",
+      "text": "Орієнтовна тривалість поливу — {hours} {hour_unit} {minutes} {minute_unit}.",
+      "filename": "irrigation/irrigation_duration_hours_minutes.mp3",
+      "variables": [
+        "hours",
+        "hour_unit",
+        "minutes",
+        "minute_unit"
+      ]
+    },
+    {
+      "id": "irrigation_duration_hours_only",
+      "category": "irrigation",
+      "text": "Орієнтовна тривалість поливу — {hours} {hour_unit}.",
+      "filename": "irrigation/irrigation_duration_hours_only.mp3",
+      "variables": [
+        "hours",
+        "hour_unit"
+      ]
+    },
+    {
+      "id": "irrigation_duration_minutes_only",
+      "category": "irrigation",
+      "text": "Орієнтовна тривалість поливу — {minutes} {minute_unit}.",
+      "filename": "irrigation/irrigation_duration_minutes_only.mp3",
+      "variables": [
+        "minutes",
+        "minute_unit"
+      ]
+    },
+    {
+      "id": "irrigation_split_applications",
+      "category": "irrigation",
+      "text": "Рекомендується розділити полив на {split_count} {application_unit} по {per_application_m3_ha} {m3_ha_unit}.",
+      "filename": "irrigation/irrigation_split_applications.mp3",
+      "variables": [
+        "split_count",
+        "application_unit",
+        "per_application_m3_ha",
+        "m3_ha_unit"
+      ]
+    },
+    {
+      "id": "irrigation_missing_area_or_flow",
+      "category": "irrigation",
+      "text": "Для розрахунку загального об’єму та тривалості поливу вкажіть площу ділянки і витрату води.",
+      "filename": "irrigation/irrigation_missing_area_or_flow.mp3",
+      "variables": []
+    },
+    {
+      "id": "irrigation_sector_config_conflict",
+      "category": "irrigation",
+      "text": "Виявлено розбіжність налаштувань поливного сектора — уточніть площу та витрату води.",
+      "filename": "irrigation/irrigation_sector_config_conflict.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_next_irrigation_today",
+      "category": "forecast",
+      "text": "Орієнтовний наступний полив сьогодні.",
+      "filename": "forecast/forecast_next_irrigation_today.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_next_irrigation_tomorrow",
+      "category": "forecast",
+      "text": "Орієнтовний наступний полив завтра.",
+      "filename": "forecast/forecast_next_irrigation_tomorrow.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_next_irrigation_in_days",
+      "category": "forecast",
+      "text": "Орієнтовний наступний полив через {days} {day_unit}.",
+      "filename": "forecast/forecast_next_irrigation_in_days.mp3",
+      "variables": [
+        "days",
+        "day_unit"
+      ]
+    },
+    {
+      "id": "forecast_next_irrigation_date",
+      "category": "forecast",
+      "text": "Наступний полив орієнтовно {day_number} {month_genitive}.",
+      "filename": "forecast/forecast_next_irrigation_date.mp3",
+      "variables": [
+        "day_number",
+        "month_genitive"
+      ]
+    },
+    {
+      "id": "forecast_threshold_reach_prefix",
+      "category": "forecast",
+      "text": "Прогноз досягнення передполивного порогу — {when_label}.",
+      "filename": "forecast/forecast_threshold_reach_prefix.mp3",
+      "variables": [
+        "when_label"
+      ]
+    },
+    {
+      "id": "forecast_prepare_no_exact_date",
+      "category": "forecast",
+      "text": "Підготуйтеся до поливу: для точної дати наразі недостатньо прогнозних даних.",
+      "filename": "forecast/forecast_prepare_no_exact_date.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_enable_agronomic_mode",
+      "category": "forecast",
+      "text": "Для прогнозу дати наступного поливу увімкніть агрономічний режим.",
+      "filename": "forecast/forecast_enable_agronomic_mode.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_weather_stale",
+      "category": "forecast",
+      "text": "Погодні дані застаріли — оновіть прогноз для визначення дати наступного поливу.",
+      "filename": "forecast/forecast_weather_stale.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_weather_insufficient",
+      "category": "forecast",
+      "text": "Недостатньо погодних даних для прогнозу дати наступного поливу.",
+      "filename": "forecast/forecast_weather_insufficient.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_date_undetermined",
+      "category": "forecast",
+      "text": "Дата наступного поливу за поточним прогнозом ще не визначена.",
+      "filename": "forecast/forecast_date_undetermined.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_effective_rain",
+      "category": "forecast",
+      "text": "За прогнозом очікуються ефективні опади обсягом {rain_mm} {mm_unit}.",
+      "filename": "forecast/forecast_effective_rain.mp3",
+      "variables": [
+        "rain_mm",
+        "mm_unit"
+      ]
+    },
+    {
+      "id": "forecast_month_january",
+      "category": "forecast",
+      "text": "січня",
+      "filename": "forecast/forecast_month_january.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_month_february",
+      "category": "forecast",
+      "text": "лютого",
+      "filename": "forecast/forecast_month_february.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_month_march",
+      "category": "forecast",
+      "text": "березня",
+      "filename": "forecast/forecast_month_march.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_month_april",
+      "category": "forecast",
+      "text": "квітня",
+      "filename": "forecast/forecast_month_april.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_month_may",
+      "category": "forecast",
+      "text": "травня",
+      "filename": "forecast/forecast_month_may.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_month_june",
+      "category": "forecast",
+      "text": "червня",
+      "filename": "forecast/forecast_month_june.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_month_july",
+      "category": "forecast",
+      "text": "липня",
+      "filename": "forecast/forecast_month_july.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_month_august",
+      "category": "forecast",
+      "text": "серпня",
+      "filename": "forecast/forecast_month_august.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_month_september",
+      "category": "forecast",
+      "text": "вересня",
+      "filename": "forecast/forecast_month_september.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_month_october",
+      "category": "forecast",
+      "text": "жовтня",
+      "filename": "forecast/forecast_month_october.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_month_november",
+      "category": "forecast",
+      "text": "листопада",
+      "filename": "forecast/forecast_month_november.mp3",
+      "variables": []
+    },
+    {
+      "id": "forecast_month_december",
+      "category": "forecast",
+      "text": "грудня",
+      "filename": "forecast/forecast_month_december.mp3",
+      "variables": []
+    },
+    {
+      "id": "trend_moisture_rising_fast",
+      "category": "trends",
+      "text": "Вологість ґрунту помітно зростає після поливу або опадів.",
+      "filename": "trends/trend_moisture_rising_fast.mp3",
+      "variables": []
+    },
+    {
+      "id": "trend_moisture_falling_fast",
+      "category": "trends",
+      "text": "Вологість ґрунту знижується прискореними темпами.",
+      "filename": "trends/trend_moisture_falling_fast.mp3",
+      "variables": []
+    },
+    {
+      "id": "trend_moisture_steady",
+      "category": "trends",
+      "text": "Динаміка вологості спокійна, без різких перепадів.",
+      "filename": "trends/trend_moisture_steady.mp3",
+      "variables": []
+    },
+    {
+      "id": "trend_moisture_unavailable",
+      "category": "trends",
+      "text": "Динаміка вологості наразі недоступна.",
+      "filename": "trends/trend_moisture_unavailable.mp3",
+      "variables": []
+    },
+    {
+      "id": "trend_signal_weakening",
+      "category": "trends",
+      "text": "Спостерігається тенденція до подальшого ослаблення радіосигналу.",
+      "filename": "trends/trend_signal_weakening.mp3",
+      "variables": []
+    },
+    {
+      "id": "trend_soil_warming",
+      "category": "trends",
+      "text": "Температура ґрунту поступово підвищується.",
+      "filename": "trends/trend_soil_warming.mp3",
+      "variables": []
+    },
+    {
+      "id": "trend_soil_cooling",
+      "category": "trends",
+      "text": "Температура ґрунту поступово знижується.",
+      "filename": "trends/trend_soil_cooling.mp3",
+      "variables": []
+    },
+    {
+      "id": "trend_soil_temp_stable",
+      "category": "trends",
+      "text": "Температура ґрунту залишається стабільною.",
+      "filename": "trends/trend_soil_temp_stable.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_system_normal",
+      "category": "technical",
+      "text": "Обладнання та канали зв’язку працюють у штатному режимі в межах доступних діагностичних даних.",
+      "filename": "technical/tech_system_normal.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_confirmed_fact_prefix",
+      "category": "technical",
+      "text": "Підтверджений факт.",
+      "filename": "technical/tech_confirmed_fact_prefix.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_probable_cause_prefix",
+      "category": "technical",
+      "text": "Ймовірна причина.",
+      "filename": "technical/tech_probable_cause_prefix.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_recommended_action_prefix",
+      "category": "technical",
+      "text": "Рекомендована дія.",
+      "filename": "technical/tech_recommended_action_prefix.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_offline_fact",
+      "category": "technical",
+      "text": "Приймач не виходить на зв’язок понад двадцять хвилин.",
+      "filename": "technical/tech_rx_offline_fact.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_offline_cause",
+      "category": "technical",
+      "text": "Можлива втрата електроживлення, відсутність Вай-Фай чи Інтернету або тимчасова помилка запису в таблицю.",
+      "filename": "technical/tech_rx_offline_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_offline_action",
+      "category": "technical",
+      "text": "Перевірте електроживлення приймача та доступність мережі Інтернет.",
+      "filename": "technical/tech_rx_offline_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_delayed_fact",
+      "category": "technical",
+      "text": "Зафіксовано затримку діагностичного звіту приймача.",
+      "filename": "technical/tech_rx_delayed_fact.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_delayed_cause",
+      "category": "technical",
+      "text": "Можливий нестабільний зв’язок Вай-Фай, короткочасна затримка мережі або перезапуск приймача.",
+      "filename": "technical/tech_rx_delayed_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_delayed_action",
+      "category": "technical",
+      "text": "Проконтролюйте наступний цикл зв’язку та перевірте рівень сигналу Вай-Фай.",
+      "filename": "technical/tech_rx_delayed_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_wifi_weak_fact",
+      "category": "technical",
+      "text": "Зафіксовано слабкий рівень сигналу Вай-Фай на приймачі — {wifi_rssi} {dbm_unit}.",
+      "filename": "technical/tech_rx_wifi_weak_fact.mp3",
+      "variables": [
+        "wifi_rssi",
+        "dbm_unit"
+      ]
+    },
+    {
+      "id": "tech_rx_wifi_weak_cause",
+      "category": "technical",
+      "text": "Значна відстань до маршрутизатора або екранування сигналу стінами та конструкціями.",
+      "filename": "technical/tech_rx_wifi_weak_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_wifi_weak_action",
+      "category": "technical",
+      "text": "Поліпшіть розташування приймача або маршрутизатора для стабільного передавання даних.",
+      "filename": "technical/tech_rx_wifi_weak_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_upload_errors_fact",
+      "category": "technical",
+      "text": "За період зафіксовано {error_count} {error_unit} передавання даних від приймача до таблиці.",
+      "filename": "technical/tech_rx_upload_errors_fact.mp3",
+      "variables": [
+        "error_count",
+        "error_unit"
+      ]
+    },
+    {
+      "id": "tech_rx_upload_errors_cause",
+      "category": "technical",
+      "text": "Тимчасова нестабільність інтернет-каналу, завади Вай-Фай або обмеження відповіді сервера.",
+      "filename": "technical/tech_rx_upload_errors_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_upload_errors_action",
+      "category": "technical",
+      "text": "Проконтролюйте якість Вай-Фай та своєчасне розвантаження буфера приймача.",
+      "filename": "technical/tech_rx_upload_errors_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_frequent_reboots_fact",
+      "category": "technical",
+      "text": "За період зафіксовано {reboot_count} {reboot_unit} приймача.",
+      "filename": "technical/tech_rx_frequent_reboots_fact.mp3",
+      "variables": [
+        "reboot_count",
+        "reboot_unit"
+      ]
+    },
+    {
+      "id": "tech_rx_frequent_reboots_cause",
+      "category": "technical",
+      "text": "Нестабільне електроживлення, просідання напруги, спрацювання сторожового таймера або нестача оперативної пам’яті контролера.",
+      "filename": "technical/tech_rx_frequent_reboots_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_frequent_reboots_action",
+      "category": "technical",
+      "text": "Перевірте блок живлення, кабель та причину останнього перезапуску.",
+      "filename": "technical/tech_rx_frequent_reboots_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_queue_accumulating_fact",
+      "category": "technical",
+      "text": "У черзі приймача накопичено {queue_count} {packet_unit}, заповнення буфера становить {fill_percent} {percent_unit}.",
+      "filename": "technical/tech_rx_queue_accumulating_fact.mp3",
+      "variables": [
+        "queue_count",
+        "packet_unit",
+        "fill_percent",
+        "percent_unit"
+      ]
+    },
+    {
+      "id": "tech_rx_queue_reserve_info",
+      "category": "technical",
+      "text": "Орієнтовний резерв буферного накопичення без Інтернету становить близько {reserve_duration}, це не є резервом електроживлення.",
+      "filename": "technical/tech_rx_queue_reserve_info.mp3",
+      "variables": [
+        "reserve_duration"
+      ]
+    },
+    {
+      "id": "tech_rx_queue_accumulating_cause",
+      "category": "technical",
+      "text": "Нестабільне інтернет-з’єднання, тимчасові помилки запису в Google Таблицю або затримка відповіді сервера.",
+      "filename": "technical/tech_rx_queue_accumulating_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_queue_accumulating_action",
+      "category": "technical",
+      "text": "Перевірте рівень Вай-Фай та доступ приймача до Інтернету, щоб накопичені пакети передалися до таблиці.",
+      "filename": "technical/tech_rx_queue_accumulating_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_flash_usage_high_fact",
+      "category": "technical",
+      "text": "Енергонезалежна пам’ять приймача заповнена на {fill_percent} {percent_unit}.",
+      "filename": "technical/tech_rx_flash_usage_high_fact.mp3",
+      "variables": [
+        "fill_percent",
+        "percent_unit"
+      ]
+    },
+    {
+      "id": "tech_rx_flash_usage_high_cause",
+      "category": "technical",
+      "text": "Тривале накопичення буферизованих пакетів без можливості передавання на сервер.",
+      "filename": "technical/tech_rx_flash_usage_high_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_flash_usage_high_action",
+      "category": "technical",
+      "text": "Відновіть інтернет-з’єднання приймача, щоб звільнити енергонезалежну пам’ять після передавання даних.",
+      "filename": "technical/tech_rx_flash_usage_high_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_flash_not_ready_fact",
+      "category": "technical",
+      "text": "Енергонезалежна пам’ять приймача не готова — захист від втрати накопичених даних при збої зв’язку обмежений.",
+      "filename": "technical/tech_rx_flash_not_ready_fact.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_flash_not_ready_cause",
+      "category": "technical",
+      "text": "Збій ініціалізації розділу флешпам’яті, аварійне знеструмлення або зношення носія.",
+      "filename": "technical/tech_rx_flash_not_ready_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_flash_not_ready_action",
+      "category": "technical",
+      "text": "Перевірте стан енергонезалежної пам’яті та стабільність живлення приймача.",
+      "filename": "technical/tech_rx_flash_not_ready_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_flash_corrupt_fact",
+      "category": "technical",
+      "text": "За активний період виявлено {corrupt_count} пошкоджені {record_unit} у пам’яті приймача — захист даних обмежений.",
+      "filename": "technical/tech_rx_flash_corrupt_fact.mp3",
+      "variables": [
+        "corrupt_count",
+        "record_unit"
+      ]
+    },
+    {
+      "id": "tech_rx_flash_corrupt_cause",
+      "category": "technical",
+      "text": "Раптове вимкнення живлення під час запису у пам’ять, просідання напруги або дефектні сектори флешпам’яті.",
+      "filename": "technical/tech_rx_flash_corrupt_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_flash_corrupt_action",
+      "category": "technical",
+      "text": "Перевірте стан енергонезалежної пам’яті та стабільність блока живлення приймача.",
+      "filename": "technical/tech_rx_flash_corrupt_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_flash_errors_fact",
+      "category": "technical",
+      "text": "За активний період зафіксовано {error_count} {error_unit} читання та запису енергонезалежної пам’яті приймача.",
+      "filename": "technical/tech_rx_flash_errors_fact.mp3",
+      "variables": [
+        "error_count",
+        "error_unit"
+      ]
+    },
+    {
+      "id": "tech_rx_flash_errors_cause",
+      "category": "technical",
+      "text": "Короткочасне просідання живлення під час запису або зношення флешпам’яті.",
+      "filename": "technical/tech_rx_flash_errors_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_flash_errors_action",
+      "category": "technical",
+      "text": "Перевірте стан флешпам’яті та проконтролюйте, чи не зростає лічильник помилок надалі.",
+      "filename": "technical/tech_rx_flash_errors_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_clock_invalid_fact",
+      "category": "technical",
+      "text": "Годинник приймача не синхронізований уже близько {minutes} {minute_unit} — достовірність часових позначок обмежена.",
+      "filename": "technical/tech_rx_clock_invalid_fact.mp3",
+      "variables": [
+        "minutes",
+        "minute_unit"
+      ]
+    },
+    {
+      "id": "tech_rx_clock_invalid_cause",
+      "category": "technical",
+      "text": "Відсутність доступу до сервера точного часу, обмеження мережі або затримка синхронізації після перезапуску.",
+      "filename": "technical/tech_rx_clock_invalid_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_rx_clock_invalid_action",
+      "category": "technical",
+      "text": "Перевірте доступ приймача до Інтернету; пакети з невідомим часом не використовуються для актуальних рекомендацій поливу.",
+      "filename": "technical/tech_rx_clock_invalid_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_station_radio_degraded_fact",
+      "category": "technical",
+      "text": "За період зафіксовано стійке погіршення якості радіозв’язку Лора: середній рівень сигналу {rssi} {dbm_unit}, співвідношення сигнал-шум {snr} {db_unit}.",
+      "filename": "technical/tech_station_radio_degraded_fact.mp3",
+      "variables": [
+        "rssi",
+        "dbm_unit",
+        "snr",
+        "db_unit"
+      ]
+    },
+    {
+      "id": "tech_station_radio_missed_packets",
+      "category": "technical",
+      "text": "Орієнтовна частка пропущених пакетів становить близько {loss_percent} {percent_unit}.",
+      "filename": "technical/tech_station_radio_missed_packets.mp3",
+      "variables": [
+        "loss_percent",
+        "percent_unit"
+      ]
+    },
+    {
+      "id": "tech_station_radio_degraded_cause",
+      "category": "technical",
+      "text": "Послаблення сигналу через ріст рослинності, нахил антени, вологу в роз’ємі або локальні радіоперешкоди.",
+      "filename": "technical/tech_station_radio_degraded_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_station_radio_degraded_action",
+      "category": "technical",
+      "text": "Перевірте орієнтацію антени датчика, висоту її встановлення та відсутність перешкод у напрямку приймача.",
+      "filename": "technical/tech_station_radio_degraded_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_station_offline_local_fact",
+      "category": "technical",
+      "text": "Окрема станція не передає актуальні вимірювання, тоді як приймач та інші станції продовжують працювати.",
+      "filename": "technical/tech_station_offline_local_fact.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_station_offline_local_cause",
+      "category": "technical",
+      "text": "Локальна проблема конкретної станції: розряд або відсутність живлення датчика, пошкодження антени чи умови радіозв’язку.",
+      "filename": "technical/tech_station_offline_local_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_station_offline_local_action",
+      "category": "technical",
+      "text": "Перевірте живлення датчика, антену та умови радіозв’язку на ділянці.",
+      "filename": "technical/tech_station_offline_local_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "tech_station_uptime_info",
+      "category": "technical",
+      "text": "Час безперервної роботи приймача становить {uptime_duration}.",
+      "filename": "technical/tech_station_uptime_info.mp3",
+      "variables": [
+        "uptime_duration"
+      ]
+    },
+    {
+      "id": "warning_common_outage_fact",
+      "category": "warnings",
+      "text": "Наразі одночасно перестали надходити свіжі дані від усіх датчиків господарства.",
+      "filename": "warnings/warning_common_outage_fact.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_common_outage_cause",
+      "category": "warnings",
+      "text": "Ймовірна спільна причина на рівні приймача, його електроживлення, інтернет-каналу або приймальної антени Лора.",
+      "filename": "warnings/warning_common_outage_cause.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_common_outage_action",
+      "category": "warnings",
+      "text": "Насамперед перевірте електроживлення приймача, доступність мережі Інтернет та підключення антени Лора.",
+      "filename": "warnings/warning_common_outage_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_station_offline",
+      "category": "warnings",
+      "text": "Станція не передає актуальні дані, оцінка вологості тимчасово недоступна.",
+      "filename": "warnings/warning_station_offline.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_check_connection_and_power",
+      "category": "warnings",
+      "text": "Рекомендується перевірити зв’язок і живлення датчика.",
+      "filename": "warnings/warning_check_connection_and_power.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_sensor_air_contact",
+      "category": "warnings",
+      "text": "Датчик показує контакт із повітрям, агрономічна оцінка недоступна.",
+      "filename": "warnings/warning_sensor_air_contact.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_check_probe_seating",
+      "category": "warnings",
+      "text": "Перевірте щільність встановлення сенсора в ґрунті.",
+      "filename": "warnings/warning_check_probe_seating.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_sensor_out_of_range",
+      "category": "warnings",
+      "text": "Сигнал поза робочим діапазоном датчика, агрономічна оцінка недоступна.",
+      "filename": "warnings/warning_sensor_out_of_range.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_check_cable_and_calibration",
+      "category": "warnings",
+      "text": "Перевірте кабель, роз’єми та калібрування станції.",
+      "filename": "warnings/warning_check_cable_and_calibration.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_sensor_delay_or_fault",
+      "category": "warnings",
+      "text": "Зафіксовано затримку або збій передавання даних, оцінка вологості недоступна.",
+      "filename": "warnings/warning_sensor_delay_or_fault.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_inspect_station",
+      "category": "warnings",
+      "text": "Рекомендується перевірити станцію.",
+      "filename": "warnings/warning_inspect_station.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_battery_critical_percent",
+      "category": "warnings",
+      "text": "Критично низький заряд акумулятора — {battery_percent} {percent_unit}, потрібна термінова підзарядка.",
+      "filename": "warnings/warning_battery_critical_percent.mp3",
+      "variables": [
+        "battery_percent",
+        "percent_unit"
+      ]
+    },
+    {
+      "id": "warning_battery_critical_voltage",
+      "category": "warnings",
+      "text": "Скоригована напруга акумулятора критично низька — {voltage} {volt_unit}.",
+      "filename": "warnings/warning_battery_critical_voltage.mp3",
+      "variables": [
+        "voltage",
+        "volt_unit"
+      ]
+    },
+    {
+      "id": "warning_battery_low_percent",
+      "category": "warnings",
+      "text": "Низький заряд акумулятора — {battery_percent} {percent_unit}.",
+      "filename": "warnings/warning_battery_low_percent.mp3",
+      "variables": [
+        "battery_percent",
+        "percent_unit"
+      ]
+    },
+    {
+      "id": "warning_battery_low_schedule",
+      "category": "warnings",
+      "text": "Заплануйте планову перевірку та підзаряджання акумулятора.",
+      "filename": "warnings/warning_battery_low_schedule.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_battery_low_count",
+      "category": "warnings",
+      "text": "Зверніть увагу: на {count} {station_locative_unit} зафіксовано низький заряд акумулятора.",
+      "filename": "warnings/warning_battery_low_count.mp3",
+      "variables": [
+        "count",
+        "station_locative_unit"
+      ]
+    },
+    {
+      "id": "warning_buffer_overflow_loss",
+      "category": "warnings",
+      "text": "Зафіксовано відкидання {dropped_count} {packet_unit} через переповнення буфера приймача.",
+      "filename": "warnings/warning_buffer_overflow_loss.mp3",
+      "variables": [
+        "dropped_count",
+        "packet_unit"
+      ]
+    },
+    {
+      "id": "warning_buffer_overflow_action",
+      "category": "warnings",
+      "text": "Невідкладно відновіть інтернет-з’єднання приймача для запобігання подальшим втратам даних.",
+      "filename": "warnings/warning_buffer_overflow_action.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_unknown_time_excluded",
+      "category": "warnings",
+      "text": "Виявлено {packet_count} {packet_unit} із невідомим часом вимірювання — ці записи виключено з актуальних рекомендацій поливу.",
+      "filename": "warnings/warning_unknown_time_excluded.mp3",
+      "variables": [
+        "packet_count",
+        "packet_unit"
+      ]
+    },
+    {
+      "id": "warning_calibration_unverified",
+      "category": "warnings",
+      "text": "Увага: калібрування датчика не підтверджено в польових умовах, показники мають орієнтовний характер.",
+      "filename": "warnings/warning_calibration_unverified.mp3",
+      "variables": []
+    },
+    {
+      "id": "warning_cold_soil",
+      "category": "warnings",
+      "text": "Температура ґрунту знижена — врахуйте ризик холодового стресу кореневої системи під час поливу.",
+      "filename": "warnings/warning_cold_soil.mp3",
+      "variables": []
+    },
+    {
+      "id": "recovery_confirmed_general",
+      "category": "recovery",
+      "text": "Підтверджено відновлення зв’язку та передавання накопичених записів після збою.",
+      "filename": "recovery/recovery_confirmed_general.mp3",
+      "variables": []
+    },
+    {
+      "id": "recovery_receiver_back_online",
+      "category": "recovery",
+      "text": "Зв’язок із приймачем актуальний, передавання даних відновлено.",
+      "filename": "recovery/recovery_receiver_back_online.mp3",
+      "variables": []
+    },
+    {
+      "id": "recovery_flash_records_restored",
+      "category": "recovery",
+      "text": "Відновлено {record_count} {record_unit} із енергонезалежної пам’яті після перезапуску.",
+      "filename": "recovery/recovery_flash_records_restored.mp3",
+      "variables": [
+        "record_count",
+        "record_unit"
+      ]
+    },
+    {
+      "id": "recovery_catchup_uploaded",
+      "category": "recovery",
+      "text": "Дозавантажено {packet_count} буферизованих {packet_unit} після відновлення зв’язку.",
+      "filename": "recovery/recovery_catchup_uploaded.mp3",
+      "variables": [
+        "packet_count",
+        "packet_unit"
+      ]
+    },
+    {
+      "id": "recovery_lora_module_restored",
+      "category": "recovery",
+      "text": "Виконано {recovery_count} {recovery_unit} радіомодуля Лора, приймання пакетів відновлено.",
+      "filename": "recovery/recovery_lora_module_restored.mp3",
+      "variables": [
+        "recovery_count",
+        "recovery_unit"
+      ]
+    },
+    {
+      "id": "recovery_no_buffer_drops_disclaimer",
+      "category": "recovery",
+      "text": "За підтвердженою телеметрією приймача відкинутих пакетів у буфері за період не зафіксовано.",
+      "filename": "recovery/recovery_no_buffer_drops_disclaimer.mp3",
+      "variables": []
+    },
+    {
+      "id": "recovery_completeness_bounded_disclaimer",
+      "category": "recovery",
+      "text": "Повнота збереження даних оцінюється лише в межах підтвердженої телеметрії приймача.",
+      "filename": "recovery/recovery_completeness_bounded_disclaimer.mp3",
+      "variables": []
+    },
+    {
+      "id": "recovery_partial_loss_disclaimer",
+      "category": "recovery",
+      "text": "Повне збереження всіх вимірювань не підтверджено через зафіксовані втрати або залишок у черзі.",
+      "filename": "recovery/recovery_partial_loss_disclaimer.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_0",
+      "category": "numbers",
+      "text": "нуль",
+      "filename": "numbers/num_0.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_1",
+      "category": "numbers",
+      "text": "один",
+      "filename": "numbers/num_1.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_2",
+      "category": "numbers",
+      "text": "два",
+      "filename": "numbers/num_2.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_3",
+      "category": "numbers",
+      "text": "три",
+      "filename": "numbers/num_3.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_4",
+      "category": "numbers",
+      "text": "чотири",
+      "filename": "numbers/num_4.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_5",
+      "category": "numbers",
+      "text": "п’ять",
+      "filename": "numbers/num_5.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_6",
+      "category": "numbers",
+      "text": "шість",
+      "filename": "numbers/num_6.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_7",
+      "category": "numbers",
+      "text": "сім",
+      "filename": "numbers/num_7.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_8",
+      "category": "numbers",
+      "text": "вісім",
+      "filename": "numbers/num_8.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_9",
+      "category": "numbers",
+      "text": "дев’ять",
+      "filename": "numbers/num_9.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_10",
+      "category": "numbers",
+      "text": "десять",
+      "filename": "numbers/num_10.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_11",
+      "category": "numbers",
+      "text": "одинадцять",
+      "filename": "numbers/num_11.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_12",
+      "category": "numbers",
+      "text": "дванадцять",
+      "filename": "numbers/num_12.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_13",
+      "category": "numbers",
+      "text": "тринадцять",
+      "filename": "numbers/num_13.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_14",
+      "category": "numbers",
+      "text": "чотирнадцять",
+      "filename": "numbers/num_14.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_15",
+      "category": "numbers",
+      "text": "п’ятнадцять",
+      "filename": "numbers/num_15.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_16",
+      "category": "numbers",
+      "text": "шістнадцять",
+      "filename": "numbers/num_16.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_17",
+      "category": "numbers",
+      "text": "сімнадцять",
+      "filename": "numbers/num_17.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_18",
+      "category": "numbers",
+      "text": "вісімнадцять",
+      "filename": "numbers/num_18.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_19",
+      "category": "numbers",
+      "text": "дев’ятнадцять",
+      "filename": "numbers/num_19.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_20",
+      "category": "numbers",
+      "text": "двадцять",
+      "filename": "numbers/num_20.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_21",
+      "category": "numbers",
+      "text": "двадцять один",
+      "filename": "numbers/num_21.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_22",
+      "category": "numbers",
+      "text": "двадцять два",
+      "filename": "numbers/num_22.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_23",
+      "category": "numbers",
+      "text": "двадцять три",
+      "filename": "numbers/num_23.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_24",
+      "category": "numbers",
+      "text": "двадцять чотири",
+      "filename": "numbers/num_24.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_25",
+      "category": "numbers",
+      "text": "двадцять п’ять",
+      "filename": "numbers/num_25.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_26",
+      "category": "numbers",
+      "text": "двадцять шість",
+      "filename": "numbers/num_26.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_27",
+      "category": "numbers",
+      "text": "двадцять сім",
+      "filename": "numbers/num_27.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_28",
+      "category": "numbers",
+      "text": "двадцять вісім",
+      "filename": "numbers/num_28.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_29",
+      "category": "numbers",
+      "text": "двадцять дев’ять",
+      "filename": "numbers/num_29.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_30",
+      "category": "numbers",
+      "text": "тридцять",
+      "filename": "numbers/num_30.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_31",
+      "category": "numbers",
+      "text": "тридцять один",
+      "filename": "numbers/num_31.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_32",
+      "category": "numbers",
+      "text": "тридцять два",
+      "filename": "numbers/num_32.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_33",
+      "category": "numbers",
+      "text": "тридцять три",
+      "filename": "numbers/num_33.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_34",
+      "category": "numbers",
+      "text": "тридцять чотири",
+      "filename": "numbers/num_34.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_35",
+      "category": "numbers",
+      "text": "тридцять п’ять",
+      "filename": "numbers/num_35.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_36",
+      "category": "numbers",
+      "text": "тридцять шість",
+      "filename": "numbers/num_36.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_37",
+      "category": "numbers",
+      "text": "тридцять сім",
+      "filename": "numbers/num_37.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_38",
+      "category": "numbers",
+      "text": "тридцять вісім",
+      "filename": "numbers/num_38.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_39",
+      "category": "numbers",
+      "text": "тридцять дев’ять",
+      "filename": "numbers/num_39.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_40",
+      "category": "numbers",
+      "text": "сорок",
+      "filename": "numbers/num_40.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_41",
+      "category": "numbers",
+      "text": "сорок один",
+      "filename": "numbers/num_41.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_42",
+      "category": "numbers",
+      "text": "сорок два",
+      "filename": "numbers/num_42.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_43",
+      "category": "numbers",
+      "text": "сорок три",
+      "filename": "numbers/num_43.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_44",
+      "category": "numbers",
+      "text": "сорок чотири",
+      "filename": "numbers/num_44.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_45",
+      "category": "numbers",
+      "text": "сорок п’ять",
+      "filename": "numbers/num_45.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_46",
+      "category": "numbers",
+      "text": "сорок шість",
+      "filename": "numbers/num_46.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_47",
+      "category": "numbers",
+      "text": "сорок сім",
+      "filename": "numbers/num_47.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_48",
+      "category": "numbers",
+      "text": "сорок вісім",
+      "filename": "numbers/num_48.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_49",
+      "category": "numbers",
+      "text": "сорок дев’ять",
+      "filename": "numbers/num_49.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_50",
+      "category": "numbers",
+      "text": "п’ятдесят",
+      "filename": "numbers/num_50.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_51",
+      "category": "numbers",
+      "text": "п’ятдесят один",
+      "filename": "numbers/num_51.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_52",
+      "category": "numbers",
+      "text": "п’ятдесят два",
+      "filename": "numbers/num_52.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_53",
+      "category": "numbers",
+      "text": "п’ятдесят три",
+      "filename": "numbers/num_53.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_54",
+      "category": "numbers",
+      "text": "п’ятдесят чотири",
+      "filename": "numbers/num_54.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_55",
+      "category": "numbers",
+      "text": "п’ятдесят п’ять",
+      "filename": "numbers/num_55.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_56",
+      "category": "numbers",
+      "text": "п’ятдесят шість",
+      "filename": "numbers/num_56.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_57",
+      "category": "numbers",
+      "text": "п’ятдесят сім",
+      "filename": "numbers/num_57.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_58",
+      "category": "numbers",
+      "text": "п’ятдесят вісім",
+      "filename": "numbers/num_58.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_59",
+      "category": "numbers",
+      "text": "п’ятдесят дев’ять",
+      "filename": "numbers/num_59.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_60",
+      "category": "numbers",
+      "text": "шістдесят",
+      "filename": "numbers/num_60.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_61",
+      "category": "numbers",
+      "text": "шістдесят один",
+      "filename": "numbers/num_61.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_62",
+      "category": "numbers",
+      "text": "шістдесят два",
+      "filename": "numbers/num_62.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_63",
+      "category": "numbers",
+      "text": "шістдесят три",
+      "filename": "numbers/num_63.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_64",
+      "category": "numbers",
+      "text": "шістдесят чотири",
+      "filename": "numbers/num_64.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_65",
+      "category": "numbers",
+      "text": "шістдесят п’ять",
+      "filename": "numbers/num_65.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_66",
+      "category": "numbers",
+      "text": "шістдесят шість",
+      "filename": "numbers/num_66.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_67",
+      "category": "numbers",
+      "text": "шістдесят сім",
+      "filename": "numbers/num_67.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_68",
+      "category": "numbers",
+      "text": "шістдесят вісім",
+      "filename": "numbers/num_68.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_69",
+      "category": "numbers",
+      "text": "шістдесят дев’ять",
+      "filename": "numbers/num_69.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_70",
+      "category": "numbers",
+      "text": "сімдесят",
+      "filename": "numbers/num_70.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_71",
+      "category": "numbers",
+      "text": "сімдесят один",
+      "filename": "numbers/num_71.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_72",
+      "category": "numbers",
+      "text": "сімдесят два",
+      "filename": "numbers/num_72.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_73",
+      "category": "numbers",
+      "text": "сімдесят три",
+      "filename": "numbers/num_73.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_74",
+      "category": "numbers",
+      "text": "сімдесят чотири",
+      "filename": "numbers/num_74.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_75",
+      "category": "numbers",
+      "text": "сімдесят п’ять",
+      "filename": "numbers/num_75.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_76",
+      "category": "numbers",
+      "text": "сімдесят шість",
+      "filename": "numbers/num_76.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_77",
+      "category": "numbers",
+      "text": "сімдесят сім",
+      "filename": "numbers/num_77.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_78",
+      "category": "numbers",
+      "text": "сімдесят вісім",
+      "filename": "numbers/num_78.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_79",
+      "category": "numbers",
+      "text": "сімдесят дев’ять",
+      "filename": "numbers/num_79.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_80",
+      "category": "numbers",
+      "text": "вісімдесят",
+      "filename": "numbers/num_80.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_81",
+      "category": "numbers",
+      "text": "вісімдесят один",
+      "filename": "numbers/num_81.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_82",
+      "category": "numbers",
+      "text": "вісімдесят два",
+      "filename": "numbers/num_82.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_83",
+      "category": "numbers",
+      "text": "вісімдесят три",
+      "filename": "numbers/num_83.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_84",
+      "category": "numbers",
+      "text": "вісімдесят чотири",
+      "filename": "numbers/num_84.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_85",
+      "category": "numbers",
+      "text": "вісімдесят п’ять",
+      "filename": "numbers/num_85.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_86",
+      "category": "numbers",
+      "text": "вісімдесят шість",
+      "filename": "numbers/num_86.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_87",
+      "category": "numbers",
+      "text": "вісімдесят сім",
+      "filename": "numbers/num_87.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_88",
+      "category": "numbers",
+      "text": "вісімдесят вісім",
+      "filename": "numbers/num_88.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_89",
+      "category": "numbers",
+      "text": "вісімдесят дев’ять",
+      "filename": "numbers/num_89.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_90",
+      "category": "numbers",
+      "text": "дев’яносто",
+      "filename": "numbers/num_90.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_91",
+      "category": "numbers",
+      "text": "дев’яносто один",
+      "filename": "numbers/num_91.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_92",
+      "category": "numbers",
+      "text": "дев’яносто два",
+      "filename": "numbers/num_92.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_93",
+      "category": "numbers",
+      "text": "дев’яносто три",
+      "filename": "numbers/num_93.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_94",
+      "category": "numbers",
+      "text": "дев’яносто чотири",
+      "filename": "numbers/num_94.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_95",
+      "category": "numbers",
+      "text": "дев’яносто п’ять",
+      "filename": "numbers/num_95.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_96",
+      "category": "numbers",
+      "text": "дев’яносто шість",
+      "filename": "numbers/num_96.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_97",
+      "category": "numbers",
+      "text": "дев’яносто сім",
+      "filename": "numbers/num_97.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_98",
+      "category": "numbers",
+      "text": "дев’яносто вісім",
+      "filename": "numbers/num_98.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_99",
+      "category": "numbers",
+      "text": "дев’яносто дев’ять",
+      "filename": "numbers/num_99.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_100",
+      "category": "numbers",
+      "text": "сто",
+      "filename": "numbers/num_100.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_200",
+      "category": "numbers",
+      "text": "двісті",
+      "filename": "numbers/num_200.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_300",
+      "category": "numbers",
+      "text": "триста",
+      "filename": "numbers/num_300.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_400",
+      "category": "numbers",
+      "text": "чотириста",
+      "filename": "numbers/num_400.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_500",
+      "category": "numbers",
+      "text": "п’ятсот",
+      "filename": "numbers/num_500.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_600",
+      "category": "numbers",
+      "text": "шістсот",
+      "filename": "numbers/num_600.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_700",
+      "category": "numbers",
+      "text": "сімсот",
+      "filename": "numbers/num_700.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_800",
+      "category": "numbers",
+      "text": "вісімсот",
+      "filename": "numbers/num_800.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_900",
+      "category": "numbers",
+      "text": "дев’ятсот",
+      "filename": "numbers/num_900.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_1000_one",
+      "category": "numbers",
+      "text": "тисяча",
+      "filename": "numbers/num_1000_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_1000_few",
+      "category": "numbers",
+      "text": "тисячі",
+      "filename": "numbers/num_1000_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_1000_many",
+      "category": "numbers",
+      "text": "тисяч",
+      "filename": "numbers/num_1000_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_1_fem",
+      "category": "numbers",
+      "text": "одна",
+      "filename": "numbers/num_1_fem.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_1_fem_acc",
+      "category": "numbers",
+      "text": "одну",
+      "filename": "numbers/num_1_fem_acc.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_1_neut",
+      "category": "numbers",
+      "text": "одне",
+      "filename": "numbers/num_1_neut.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_1_loc",
+      "category": "numbers",
+      "text": "одній",
+      "filename": "numbers/num_1_loc.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_2_fem",
+      "category": "numbers",
+      "text": "дві",
+      "filename": "numbers/num_2_fem.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_2_loc",
+      "category": "numbers",
+      "text": "двох",
+      "filename": "numbers/num_2_loc.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_minus",
+      "category": "numbers",
+      "text": "мінус",
+      "filename": "numbers/num_minus.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_comma",
+      "category": "numbers",
+      "text": "кома",
+      "filename": "numbers/num_comma.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_and_half",
+      "category": "numbers",
+      "text": "з половиною",
+      "filename": "numbers/num_and_half.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_1",
+      "category": "numbers",
+      "text": "перший",
+      "filename": "numbers/num_ord_1.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_2",
+      "category": "numbers",
+      "text": "другий",
+      "filename": "numbers/num_ord_2.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_3",
+      "category": "numbers",
+      "text": "третій",
+      "filename": "numbers/num_ord_3.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_4",
+      "category": "numbers",
+      "text": "четвертий",
+      "filename": "numbers/num_ord_4.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_5",
+      "category": "numbers",
+      "text": "п’ятий",
+      "filename": "numbers/num_ord_5.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_6",
+      "category": "numbers",
+      "text": "шостий",
+      "filename": "numbers/num_ord_6.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_7",
+      "category": "numbers",
+      "text": "сьомий",
+      "filename": "numbers/num_ord_7.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_8",
+      "category": "numbers",
+      "text": "восьмий",
+      "filename": "numbers/num_ord_8.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_9",
+      "category": "numbers",
+      "text": "дев’ятий",
+      "filename": "numbers/num_ord_9.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_10",
+      "category": "numbers",
+      "text": "десятий",
+      "filename": "numbers/num_ord_10.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_11",
+      "category": "numbers",
+      "text": "одинадцятий",
+      "filename": "numbers/num_ord_11.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_12",
+      "category": "numbers",
+      "text": "дванадцятий",
+      "filename": "numbers/num_ord_12.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_13",
+      "category": "numbers",
+      "text": "тринадцятий",
+      "filename": "numbers/num_ord_13.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_14",
+      "category": "numbers",
+      "text": "чотирнадцятий",
+      "filename": "numbers/num_ord_14.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_15",
+      "category": "numbers",
+      "text": "п’ятнадцятий",
+      "filename": "numbers/num_ord_15.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_16",
+      "category": "numbers",
+      "text": "шістнадцятий",
+      "filename": "numbers/num_ord_16.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_17",
+      "category": "numbers",
+      "text": "сімнадцятий",
+      "filename": "numbers/num_ord_17.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_18",
+      "category": "numbers",
+      "text": "вісімнадцятий",
+      "filename": "numbers/num_ord_18.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_19",
+      "category": "numbers",
+      "text": "дев’ятнадцятий",
+      "filename": "numbers/num_ord_19.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_20",
+      "category": "numbers",
+      "text": "двадцятий",
+      "filename": "numbers/num_ord_20.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_21",
+      "category": "numbers",
+      "text": "двадцять перший",
+      "filename": "numbers/num_ord_21.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_22",
+      "category": "numbers",
+      "text": "двадцять другий",
+      "filename": "numbers/num_ord_22.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_23",
+      "category": "numbers",
+      "text": "двадцять третій",
+      "filename": "numbers/num_ord_23.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_24",
+      "category": "numbers",
+      "text": "двадцять четвертий",
+      "filename": "numbers/num_ord_24.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_25",
+      "category": "numbers",
+      "text": "двадцять п’ятий",
+      "filename": "numbers/num_ord_25.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_26",
+      "category": "numbers",
+      "text": "двадцять шостий",
+      "filename": "numbers/num_ord_26.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_27",
+      "category": "numbers",
+      "text": "двадцять сьомий",
+      "filename": "numbers/num_ord_27.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_28",
+      "category": "numbers",
+      "text": "двадцять восьмий",
+      "filename": "numbers/num_ord_28.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_29",
+      "category": "numbers",
+      "text": "двадцять дев’ятий",
+      "filename": "numbers/num_ord_29.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_30",
+      "category": "numbers",
+      "text": "тридцятий",
+      "filename": "numbers/num_ord_30.mp3",
+      "variables": []
+    },
+    {
+      "id": "num_ord_31",
+      "category": "numbers",
+      "text": "тридцять перший",
+      "filename": "numbers/num_ord_31.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_percent_one",
+      "category": "units",
+      "text": "відсоток",
+      "filename": "units/unit_percent_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_percent_few",
+      "category": "units",
+      "text": "відсотки",
+      "filename": "units/unit_percent_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_percent_many",
+      "category": "units",
+      "text": "відсотків",
+      "filename": "units/unit_percent_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_percent_gen",
+      "category": "units",
+      "text": "відсотка",
+      "filename": "units/unit_percent_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_degree_c_one",
+      "category": "units",
+      "text": "градус Цельсія",
+      "filename": "units/unit_degree_c_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_degree_c_few",
+      "category": "units",
+      "text": "градуси Цельсія",
+      "filename": "units/unit_degree_c_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_degree_c_many",
+      "category": "units",
+      "text": "градусів Цельсія",
+      "filename": "units/unit_degree_c_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_degree_c_gen",
+      "category": "units",
+      "text": "градуса Цельсія",
+      "filename": "units/unit_degree_c_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_m3_ha_one",
+      "category": "units",
+      "text": "кубічний метр на гектар",
+      "filename": "units/unit_m3_ha_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_m3_ha_few",
+      "category": "units",
+      "text": "кубічні метри на гектар",
+      "filename": "units/unit_m3_ha_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_m3_ha_many",
+      "category": "units",
+      "text": "кубічних метрів на гектар",
+      "filename": "units/unit_m3_ha_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_m3_ha_gen",
+      "category": "units",
+      "text": "кубічного метра на гектар",
+      "filename": "units/unit_m3_ha_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_m3_one",
+      "category": "units",
+      "text": "кубічний метр",
+      "filename": "units/unit_m3_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_m3_few",
+      "category": "units",
+      "text": "кубічні метри",
+      "filename": "units/unit_m3_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_m3_many",
+      "category": "units",
+      "text": "кубічних метрів",
+      "filename": "units/unit_m3_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_m3_gen",
+      "category": "units",
+      "text": "кубічного метра",
+      "filename": "units/unit_m3_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_mm_day_one",
+      "category": "units",
+      "text": "міліметр на добу",
+      "filename": "units/unit_mm_day_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_mm_day_few",
+      "category": "units",
+      "text": "міліметри на добу",
+      "filename": "units/unit_mm_day_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_mm_day_many",
+      "category": "units",
+      "text": "міліметрів на добу",
+      "filename": "units/unit_mm_day_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_mm_day_gen",
+      "category": "units",
+      "text": "міліметра на добу",
+      "filename": "units/unit_mm_day_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_mm_one",
+      "category": "units",
+      "text": "міліметр",
+      "filename": "units/unit_mm_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_mm_few",
+      "category": "units",
+      "text": "міліметри",
+      "filename": "units/unit_mm_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_mm_many",
+      "category": "units",
+      "text": "міліметрів",
+      "filename": "units/unit_mm_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_mm_gen",
+      "category": "units",
+      "text": "міліметра",
+      "filename": "units/unit_mm_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_ha_one",
+      "category": "units",
+      "text": "гектар",
+      "filename": "units/unit_ha_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_ha_few",
+      "category": "units",
+      "text": "гектари",
+      "filename": "units/unit_ha_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_ha_many",
+      "category": "units",
+      "text": "гектарів",
+      "filename": "units/unit_ha_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_ha_gen",
+      "category": "units",
+      "text": "гектара",
+      "filename": "units/unit_ha_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_dbm_one",
+      "category": "units",
+      "text": "децибел-міліват",
+      "filename": "units/unit_dbm_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_dbm_few",
+      "category": "units",
+      "text": "децибел-мілівати",
+      "filename": "units/unit_dbm_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_db_one",
+      "category": "units",
+      "text": "децибел",
+      "filename": "units/unit_db_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_db_few",
+      "category": "units",
+      "text": "децибели",
+      "filename": "units/unit_db_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_db_many",
+      "category": "units",
+      "text": "децибелів",
+      "filename": "units/unit_db_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_db_gen",
+      "category": "units",
+      "text": "децибела",
+      "filename": "units/unit_db_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_volt_one",
+      "category": "units",
+      "text": "вольт",
+      "filename": "units/unit_volt_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_volt_few",
+      "category": "units",
+      "text": "вольти",
+      "filename": "units/unit_volt_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_volt_many",
+      "category": "units",
+      "text": "вольтів",
+      "filename": "units/unit_volt_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_volt_gen",
+      "category": "units",
+      "text": "вольта",
+      "filename": "units/unit_volt_gen.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_doba_one",
+      "category": "units",
+      "text": "доба",
+      "filename": "units/unit_doba_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_doba_few",
+      "category": "units",
+      "text": "доби",
+      "filename": "units/unit_doba_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_doba_many",
+      "category": "units",
+      "text": "діб",
+      "filename": "units/unit_doba_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_day_one",
+      "category": "units",
+      "text": "день",
+      "filename": "units/unit_day_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_day_few",
+      "category": "units",
+      "text": "дні",
+      "filename": "units/unit_day_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_day_many",
+      "category": "units",
+      "text": "днів",
+      "filename": "units/unit_day_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_hour_one",
+      "category": "units",
+      "text": "година",
+      "filename": "units/unit_hour_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_hour_few",
+      "category": "units",
+      "text": "години",
+      "filename": "units/unit_hour_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_hour_many",
+      "category": "units",
+      "text": "годин",
+      "filename": "units/unit_hour_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_hour_acc_one",
+      "category": "units",
+      "text": "годину",
+      "filename": "units/unit_hour_acc_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_minute_one",
+      "category": "units",
+      "text": "хвилина",
+      "filename": "units/unit_minute_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_minute_few",
+      "category": "units",
+      "text": "хвилини",
+      "filename": "units/unit_minute_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_minute_many",
+      "category": "units",
+      "text": "хвилин",
+      "filename": "units/unit_minute_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_minute_acc_one",
+      "category": "units",
+      "text": "хвилину",
+      "filename": "units/unit_minute_acc_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_second_one",
+      "category": "units",
+      "text": "секунда",
+      "filename": "units/unit_second_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_second_few",
+      "category": "units",
+      "text": "секунди",
+      "filename": "units/unit_second_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_second_many",
+      "category": "units",
+      "text": "секунд",
+      "filename": "units/unit_second_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_second_acc_one",
+      "category": "units",
+      "text": "секунду",
+      "filename": "units/unit_second_acc_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_station_one",
+      "category": "units",
+      "text": "станція",
+      "filename": "units/unit_station_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_station_few",
+      "category": "units",
+      "text": "станції",
+      "filename": "units/unit_station_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_station_many",
+      "category": "units",
+      "text": "станцій",
+      "filename": "units/unit_station_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_station_loc_many",
+      "category": "units",
+      "text": "станціях",
+      "filename": "units/unit_station_loc_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_plot_one",
+      "category": "units",
+      "text": "ділянка",
+      "filename": "units/unit_plot_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_plot_few",
+      "category": "units",
+      "text": "ділянки",
+      "filename": "units/unit_plot_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_plot_many",
+      "category": "units",
+      "text": "ділянок",
+      "filename": "units/unit_plot_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_sensor_one",
+      "category": "units",
+      "text": "датчик",
+      "filename": "units/unit_sensor_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_sensor_few",
+      "category": "units",
+      "text": "датчики",
+      "filename": "units/unit_sensor_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_sensor_many",
+      "category": "units",
+      "text": "датчиків",
+      "filename": "units/unit_sensor_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_sensor_gen_one",
+      "category": "units",
+      "text": "датчика",
+      "filename": "units/unit_sensor_gen_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_packet_one",
+      "category": "units",
+      "text": "пакет",
+      "filename": "units/unit_packet_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_packet_few",
+      "category": "units",
+      "text": "пакети",
+      "filename": "units/unit_packet_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_packet_many",
+      "category": "units",
+      "text": "пакетів",
+      "filename": "units/unit_packet_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_application_one",
+      "category": "units",
+      "text": "прийом",
+      "filename": "units/unit_application_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_application_few",
+      "category": "units",
+      "text": "прийоми",
+      "filename": "units/unit_application_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_application_many",
+      "category": "units",
+      "text": "прийомів",
+      "filename": "units/unit_application_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_error_one",
+      "category": "units",
+      "text": "помилка",
+      "filename": "units/unit_error_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_error_acc_one",
+      "category": "units",
+      "text": "помилку",
+      "filename": "units/unit_error_acc_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_error_few",
+      "category": "units",
+      "text": "помилки",
+      "filename": "units/unit_error_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_error_many",
+      "category": "units",
+      "text": "помилок",
+      "filename": "units/unit_error_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_record_one",
+      "category": "units",
+      "text": "запис",
+      "filename": "units/unit_record_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_record_few",
+      "category": "units",
+      "text": "записи",
+      "filename": "units/unit_record_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_record_many",
+      "category": "units",
+      "text": "записів",
+      "filename": "units/unit_record_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_reboot_one",
+      "category": "units",
+      "text": "перезапуск",
+      "filename": "units/unit_reboot_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_reboot_few",
+      "category": "units",
+      "text": "перезапуски",
+      "filename": "units/unit_reboot_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_reboot_many",
+      "category": "units",
+      "text": "перезапусків",
+      "filename": "units/unit_reboot_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_recovery_one",
+      "category": "units",
+      "text": "відновлення",
+      "filename": "units/unit_recovery_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_recovery_many",
+      "category": "units",
+      "text": "відновлень",
+      "filename": "units/unit_recovery_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_event_one",
+      "category": "units",
+      "text": "подія",
+      "filename": "units/unit_event_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_event_acc_one",
+      "category": "units",
+      "text": "подію",
+      "filename": "units/unit_event_acc_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_event_few",
+      "category": "units",
+      "text": "події",
+      "filename": "units/unit_event_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_event_many",
+      "category": "units",
+      "text": "подій",
+      "filename": "units/unit_event_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_problem_one",
+      "category": "units",
+      "text": "проблема",
+      "filename": "units/unit_problem_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_problem_acc_one",
+      "category": "units",
+      "text": "проблему",
+      "filename": "units/unit_problem_acc_one.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_problem_few",
+      "category": "units",
+      "text": "проблеми",
+      "filename": "units/unit_problem_few.mp3",
+      "variables": []
+    },
+    {
+      "id": "unit_problem_many",
+      "category": "units",
+      "text": "проблем",
+      "filename": "units/unit_problem_many.mp3",
+      "variables": []
+    },
+    {
+      "id": "summary_all_optimal",
+      "category": "summary",
+      "text": "Усі ділянки перебувають в оптимальному стані, терміновий полив наразі не потрібен.",
+      "filename": "summary/summary_all_optimal.mp3",
+      "variables": []
+    },
+    {
+      "id": "summary_all_unavailable",
+      "category": "summary",
+      "text": "Усі станції наразі без актуальних даних або потребують технічної перевірки.",
+      "filename": "summary/summary_all_unavailable.mp3",
+      "variables": []
+    },
+    {
+      "id": "summary_action_required_urgent",
+      "category": "summary",
+      "text": "Першочергова рекомендація: запустіть полив на ділянках із дефіцитом вологи.",
+      "filename": "summary/summary_action_required_urgent.mp3",
+      "variables": []
+    },
+    {
+      "id": "summary_action_required_prepare",
+      "category": "summary",
+      "text": "Підготуйте поливну систему до запланованих запусків найближчими днями.",
+      "filename": "summary/summary_action_required_prepare.mp3",
+      "variables": []
+    },
+    {
+      "id": "summary_action_required_overwet",
+      "category": "summary",
+      "text": "На перезволожених ділянках утримайтеся від поливу до стабілізації вологості.",
+      "filename": "summary/summary_action_required_overwet.mp3",
+      "variables": []
+    },
+    {
+      "id": "summary_technical_attention_needed",
+      "category": "summary",
+      "text": "Перевірте виявлені технічні зауваження в розділі технічної діагностики.",
+      "filename": "summary/summary_technical_attention_needed.mp3",
+      "variables": []
+    },
+    {
+      "id": "summary_morning_complete",
+      "category": "summary",
+      "text": "Ранковий звіт завершено. Гарного робочого дня.",
+      "filename": "summary/summary_morning_complete.mp3",
+      "variables": []
+    },
+    {
+      "id": "summary_agronomic_complete",
+      "category": "summary",
+      "text": "Агрономічний звіт завершено.",
+      "filename": "summary/summary_agronomic_complete.mp3",
+      "variables": []
+    },
+    {
+      "id": "summary_technical_complete",
+      "category": "summary",
+      "text": "Технічний звіт завершено.",
+      "filename": "summary/summary_technical_complete.mp3",
+      "variables": []
+    }
+  ]
+}

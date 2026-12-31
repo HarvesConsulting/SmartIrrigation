@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Building2, LogOut, ChevronDown, CheckCircle2, Eye, LogIn, ArrowLeftRight, BarChart3, Compass, RotateCcw, Activity } from 'lucide-react';
+import { Building2, LogOut, ChevronDown, CheckCircle2, Eye, LogIn, ArrowLeftRight, BarChart3, Compass, RotateCcw, Activity, Download } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { isAdminEmail } from '../services/loginStatsService';
+import { downloadUkrainianVoiceDictionary } from '../utils/voiceDictionaryUk';
 
 interface UserProfileMenuProps {
   enterpriseCount: number;
@@ -191,7 +192,8 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() || '')
     .join('');
-  const canViewLoginStats = Boolean(onOpenLoginStats && isAdminEmail(email));
+  const isAdmin = isAdminEmail(email);
+  const canViewLoginStats = Boolean(onOpenLoginStats && isAdmin);
 
   return (
     <div className="relative shrink-0" ref={menuRef}>
@@ -306,6 +308,21 @@ const UserProfileMenu: React.FC<UserProfileMenuProps> = ({
               >
                 <BarChart3 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 {t('Статистика входів', 'Login statistics')}
+              </button>
+            )}
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  downloadUkrainianVoiceDictionary();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                title={t('Завантажити voice_dictionary_uk.json', 'Download voice_dictionary_uk.json')}
+              >
+                <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                {t('Словник голосу (JSON)', 'Voice dictionary (JSON)')}
               </button>
             )}
 

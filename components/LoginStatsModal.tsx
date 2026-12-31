@@ -9,6 +9,7 @@ import {
   Search,
   AlertCircle,
   Clock,
+  Download,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -25,6 +26,7 @@ import {
   getLocalDayKey,
   type LoginStatisticsSnapshot,
 } from '../services/loginStatsService';
+import { downloadUkrainianVoiceDictionary } from '../utils/voiceDictionaryUk';
 
 interface LoginStatsModalProps {
   isOpen: boolean;
@@ -177,6 +179,18 @@ const LoginStatsModal: React.FC<LoginStatsModalProps> = ({ isOpen, onClose }) =>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={downloadUkrainianVoiceDictionary}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors"
+              title={t(
+                'Завантажити український словник Голосового агронома (voice_dictionary_uk.json)',
+                'Download Ukrainian Voice Agronomist dictionary (voice_dictionary_uk.json)'
+              )}
+            >
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">{t('Словник голосу (JSON)', 'Voice dictionary (JSON)')}</span>
+            </button>
             <button
               type="button"
               onClick={() => loadStats(daysWindow)}

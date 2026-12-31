@@ -57,6 +57,7 @@ import {
   classifyMoistureChangeRate,
   type MoistureChangeRateInfo,
 } from '../utils/moistureTrend';
+import type { HoveredGaugeMonitorPayload } from './TopBarMoistureMonitor';
 
 const EXTENDED_DATA_STORAGE_KEY = 'smart_irrigation_extended_data_v1';
 
@@ -92,6 +93,9 @@ interface CurrentStatusProps {
   onResetView?: () => void;
   onClearFilter?: () => void;
   onStartGuide?: () => void;
+  activeMonitorSensorKey?: string | null;
+  onGaugeHoverChange?: (payload: HoveredGaugeMonitorPayload | null) => void;
+  onGaugePinToggle?: (payload: HoveredGaugeMonitorPayload) => void;
   isGrid?: boolean;
   isDemoMode?: boolean;
 }
@@ -454,43 +458,35 @@ const MoistureRateGlyph: React.FC<{
 
 const MoistureZoneScale: React.FC<{
   sensorKey: string;
+  title: string;
+  sensorSubtitle: string;
+  sensorColor: string;
   evaluation: MoistureEvaluation;
   decision: IrrigationDecisionSummary;
   preIrrAw: number;
   currentValueLabel: string;
   isUnavailable: boolean;
   tooltipData: GaugeForecastTooltipData;
+  isMonitorActive?: boolean;
+  onHoverChange?: (payload: HoveredGaugeMonitorPayload | null) => void;
+  onPinToggle?: (payload: HoveredGaugeMonitorPayload) => void;
 }> = ({
   sensorKey,
+  title,
+  sensorSubtitle,
+  sensorColor,
   evaluation,
   decision,
   preIrrAw,
   currentValueLabel,
   isUnavailable,
   tooltipData,
+  isMonitorActive = false,
+  onHoverChange,
+  onPinToggle,
 }) => {
-  const { lang, t } = useLanguage();
-  const [isHovered, setIsHovered] = useState(false);
-  const [isPinned, setIsPinned] = useState(false);
+  const { t } = useLanguage();
   const isAgronomic = evaluation.mode === 'agronomic';
-  const showTooltip = isHovered || isPinned;
-
-  useEffect(() => {
-    if (!isPinned) return;
-    const handleDismiss = (e: KeyboardEvent | MouseEvent) => {
-      if (e instanceof KeyboardEvent) {
-        if (e.key === 'Escape') setIsPinned(false);
-      } else {
-        setIsPinned(false);
-      }
-    };
-    window.addEventListener('keydown', handleDismiss);
-    window.addEventListener('click', handleDismiss);
-    return () => {
-      window.removeEventListener('keydown', handleDismiss);
-      window.removeEventListener('click', handleDismiss);
-    };
-  }, [isPinned]);
 
   const computePointerPct = (): number | null => {
     if (isUnavailable) return null;
@@ -590,7 +586,6 @@ const MoistureZoneScale: React.FC<{
   const reactId = useId();
   const safeId = `${sensorKey.replace(/[^a-zA-Z0-9_-]/g, '_')}-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const maskId = `speedo-mask-${safeId}`;
-  const waveClipCompactId = `wave-clip-sm-${safeId}`;
 
   // Threshold marker geometry at 65% (63 deg from +X axis)
   const thrAngle = 180 - (THRESHOLD_MARKER_PCT / 100) * 180;
@@ -611,35 +606,35 @@ const MoistureZoneScale: React.FC<{
     GAUGE_CY - GAUGE_R
   } A ${GAUGE_R} ${GAUGE_R} 0 0 1 ${GAUGE_CX + GAUGE_R} ${GAUGE_CY}`;
 
-  const {
-    trend,
-    whenLabel,
-    nextIrrigationDate,
-    isForecastDateUndetermined,
-    forecastUnavailableReason,
-    decisionCode,
-    decisionSubtitle,
-    irrRec,
-    hasActiveUnifiedNorm,
-    missingAreaOrFlow,
-    matchingSector,
-    forecastEffectiveRainMm,
-    onOpenSensorConfig,
-  } = tooltipData;
-
-  const formattedShortDate = nextIrrigationDate
-    ? formatShortIsoDate(nextIrrigationDate, lang)
-    : null;
-  const showShortDateSuffix = Boolean(
-    formattedShortDate &&
-      whenLabel &&
-      !whenLabel.includes(formattedShortDate) &&
-      decisionCode !== 'irrigate_now'
-  );
+  const buildMonitorPayload = (): HoveredGaugeMonitorPayload => ({
+    sensorKey,
+    title,
+    sensorSubtitle,
+    sensorColor,
+    accentHex,
+    currentValueLabel,
+    thresholdDisplay,
+    thresholdVwc: evaluation.thresholdVwc ?? null,
+    isAgronomic,
+    isUnavailable,
+    trend: tooltipData.trend,
+    whenLabel: tooltipData.whenLabel,
+    nextIrrigationDate: tooltipData.nextIrrigationDate,
+    isForecastDateUndetermined: tooltipData.isForecastDateUndetermined,
+    forecastUnavailableReason: tooltipData.forecastUnavailableReason,
+    decisionCode: tooltipData.decisionCode,
+    decisionSubtitle: tooltipData.decisionSubtitle,
+    irrRec: tooltipData.irrRec,
+    hasActiveUnifiedNorm: tooltipData.hasActiveUnifiedNorm,
+    missingAreaOrFlow: tooltipData.missingAreaOrFlow,
+    matchingSector: tooltipData.matchingSector,
+    forecastEffectiveRainMm: tooltipData.forecastEffectiveRainMm,
+    onOpenSensorConfig: tooltipData.onOpenSensorConfig,
+  });
 
   const handleToggleTooltip = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setIsPinned((prev) => !prev);
+    onPinToggle?.(buildMonitorPayload());
   };
 
   return (
@@ -650,9 +645,11 @@ const MoistureZoneScale: React.FC<{
       aria-label={t('Шкала рівня вологості ґрунту у вигляді спідометра', 'Soil moisture speedometer gauge')}
     >
       <div
-        className="relative w-full max-w-[196px] flex flex-col items-center"
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
+        className={`relative w-full max-w-[196px] flex flex-col items-center rounded-2xl transition-shadow duration-150 ${
+          isMonitorActive ? 'ring-2 ring-emerald-500/35 dark:ring-emerald-400/35' : ''
+        }`}
+        onMouseEnter={() => onHoverChange?.(buildMonitorPayload())}
+        onMouseLeave={() => onHoverChange?.(null)}
       >
         <svg
           viewBox="0 0 220 116"
@@ -819,221 +816,6 @@ const MoistureZoneScale: React.FC<{
           />
           <circle cx={GAUGE_CX} cy={GAUGE_CY} r={3.5} fill={accentHex} />
         </svg>
-
-        {/* Rich Hover / Tap Popover: Dynamics, Forecasted Irrigation Date, Norm, Volume & Duration */}
-        {showTooltip && (
-          <div
-            role="tooltip"
-            onClick={(e) => e.stopPropagation()}
-            className="absolute top-[30px] left-1/2 -translate-x-1/2 z-40 w-[264px] max-w-[calc(100vw-2.5rem)] rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-xl p-3 text-left text-xs space-y-2 tabular-nums"
-          >
-            {/* Dynamics Header */}
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <MoistureRateGlyph
-                  kind={trend.kind}
-                  decisionCode={decisionCode}
-                  clipId={waveClipCompactId}
-                  compact
-                />
-                <span className="font-bold text-gray-900 dark:text-white leading-tight">
-                  {trend.title}
-                </span>
-              </div>
-              {trend.deltaDisplay && (
-                <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap shrink-0">
-                  {trend.deltaDisplay}
-                </span>
-              )}
-            </div>
-
-            {decisionCode === 'offline' || decisionCode === 'sensor_issue' ? (
-              <p className="text-[11px] text-gray-600 dark:text-gray-400 leading-snug pt-1.5 border-t border-gray-100 dark:border-gray-800">
-                {decisionSubtitle}
-              </p>
-            ) : (
-              <>
-                {/* Forecasted Irrigation Date */}
-                <div className="pt-2 border-t border-gray-100 dark:border-gray-800 space-y-0.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
-                      <CalendarClock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      {t('Прогноз поливу', 'Forecasted irrigation')}
-                    </span>
-                    <span
-                      className={`font-black text-right ${
-                        decisionCode === 'irrigate_now'
-                          ? 'text-red-600 dark:text-red-400'
-                          : decisionCode === 'prepare'
-                          ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-gray-900 dark:text-white'
-                      }`}
-                    >
-                      {!isForecastDateUndetermined && whenLabel
-                        ? whenLabel
-                        : t('Не визначено', 'Undetermined')}
-                      {showShortDateSuffix && (
-                        <span className="font-semibold text-gray-500 dark:text-gray-400">
-                          {' '}· {formattedShortDate}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                  {isForecastDateUndetermined && (
-                    <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-snug">
-                      {forecastUnavailableReason}
-                    </p>
-                  )}
-                </div>
-
-                {/* Recommended Irrigation Norm, Volume & Duration (Single Source of Truth) */}
-                <div className="pt-2 border-t border-gray-100 dark:border-gray-800 space-y-1.5">
-                  {matchingSector?.configurationConflict ? (
-                    <div className="space-y-1">
-                      <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 leading-snug">
-                        {matchingSector.configurationWarningUk}
-                      </p>
-                      {onOpenSensorConfig && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setIsPinned(false);
-                            onOpenSensorConfig();
-                          }}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 dark:text-blue-400 hover:underline"
-                        >
-                          <Settings className="w-3 h-3" />
-                          {t('Виправити налаштування', 'Fix settings')}
-                        </button>
-                      )}
-                    </div>
-                  ) : hasActiveUnifiedNorm && irrRec ? (
-                    <>
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                          {irrRec.status === 'manual_norm'
-                            ? t('Ручна норма', 'Manual norm')
-                            : t('Норма поливу', 'Irrigation norm')}
-                        </span>
-                        <span className="font-black text-red-700 dark:text-red-400">
-                          {formatDecimal(irrRec.irrigationM3Ha!, lang)} {t('м³/га', 'm³/ha')}
-                          {irrRec.grossMm !== null && (
-                            <span className="font-semibold text-gray-500 dark:text-gray-400">
-                              {' '}({formatDecimal(irrRec.grossMm, lang)} {t('мм', 'mm')})
-                            </span>
-                          )}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 pt-1">
-                        <div>
-                          <div className="text-[10px] text-gray-500 dark:text-gray-400">
-                            {matchingSector?.isSharedSector
-                              ? t('Об’єм сектора', 'Sector volume')
-                              : t('Об’єм води', 'Water volume')}
-                          </div>
-                          <div className="font-bold text-gray-900 dark:text-white">
-                            {irrRec.totalVolumeM3 !== null
-                              ? `${formatDecimal(irrRec.totalVolumeM3, lang)} ${t('м³', 'm³')}`
-                              : '—'}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[10px] text-gray-500 dark:text-gray-400">
-                            {t('Тривалість', 'Duration')}
-                          </div>
-                          <div className="font-bold text-blue-700 dark:text-blue-400">
-                            {irrRec.durationFormattedUk ?? '—'}
-                          </div>
-                        </div>
-                      </div>
-
-                      {irrRec.isIndicative && (
-                        <p className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-700 dark:text-amber-300 leading-snug">
-                          <FlaskConical className="w-3 h-3 shrink-0" />
-                          {t('Орієнтовно: калібрування не підтверджено', 'Indicative: calibration unverified')}
-                        </p>
-                      )}
-
-                      {missingAreaOrFlow && onOpenSensorConfig && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setIsPinned(false);
-                            onOpenSensorConfig();
-                          }}
-                          className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 dark:text-blue-400 hover:underline"
-                        >
-                          <Settings className="w-3 h-3" />
-                          {t('Вказати площу та витрату', 'Set area & flow rate')}
-                        </button>
-                      )}
-                    </>
-                  ) : irrRec?.status === 'no_deficit' ? (
-                    <div className="space-y-0.5">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                          {t('Норма поливу', 'Irrigation norm')}
-                        </span>
-                        <span className="font-black text-emerald-700 dark:text-emerald-400">
-                          0 {t('м³/га', 'm³/ha')}
-                        </span>
-                      </div>
-                      {(irrRec.potentialIrrigationM3Ha ?? 0) > 0 && (
-                        <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-snug">
-                          {t('Потенційно до FC:', 'Potential to FC:')}{' '}
-                          {formatDecimal(irrRec.potentialIrrigationM3Ha ?? 0, lang)} {t('м³/га', 'm³/ha')}
-                        </p>
-                      )}
-                    </div>
-                  ) : decisionCode === 'irrigate_now' ? (
-                    <div className="space-y-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
-                          {t('Норма поливу', 'Irrigation norm')}
-                        </span>
-                        <span className="font-bold text-red-700 dark:text-red-400">
-                          {t('Не визначено', 'Unavailable')}
-                        </span>
-                      </div>
-                      {irrRec?.reasonUk && (
-                        <p className="text-[10px] text-gray-500 dark:text-gray-400 leading-snug">
-                          {irrRec.reasonUk}
-                        </p>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
-
-                {/* Threshold & Forecast Effective Rain */}
-                <div className="pt-2 border-t border-gray-100 dark:border-gray-800 space-y-1 text-[10px] text-gray-500 dark:text-gray-400">
-                  <div className="flex items-center justify-between gap-2">
-                    <span>{t('Передполивний поріг', 'Pre-irrigation threshold')}</span>
-                    <strong className="text-gray-800 dark:text-gray-200">
-                      {thresholdDisplay}
-                      {isAgronomic && evaluation.thresholdVwc != null
-                        ? ` (${formatDecimal(evaluation.thresholdVwc, lang)}% VWC)`
-                        : ''}
-                    </strong>
-                  </div>
-                  {forecastEffectiveRainMm > 0 && (
-                    <div className="flex items-center gap-1 font-semibold text-sky-700 dark:text-sky-300">
-                      <CloudRain className="w-3 h-3 shrink-0" />
-                      <span>
-                        {t(
-                          `Ефективні опади за прогнозом: +${formatDecimal(forecastEffectiveRainMm, lang)} мм`,
-                          `Forecast effective rain: +${formatDecimal(forecastEffectiveRainMm, lang)} mm`
-                        )}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Single Primary Available Water / Moisture Index Readout + Pre-irrigation Threshold */}
@@ -1236,6 +1018,7 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   activeSensors,
   displaySensors,
   totalSensorCount,
+  colors,
   preIrrigationThresholds,
   sensorLabels,
   sensorCalibrations,
@@ -1256,6 +1039,9 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
   onResetView,
   onClearFilter,
   onStartGuide,
+  activeMonitorSensorKey = null,
+  onGaugeHoverChange,
+  onGaugePinToggle,
   isGrid = false,
   isDemoMode = false,
 }) => {
@@ -1596,11 +1382,17 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         <div data-guide={isGrid && index === 0 ? 'speedometer-area' : undefined} className="w-full">
           <MoistureZoneScale
             sensorKey={sensor}
+            title={primaryTitle}
+            sensorSubtitle={sensorSubtitle}
+            sensorColor={colors[index % colors.length]}
             evaluation={evaluation}
             decision={decision}
             preIrrAw={preIrrAw}
             currentValueLabel={moisturePrimaryValue}
             isUnavailable={isReadingUnavailable}
+            isMonitorActive={activeMonitorSensorKey === sensor}
+            onHoverChange={onGaugeHoverChange}
+            onPinToggle={onGaugePinToggle}
             tooltipData={{
               trend: moistureTrend,
               whenLabel: decision.whenLabel,

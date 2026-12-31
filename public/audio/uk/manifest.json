@@ -1,10 +1,10 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "language": "uk-UA",
   "format": "mp3",
   "basePath": "/audio/uk",
   "generatedFor": "HolosTTS",
-  "totalPhrases": 366,
+  "totalPhrases": 569,
   "categories": [
     "common",
     "numbers",
@@ -14,7 +14,8 @@
     "irrigation-status",
     "recommendations",
     "units",
-    "technical"
+    "technical",
+    "natural"
   ],
   "phrases": [
     {
@@ -2578,6 +2579,1427 @@
       "filename": "technical/tech_diag_recovery_confirmed_note.mp3",
       "path": "/audio/uk/technical/tech_diag_recovery_confirmed_note.mp3",
       "text": "Це не гарантує збереження всіх вимірювань. Докладні результати наведено у звіті."
+    },
+    {
+      "id": "natural_station_1",
+      "category": "natural",
+      "filename": "natural/natural_station_1.mp3",
+      "path": "/audio/uk/natural/natural_station_1.mp3",
+      "text": "Станція номер один."
+    },
+    {
+      "id": "natural_station_2",
+      "category": "natural",
+      "filename": "natural/natural_station_2.mp3",
+      "path": "/audio/uk/natural/natural_station_2.mp3",
+      "text": "Станція номер два."
+    },
+    {
+      "id": "natural_station_3",
+      "category": "natural",
+      "filename": "natural/natural_station_3.mp3",
+      "path": "/audio/uk/natural/natural_station_3.mp3",
+      "text": "Станція номер три."
+    },
+    {
+      "id": "natural_station_4",
+      "category": "natural",
+      "filename": "natural/natural_station_4.mp3",
+      "path": "/audio/uk/natural/natural_station_4.mp3",
+      "text": "Станція номер чотири."
+    },
+    {
+      "id": "natural_station_5",
+      "category": "natural",
+      "filename": "natural/natural_station_5.mp3",
+      "path": "/audio/uk/natural/natural_station_5.mp3",
+      "text": "Станція номер п'ять."
+    },
+    {
+      "id": "natural_station_6",
+      "category": "natural",
+      "filename": "natural/natural_station_6.mp3",
+      "path": "/audio/uk/natural/natural_station_6.mp3",
+      "text": "Станція номер шість."
+    },
+    {
+      "id": "natural_station_7",
+      "category": "natural",
+      "filename": "natural/natural_station_7.mp3",
+      "path": "/audio/uk/natural/natural_station_7.mp3",
+      "text": "Станція номер сім."
+    },
+    {
+      "id": "natural_station_8",
+      "category": "natural",
+      "filename": "natural/natural_station_8.mp3",
+      "path": "/audio/uk/natural/natural_station_8.mp3",
+      "text": "Станція номер вісім."
+    },
+    {
+      "id": "natural_station_9",
+      "category": "natural",
+      "filename": "natural/natural_station_9.mp3",
+      "path": "/audio/uk/natural/natural_station_9.mp3",
+      "text": "Станція номер дев'ять."
+    },
+    {
+      "id": "natural_station_10",
+      "category": "natural",
+      "filename": "natural/natural_station_10.mp3",
+      "path": "/audio/uk/natural/natural_station_10.mp3",
+      "text": "Станція номер десять."
+    },
+    {
+      "id": "natural_station_11",
+      "category": "natural",
+      "filename": "natural/natural_station_11.mp3",
+      "path": "/audio/uk/natural/natural_station_11.mp3",
+      "text": "Станція номер одинадцять."
+    },
+    {
+      "id": "natural_station_12",
+      "category": "natural",
+      "filename": "natural/natural_station_12.mp3",
+      "path": "/audio/uk/natural/natural_station_12.mp3",
+      "text": "Станція номер дванадцять."
+    },
+    {
+      "id": "natural_station_13",
+      "category": "natural",
+      "filename": "natural/natural_station_13.mp3",
+      "path": "/audio/uk/natural/natural_station_13.mp3",
+      "text": "Станція номер тринадцять."
+    },
+    {
+      "id": "natural_station_14",
+      "category": "natural",
+      "filename": "natural/natural_station_14.mp3",
+      "path": "/audio/uk/natural/natural_station_14.mp3",
+      "text": "Станція номер чотирнадцять."
+    },
+    {
+      "id": "natural_station_15",
+      "category": "natural",
+      "filename": "natural/natural_station_15.mp3",
+      "path": "/audio/uk/natural/natural_station_15.mp3",
+      "text": "Станція номер п'ятнадцять."
+    },
+    {
+      "id": "natural_station_16",
+      "category": "natural",
+      "filename": "natural/natural_station_16.mp3",
+      "path": "/audio/uk/natural/natural_station_16.mp3",
+      "text": "Станція номер шістнадцять."
+    },
+    {
+      "id": "natural_station_17",
+      "category": "natural",
+      "filename": "natural/natural_station_17.mp3",
+      "path": "/audio/uk/natural/natural_station_17.mp3",
+      "text": "Станція номер сімнадцять."
+    },
+    {
+      "id": "natural_station_18",
+      "category": "natural",
+      "filename": "natural/natural_station_18.mp3",
+      "path": "/audio/uk/natural/natural_station_18.mp3",
+      "text": "Станція номер вісімнадцять."
+    },
+    {
+      "id": "natural_station_19",
+      "category": "natural",
+      "filename": "natural/natural_station_19.mp3",
+      "path": "/audio/uk/natural/natural_station_19.mp3",
+      "text": "Станція номер дев'ятнадцять."
+    },
+    {
+      "id": "natural_station_20",
+      "category": "natural",
+      "filename": "natural/natural_station_20.mp3",
+      "path": "/audio/uk/natural/natural_station_20.mp3",
+      "text": "Станція номер двадцять."
+    },
+    {
+      "id": "natural_station_21",
+      "category": "natural",
+      "filename": "natural/natural_station_21.mp3",
+      "path": "/audio/uk/natural/natural_station_21.mp3",
+      "text": "Станція номер двадцять один."
+    },
+    {
+      "id": "natural_station_22",
+      "category": "natural",
+      "filename": "natural/natural_station_22.mp3",
+      "path": "/audio/uk/natural/natural_station_22.mp3",
+      "text": "Станція номер двадцять два."
+    },
+    {
+      "id": "natural_station_23",
+      "category": "natural",
+      "filename": "natural/natural_station_23.mp3",
+      "path": "/audio/uk/natural/natural_station_23.mp3",
+      "text": "Станція номер двадцять три."
+    },
+    {
+      "id": "natural_station_24",
+      "category": "natural",
+      "filename": "natural/natural_station_24.mp3",
+      "path": "/audio/uk/natural/natural_station_24.mp3",
+      "text": "Станція номер двадцять чотири."
+    },
+    {
+      "id": "natural_station_25",
+      "category": "natural",
+      "filename": "natural/natural_station_25.mp3",
+      "path": "/audio/uk/natural/natural_station_25.mp3",
+      "text": "Станція номер двадцять п'ять."
+    },
+    {
+      "id": "natural_station_26",
+      "category": "natural",
+      "filename": "natural/natural_station_26.mp3",
+      "path": "/audio/uk/natural/natural_station_26.mp3",
+      "text": "Станція номер двадцять шість."
+    },
+    {
+      "id": "natural_station_27",
+      "category": "natural",
+      "filename": "natural/natural_station_27.mp3",
+      "path": "/audio/uk/natural/natural_station_27.mp3",
+      "text": "Станція номер двадцять сім."
+    },
+    {
+      "id": "natural_station_28",
+      "category": "natural",
+      "filename": "natural/natural_station_28.mp3",
+      "path": "/audio/uk/natural/natural_station_28.mp3",
+      "text": "Станція номер двадцять вісім."
+    },
+    {
+      "id": "natural_station_29",
+      "category": "natural",
+      "filename": "natural/natural_station_29.mp3",
+      "path": "/audio/uk/natural/natural_station_29.mp3",
+      "text": "Станція номер двадцять дев'ять."
+    },
+    {
+      "id": "natural_station_30",
+      "category": "natural",
+      "filename": "natural/natural_station_30.mp3",
+      "path": "/audio/uk/natural/natural_station_30.mp3",
+      "text": "Станція номер тридцять."
+    },
+    {
+      "id": "natural_crop_tomato",
+      "category": "natural",
+      "filename": "natural/natural_crop_tomato.mp3",
+      "path": "/audio/uk/natural/natural_crop_tomato.mp3",
+      "text": "Культура томати."
+    },
+    {
+      "id": "natural_crop_pepper",
+      "category": "natural",
+      "filename": "natural/natural_crop_pepper.mp3",
+      "path": "/audio/uk/natural/natural_crop_pepper.mp3",
+      "text": "Культура перець."
+    },
+    {
+      "id": "natural_crop_eggplant",
+      "category": "natural",
+      "filename": "natural/natural_crop_eggplant.mp3",
+      "path": "/audio/uk/natural/natural_crop_eggplant.mp3",
+      "text": "Культура баклажан."
+    },
+    {
+      "id": "natural_crop_cabbage",
+      "category": "natural",
+      "filename": "natural/natural_crop_cabbage.mp3",
+      "path": "/audio/uk/natural/natural_crop_cabbage.mp3",
+      "text": "Культура капуста."
+    },
+    {
+      "id": "natural_crop_broccoli",
+      "category": "natural",
+      "filename": "natural/natural_crop_broccoli.mp3",
+      "path": "/audio/uk/natural/natural_crop_broccoli.mp3",
+      "text": "Культура броколі."
+    },
+    {
+      "id": "natural_crop_cucumber",
+      "category": "natural",
+      "filename": "natural/natural_crop_cucumber.mp3",
+      "path": "/audio/uk/natural/natural_crop_cucumber.mp3",
+      "text": "Культура огірок."
+    },
+    {
+      "id": "natural_crop_zucchini",
+      "category": "natural",
+      "filename": "natural/natural_crop_zucchini.mp3",
+      "path": "/audio/uk/natural/natural_crop_zucchini.mp3",
+      "text": "Культура кабачок."
+    },
+    {
+      "id": "natural_crop_onion",
+      "category": "natural",
+      "filename": "natural/natural_crop_onion.mp3",
+      "path": "/audio/uk/natural/natural_crop_onion.mp3",
+      "text": "Культура цибуля."
+    },
+    {
+      "id": "natural_crop_carrot",
+      "category": "natural",
+      "filename": "natural/natural_crop_carrot.mp3",
+      "path": "/audio/uk/natural/natural_crop_carrot.mp3",
+      "text": "Культура морква."
+    },
+    {
+      "id": "natural_crop_watermelon",
+      "category": "natural",
+      "filename": "natural/natural_crop_watermelon.mp3",
+      "path": "/audio/uk/natural/natural_crop_watermelon.mp3",
+      "text": "Культура кавун."
+    },
+    {
+      "id": "natural_crop_celery",
+      "category": "natural",
+      "filename": "natural/natural_crop_celery.mp3",
+      "path": "/audio/uk/natural/natural_crop_celery.mp3",
+      "text": "Культура селера."
+    },
+    {
+      "id": "natural_aw_0",
+      "category": "natural",
+      "filename": "natural/natural_aw_0.mp3",
+      "path": "/audio/uk/natural/natural_aw_0.mp3",
+      "text": "Запас доступної води становить нуль відсотків."
+    },
+    {
+      "id": "natural_aw_1",
+      "category": "natural",
+      "filename": "natural/natural_aw_1.mp3",
+      "path": "/audio/uk/natural/natural_aw_1.mp3",
+      "text": "Запас доступної води становить один відсоток."
+    },
+    {
+      "id": "natural_aw_2",
+      "category": "natural",
+      "filename": "natural/natural_aw_2.mp3",
+      "path": "/audio/uk/natural/natural_aw_2.mp3",
+      "text": "Запас доступної води становить два відсотки."
+    },
+    {
+      "id": "natural_aw_3",
+      "category": "natural",
+      "filename": "natural/natural_aw_3.mp3",
+      "path": "/audio/uk/natural/natural_aw_3.mp3",
+      "text": "Запас доступної води становить три відсотки."
+    },
+    {
+      "id": "natural_aw_4",
+      "category": "natural",
+      "filename": "natural/natural_aw_4.mp3",
+      "path": "/audio/uk/natural/natural_aw_4.mp3",
+      "text": "Запас доступної води становить чотири відсотки."
+    },
+    {
+      "id": "natural_aw_5",
+      "category": "natural",
+      "filename": "natural/natural_aw_5.mp3",
+      "path": "/audio/uk/natural/natural_aw_5.mp3",
+      "text": "Запас доступної води становить п'ять відсотків."
+    },
+    {
+      "id": "natural_aw_6",
+      "category": "natural",
+      "filename": "natural/natural_aw_6.mp3",
+      "path": "/audio/uk/natural/natural_aw_6.mp3",
+      "text": "Запас доступної води становить шість відсотків."
+    },
+    {
+      "id": "natural_aw_7",
+      "category": "natural",
+      "filename": "natural/natural_aw_7.mp3",
+      "path": "/audio/uk/natural/natural_aw_7.mp3",
+      "text": "Запас доступної води становить сім відсотків."
+    },
+    {
+      "id": "natural_aw_8",
+      "category": "natural",
+      "filename": "natural/natural_aw_8.mp3",
+      "path": "/audio/uk/natural/natural_aw_8.mp3",
+      "text": "Запас доступної води становить вісім відсотків."
+    },
+    {
+      "id": "natural_aw_9",
+      "category": "natural",
+      "filename": "natural/natural_aw_9.mp3",
+      "path": "/audio/uk/natural/natural_aw_9.mp3",
+      "text": "Запас доступної води становить дев'ять відсотків."
+    },
+    {
+      "id": "natural_aw_10",
+      "category": "natural",
+      "filename": "natural/natural_aw_10.mp3",
+      "path": "/audio/uk/natural/natural_aw_10.mp3",
+      "text": "Запас доступної води становить десять відсотків."
+    },
+    {
+      "id": "natural_aw_11",
+      "category": "natural",
+      "filename": "natural/natural_aw_11.mp3",
+      "path": "/audio/uk/natural/natural_aw_11.mp3",
+      "text": "Запас доступної води становить одинадцять відсотків."
+    },
+    {
+      "id": "natural_aw_12",
+      "category": "natural",
+      "filename": "natural/natural_aw_12.mp3",
+      "path": "/audio/uk/natural/natural_aw_12.mp3",
+      "text": "Запас доступної води становить дванадцять відсотків."
+    },
+    {
+      "id": "natural_aw_13",
+      "category": "natural",
+      "filename": "natural/natural_aw_13.mp3",
+      "path": "/audio/uk/natural/natural_aw_13.mp3",
+      "text": "Запас доступної води становить тринадцять відсотків."
+    },
+    {
+      "id": "natural_aw_14",
+      "category": "natural",
+      "filename": "natural/natural_aw_14.mp3",
+      "path": "/audio/uk/natural/natural_aw_14.mp3",
+      "text": "Запас доступної води становить чотирнадцять відсотків."
+    },
+    {
+      "id": "natural_aw_15",
+      "category": "natural",
+      "filename": "natural/natural_aw_15.mp3",
+      "path": "/audio/uk/natural/natural_aw_15.mp3",
+      "text": "Запас доступної води становить п'ятнадцять відсотків."
+    },
+    {
+      "id": "natural_aw_16",
+      "category": "natural",
+      "filename": "natural/natural_aw_16.mp3",
+      "path": "/audio/uk/natural/natural_aw_16.mp3",
+      "text": "Запас доступної води становить шістнадцять відсотків."
+    },
+    {
+      "id": "natural_aw_17",
+      "category": "natural",
+      "filename": "natural/natural_aw_17.mp3",
+      "path": "/audio/uk/natural/natural_aw_17.mp3",
+      "text": "Запас доступної води становить сімнадцять відсотків."
+    },
+    {
+      "id": "natural_aw_18",
+      "category": "natural",
+      "filename": "natural/natural_aw_18.mp3",
+      "path": "/audio/uk/natural/natural_aw_18.mp3",
+      "text": "Запас доступної води становить вісімнадцять відсотків."
+    },
+    {
+      "id": "natural_aw_19",
+      "category": "natural",
+      "filename": "natural/natural_aw_19.mp3",
+      "path": "/audio/uk/natural/natural_aw_19.mp3",
+      "text": "Запас доступної води становить дев'ятнадцять відсотків."
+    },
+    {
+      "id": "natural_aw_20",
+      "category": "natural",
+      "filename": "natural/natural_aw_20.mp3",
+      "path": "/audio/uk/natural/natural_aw_20.mp3",
+      "text": "Запас доступної води становить двадцять відсотків."
+    },
+    {
+      "id": "natural_aw_21",
+      "category": "natural",
+      "filename": "natural/natural_aw_21.mp3",
+      "path": "/audio/uk/natural/natural_aw_21.mp3",
+      "text": "Запас доступної води становить двадцять один відсоток."
+    },
+    {
+      "id": "natural_aw_22",
+      "category": "natural",
+      "filename": "natural/natural_aw_22.mp3",
+      "path": "/audio/uk/natural/natural_aw_22.mp3",
+      "text": "Запас доступної води становить двадцять два відсотки."
+    },
+    {
+      "id": "natural_aw_23",
+      "category": "natural",
+      "filename": "natural/natural_aw_23.mp3",
+      "path": "/audio/uk/natural/natural_aw_23.mp3",
+      "text": "Запас доступної води становить двадцять три відсотки."
+    },
+    {
+      "id": "natural_aw_24",
+      "category": "natural",
+      "filename": "natural/natural_aw_24.mp3",
+      "path": "/audio/uk/natural/natural_aw_24.mp3",
+      "text": "Запас доступної води становить двадцять чотири відсотки."
+    },
+    {
+      "id": "natural_aw_25",
+      "category": "natural",
+      "filename": "natural/natural_aw_25.mp3",
+      "path": "/audio/uk/natural/natural_aw_25.mp3",
+      "text": "Запас доступної води становить двадцять п'ять відсотків."
+    },
+    {
+      "id": "natural_aw_26",
+      "category": "natural",
+      "filename": "natural/natural_aw_26.mp3",
+      "path": "/audio/uk/natural/natural_aw_26.mp3",
+      "text": "Запас доступної води становить двадцять шість відсотків."
+    },
+    {
+      "id": "natural_aw_27",
+      "category": "natural",
+      "filename": "natural/natural_aw_27.mp3",
+      "path": "/audio/uk/natural/natural_aw_27.mp3",
+      "text": "Запас доступної води становить двадцять сім відсотків."
+    },
+    {
+      "id": "natural_aw_28",
+      "category": "natural",
+      "filename": "natural/natural_aw_28.mp3",
+      "path": "/audio/uk/natural/natural_aw_28.mp3",
+      "text": "Запас доступної води становить двадцять вісім відсотків."
+    },
+    {
+      "id": "natural_aw_29",
+      "category": "natural",
+      "filename": "natural/natural_aw_29.mp3",
+      "path": "/audio/uk/natural/natural_aw_29.mp3",
+      "text": "Запас доступної води становить двадцять дев'ять відсотків."
+    },
+    {
+      "id": "natural_aw_30",
+      "category": "natural",
+      "filename": "natural/natural_aw_30.mp3",
+      "path": "/audio/uk/natural/natural_aw_30.mp3",
+      "text": "Запас доступної води становить тридцять відсотків."
+    },
+    {
+      "id": "natural_aw_31",
+      "category": "natural",
+      "filename": "natural/natural_aw_31.mp3",
+      "path": "/audio/uk/natural/natural_aw_31.mp3",
+      "text": "Запас доступної води становить тридцять один відсоток."
+    },
+    {
+      "id": "natural_aw_32",
+      "category": "natural",
+      "filename": "natural/natural_aw_32.mp3",
+      "path": "/audio/uk/natural/natural_aw_32.mp3",
+      "text": "Запас доступної води становить тридцять два відсотки."
+    },
+    {
+      "id": "natural_aw_33",
+      "category": "natural",
+      "filename": "natural/natural_aw_33.mp3",
+      "path": "/audio/uk/natural/natural_aw_33.mp3",
+      "text": "Запас доступної води становить тридцять три відсотки."
+    },
+    {
+      "id": "natural_aw_34",
+      "category": "natural",
+      "filename": "natural/natural_aw_34.mp3",
+      "path": "/audio/uk/natural/natural_aw_34.mp3",
+      "text": "Запас доступної води становить тридцять чотири відсотки."
+    },
+    {
+      "id": "natural_aw_35",
+      "category": "natural",
+      "filename": "natural/natural_aw_35.mp3",
+      "path": "/audio/uk/natural/natural_aw_35.mp3",
+      "text": "Запас доступної води становить тридцять п'ять відсотків."
+    },
+    {
+      "id": "natural_aw_36",
+      "category": "natural",
+      "filename": "natural/natural_aw_36.mp3",
+      "path": "/audio/uk/natural/natural_aw_36.mp3",
+      "text": "Запас доступної води становить тридцять шість відсотків."
+    },
+    {
+      "id": "natural_aw_37",
+      "category": "natural",
+      "filename": "natural/natural_aw_37.mp3",
+      "path": "/audio/uk/natural/natural_aw_37.mp3",
+      "text": "Запас доступної води становить тридцять сім відсотків."
+    },
+    {
+      "id": "natural_aw_38",
+      "category": "natural",
+      "filename": "natural/natural_aw_38.mp3",
+      "path": "/audio/uk/natural/natural_aw_38.mp3",
+      "text": "Запас доступної води становить тридцять вісім відсотків."
+    },
+    {
+      "id": "natural_aw_39",
+      "category": "natural",
+      "filename": "natural/natural_aw_39.mp3",
+      "path": "/audio/uk/natural/natural_aw_39.mp3",
+      "text": "Запас доступної води становить тридцять дев'ять відсотків."
+    },
+    {
+      "id": "natural_aw_40",
+      "category": "natural",
+      "filename": "natural/natural_aw_40.mp3",
+      "path": "/audio/uk/natural/natural_aw_40.mp3",
+      "text": "Запас доступної води становить сорок відсотків."
+    },
+    {
+      "id": "natural_aw_41",
+      "category": "natural",
+      "filename": "natural/natural_aw_41.mp3",
+      "path": "/audio/uk/natural/natural_aw_41.mp3",
+      "text": "Запас доступної води становить сорок один відсоток."
+    },
+    {
+      "id": "natural_aw_42",
+      "category": "natural",
+      "filename": "natural/natural_aw_42.mp3",
+      "path": "/audio/uk/natural/natural_aw_42.mp3",
+      "text": "Запас доступної води становить сорок два відсотки."
+    },
+    {
+      "id": "natural_aw_43",
+      "category": "natural",
+      "filename": "natural/natural_aw_43.mp3",
+      "path": "/audio/uk/natural/natural_aw_43.mp3",
+      "text": "Запас доступної води становить сорок три відсотки."
+    },
+    {
+      "id": "natural_aw_44",
+      "category": "natural",
+      "filename": "natural/natural_aw_44.mp3",
+      "path": "/audio/uk/natural/natural_aw_44.mp3",
+      "text": "Запас доступної води становить сорок чотири відсотки."
+    },
+    {
+      "id": "natural_aw_45",
+      "category": "natural",
+      "filename": "natural/natural_aw_45.mp3",
+      "path": "/audio/uk/natural/natural_aw_45.mp3",
+      "text": "Запас доступної води становить сорок п'ять відсотків."
+    },
+    {
+      "id": "natural_aw_46",
+      "category": "natural",
+      "filename": "natural/natural_aw_46.mp3",
+      "path": "/audio/uk/natural/natural_aw_46.mp3",
+      "text": "Запас доступної води становить сорок шість відсотків."
+    },
+    {
+      "id": "natural_aw_47",
+      "category": "natural",
+      "filename": "natural/natural_aw_47.mp3",
+      "path": "/audio/uk/natural/natural_aw_47.mp3",
+      "text": "Запас доступної води становить сорок сім відсотків."
+    },
+    {
+      "id": "natural_aw_48",
+      "category": "natural",
+      "filename": "natural/natural_aw_48.mp3",
+      "path": "/audio/uk/natural/natural_aw_48.mp3",
+      "text": "Запас доступної води становить сорок вісім відсотків."
+    },
+    {
+      "id": "natural_aw_49",
+      "category": "natural",
+      "filename": "natural/natural_aw_49.mp3",
+      "path": "/audio/uk/natural/natural_aw_49.mp3",
+      "text": "Запас доступної води становить сорок дев'ять відсотків."
+    },
+    {
+      "id": "natural_aw_50",
+      "category": "natural",
+      "filename": "natural/natural_aw_50.mp3",
+      "path": "/audio/uk/natural/natural_aw_50.mp3",
+      "text": "Запас доступної води становить п'ятдесят відсотків."
+    },
+    {
+      "id": "natural_aw_51",
+      "category": "natural",
+      "filename": "natural/natural_aw_51.mp3",
+      "path": "/audio/uk/natural/natural_aw_51.mp3",
+      "text": "Запас доступної води становить п'ятдесят один відсоток."
+    },
+    {
+      "id": "natural_aw_52",
+      "category": "natural",
+      "filename": "natural/natural_aw_52.mp3",
+      "path": "/audio/uk/natural/natural_aw_52.mp3",
+      "text": "Запас доступної води становить п'ятдесят два відсотки."
+    },
+    {
+      "id": "natural_aw_53",
+      "category": "natural",
+      "filename": "natural/natural_aw_53.mp3",
+      "path": "/audio/uk/natural/natural_aw_53.mp3",
+      "text": "Запас доступної води становить п'ятдесят три відсотки."
+    },
+    {
+      "id": "natural_aw_54",
+      "category": "natural",
+      "filename": "natural/natural_aw_54.mp3",
+      "path": "/audio/uk/natural/natural_aw_54.mp3",
+      "text": "Запас доступної води становить п'ятдесят чотири відсотки."
+    },
+    {
+      "id": "natural_aw_55",
+      "category": "natural",
+      "filename": "natural/natural_aw_55.mp3",
+      "path": "/audio/uk/natural/natural_aw_55.mp3",
+      "text": "Запас доступної води становить п'ятдесят п'ять відсотків."
+    },
+    {
+      "id": "natural_aw_56",
+      "category": "natural",
+      "filename": "natural/natural_aw_56.mp3",
+      "path": "/audio/uk/natural/natural_aw_56.mp3",
+      "text": "Запас доступної води становить п'ятдесят шість відсотків."
+    },
+    {
+      "id": "natural_aw_57",
+      "category": "natural",
+      "filename": "natural/natural_aw_57.mp3",
+      "path": "/audio/uk/natural/natural_aw_57.mp3",
+      "text": "Запас доступної води становить п'ятдесят сім відсотків."
+    },
+    {
+      "id": "natural_aw_58",
+      "category": "natural",
+      "filename": "natural/natural_aw_58.mp3",
+      "path": "/audio/uk/natural/natural_aw_58.mp3",
+      "text": "Запас доступної води становить п'ятдесят вісім відсотків."
+    },
+    {
+      "id": "natural_aw_59",
+      "category": "natural",
+      "filename": "natural/natural_aw_59.mp3",
+      "path": "/audio/uk/natural/natural_aw_59.mp3",
+      "text": "Запас доступної води становить п'ятдесят дев'ять відсотків."
+    },
+    {
+      "id": "natural_aw_60",
+      "category": "natural",
+      "filename": "natural/natural_aw_60.mp3",
+      "path": "/audio/uk/natural/natural_aw_60.mp3",
+      "text": "Запас доступної води становить шістдесят відсотків."
+    },
+    {
+      "id": "natural_aw_61",
+      "category": "natural",
+      "filename": "natural/natural_aw_61.mp3",
+      "path": "/audio/uk/natural/natural_aw_61.mp3",
+      "text": "Запас доступної води становить шістдесят один відсоток."
+    },
+    {
+      "id": "natural_aw_62",
+      "category": "natural",
+      "filename": "natural/natural_aw_62.mp3",
+      "path": "/audio/uk/natural/natural_aw_62.mp3",
+      "text": "Запас доступної води становить шістдесят два відсотки."
+    },
+    {
+      "id": "natural_aw_63",
+      "category": "natural",
+      "filename": "natural/natural_aw_63.mp3",
+      "path": "/audio/uk/natural/natural_aw_63.mp3",
+      "text": "Запас доступної води становить шістдесят три відсотки."
+    },
+    {
+      "id": "natural_aw_64",
+      "category": "natural",
+      "filename": "natural/natural_aw_64.mp3",
+      "path": "/audio/uk/natural/natural_aw_64.mp3",
+      "text": "Запас доступної води становить шістдесят чотири відсотки."
+    },
+    {
+      "id": "natural_aw_65",
+      "category": "natural",
+      "filename": "natural/natural_aw_65.mp3",
+      "path": "/audio/uk/natural/natural_aw_65.mp3",
+      "text": "Запас доступної води становить шістдесят п'ять відсотків."
+    },
+    {
+      "id": "natural_aw_66",
+      "category": "natural",
+      "filename": "natural/natural_aw_66.mp3",
+      "path": "/audio/uk/natural/natural_aw_66.mp3",
+      "text": "Запас доступної води становить шістдесят шість відсотків."
+    },
+    {
+      "id": "natural_aw_67",
+      "category": "natural",
+      "filename": "natural/natural_aw_67.mp3",
+      "path": "/audio/uk/natural/natural_aw_67.mp3",
+      "text": "Запас доступної води становить шістдесят сім відсотків."
+    },
+    {
+      "id": "natural_aw_68",
+      "category": "natural",
+      "filename": "natural/natural_aw_68.mp3",
+      "path": "/audio/uk/natural/natural_aw_68.mp3",
+      "text": "Запас доступної води становить шістдесят вісім відсотків."
+    },
+    {
+      "id": "natural_aw_69",
+      "category": "natural",
+      "filename": "natural/natural_aw_69.mp3",
+      "path": "/audio/uk/natural/natural_aw_69.mp3",
+      "text": "Запас доступної води становить шістдесят дев'ять відсотків."
+    },
+    {
+      "id": "natural_aw_70",
+      "category": "natural",
+      "filename": "natural/natural_aw_70.mp3",
+      "path": "/audio/uk/natural/natural_aw_70.mp3",
+      "text": "Запас доступної води становить сімдесят відсотків."
+    },
+    {
+      "id": "natural_aw_71",
+      "category": "natural",
+      "filename": "natural/natural_aw_71.mp3",
+      "path": "/audio/uk/natural/natural_aw_71.mp3",
+      "text": "Запас доступної води становить сімдесят один відсоток."
+    },
+    {
+      "id": "natural_aw_72",
+      "category": "natural",
+      "filename": "natural/natural_aw_72.mp3",
+      "path": "/audio/uk/natural/natural_aw_72.mp3",
+      "text": "Запас доступної води становить сімдесят два відсотки."
+    },
+    {
+      "id": "natural_aw_73",
+      "category": "natural",
+      "filename": "natural/natural_aw_73.mp3",
+      "path": "/audio/uk/natural/natural_aw_73.mp3",
+      "text": "Запас доступної води становить сімдесят три відсотки."
+    },
+    {
+      "id": "natural_aw_74",
+      "category": "natural",
+      "filename": "natural/natural_aw_74.mp3",
+      "path": "/audio/uk/natural/natural_aw_74.mp3",
+      "text": "Запас доступної води становить сімдесят чотири відсотки."
+    },
+    {
+      "id": "natural_aw_75",
+      "category": "natural",
+      "filename": "natural/natural_aw_75.mp3",
+      "path": "/audio/uk/natural/natural_aw_75.mp3",
+      "text": "Запас доступної води становить сімдесят п'ять відсотків."
+    },
+    {
+      "id": "natural_aw_76",
+      "category": "natural",
+      "filename": "natural/natural_aw_76.mp3",
+      "path": "/audio/uk/natural/natural_aw_76.mp3",
+      "text": "Запас доступної води становить сімдесят шість відсотків."
+    },
+    {
+      "id": "natural_aw_77",
+      "category": "natural",
+      "filename": "natural/natural_aw_77.mp3",
+      "path": "/audio/uk/natural/natural_aw_77.mp3",
+      "text": "Запас доступної води становить сімдесят сім відсотків."
+    },
+    {
+      "id": "natural_aw_78",
+      "category": "natural",
+      "filename": "natural/natural_aw_78.mp3",
+      "path": "/audio/uk/natural/natural_aw_78.mp3",
+      "text": "Запас доступної води становить сімдесят вісім відсотків."
+    },
+    {
+      "id": "natural_aw_79",
+      "category": "natural",
+      "filename": "natural/natural_aw_79.mp3",
+      "path": "/audio/uk/natural/natural_aw_79.mp3",
+      "text": "Запас доступної води становить сімдесят дев'ять відсотків."
+    },
+    {
+      "id": "natural_aw_80",
+      "category": "natural",
+      "filename": "natural/natural_aw_80.mp3",
+      "path": "/audio/uk/natural/natural_aw_80.mp3",
+      "text": "Запас доступної води становить вісімдесят відсотків."
+    },
+    {
+      "id": "natural_aw_81",
+      "category": "natural",
+      "filename": "natural/natural_aw_81.mp3",
+      "path": "/audio/uk/natural/natural_aw_81.mp3",
+      "text": "Запас доступної води становить вісімдесят один відсоток."
+    },
+    {
+      "id": "natural_aw_82",
+      "category": "natural",
+      "filename": "natural/natural_aw_82.mp3",
+      "path": "/audio/uk/natural/natural_aw_82.mp3",
+      "text": "Запас доступної води становить вісімдесят два відсотки."
+    },
+    {
+      "id": "natural_aw_83",
+      "category": "natural",
+      "filename": "natural/natural_aw_83.mp3",
+      "path": "/audio/uk/natural/natural_aw_83.mp3",
+      "text": "Запас доступної води становить вісімдесят три відсотки."
+    },
+    {
+      "id": "natural_aw_84",
+      "category": "natural",
+      "filename": "natural/natural_aw_84.mp3",
+      "path": "/audio/uk/natural/natural_aw_84.mp3",
+      "text": "Запас доступної води становить вісімдесят чотири відсотки."
+    },
+    {
+      "id": "natural_aw_85",
+      "category": "natural",
+      "filename": "natural/natural_aw_85.mp3",
+      "path": "/audio/uk/natural/natural_aw_85.mp3",
+      "text": "Запас доступної води становить вісімдесят п'ять відсотків."
+    },
+    {
+      "id": "natural_aw_86",
+      "category": "natural",
+      "filename": "natural/natural_aw_86.mp3",
+      "path": "/audio/uk/natural/natural_aw_86.mp3",
+      "text": "Запас доступної води становить вісімдесят шість відсотків."
+    },
+    {
+      "id": "natural_aw_87",
+      "category": "natural",
+      "filename": "natural/natural_aw_87.mp3",
+      "path": "/audio/uk/natural/natural_aw_87.mp3",
+      "text": "Запас доступної води становить вісімдесят сім відсотків."
+    },
+    {
+      "id": "natural_aw_88",
+      "category": "natural",
+      "filename": "natural/natural_aw_88.mp3",
+      "path": "/audio/uk/natural/natural_aw_88.mp3",
+      "text": "Запас доступної води становить вісімдесят вісім відсотків."
+    },
+    {
+      "id": "natural_aw_89",
+      "category": "natural",
+      "filename": "natural/natural_aw_89.mp3",
+      "path": "/audio/uk/natural/natural_aw_89.mp3",
+      "text": "Запас доступної води становить вісімдесят дев'ять відсотків."
+    },
+    {
+      "id": "natural_aw_90",
+      "category": "natural",
+      "filename": "natural/natural_aw_90.mp3",
+      "path": "/audio/uk/natural/natural_aw_90.mp3",
+      "text": "Запас доступної води становить дев'яносто відсотків."
+    },
+    {
+      "id": "natural_aw_91",
+      "category": "natural",
+      "filename": "natural/natural_aw_91.mp3",
+      "path": "/audio/uk/natural/natural_aw_91.mp3",
+      "text": "Запас доступної води становить дев'яносто один відсоток."
+    },
+    {
+      "id": "natural_aw_92",
+      "category": "natural",
+      "filename": "natural/natural_aw_92.mp3",
+      "path": "/audio/uk/natural/natural_aw_92.mp3",
+      "text": "Запас доступної води становить дев'яносто два відсотки."
+    },
+    {
+      "id": "natural_aw_93",
+      "category": "natural",
+      "filename": "natural/natural_aw_93.mp3",
+      "path": "/audio/uk/natural/natural_aw_93.mp3",
+      "text": "Запас доступної води становить дев'яносто три відсотки."
+    },
+    {
+      "id": "natural_aw_94",
+      "category": "natural",
+      "filename": "natural/natural_aw_94.mp3",
+      "path": "/audio/uk/natural/natural_aw_94.mp3",
+      "text": "Запас доступної води становить дев'яносто чотири відсотки."
+    },
+    {
+      "id": "natural_aw_95",
+      "category": "natural",
+      "filename": "natural/natural_aw_95.mp3",
+      "path": "/audio/uk/natural/natural_aw_95.mp3",
+      "text": "Запас доступної води становить дев'яносто п'ять відсотків."
+    },
+    {
+      "id": "natural_aw_96",
+      "category": "natural",
+      "filename": "natural/natural_aw_96.mp3",
+      "path": "/audio/uk/natural/natural_aw_96.mp3",
+      "text": "Запас доступної води становить дев'яносто шість відсотків."
+    },
+    {
+      "id": "natural_aw_97",
+      "category": "natural",
+      "filename": "natural/natural_aw_97.mp3",
+      "path": "/audio/uk/natural/natural_aw_97.mp3",
+      "text": "Запас доступної води становить дев'яносто сім відсотків."
+    },
+    {
+      "id": "natural_aw_98",
+      "category": "natural",
+      "filename": "natural/natural_aw_98.mp3",
+      "path": "/audio/uk/natural/natural_aw_98.mp3",
+      "text": "Запас доступної води становить дев'яносто вісім відсотків."
+    },
+    {
+      "id": "natural_aw_99",
+      "category": "natural",
+      "filename": "natural/natural_aw_99.mp3",
+      "path": "/audio/uk/natural/natural_aw_99.mp3",
+      "text": "Запас доступної води становить дев'яносто дев'ять відсотків."
+    },
+    {
+      "id": "natural_aw_100",
+      "category": "natural",
+      "filename": "natural/natural_aw_100.mp3",
+      "path": "/audio/uk/natural/natural_aw_100.mp3",
+      "text": "Запас доступної води становить сто відсотків."
+    },
+    {
+      "id": "natural_temp_neg_10",
+      "category": "natural",
+      "filename": "natural/natural_temp_neg_10.mp3",
+      "path": "/audio/uk/natural/natural_temp_neg_10.mp3",
+      "text": "Температура ґрунту становить мінус десять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_neg_9",
+      "category": "natural",
+      "filename": "natural/natural_temp_neg_9.mp3",
+      "path": "/audio/uk/natural/natural_temp_neg_9.mp3",
+      "text": "Температура ґрунту становить мінус дев'ять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_neg_8",
+      "category": "natural",
+      "filename": "natural/natural_temp_neg_8.mp3",
+      "path": "/audio/uk/natural/natural_temp_neg_8.mp3",
+      "text": "Температура ґрунту становить мінус вісім градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_neg_7",
+      "category": "natural",
+      "filename": "natural/natural_temp_neg_7.mp3",
+      "path": "/audio/uk/natural/natural_temp_neg_7.mp3",
+      "text": "Температура ґрунту становить мінус сім градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_neg_6",
+      "category": "natural",
+      "filename": "natural/natural_temp_neg_6.mp3",
+      "path": "/audio/uk/natural/natural_temp_neg_6.mp3",
+      "text": "Температура ґрунту становить мінус шість градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_neg_5",
+      "category": "natural",
+      "filename": "natural/natural_temp_neg_5.mp3",
+      "path": "/audio/uk/natural/natural_temp_neg_5.mp3",
+      "text": "Температура ґрунту становить мінус п'ять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_neg_4",
+      "category": "natural",
+      "filename": "natural/natural_temp_neg_4.mp3",
+      "path": "/audio/uk/natural/natural_temp_neg_4.mp3",
+      "text": "Температура ґрунту становить мінус чотири градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_neg_3",
+      "category": "natural",
+      "filename": "natural/natural_temp_neg_3.mp3",
+      "path": "/audio/uk/natural/natural_temp_neg_3.mp3",
+      "text": "Температура ґрунту становить мінус три градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_neg_2",
+      "category": "natural",
+      "filename": "natural/natural_temp_neg_2.mp3",
+      "path": "/audio/uk/natural/natural_temp_neg_2.mp3",
+      "text": "Температура ґрунту становить мінус два градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_neg_1",
+      "category": "natural",
+      "filename": "natural/natural_temp_neg_1.mp3",
+      "path": "/audio/uk/natural/natural_temp_neg_1.mp3",
+      "text": "Температура ґрунту становить мінус один градус Цельсія."
+    },
+    {
+      "id": "natural_temp_0",
+      "category": "natural",
+      "filename": "natural/natural_temp_0.mp3",
+      "path": "/audio/uk/natural/natural_temp_0.mp3",
+      "text": "Температура ґрунту становить нуль градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_1",
+      "category": "natural",
+      "filename": "natural/natural_temp_1.mp3",
+      "path": "/audio/uk/natural/natural_temp_1.mp3",
+      "text": "Температура ґрунту становить один градус Цельсія."
+    },
+    {
+      "id": "natural_temp_2",
+      "category": "natural",
+      "filename": "natural/natural_temp_2.mp3",
+      "path": "/audio/uk/natural/natural_temp_2.mp3",
+      "text": "Температура ґрунту становить два градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_3",
+      "category": "natural",
+      "filename": "natural/natural_temp_3.mp3",
+      "path": "/audio/uk/natural/natural_temp_3.mp3",
+      "text": "Температура ґрунту становить три градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_4",
+      "category": "natural",
+      "filename": "natural/natural_temp_4.mp3",
+      "path": "/audio/uk/natural/natural_temp_4.mp3",
+      "text": "Температура ґрунту становить чотири градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_5",
+      "category": "natural",
+      "filename": "natural/natural_temp_5.mp3",
+      "path": "/audio/uk/natural/natural_temp_5.mp3",
+      "text": "Температура ґрунту становить п'ять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_6",
+      "category": "natural",
+      "filename": "natural/natural_temp_6.mp3",
+      "path": "/audio/uk/natural/natural_temp_6.mp3",
+      "text": "Температура ґрунту становить шість градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_7",
+      "category": "natural",
+      "filename": "natural/natural_temp_7.mp3",
+      "path": "/audio/uk/natural/natural_temp_7.mp3",
+      "text": "Температура ґрунту становить сім градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_8",
+      "category": "natural",
+      "filename": "natural/natural_temp_8.mp3",
+      "path": "/audio/uk/natural/natural_temp_8.mp3",
+      "text": "Температура ґрунту становить вісім градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_9",
+      "category": "natural",
+      "filename": "natural/natural_temp_9.mp3",
+      "path": "/audio/uk/natural/natural_temp_9.mp3",
+      "text": "Температура ґрунту становить дев'ять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_10",
+      "category": "natural",
+      "filename": "natural/natural_temp_10.mp3",
+      "path": "/audio/uk/natural/natural_temp_10.mp3",
+      "text": "Температура ґрунту становить десять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_11",
+      "category": "natural",
+      "filename": "natural/natural_temp_11.mp3",
+      "path": "/audio/uk/natural/natural_temp_11.mp3",
+      "text": "Температура ґрунту становить одинадцять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_12",
+      "category": "natural",
+      "filename": "natural/natural_temp_12.mp3",
+      "path": "/audio/uk/natural/natural_temp_12.mp3",
+      "text": "Температура ґрунту становить дванадцять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_13",
+      "category": "natural",
+      "filename": "natural/natural_temp_13.mp3",
+      "path": "/audio/uk/natural/natural_temp_13.mp3",
+      "text": "Температура ґрунту становить тринадцять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_14",
+      "category": "natural",
+      "filename": "natural/natural_temp_14.mp3",
+      "path": "/audio/uk/natural/natural_temp_14.mp3",
+      "text": "Температура ґрунту становить чотирнадцять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_15",
+      "category": "natural",
+      "filename": "natural/natural_temp_15.mp3",
+      "path": "/audio/uk/natural/natural_temp_15.mp3",
+      "text": "Температура ґрунту становить п'ятнадцять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_16",
+      "category": "natural",
+      "filename": "natural/natural_temp_16.mp3",
+      "path": "/audio/uk/natural/natural_temp_16.mp3",
+      "text": "Температура ґрунту становить шістнадцять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_17",
+      "category": "natural",
+      "filename": "natural/natural_temp_17.mp3",
+      "path": "/audio/uk/natural/natural_temp_17.mp3",
+      "text": "Температура ґрунту становить сімнадцять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_18",
+      "category": "natural",
+      "filename": "natural/natural_temp_18.mp3",
+      "path": "/audio/uk/natural/natural_temp_18.mp3",
+      "text": "Температура ґрунту становить вісімнадцять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_19",
+      "category": "natural",
+      "filename": "natural/natural_temp_19.mp3",
+      "path": "/audio/uk/natural/natural_temp_19.mp3",
+      "text": "Температура ґрунту становить дев'ятнадцять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_20",
+      "category": "natural",
+      "filename": "natural/natural_temp_20.mp3",
+      "path": "/audio/uk/natural/natural_temp_20.mp3",
+      "text": "Температура ґрунту становить двадцять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_21",
+      "category": "natural",
+      "filename": "natural/natural_temp_21.mp3",
+      "path": "/audio/uk/natural/natural_temp_21.mp3",
+      "text": "Температура ґрунту становить двадцять один градус Цельсія."
+    },
+    {
+      "id": "natural_temp_22",
+      "category": "natural",
+      "filename": "natural/natural_temp_22.mp3",
+      "path": "/audio/uk/natural/natural_temp_22.mp3",
+      "text": "Температура ґрунту становить двадцять два градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_23",
+      "category": "natural",
+      "filename": "natural/natural_temp_23.mp3",
+      "path": "/audio/uk/natural/natural_temp_23.mp3",
+      "text": "Температура ґрунту становить двадцять три градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_24",
+      "category": "natural",
+      "filename": "natural/natural_temp_24.mp3",
+      "path": "/audio/uk/natural/natural_temp_24.mp3",
+      "text": "Температура ґрунту становить двадцять чотири градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_25",
+      "category": "natural",
+      "filename": "natural/natural_temp_25.mp3",
+      "path": "/audio/uk/natural/natural_temp_25.mp3",
+      "text": "Температура ґрунту становить двадцять п'ять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_26",
+      "category": "natural",
+      "filename": "natural/natural_temp_26.mp3",
+      "path": "/audio/uk/natural/natural_temp_26.mp3",
+      "text": "Температура ґрунту становить двадцять шість градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_27",
+      "category": "natural",
+      "filename": "natural/natural_temp_27.mp3",
+      "path": "/audio/uk/natural/natural_temp_27.mp3",
+      "text": "Температура ґрунту становить двадцять сім градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_28",
+      "category": "natural",
+      "filename": "natural/natural_temp_28.mp3",
+      "path": "/audio/uk/natural/natural_temp_28.mp3",
+      "text": "Температура ґрунту становить двадцять вісім градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_29",
+      "category": "natural",
+      "filename": "natural/natural_temp_29.mp3",
+      "path": "/audio/uk/natural/natural_temp_29.mp3",
+      "text": "Температура ґрунту становить двадцять дев'ять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_30",
+      "category": "natural",
+      "filename": "natural/natural_temp_30.mp3",
+      "path": "/audio/uk/natural/natural_temp_30.mp3",
+      "text": "Температура ґрунту становить тридцять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_31",
+      "category": "natural",
+      "filename": "natural/natural_temp_31.mp3",
+      "path": "/audio/uk/natural/natural_temp_31.mp3",
+      "text": "Температура ґрунту становить тридцять один градус Цельсія."
+    },
+    {
+      "id": "natural_temp_32",
+      "category": "natural",
+      "filename": "natural/natural_temp_32.mp3",
+      "path": "/audio/uk/natural/natural_temp_32.mp3",
+      "text": "Температура ґрунту становить тридцять два градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_33",
+      "category": "natural",
+      "filename": "natural/natural_temp_33.mp3",
+      "path": "/audio/uk/natural/natural_temp_33.mp3",
+      "text": "Температура ґрунту становить тридцять три градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_34",
+      "category": "natural",
+      "filename": "natural/natural_temp_34.mp3",
+      "path": "/audio/uk/natural/natural_temp_34.mp3",
+      "text": "Температура ґрунту становить тридцять чотири градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_35",
+      "category": "natural",
+      "filename": "natural/natural_temp_35.mp3",
+      "path": "/audio/uk/natural/natural_temp_35.mp3",
+      "text": "Температура ґрунту становить тридцять п'ять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_36",
+      "category": "natural",
+      "filename": "natural/natural_temp_36.mp3",
+      "path": "/audio/uk/natural/natural_temp_36.mp3",
+      "text": "Температура ґрунту становить тридцять шість градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_37",
+      "category": "natural",
+      "filename": "natural/natural_temp_37.mp3",
+      "path": "/audio/uk/natural/natural_temp_37.mp3",
+      "text": "Температура ґрунту становить тридцять сім градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_38",
+      "category": "natural",
+      "filename": "natural/natural_temp_38.mp3",
+      "path": "/audio/uk/natural/natural_temp_38.mp3",
+      "text": "Температура ґрунту становить тридцять вісім градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_39",
+      "category": "natural",
+      "filename": "natural/natural_temp_39.mp3",
+      "path": "/audio/uk/natural/natural_temp_39.mp3",
+      "text": "Температура ґрунту становить тридцять дев'ять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_40",
+      "category": "natural",
+      "filename": "natural/natural_temp_40.mp3",
+      "path": "/audio/uk/natural/natural_temp_40.mp3",
+      "text": "Температура ґрунту становить сорок градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_41",
+      "category": "natural",
+      "filename": "natural/natural_temp_41.mp3",
+      "path": "/audio/uk/natural/natural_temp_41.mp3",
+      "text": "Температура ґрунту становить сорок один градус Цельсія."
+    },
+    {
+      "id": "natural_temp_42",
+      "category": "natural",
+      "filename": "natural/natural_temp_42.mp3",
+      "path": "/audio/uk/natural/natural_temp_42.mp3",
+      "text": "Температура ґрунту становить сорок два градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_43",
+      "category": "natural",
+      "filename": "natural/natural_temp_43.mp3",
+      "path": "/audio/uk/natural/natural_temp_43.mp3",
+      "text": "Температура ґрунту становить сорок три градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_44",
+      "category": "natural",
+      "filename": "natural/natural_temp_44.mp3",
+      "path": "/audio/uk/natural/natural_temp_44.mp3",
+      "text": "Температура ґрунту становить сорок чотири градуси Цельсія."
+    },
+    {
+      "id": "natural_temp_45",
+      "category": "natural",
+      "filename": "natural/natural_temp_45.mp3",
+      "path": "/audio/uk/natural/natural_temp_45.mp3",
+      "text": "Температура ґрунту становить сорок п'ять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_46",
+      "category": "natural",
+      "filename": "natural/natural_temp_46.mp3",
+      "path": "/audio/uk/natural/natural_temp_46.mp3",
+      "text": "Температура ґрунту становить сорок шість градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_47",
+      "category": "natural",
+      "filename": "natural/natural_temp_47.mp3",
+      "path": "/audio/uk/natural/natural_temp_47.mp3",
+      "text": "Температура ґрунту становить сорок сім градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_48",
+      "category": "natural",
+      "filename": "natural/natural_temp_48.mp3",
+      "path": "/audio/uk/natural/natural_temp_48.mp3",
+      "text": "Температура ґрунту становить сорок вісім градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_49",
+      "category": "natural",
+      "filename": "natural/natural_temp_49.mp3",
+      "path": "/audio/uk/natural/natural_temp_49.mp3",
+      "text": "Температура ґрунту становить сорок дев'ять градусів Цельсія."
+    },
+    {
+      "id": "natural_temp_50",
+      "category": "natural",
+      "filename": "natural/natural_temp_50.mp3",
+      "path": "/audio/uk/natural/natural_temp_50.mp3",
+      "text": "Температура ґрунту становить п'ятдесят градусів Цельсія."
     }
   ]
 }

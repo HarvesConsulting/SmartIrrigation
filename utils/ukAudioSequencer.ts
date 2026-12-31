@@ -44,6 +44,22 @@ function pushPhrase(items: AudioSequenceItem[], phraseId: string | null | undefi
   items.push({ type: 'phrase', phraseId });
 }
 
+// Prefer a complete recorded sentence; retain the original compositional speech
+// when a value or crop is outside the natural phrase catalog.
+function pushNaturalOrFallback(items: AudioSequenceItem[], naturalId: string, fallback: string[]): void {
+  if (UK_AUDIO_PHRASE_BY_ID.has(naturalId)) {
+    pushPhrase(items, naturalId);
+  } else {
+    pushPhrases(items, fallback);
+  }
+}
+
+function appendStationNumber(items: AudioSequenceItem[], stationNumber: number): void {
+  pushNaturalOrFallback(items, `natural_station_${stationNumber}`, [
+    'common_station_number', ...integerToUkPhraseIds(stationNumber, 'masc')
+  ]);
+}
+
 function pushPhrases(items: AudioSequenceItem[], phraseIds: ReadonlyArray<string>): void {
   for (const id of phraseIds) {
     pushPhrase(items, id);
@@ -577,14 +593,13 @@ export function buildStationAudioSegment(
   const stationNum = snapshot.stationNumber ?? snapshot.originalIndex + 1;
 
   // Station number announcement: «Станція номер три.»
-  pushPhrase(items, 'common_station_number');
-  pushPhrases(items, integerToUkPhraseIds(stationNum, 'masc'));
+  appendStationNumber(items, stationNum);
   pushPause(items, PAUSE_SENTENCE_MS);
 
   // Crop name (if configured)
   const cropPhraseId = resolveCropPhraseId(snapshot.cropId);
   if (cropPhraseId) {
-    pushPhrase(items, cropPhraseId);
+    pushNaturalOrFallback(items, `natural_${cropPhraseId}`, [cropPhraseId]);
     pushPause(items, PAUSE_CLAUSE_MS);
   }
 
@@ -693,8 +708,10 @@ export function buildStationAudioSegment(
 
   // Available water (AW%) & pre-irrigation threshold (or relative index)
   if (snapshot.isAgronomic && snapshot.evaluation.awPercent !== null) {
-    pushPhrase(items, 'common_aw_is');
-    pushPhrases(items, numberWithUnitToUkPhraseIds(Math.round(snapshot.evaluation.awPercent), 'percent'));
+    const aw = Math.round(snapshot.evaluation.awPercent);
+    pushNaturalOrFallback(items, `natural_aw_${aw}`, [
+      'common_aw_is', ...numberWithUnitToUkPhraseIds(aw, 'percent')
+    ]);
     pushPause(items, PAUSE_SENTENCE_MS);
 
     pushPhrase(items, 'common_threshold_is');
@@ -718,8 +735,11 @@ export function buildStationAudioSegment(
 
   // Soil temperature
   if (snapshot.soilTempC !== null) {
-    pushPhrase(items, 'common_soil_temp_is');
-    pushPhrases(items, numberWithUnitToUkPhraseIds(snapshot.soilTempC, 'degree', true));
+    const temp = snapshot.soilTempC;
+    const tempId = temp < 0 ? `natural_temp_neg_${Math.abs(temp)}` : `natural_temp_${temp}`;
+    pushNaturalOrFallback(items, tempId, [
+      'common_soil_temp_is', ...numberWithUnitToUkPhraseIds(temp, 'degree', true)
+    ]);
     pushPause(items, PAUSE_SENTENCE_MS);
   }
 
@@ -840,8 +860,7 @@ export function buildTechnicalFindingAudioSegment(
   if (finding.targetType === 'station') {
     const station = snapshots.find(s => s.sensorKey === finding.targetId);
     if (station && Number.isSafeInteger(station.stationNumber) && station.stationNumber > 0) {
-      pushPhrase(items, 'common_station_number');
-      pushPhrases(items, integerToUkPhraseIds(station.stationNumber));
+      appendStationNumber(items, station.stationNumber);
     } else {
       pushPhrase(items, 'tech_target_station_generic');
     }

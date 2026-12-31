@@ -88,6 +88,21 @@ describe('Ukrainian HolosTTS Audio Library Catalog & Files', () => {
     }
   });
 
+  it('includes all 203 complete natural recordings and retains the 366 previous phrases', () => {
+    const natural = UK_AUDIO_PHRASES.filter(p => p.category === 'natural');
+    expect(natural).toHaveLength(203);
+    expect(UK_AUDIO_PHRASES).toHaveLength(569);
+    for (const p of natural) {
+      expect(fs.existsSync(path.resolve('public', p.path.slice(1)))).toBe(true);
+    }
+    for (let n = 1; n <= 30; n++) expect(UK_AUDIO_PHRASE_BY_ID.has(`natural_station_${n}`)).toBe(true);
+    for (let n = 0; n <= 100; n++) expect(UK_AUDIO_PHRASE_BY_ID.has(`natural_aw_${n}`)).toBe(true);
+    for (let n = -10; n <= 50; n++) {
+      const id = n < 0 ? `natural_temp_neg_${-n}` : `natural_temp_${n}`;
+      expect(UK_AUDIO_PHRASE_BY_ID.has(id)).toBe(true);
+    }
+  });
+
   it('keeps public/audio/uk/manifest.json, audio_phrases.csv, and category folders synced, allowing generated MP3 files', () => {
     const manifestPath = path.resolve('public/audio/uk/manifest.json');
     const csvPath = path.resolve('audio_phrases.csv');
@@ -219,11 +234,25 @@ describe('Ukrainian Numeral Grammar & Agronomic Report Sequencer', () => {
     const spoken = renderAudioSequenceToText(detailedSeg.items);
 
     expect(spoken).toContain('Станція номер три');
-    expect(spoken).toContain('Огірок.');
+    expect(spoken).toContain('Культура огірок.');
     expect(spoken).toContain('Фаза росту батогів.');
     expect(spoken).toContain('Запас доступної води становить сімдесят вісім відсотків.');
     expect(spoken).toContain('Полив наразі не потрібен.');
     expect(spoken).not.toContain('Південна ділянка за посадкою');
+
+    // Complete sentences are selected for supported values, without rounding
+    // fractional temperatures to fit the recordings.
+    expect(collectUniquePhraseIds([detailedSeg])).toEqual(expect.arrayContaining([
+      'natural_station_3', 'natural_crop_cucumber', 'natural_aw_78', 'common_soil_temp_is',
+    ]));
+    const ids = (patch: Partial<typeof snapshot>) =>
+      collectUniquePhraseIds([buildStationAudioSegment({ ...snapshot, ...patch }, 'detailed')]);
+    expect(ids({ soilTempC: 20 })).toContain('natural_temp_20');
+    expect(ids({ soilTempC: -1 })).toContain('natural_temp_neg_1');
+    expect(ids({ soilTempC: 19.8 })).toContain('common_soil_temp_is');
+    expect(ids({ soilTempC: 51 })).toContain('common_soil_temp_is');
+    expect(ids({ stationNumber: 31 })).toContain('common_station_number');
+    expect(ids({ evaluation: { ...snapshot.evaluation, awPercent: 120 } })).toContain('common_aw_is');
 
     // Full custom name remains in the text report
     const farmReport = generateFarmReport({

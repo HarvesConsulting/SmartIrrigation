@@ -88,14 +88,15 @@ describe('Ukrainian HolosTTS Audio Library Catalog & Files', () => {
     }
   });
 
-  it('includes all 209 complete natural recordings and retains the 366 previous phrase IDs', () => {
+  it('includes all 239 complete natural recordings and retains the 366 previous phrase IDs', () => {
     const natural = UK_AUDIO_PHRASES.filter(p => p.category === 'natural');
-    expect(natural).toHaveLength(209);
-    expect(UK_AUDIO_PHRASES).toHaveLength(575);
+    expect(natural).toHaveLength(239);
+    expect(UK_AUDIO_PHRASES).toHaveLength(605);
     for (const p of natural) {
       expect(fs.existsSync(path.resolve('public', p.path.slice(1)))).toBe(true);
     }
     for (let n = 1; n <= 30; n++) expect(UK_AUDIO_PHRASE_BY_ID.has(`natural_station_${n}`)).toBe(true);
+    for (let n = 1; n <= 30; n++) expect(UK_AUDIO_PHRASE_BY_ID.has(`natural_in_days_${n}`)).toBe(true);
     for (let n = 0; n <= 100; n++) expect(UK_AUDIO_PHRASE_BY_ID.has(`natural_aw_${n}`)).toBe(true);
     for (let n = -10; n <= 50; n++) {
       const id = n < 0 ? `natural_temp_neg_${-n}` : `natural_temp_${n}`;
@@ -278,6 +279,55 @@ describe('Ukrainian Numeral Grammar & Agronomic Report Sequencer', () => {
     expect(ids({ soilTempC: 51 })).toContain('common_soil_temp_is');
     expect(ids({ stationNumber: 31 })).toContain('common_station_number');
     expect(ids({ evaluation: { ...snapshot.evaluation, awPercent: 120 } })).toContain('common_aw_is');
+
+    // Both weather forecasts and sensor-dynamics estimates use one complete day
+    // recording, rather than stitching together "через", a number and a day unit.
+    const weatherForecast = (days: number) => ({
+      weatherForecastAvailable: true, forecastSource: 'open_meteo_daily',
+      daysUntilIrrigation: days,
+    } as IrrigationForecastResult);
+    const dynamicsForecast = (hours: number) => ({
+      forecastSource: 'sensor_dynamics', fallbackHoursToThreshold: hours,
+    } as IrrigationForecastResult);
+    for (const mode of ['short', 'detailed', 'morning'] as const) {
+      const forecastIds = (forecast: IrrigationForecastResult) =>
+        collectUniquePhraseIds([buildStationAudioSegment({
+          ...snapshot, isAgronomic: true,
+          decision: { ...snapshot.decision, code: 'no_irrigation' }, forecast,
+        }, mode)]);
+      for (let days = 3; days <= 30; days++) {
+        const direct = forecastIds(weatherForecast(days));
+        expect(direct).toContain(`natural_in_days_${days}`);
+        expect(direct).not.toContain('common_in_time');
+        expect(direct.some(id => id.startsWith('unit_day_'))).toBe(false);
+      }
+      for (let days = 1; days <= 30; days++) {
+        const estimated = forecastIds(dynamicsForecast(days * 24));
+        expect(estimated).toContain(`natural_in_days_${days}`);
+        expect(estimated).toContain('common_approx');
+        expect(estimated).not.toContain('common_in_time');
+      }
+      expect(forecastIds(weatherForecast(0))).toContain('common_today');
+      expect(forecastIds(weatherForecast(1))).toContain('common_tomorrow');
+      expect(forecastIds(weatherForecast(2))).toContain('common_day_after_tomorrow');
+      expect(forecastIds(weatherForecast(31))).toEqual(expect.arrayContaining([
+        'common_in_time', 'num_31', 'unit_day_one',
+      ]));
+      expect(forecastIds(dynamicsForecast(12))).toEqual(expect.arrayContaining([
+        'common_in_time', 'num_12', 'unit_hour_many',
+      ]));
+      expect(forecastIds(dynamicsForecast(31 * 24))).toEqual(expect.arrayContaining([
+        'common_approx', 'common_in_time', 'num_31', 'unit_day_one',
+      ]));
+      const relative = collectUniquePhraseIds([buildStationAudioSegment({
+        ...snapshot, isAgronomic: false,
+        decision: { ...snapshot.decision, code: 'no_irrigation', relativeHoursToThreshold: 72 },
+      }, mode)]);
+      expect(relative).toContain('natural_in_days_3');
+      expect(relative).toContain('common_approx');
+      expect(relative).not.toContain('common_in_time');
+    }
+    expect(UK_AUDIO_PHRASE_BY_ID.get('natural_in_days_3')?.text).toBe('через три дні.');
 
     // Full custom name remains in the text report
     const farmReport = generateFarmReport({

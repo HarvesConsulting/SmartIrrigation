@@ -273,9 +273,9 @@ unit_hour_many,units,units/unit_hour_many.mp3,годин
 unit_minute_one,units,units/unit_minute_one.mp3,хвилина.
 unit_minute_few,units,units/unit_minute_few.mp3,хвилини.
 unit_minute_many,units,units/unit_minute_many.mp3,хвилин.
-unit_day_one,units,units/unit_day_one.mp3,день.
-unit_day_few,units,units/unit_day_few.mp3,дні.
-unit_day_many,units,units/unit_day_many.mp3,днів.
+unit_day_one,units,units/unit_day_one.mp3,День.
+unit_day_few,units,units/unit_day_few.mp3,Дні.
+unit_day_many,units,units/unit_day_many.mp3,Днів.
 tech_offline,technical,technical/tech_offline.mp3,Станція наразі не передає актуальні дані. Агрономічна оцінка вологості тимчасово недоступна.
 tech_offline_check,technical,technical/tech_offline_check.mp3,Рекомендується перевірити зв'язок і живлення станції.
 tech_sensor_air,technical,technical/tech_sensor_air.mp3,"Показники датчика можуть свідчити про контакт із повітрям. Агрономічна оцінка недоступна, перевірте щільність встановлення сенсора в ґрунті."
@@ -574,3 +574,33 @@ natural_summary_overwet_2,natural,natural/natural_summary_overwet_2.mp3,Дві �
 natural_summary_prepare_2,natural,natural/natural_summary_prepare_2.mp3,Дві ділянки готуються до поливу.
 natural_summary_optimal_2,natural,natural/natural_summary_optimal_2.mp3,Дві ділянки в оптимальному стані.
 natural_summary_unavailable_2,natural,natural/natural_summary_unavailable_2.mp3,Дві станції без актуальних даних.
+natural_in_days_1,natural,natural/natural_in_days_1.mp3,через один день.
+natural_in_days_2,natural,natural/natural_in_days_2.mp3,через два дні.
+natural_in_days_3,natural,natural/natural_in_days_3.mp3,через три дні.
+natural_in_days_4,natural,natural/natural_in_days_4.mp3,через чотири дні.
+natural_in_days_5,natural,natural/natural_in_days_5.mp3,через п'ять днів.
+natural_in_days_6,natural,natural/natural_in_days_6.mp3,через шість днів.
+natural_in_days_7,natural,natural/natural_in_days_7.mp3,через сім днів.
+natural_in_days_8,natural,natural/natural_in_days_8.mp3,через вісім днів.
+natural_in_days_9,natural,natural/natural_in_days_9.mp3,через дев'ять днів.
+natural_in_days_10,natural,natural/natural_in_days_10.mp3,через десять днів.
+natural_in_days_11,natural,natural/natural_in_days_11.mp3,через одинадцять днів.
+natural_in_days_12,natural,natural/natural_in_days_12.mp3,через дванадцять днів.
+natural_in_days_13,natural,natural/natural_in_days_13.mp3,через тринадцять днів.
+natural_in_days_14,natural,natural/natural_in_days_14.mp3,через чотирнадцять днів.
+natural_in_days_15,natural,natural/natural_in_days_15.mp3,через п'ятнадцять днів.
+natural_in_days_16,natural,natural/natural_in_days_16.mp3,через шістнадцять днів.
+natural_in_days_17,natural,natural/natural_in_days_17.mp3,через сімнадцять днів.
+natural_in_days_18,natural,natural/natural_in_days_18.mp3,через вісімнадцять днів.
+natural_in_days_19,natural,natural/natural_in_days_19.mp3,через дев'ятнадцять днів.
+natural_in_days_20,natural,natural/natural_in_days_20.mp3,через двадцять днів.
+natural_in_days_21,natural,natural/natural_in_days_21.mp3,через двадцять один день.
+natural_in_days_22,natural,natural/natural_in_days_22.mp3,через двадцять два дні.
+natural_in_days_23,natural,natural/natural_in_days_23.mp3,через двадцять три дні.
+natural_in_days_24,natural,natural/natural_in_days_24.mp3,через двадцять чотири дні.
+natural_in_days_25,natural,natural/natural_in_days_25.mp3,через двадцять п'ять днів.
+natural_in_days_26,natural,natural/natural_in_days_26.mp3,через двадцять шість днів.
+natural_in_days_27,natural,natural/natural_in_days_27.mp3,через двадцять сім днів.
+natural_in_days_28,natural,natural/natural_in_days_28.mp3,через двадцять вісім днів.
+natural_in_days_29,natural,natural/natural_in_days_29.mp3,через двадцять дев'ять днів.
+natural_in_days_30,natural,natural/natural_in_days_30.mp3,через тридцять днів.

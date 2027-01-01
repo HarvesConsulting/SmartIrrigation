@@ -1371,8 +1371,14 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         {/* 2. Primary Agronomic Status Banner */}
         <div className={`w-full rounded-xl px-2.5 py-2 ${decision.surfaceClass}`}>
           <div className="flex items-center gap-2 min-w-0">
-            <DecisionIcon code={decision.code} />
-            <p className={`text-[13.5px] sm:text-sm font-black leading-tight ${decision.titleClass}`}>
+            <span className={decision.code === 'irrigate_now' ? 'animate-pulse shrink-0' : 'shrink-0'}>
+              <DecisionIcon code={decision.code} />
+            </span>
+            <p
+              className={`text-[13.5px] sm:text-sm font-black leading-tight ${decision.titleClass} ${
+                decision.code === 'irrigate_now' ? 'animate-pulse-text-critical' : ''
+              }`}
+            >
               {farmerStatusTitle}
             </p>
           </div>

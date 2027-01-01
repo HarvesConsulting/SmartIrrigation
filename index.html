@@ -99,7 +99,7 @@
 
       @keyframes pulse-text-critical {
         0%, 100% { opacity: 1; transform: scale(1); }
-        50% { opacity: 0.7; transform: scale(1.05); }
+        50% { opacity: 0.45; transform: scale(1.025); }
       }
 
       .animate-pulse-warning {
@@ -113,8 +113,9 @@
       }
 
       .animate-pulse-text-critical {
-        animation: pulse-text-critical 1s ease-in-out infinite;
+        animation: pulse-text-critical 1.25s ease-in-out infinite;
         display: inline-block;
+        transform-origin: left center;
       }
 
       @keyframes sensor-ticker-scroll {
@@ -132,7 +133,8 @@
         animation-play-state: paused !important;
       }
       @media (prefers-reduced-motion: reduce) {
-        .sensor-ticker-track {
+        .sensor-ticker-track,
+        .animate-pulse-text-critical {
           animation: none !important;
         }
       }

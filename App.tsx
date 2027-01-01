@@ -3018,8 +3018,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                       : 'h-[calc(100dvh-204px)] sm:h-[calc(100dvh-185px)] lg:h-[calc(100vh-170px)] overflow-hidden min-h-[340px] sm:min-h-[420px] [@media(orientation:landscape)_and_(max-height:500px)]:h-[calc(100dvh-24px)] [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[260px]'
                   }`}
                 >
-                  <div className="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 pb-2 sm:pb-2.5 border-b border-gray-100 dark:border-gray-800/80">
-                    <div className="flex items-center gap-1.5 w-full sm:w-auto">
+                  <div className="shrink-0 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5 sm:gap-2 pb-2 sm:pb-2.5 border-b border-gray-100 dark:border-gray-800/80">
+                    <div className="flex items-center gap-1.5 w-full lg:w-auto">
                       {/* Landscape-only inline Back button (when top header collapses in landscape mobile) */}
                       <button
                         type="button"
@@ -3083,17 +3083,30 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                       </div>
                     </div>
 
-                    {/* Mobile station indicator + period label */}
-                    <div className="flex items-center justify-between sm:justify-end gap-2 px-0.5 sm:px-0">
+                    {/* Chart Interval Switcher + Mobile Station Label */}
+                    <div className="flex flex-wrap items-center justify-between lg:justify-end gap-1.5 sm:gap-2 px-0.5 sm:px-0 min-w-0">
                       <span className="sm:hidden text-[11px] font-black text-gray-800 dark:text-gray-100 truncate">
                         {selectedSensors.length === 1
                           ? formatLocalizedSensorTitle(selectedSensors[0], sensorLabels[selectedSensors[0]], lang)
                           : t('Усі датчики', 'All sensors')}
                       </span>
-                      {activePeriodLabel && (
-                        <span className="text-[11px] sm:text-xs font-semibold text-gray-400 dark:text-gray-500 tabular-nums whitespace-nowrap shrink-0">
-                          {activePeriodLabel}
-                        </span>
+                      {!isShowingForecast ? (
+                        <TimeRangePicker
+                          timeRange={timeRange}
+                          customDateRange={customDateRange}
+                          availableDateBounds={availableDateBounds}
+                          onSelectPreset={onTimeRangeChange}
+                          onSelectCustomRange={onCustomDateRangeChange}
+                          placement="bottom"
+                          align="right"
+                          variant="chartBar"
+                        />
+                      ) : (
+                        activePeriodLabel && (
+                          <span className="text-[11px] sm:text-xs font-semibold text-gray-400 dark:text-gray-500 tabular-nums whitespace-nowrap shrink-0">
+                            {activePeriodLabel}
+                          </span>
+                        )
                       )}
                     </div>
                   </div>

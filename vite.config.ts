@@ -10,5 +10,8 @@ export default defineConfig({
     strictPort: true,
     allowedHosts: true,
     hmr: false,
-  }
+    watch: {
+      ignored: ['**/public/audio/**', '**/scripts/**'],
+    },
+  },
 });

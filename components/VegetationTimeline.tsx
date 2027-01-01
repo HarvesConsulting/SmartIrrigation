@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useLanguage } from '../contexts/LanguageContext';
 import { buildVegetationTimelineModel } from '../utils/vegetationTimeline';
+import GrowthStageIcon from './GrowthStageIcon';
 
 export interface VegetationTimelineProps {
   cropId?: string;
@@ -83,7 +84,7 @@ const VegetationTimeline: React.FC<VegetationTimelineProps> = ({
       aria-label={t('Шкала розвитку культури', 'Crop vegetation timeline')}
     >
       {/* Top Row: Current Stage Name (+ Nursery Badge) and Day of Vegetation */}
-      <div className="flex items-center justify-between gap-2 text-[11px] leading-tight mb-1">
+      <div className="flex items-center justify-between gap-2 text-[11px] leading-tight mb-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
           {model.isNurseryMode && (
             <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300 text-[9px] font-bold uppercase tracking-wide shrink-0">
@@ -110,6 +111,43 @@ const VegetationTimeline: React.FC<VegetationTimelineProps> = ({
             {rightMetaLabel}
           </span>
         )}
+      </div>
+
+      {/* Animated Phase Icons Aligned Above Each Proportional Segment */}
+      <div className="flex items-center w-full gap-[2px] mb-1">
+        {model.segments.map((seg) => {
+          const segTooltip =
+            seg.startDay !== null && seg.endDay !== null
+              ? `${seg.fullLabel} (${t(
+                  `дні ${seg.startDay}–${seg.endDay}`,
+                  `days ${seg.startDay}–${seg.endDay}`
+                )})`
+              : seg.fullLabel;
+          const isCurrent = seg.state === 'current';
+
+          return (
+            <div
+              key={`icon-${seg.id}`}
+              style={{ width: `${seg.widthPct}%` }}
+              className="flex items-center justify-center min-w-0"
+              title={segTooltip}
+            >
+              <span
+                className={`inline-flex items-center justify-center rounded-full transition-all ${
+                  isCurrent
+                    ? 'w-6 h-6 bg-emerald-50 dark:bg-emerald-950/70 ring-1 ring-emerald-400/70 dark:ring-emerald-500/60 shadow-sm'
+                    : 'w-5 h-5 opacity-85'
+                }`}
+              >
+                <GrowthStageIcon
+                  stageId={seg.id}
+                  state={seg.state}
+                  size={isCurrent ? 'md' : 'sm'}
+                />
+              </span>
+            </div>
+          );
+        })}
       </div>
 
       {/* Segmented Timeline Bar (+ Current Position Marker only when date progress exists) */}

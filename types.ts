@@ -13,7 +13,112 @@ export type SensorModel = 'V1.2' | 'SEN0308';
 
 export type InterpretationMode = 'relative' | 'agronomic';
 
-export type CultivationType = 'open_field' | 'greenhouse';
+export type CultivationType = 'open_field' | 'greenhouse' | 'orchard';
+
+export type OrchardCropId = 'apple' | 'apricot' | 'sweet_cherry';
+
+export type FutureOrchardCropId = 'pear' | 'plum' | 'peach' | 'walnut' | 'grape';
+
+export type OrchardInterRowCover = 'bare_soil' | 'active_ground_cover';
+
+export type OrchardSensorRole = 'primary_timing' | 'deep_percolation';
+
+export type OrchardPhaseId =
+  | 'dormancy'
+  | 'budbreak'
+  | 'flowering'
+  | 'fruit_set'
+  | 'initial_fruit_growth'
+  | 'intensive_fruit_fill'
+  | 'fruit_growth_s1'
+  | 'pit_hardening_s2'
+  | 'intensive_fruit_fill_s3'
+  | 'ripening'
+  | 'early_postharvest'
+  | 'late_postharvest'
+  | 'leaf_fall'
+  | 'active_shoot_growth'
+  | 'late_season_hardening';
+
+export interface OrchardPhenologyDates {
+  budbreakDate?: string;        // YYYY-MM-DD
+  floweringDate?: string;       // YYYY-MM-DD
+  fruitSetDate?: string;        // YYYY-MM-DD
+  fruitGrowthDate?: string;     // YYYY-MM-DD (Apple initial / Stone S1)
+  pitHardeningDate?: string;    // YYYY-MM-DD (Stone S2)
+  fruitFillDate?: string;       // YYYY-MM-DD (Apple intensive / Stone S3)
+  ripeningDate?: string;        // YYYY-MM-DD
+  harvestDate?: string;         // YYYY-MM-DD (starts early post-harvest)
+  bloomDate?: string;           // YYYY-MM-DD (alias for floweringDate)
+  postHarvestEndDate?: string;  // YYYY-MM-DD (end of early post-harvest / start of late post-harvest)
+  latePostharvestDate?: string; // YYYY-MM-DD
+  leafFallDate?: string;        // YYYY-MM-DD
+  dormancyStartDate?: string;   // YYYY-MM-DD (alias for dormancyDate)
+  dormancyDate?: string;        // YYYY-MM-DD
+  flowerBudStartDate?: string;  // YYYY-MM-DD (optional calendar start of flower bud differentiation)
+  flowerBudEndDate?: string;    // YYYY-MM-DD (optional calendar end of flower bud differentiation)
+}
+
+export interface OrchardSettings {
+  orchardName?: string;                 // Назва саду
+  sectorName?: string;                  // Назва сектора зрошення
+  cultivar?: string;                    // Сорт
+  rootstock?: string;                   // Підщепа
+  plantingYear?: number;                // Рік посадки (вік розраховується автоматично)
+  isYoungOrchard?: boolean;             // Молодий (неплодоносний) vs плодоносний сад
+  rowSpacingM?: number;                 // Відстань між рядами, м
+  treeSpacingM?: number;                // Відстань між деревами, м
+  actualTreeCount?: number;             // Фактична кількість дерев (пріоритет над розрахунковою)
+  treeHeightM?: number;                 // Висота дерев, м
+  canopyCoverPct?: number;              // Частка площі, вкрита кронами, %
+  interRowCover?: OrchardInterRowCover; // Стан міжрядь: без травостою або активний травостій
+  sensorDepthCm?: number;               // Глибина встановлення датчика, см (окремо від Zr!)
+  sensorRole?: OrchardSensorRole;       // Роль датчика: основний (~1/3 Zr) або глибинний (~2/3 Zr)
+  layerThicknessCm?: number;            // Товщина представницького шару для багатошарового розрахунку, см
+  phaseSource?: 'manual' | 'calendar';  // Ручний вибір завжди має пріоритет над календарем
+  manualPhaseId?: OrchardPhaseId;       // Вручну обрана фенофаза
+  phenologyDates?: OrchardPhenologyDates;
+  flowerBudDifferentiationActive?: boolean; // Паралельний період закладання та диференціації квіткових бруньок
+  customPhaseThresholdAwPct?: number;   // Користувацьке перевизначення передполивного порогу фази (% AW)
+  youngOrchardKcConfirmed?: boolean;    // Користувач підтвердив/уточнив Kc для молодого саду
+  emittersPerTree?: number;             // Кількість крапельниць на 1 дерево
+  emitterFlowLh?: number;               // Витрата однієї крапельниці, л/год
+  dripLineFlowLhm?: number;             // Витрата крапельної лінії, л/год/м
+  dripLinesPerRow?: number;             // Кількість крапельних ліній на ряд (1 або 2)
+  targetAwPct?: number;                 // Цільова AW% після поливу (рекомендовано 80–90% як тестовий орієнтир)
+  wettedFractionConfirmed?: boolean;    // Користувач підтвердив частку зволоженої площі fw для саду
+}
+
+export interface OrchardMultiLayerInput {
+  sensorKey: string;
+  depthCm: number;
+  thicknessCm: number;
+  fc: number;
+  pwp: number;
+  vwc: number;
+  role?: OrchardSensorRole;
+}
+
+export interface OrchardMultiLayerResult {
+  layerCount: number;
+  totalThicknessCm: number;
+  totalTawMm: number;
+  totalAvailableWaterMm: number;
+  weightedAwPct: number | null;
+  totalDeficitToFcMm: number;
+  deepPercolationDetected: boolean;
+  layers: Array<{
+    sensorKey: string;
+    depthCm: number;
+    thicknessCm: number;
+    role?: OrchardSensorRole;
+    awPct: number;
+    tawMm: number;
+    availableWaterMm: number;
+    deficitToFcMm: number;
+    isAboveFc: boolean;
+  }>;
+}
 
 export type GreenhouseType = 'unheated' | 'heated';
 
@@ -144,7 +249,7 @@ export interface IrrigationRecommendationResult {
   wettedStripOverlap: boolean;
   areaHa: number | null;
   flowM3H: number | null;
-  flowSource: 'measured' | 'drip_calculated' | 'missing';
+  flowSource: 'measured' | 'drip_calculated' | 'orchard_emitters' | 'orchard_dripline' | 'missing';
   calculatedFlowM3HaH: number | null;
   calculatedFlowM3H: number | null;
   /** Local root-zone water deficit to target moisture (mm), even when irrigation is not yet triggered */
@@ -166,6 +271,15 @@ export interface IrrigationRecommendationResult {
   /** Current recommended irrigation norm per hectare (m³/ha = grossMm × 10, or manual norm) */
   irrigationM3Ha: number | null;
   totalVolumeM3: number | null;
+  /** Orchard-specific volume per tree in liters (totalVolumeM3 * 1000 / treeCount) */
+  litersPerTree?: number | null;
+  perApplicationLitersPerTree?: number | null;
+  treeCount?: number | null;
+  treeCountSource?: 'actual' | 'estimated' | null;
+  treesPerHa?: number | null;
+  targetAwPct?: number | null;
+  isOrchard?: boolean;
+  needsIrrigationParamsClarification?: boolean;
   durationHours: number | null;
   durationFormattedUk: string | null;
   maxSingleDoseMm: number | null;
@@ -235,6 +349,8 @@ export interface SensorCalibration {
   agronomicSettings?: StationAgronomicSettings;
   /** Per-sector irrigation system parameters (norm, volume, duration) */
   irrigationSystem?: IrrigationSystemSettings;
+  /** Optional perennial orchard passport, phenology, canopy, drip & multi-depth monitoring settings */
+  orchard?: OrchardSettings;
   allowableDepletionPct?: number; // MAD / p (%), e.g., 40 => pre-irrigation threshold = 60% AW
   cropName?: string; // Optional freeform note or resolved crop label
   // Battery voltage calibration (Column F -> corrected voltage -> Li-ion % curve)
@@ -323,6 +439,17 @@ export interface MoistureEvaluation {
   thresholdAdjustmentReasonUk?: string;
   kc?: number;
   rootDepthCm?: number;
+  /** Orchard-specific metadata surfaced on evaluation for cards & decisions */
+  orchardPhaseId?: OrchardPhaseId;
+  orchardPhaseSource?: 'manual' | 'calendar' | 'default';
+  flowerBudDifferentiationActive?: boolean;
+  isDormancy?: boolean;
+  isFrozenSoil?: boolean;
+  isYoungOrchard?: boolean;
+  youngOrchardKcNeedsConfirmation?: boolean;
+  thresholdIsPreliminaryPreset?: boolean;
+  sensorDepthCm?: number | null;
+  sensorRole?: OrchardSensorRole;
   /** Current water reserve above threshold in mm (W) */
   waterReserveMm?: number | null;
   calibrationVerified?: boolean;
@@ -532,6 +659,26 @@ export interface IrrigationForecastResult {
   days: WaterBalanceDay[];
   recommendationUk: string;
   alerts: string[];
+  /** Orchard-specific forecast & monitoring metadata */
+  orchardCropId?: OrchardCropId;
+  orchardPhaseId?: OrchardPhaseId;
+  orchardPhaseSource?: 'manual' | 'calendar' | 'default';
+  flowerBudDifferentiationActive?: boolean;
+  isDormancy?: boolean;
+  isFrozenSoil?: boolean;
+  isYoungOrchard?: boolean;
+  youngOrchardKcNeedsConfirmation?: boolean;
+  thresholdIsPreliminaryPreset?: boolean;
+  sensorDepthCm?: number | null;
+  sensorRole?: OrchardSensorRole;
+  isSinglePointSensorWarning?: boolean;
+  orchardName?: string;
+  sectorName?: string;
+  cultivar?: string;
+  interRowCover?: OrchardInterRowCover;
+  canopyCoverPct?: number | null;
+  treesPerHa?: number | null;
+  treeCount?: number | null;
 }
 
 export type MultiSensorChartDataPoint = {

@@ -18,6 +18,7 @@ import {
   Sparkles,
   Sprout,
   Sun,
+  TreePine,
   X,
 } from 'lucide-react';
 import type {
@@ -77,6 +78,9 @@ import {
   mapSharedSoilTypeToSmartSoilId,
 } from '../utils/harvestFieldMapping';
 import { CORE_QUICK_SOIL_IDS } from '../utils/quickSetupHelper';
+import { isOrchardCropId } from '../constants/orchardCrops';
+import OrchardConfigSection from './OrchardConfigSection';
+import OrchardScientificInfo from './OrchardScientificInfo';
 
 interface QuickSetupWizardProps {
   isOpen: boolean;
@@ -831,14 +835,14 @@ const QuickSetupWizard: React.FC<QuickSetupWizardProps> = ({
                     <span className="block text-sm font-bold text-gray-800 dark:text-gray-200">
                       {t('Де росте культура?', 'Where is the crop grown?')}
                     </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       {(
                         [
                           {
                             id: 'open_field' as CultivationType,
-                            title: t('Відкритий ґрунт', 'Open field'),
+                            title: t('Поле', 'Open field'),
                             desc: t(
-                              'Поле під відкритим небом · враховуємо дощі та погоду',
+                              'Відкритий ґрунт · враховуємо дощі та погоду',
                               'Outdoor field · includes rainfall and weather'
                             ),
                             icon: Sun,
@@ -851,6 +855,15 @@ const QuickSetupWizard: React.FC<QuickSetupWizardProps> = ({
                               'Covered structure · excludes outdoor rain'
                             ),
                             icon: Sprout,
+                          },
+                          {
+                            id: 'orchard' as CultivationType,
+                            title: t('Сад', 'Orchard'),
+                            desc: t(
+                              'Багаторічні плодові з крапельним поливом',
+                              'Perennial fruit trees with drip irrigation'
+                            ),
+                            icon: TreePine,
                           },
                         ] as const
                       ).map((opt) => {
@@ -865,6 +878,16 @@ const QuickSetupWizard: React.FC<QuickSetupWizardProps> = ({
                                 ...prev,
                                 cultivationType: opt.id,
                                 isNurseryMode: opt.id === 'greenhouse' ? prev.isNurseryMode : false,
+                                cropId:
+                                  opt.id === 'orchard'
+                                    ? isOrchardCropId(prev.cropId)
+                                      ? prev.cropId
+                                      : 'apple'
+                                    : isOrchardCropId(prev.cropId)
+                                      ? CROPS_DATABASE[0].id
+                                      : prev.cropId,
+                                irrigationMethod:
+                                  opt.id === 'orchard' ? 'drip' : prev.irrigationMethod,
                               }))
                             }
                             className={`min-h-[76px] p-4 rounded-2xl border-2 text-left flex items-start gap-3 transition-all active:scale-[0.99] ${
@@ -1096,130 +1119,165 @@ const QuickSetupWizard: React.FC<QuickSetupWizardProps> = ({
                     </p>
                   </div>
 
-                  {/* Crop Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    {getAllCrops().map((crop) => {
-                      const active = draft.cropId === crop.id;
-                      return (
-                        <button
-                          key={crop.id}
-                          type="button"
-                          onClick={() => {
-                            const nextStage = getCropStageById(crop, undefined, isNursery).id;
-                            updateDraft((prev) => ({
-                              ...prev,
-                              cropId: crop.id,
-                              stageId: nextStage,
-                            }));
-                          }}
-                          className={`min-h-[54px] px-3.5 py-3 rounded-2xl border-2 text-left flex items-center justify-between gap-2 transition-all active:scale-[0.98] ${
-                            active
-                              ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
-                              : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/50 text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600'
-                          }`}
-                        >
-                          <span className="text-sm font-bold leading-tight">
-                            {getLocalizedCropName(crop.id, lang)}
-                          </span>
-                          {active && (
-                            <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={3} />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Planting / Sowing Date */}
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <label
-                        htmlFor="quick-planting-date"
-                        className="text-sm font-bold text-gray-800 dark:text-gray-200"
-                      >
-                        {t('Дата висадки або посіву', 'Planting or sowing date')}
-                      </label>
-                      {draft.plantingDate && (
-                        <button
-                          type="button"
-                          onClick={() => updateDraft((prev) => ({ ...prev, plantingDate: '' }))}
-                          className="text-xs font-bold text-gray-500 hover:text-red-500"
-                        >
-                          {t('Очистити', 'Clear')}
-                        </button>
-                      )}
-                    </div>
-
-                    <input
-                      id="quick-planting-date"
-                      type="date"
-                      value={draft.plantingDate}
-                      onChange={(e) =>
-                        updateDraft((prev) => ({ ...prev, plantingDate: e.target.value }))
+                  {draft.cultivationType === 'orchard' ? (
+                    <OrchardConfigSection
+                      section="passport_phenology"
+                      compact
+                      cropId={draft.cropId}
+                      onSelectOrchardCrop={(nextCropId) =>
+                        updateDraft((prev) => ({
+                          ...prev,
+                          cropId: nextCropId,
+                          orchard: {
+                            ...(prev.orchard || {}),
+                            manualPhaseId: undefined,
+                          },
+                        }))
                       }
-                      className="w-full min-h-[48px] px-4 py-2.5 rounded-2xl border border-gray-300 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800 text-base font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+                      orchard={draft.orchard || {}}
+                      onChangeOrchard={(patch) =>
+                        updateDraft((prev) => ({
+                          ...prev,
+                          orchard: {
+                            ...(prev.orchard || {}),
+                            ...patch,
+                          },
+                        }))
+                      }
+                      areaHa={
+                        Number.isFinite(Number((draft.isSplitIntoSectors ? draft.sectorAreaHa || draft.fieldAreaHa : draft.fieldAreaHa).replace(',', '.')))
+                          ? Number((draft.isSplitIntoSectors ? draft.sectorAreaHa || draft.fieldAreaHa : draft.fieldAreaHa).replace(',', '.')) || undefined
+                          : undefined
+                      }
                     />
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      {t(
-                        'За датою система автоматично визначатиме фазу розвитку рослини.',
-                        'The app automatically tracks the crop growth stage from this date.'
-                      )}
-                    </p>
-                  </div>
-
-                  {/* Automatic Stage Detection Feedback OR Optional Manual Stage */}
-                  {autoStage ? (
-                    <div className="p-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 space-y-1">
-                      <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                        <CheckCircle2 className="w-4 h-4 shrink-0" />
-                        {t('Фазу розвитку визначено автоматично', 'Growth stage detected automatically')}
-                      </div>
-                      <div className="text-sm font-black text-gray-900 dark:text-white">
-                        {getLocalizedStageName(activeCrop.id, autoStage.stage.id, lang, isNursery)}
-                      </div>
-                      <p className="text-xs text-gray-600 dark:text-gray-300 tabular-nums">
-                        {autoStage.isPrePlanting
-                          ? t(
-                              `До висадки ще ${autoStage.daysUntilPlanting} дн. · стандартна вегетація ${autoStage.totalDays} дн.`,
-                              `${autoStage.daysUntilPlanting} days until planting · standard cycle ${autoStage.totalDays} days`
-                            )
-                          : t(
-                              `День ${autoStage.daysSincePlanting} із ${autoStage.totalDays} · стандартні параметри культури підставлено автоматично.`,
-                              `Day ${autoStage.daysSincePlanting} of ${autoStage.totalDays} · standard crop parameters applied automatically.`
-                            )}
-                      </p>
-                    </div>
                   ) : (
-                    <div className="space-y-2">
-                      <label
-                        htmlFor="quick-stage-select"
-                        className="block text-xs font-bold text-gray-600 dark:text-gray-300"
-                      >
-                        {t(
-                          'Якщо дату висадки ще не знаєте — оберіть поточну фазу (необов’язково)',
-                          'If planting date is unknown — select current stage (optional)'
-                        )}
-                      </label>
-                      <select
-                        id="quick-stage-select"
-                        value={draft.stageId}
-                        onChange={(e) =>
-                          updateDraft((prev) => ({ ...prev, stageId: e.target.value }))
-                        }
-                        className="w-full min-h-[46px] px-3.5 py-2 rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                      >
-                        {availableStages.map((st) => (
-                          <option key={st.id} value={st.id}>
-                            {getLocalizedStageName(activeCrop.id, st.id, lang, isNursery)}
-                          </option>
-                        ))}
-                      </select>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {t(
-                          `Стандартна тривалість вегетації: ${defaultVegDays} днів. Агроном може уточнити всі коефіцієнти у професійних налаштуваннях.`,
-                          `Standard cycle: ${defaultVegDays} days. An agronomist can customize all coefficients in Professional settings.`
-                        )}
-                      </p>
-                    </div>
+                    <>
+                      {/* Crop Grid */}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {getAllCrops().map((crop) => {
+                          const active = draft.cropId === crop.id;
+                          return (
+                            <button
+                              key={crop.id}
+                              type="button"
+                              onClick={() => {
+                                const nextStage = getCropStageById(crop, undefined, isNursery).id;
+                                updateDraft((prev) => ({
+                                  ...prev,
+                                  cropId: crop.id,
+                                  stageId: nextStage,
+                                }));
+                              }}
+                              className={`min-h-[54px] px-3.5 py-3 rounded-2xl border-2 text-left flex items-center justify-between gap-2 transition-all active:scale-[0.98] ${
+                                active
+                                  ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200'
+                                  : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/50 text-gray-800 dark:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600'
+                              }`}
+                            >
+                              <span className="text-sm font-bold leading-tight">
+                                {getLocalizedCropName(crop.id, lang)}
+                              </span>
+                              {active && (
+                                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={3} />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Planting / Sowing Date */}
+                      <div className="space-y-2 pt-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="quick-planting-date"
+                            className="text-sm font-bold text-gray-800 dark:text-gray-200"
+                          >
+                            {t('Дата висадки або посіву', 'Planting or sowing date')}
+                          </label>
+                          {draft.plantingDate && (
+                            <button
+                              type="button"
+                              onClick={() => updateDraft((prev) => ({ ...prev, plantingDate: '' }))}
+                              className="text-xs font-bold text-gray-500 hover:text-red-500"
+                            >
+                              {t('Очистити', 'Clear')}
+                            </button>
+                          )}
+                        </div>
+
+                        <input
+                          id="quick-planting-date"
+                          type="date"
+                          value={draft.plantingDate}
+                          onChange={(e) =>
+                            updateDraft((prev) => ({ ...prev, plantingDate: e.target.value }))
+                          }
+                          className="w-full min-h-[48px] px-4 py-2.5 rounded-2xl border border-gray-300 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800 text-base font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500"
+                        />
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {t(
+                            'За датою система автоматично визначатиме фазу розвитку рослини.',
+                            'The app automatically tracks the crop growth stage from this date.'
+                          )}
+                        </p>
+                      </div>
+
+                      {/* Automatic Stage Detection Feedback OR Optional Manual Stage */}
+                      {autoStage ? (
+                        <div className="p-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 space-y-1">
+                          <div className="flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                            {t('Фазу розвитку визначено автоматично', 'Growth stage detected automatically')}
+                          </div>
+                          <div className="text-sm font-black text-gray-900 dark:text-white">
+                            {getLocalizedStageName(activeCrop.id, autoStage.stage.id, lang, isNursery)}
+                          </div>
+                          <p className="text-xs text-gray-600 dark:text-gray-300 tabular-nums">
+                            {autoStage.isPrePlanting
+                              ? t(
+                                  `До висадки ще ${autoStage.daysUntilPlanting} дн. · стандартна вегетація ${autoStage.totalDays} дн.`,
+                                  `${autoStage.daysUntilPlanting} days until planting · standard cycle ${autoStage.totalDays} days`
+                                )
+                              : t(
+                                  `День ${autoStage.daysSincePlanting} із ${autoStage.totalDays} · стандартні параметри культури підставлено автоматично.`,
+                                  `Day ${autoStage.daysSincePlanting} of ${autoStage.totalDays} · standard crop parameters applied automatically.`
+                                )}
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <label
+                            htmlFor="quick-stage-select"
+                            className="block text-xs font-bold text-gray-600 dark:text-gray-300"
+                          >
+                            {t(
+                              'Якщо дату висадки ще не знаєте — оберіть поточну фазу (необов’язково)',
+                              'If planting date is unknown — select current stage (optional)'
+                            )}
+                          </label>
+                          <select
+                            id="quick-stage-select"
+                            value={draft.stageId}
+                            onChange={(e) =>
+                              updateDraft((prev) => ({ ...prev, stageId: e.target.value }))
+                            }
+                            className="w-full min-h-[46px] px-3.5 py-2 rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                          >
+                            {availableStages.map((st) => (
+                              <option key={st.id} value={st.id}>
+                                {getLocalizedStageName(activeCrop.id, st.id, lang, isNursery)}
+                              </option>
+                            ))}
+                          </select>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                            {t(
+                              `Стандартна тривалість вегетації: ${defaultVegDays} днів. Агроном може уточнити всі коефіцієнти у професійних налаштуваннях.`,
+                              `Standard cycle: ${defaultVegDays} days. An agronomist can customize all coefficients in Professional settings.`
+                            )}
+                          </p>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               )}
@@ -1834,6 +1892,71 @@ const QuickSetupWizard: React.FC<QuickSetupWizardProps> = ({
                       </p>
                     )}
                   </div>
+
+                  {draft.cultivationType === 'orchard' && (
+                    <div className="space-y-3.5 pt-1">
+                      <OrchardConfigSection
+                        section="root_sensor"
+                        compact
+                        cropId={draft.cropId}
+                        orchard={draft.orchard || {}}
+                        onChangeOrchard={(patch) =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            orchard: {
+                              ...(prev.orchard || {}),
+                              ...patch,
+                            },
+                          }))
+                        }
+                        rootDepthCm={draft.orchardRootDepthCm}
+                        onChangeRootDepthCm={(val) =>
+                          updateDraft((prev) => ({ ...prev, orchardRootDepthCm: val }))
+                        }
+                      />
+                      <OrchardConfigSection
+                        section="drip_irrigation"
+                        compact
+                        cropId={draft.cropId}
+                        orchard={draft.orchard || {}}
+                        onChangeOrchard={(patch) =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            orchard: {
+                              ...(prev.orchard || {}),
+                              ...patch,
+                            },
+                          }))
+                        }
+                        areaHa={
+                          Number.isFinite(Number((draft.isSplitIntoSectors ? draft.sectorAreaHa || draft.fieldAreaHa : draft.fieldAreaHa).replace(',', '.')))
+                            ? Number((draft.isSplitIntoSectors ? draft.sectorAreaHa || draft.fieldAreaHa : draft.fieldAreaHa).replace(',', '.')) || undefined
+                            : undefined
+                        }
+                        wettedFraction={draft.orchardWettedFraction}
+                        onChangeWettedFraction={(val, confirmed) =>
+                          updateDraft((prev) => ({
+                            ...prev,
+                            orchardWettedFraction: val,
+                            orchardWettedFractionConfirmed: confirmed,
+                            orchard: {
+                              ...(prev.orchard || {}),
+                              wettedFractionConfirmed: confirmed,
+                            },
+                          }))
+                        }
+                        measuredFlowM3H={
+                          draft.flowInputMode === 'measured' && Number(draft.flowM3H.replace(',', '.')) > 0
+                            ? Number(draft.flowM3H.replace(',', '.'))
+                            : undefined
+                        }
+                      />
+                      <OrchardScientificInfo
+                        cropId={isOrchardCropId(draft.cropId) ? draft.cropId : 'apple'}
+                        compact
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2038,14 +2161,19 @@ const QuickSetupWizard: React.FC<QuickSetupWizardProps> = ({
                   <div className="rounded-2xl border border-gray-200 dark:border-gray-700/90 divide-y divide-gray-100 dark:divide-gray-800 bg-gray-50/60 dark:bg-gray-800/40">
                     {[
                       {
-                        label: t('Поле', 'Field'),
+                        label: draft.cultivationType === 'orchard' ? t('Сад', 'Orchard') : t('Поле', 'Field'),
                         value:
+                          (draft.cultivationType === 'orchard' && draft.orchard?.orchardName?.trim()) ||
                           draft.fieldName.trim() ||
                           getShortSensorLabel(draft.sensorKey, undefined, lang),
                       },
                       {
                         label: t('Культура', 'Crop'),
-                        value: `${capabilities.resolvedCropName} · ${capabilities.resolvedStageName}`,
+                        value: `${capabilities.resolvedCropName}${
+                          draft.cultivationType === 'orchard' && draft.orchard?.cultivar?.trim()
+                            ? ` (${draft.orchard.cultivar.trim()})`
+                            : ''
+                        } · ${capabilities.resolvedStageName}`,
                       },
                       {
                         label: t('Площа', 'Area'),

@@ -5,6 +5,9 @@ import type {
   IrrigationRecommendationResult,
   IrrigationSystemSettings,
   MoistureEvaluation,
+  OrchardMultiLayerInput,
+  OrchardMultiLayerResult,
+  OrchardSettings,
   SectorIrrigationSummary,
   SensorCalibration,
   VwcCoverageBasis,
@@ -12,6 +15,10 @@ import type {
 } from '../types';
 import type { Language } from '../contexts/LanguageContext';
 import { resolveStationAgronomics } from './waterBalance';
+import {
+  calculateOrchardDensityAndTrees,
+  DEFAULT_ORCHARD_TARGET_AW_PCT,
+} from '../constants/orchardCrops';
 
 /**
  * Default irrigation application efficiency by method (fractions in (0, 1]):
@@ -143,18 +150,24 @@ export const calculateDripSystemFlow = (
 
 export interface ResolvedFlowRate {
   flowM3H: number | null;
-  flowSource: 'measured' | 'drip_calculated' | 'missing';
+  flowSource: 'measured' | 'drip_calculated' | 'orchard_emitters' | 'orchard_dripline' | 'missing';
   calculatedFlowM3HaH: number | null;
   calculatedFlowM3H: number | null;
 }
 
 /**
  * Resolves effective sector flow rate (m³/h).
- * Measured flow rate ALWAYS has priority over calculated drip flow.
+ * Priority:
+ *  1. Measured sector flow rate (`flowM3H`) — ALWAYS highest priority.
+ *  2. Orchard emitters per tree (`treeCount * emittersPerTree * emitterFlowLh / 1000`).
+ *  3. Orchard drip line (`dripLinesPerRow * (10000 / rowSpacingM) * areaHa * dripLineFlowLhm / 1000`).
+ *  4. Standard drip emitter/line spacing calculation.
  */
 export const resolveSectorFlowRate = (
   settings?: IrrigationSystemSettings,
-  method: IrrigationMethod = 'drip'
+  method: IrrigationMethod = 'drip',
+  orchard?: OrchardSettings,
+  effectiveTreeCount?: number | null
 ): ResolvedFlowRate => {
   const areaHa = isPositiveFinite(settings?.areaHa) ? settings.areaHa : undefined;
   const dripCalc =
@@ -167,12 +180,65 @@ export const resolveSectorFlowRate = (
         )
       : { flowM3HaH: null, flowM3H: null };
 
+  // Orchard emitter-per-tree flow calculation
+  let orchardEmitterFlowM3H: number | null = null;
+  if (
+    method === 'drip' &&
+    isPositiveFinite(effectiveTreeCount) &&
+    isPositiveFinite(orchard?.emittersPerTree) &&
+    isPositiveFinite(orchard?.emitterFlowLh ?? settings?.emitterFlowLh)
+  ) {
+    const qEmitter = (orchard?.emitterFlowLh ?? settings?.emitterFlowLh) as number;
+    orchardEmitterFlowM3H = roundTo((effectiveTreeCount * orchard!.emittersPerTree! * qEmitter) / 1000, 3);
+  }
+
+  // Orchard drip line per row flow calculation
+  let orchardDriplineFlowM3H: number | null = null;
+  let orchardDriplineFlowM3HaH: number | null = null;
+  if (
+    method === 'drip' &&
+    isPositiveFinite(orchard?.dripLineFlowLhm) &&
+    isPositiveFinite(orchard?.rowSpacingM)
+  ) {
+    const linesPerRow = isPositiveFinite(orchard?.dripLinesPerRow) ? orchard!.dripLinesPerRow! : 1;
+    const rowLengthPerHaM = 10000 / orchard!.rowSpacingM!;
+    orchardDriplineFlowM3HaH = roundTo((linesPerRow * rowLengthPerHaM * orchard!.dripLineFlowLhm!) / 1000, 3);
+    if (areaHa !== undefined) {
+      orchardDriplineFlowM3H = roundTo(orchardDriplineFlowM3HaH * areaHa, 3);
+    }
+  }
+
+  const bestCalculatedM3H =
+    orchardEmitterFlowM3H ?? orchardDriplineFlowM3H ?? dripCalc.flowM3H;
+  const bestCalculatedM3HaH =
+    orchardEmitterFlowM3H !== null && areaHa !== undefined
+      ? roundTo(orchardEmitterFlowM3H / areaHa, 3)
+      : orchardDriplineFlowM3HaH ?? dripCalc.flowM3HaH;
+
   if (isPositiveFinite(settings?.flowM3H)) {
     return {
       flowM3H: roundTo(settings.flowM3H, 3),
       flowSource: 'measured',
-      calculatedFlowM3HaH: dripCalc.flowM3HaH,
-      calculatedFlowM3H: dripCalc.flowM3H,
+      calculatedFlowM3HaH: bestCalculatedM3HaH,
+      calculatedFlowM3H: bestCalculatedM3H,
+    };
+  }
+
+  if (orchardEmitterFlowM3H !== null && orchardEmitterFlowM3H > 0) {
+    return {
+      flowM3H: orchardEmitterFlowM3H,
+      flowSource: 'orchard_emitters',
+      calculatedFlowM3HaH: bestCalculatedM3HaH,
+      calculatedFlowM3H: orchardEmitterFlowM3H,
+    };
+  }
+
+  if (orchardDriplineFlowM3H !== null && orchardDriplineFlowM3H > 0) {
+    return {
+      flowM3H: orchardDriplineFlowM3H,
+      flowSource: 'orchard_dripline',
+      calculatedFlowM3HaH: orchardDriplineFlowM3HaH,
+      calculatedFlowM3H: orchardDriplineFlowM3H,
     };
   }
 
@@ -188,8 +254,92 @@ export const resolveSectorFlowRate = (
   return {
     flowM3H: null,
     flowSource: 'missing',
-    calculatedFlowM3HaH: dripCalc.flowM3HaH,
-    calculatedFlowM3H: dripCalc.flowM3H,
+    calculatedFlowM3HaH: bestCalculatedM3HaH,
+    calculatedFlowM3H: bestCalculatedM3H,
+  };
+};
+
+/**
+ * Multi-layer soil water balance calculator for orchards with multiple sensors at different depths.
+ * Each sensor represents only its own soil layer thickness, FC, PWP, and VWC.
+ * Never invents virtual layers when only a single sensor exists.
+ */
+export const computeMultiLayerOrchardBalance = (
+  layers: OrchardMultiLayerInput[]
+): OrchardMultiLayerResult => {
+  const validLayers = (layers || []).filter(
+    (l) =>
+      l &&
+      Number.isFinite(l.thicknessCm) &&
+      l.thicknessCm > 0 &&
+      Number.isFinite(l.fc) &&
+      Number.isFinite(l.pwp) &&
+      l.fc > l.pwp &&
+      Number.isFinite(l.vwc)
+  );
+
+  if (validLayers.length === 0) {
+    return {
+      layerCount: 0,
+      totalThicknessCm: 0,
+      totalTawMm: 0,
+      totalAvailableWaterMm: 0,
+      weightedAwPct: null,
+      totalDeficitToFcMm: 0,
+      deepPercolationDetected: false,
+      layers: [],
+    };
+  }
+
+  let totalThicknessCm = 0;
+  let totalTawMm = 0;
+  let totalAvailableWaterMm = 0;
+  let totalDeficitToFcMm = 0;
+  let deepPercolationDetected = false;
+
+  const evaluatedLayers = validLayers.map((layer) => {
+    const thicknessMm = layer.thicknessCm * 10;
+    const tawMm = ((layer.fc - layer.pwp) / 100) * thicknessMm;
+    const storableVwc = Math.min(layer.vwc, layer.fc);
+    const availableWaterMm = Math.max(0, ((storableVwc - layer.pwp) / 100) * thicknessMm);
+    const deficitToFcMm = Math.max(0, ((layer.fc - storableVwc) / 100) * thicknessMm);
+    const awPct = roundTo(((layer.vwc - layer.pwp) / (layer.fc - layer.pwp)) * 100, 2);
+    const isAboveFc = layer.vwc > layer.fc + 0.1;
+
+    if (layer.role === 'deep_percolation' && isAboveFc) {
+      deepPercolationDetected = true;
+    }
+
+    totalThicknessCm += layer.thicknessCm;
+    totalTawMm += tawMm;
+    totalAvailableWaterMm += availableWaterMm;
+    totalDeficitToFcMm += deficitToFcMm;
+
+    return {
+      sensorKey: layer.sensorKey,
+      depthCm: layer.depthCm,
+      thicknessCm: layer.thicknessCm,
+      role: layer.role,
+      awPct,
+      tawMm: roundTo(tawMm, 2),
+      availableWaterMm: roundTo(availableWaterMm, 2),
+      deficitToFcMm: roundTo(deficitToFcMm, 2),
+      isAboveFc,
+    };
+  });
+
+  const weightedAwPct =
+    totalTawMm > 0 ? roundTo((totalAvailableWaterMm / totalTawMm) * 100, 2) : null;
+
+  return {
+    layerCount: evaluatedLayers.length,
+    totalThicknessCm: roundTo(totalThicknessCm, 1),
+    totalTawMm: roundTo(totalTawMm, 2),
+    totalAvailableWaterMm: roundTo(totalAvailableWaterMm, 2),
+    weightedAwPct,
+    totalDeficitToFcMm: roundTo(totalDeficitToFcMm, 2),
+    deepPercolationDetected,
+    layers: evaluatedLayers,
   };
 };
 
@@ -273,6 +423,11 @@ export const computeIrrigationRecommendation = ({
 }: IrrigationNormInput): IrrigationRecommendationResult => {
   const isEn = lang === 'en';
   const sys = calibration?.irrigationSystem;
+  const orchard = calibration?.orchard;
+  const isOrchard =
+    calibration?.agronomicSettings?.cultivationType === 'orchard' ||
+    evaluation?.cultivationType === 'orchard' ||
+    forecast?.cultivationType === 'orchard';
   const method: IrrigationMethod =
     sys?.method === 'sprinkler' || sys?.method === 'surface' ? sys.method : 'drip';
   const sectorId = sys?.sectorId?.trim() ? sys.sectorId.trim() : null;
@@ -287,11 +442,35 @@ export const computeIrrigationRecommendation = ({
   const effectiveWettedFactor =
     vwcCoverageBasis === 'local_wetted_zone' ? wettedRes.wettedFraction : 1.0;
   const areaHa = isPositiveFinite(sys?.areaHa) ? roundTo(sys.areaHa, 4) : null;
-  const flowRes = resolveSectorFlowRate(sys, method);
+  const orchardDensity = isOrchard
+    ? calculateOrchardDensityAndTrees({
+        rowSpacingM: orchard?.rowSpacingM,
+        treeSpacingM: orchard?.treeSpacingM,
+        areaHa: areaHa ?? undefined,
+        actualTreeCount: orchard?.actualTreeCount,
+      })
+    : {
+        treesPerHa: null,
+        estimatedTreeCount: null,
+        effectiveTreeCount: null,
+        treeCountSource: null,
+      };
+  const flowRes = resolveSectorFlowRate(sys, method, isOrchard ? orchard : undefined, orchardDensity.effectiveTreeCount);
   const maxSingleDoseMm = isPositiveFinite(sys?.maxSingleDoseMm)
     ? roundTo(sys.maxSingleDoseMm, 1)
     : null;
   const forecastRainNoteUk = buildForecastRainPlanningNote(forecast, lang);
+
+  // Orchard safety invariant: NEVER fabricate a universal fw for orchards when local_wetted_zone is active
+  const orchardFwExplicitlyProvided =
+    !isOrchard ||
+    vwcCoverageBasis !== 'local_wetted_zone' ||
+    (sys?.wettedFractionMode === 'geometry'
+      ? isPositiveFinite(sys.wettedStripWidthM) && isPositiveFinite(sys.lineSpacingM)
+      : isPositiveFinite(sys?.wettedFraction) &&
+        sys!.wettedFraction! >= 0.05 &&
+        sys!.wettedFraction! <= 1.0 &&
+        orchard?.wettedFractionConfirmed !== false);
 
   const warnings: string[] = [];
   if (wettedRes.wettedStripOverlap) {
@@ -457,10 +636,19 @@ export const computeIrrigationRecommendation = ({
     forecast?.thresholdVwc ?? evaluation?.thresholdVwc ?? agro.thresholdVwc;
 
   // Target moisture after irrigation MUST NOT exceed FC (Req 5)
-  const hasCustomTarget = isNonNegativeFinite(sys?.targetVwcPct);
-  const targetWasClampedToFc = hasCustomTarget && sys!.targetVwcPct! > fcVwc;
-  const targetVwc = hasCustomTarget
+  // For orchards: supports explicit targetVwcPct OR editable targetAwPct (default 85% within 80-90% test range)
+  const hasCustomTargetVwc = isNonNegativeFinite(sys?.targetVwcPct);
+  const orchardTargetAwPct =
+    isOrchard && !hasCustomTargetVwc
+      ? isPositiveFinite(orchard?.targetAwPct)
+        ? roundTo(clamp(orchard!.targetAwPct!, 50, 100), 1)
+        : DEFAULT_ORCHARD_TARGET_AW_PCT
+      : null;
+  const targetWasClampedToFc = hasCustomTargetVwc && sys!.targetVwcPct! > fcVwc;
+  const targetVwc = hasCustomTargetVwc
     ? clamp(sys!.targetVwcPct!, 0, fcVwc)
+    : orchardTargetAwPct !== null && Number.isFinite(fcVwc) && Number.isFinite(pwpVwc) && fcVwc > pwpVwc
+    ? roundTo(clamp(pwpVwc + (fcVwc - pwpVwc) * (orchardTargetAwPct / 100), pwpVwc, fcVwc), 2)
     : fcVwc;
 
   if (targetWasClampedToFc) {
@@ -469,6 +657,139 @@ export const computeIrrigationRecommendation = ({
         ? `Target moisture was capped at Field Capacity (FC = ${fcVwc}% VWC) to avoid drainage losses.`
         : `Цільову вологість обмежено польовою вологоємністю (FC = ${fcVwc}% VWC), щоб уникнути втрат на дренаж.`
     );
+  }
+
+  // Orchard winter dormancy / frozen soil guard — never issue irrigation norm
+  const isDormantOrFrozen =
+    isOrchard &&
+    Boolean(
+      agro.isDormancy ||
+        evaluation?.isDormancy ||
+        forecast?.isDormancy ||
+        forecast?.isFrozenSoil ||
+        evaluation?.isFrozenSoil
+    );
+
+  if (isDormantOrFrozen) {
+    const isFrozen = Boolean(forecast?.isFrozenSoil || evaluation?.isFrozenSoil);
+    return {
+      status: 'no_deficit',
+      confidence: evaluation?.calibrationVerified ? 'verified' : 'indicative',
+      confidenceLabelUk: getConfidenceLabel(
+        evaluation?.calibrationVerified ? 'verified' : 'indicative',
+        lang
+      ),
+      isIndicative: !evaluation?.calibrationVerified,
+      isExactBlocked: false,
+      reasonUk: isFrozen
+        ? isEn
+          ? 'Frozen soil (≤ 0°C): irrigation is suspended and recommended norm is 0 mm.'
+          : 'Промерзлий ґрунт (≤ 0°C): полив призупинено, рекомендована норма дорівнює 0 мм.'
+        : isEn
+        ? 'Orchard is in winter dormancy: recommended irrigation norm is 0 mm.'
+        : 'Сад перебуває у фазі зимового спокою: рекомендована норма поливу дорівнює 0 мм.',
+      method,
+      sectorId,
+      vwcCoverageBasis,
+      currentVwc: evaluation?.vwc ?? null,
+      fcVwc: Number.isFinite(fcVwc) ? fcVwc : null,
+      targetVwc: Number.isFinite(targetVwc) ? targetVwc : null,
+      targetWasClampedToFc,
+      thresholdVwc: Number.isFinite(thresholdVwc) ? thresholdVwc : null,
+      rootDepthCm: Number.isFinite(rootDepthCm) ? rootDepthCm : null,
+      efficiency,
+      wettedFraction: wettedRes.wettedFraction,
+      effectiveWettedFactor,
+      wettedStripOverlap: wettedRes.wettedStripOverlap,
+      areaHa,
+      flowM3H: flowRes.flowM3H,
+      flowSource: flowRes.flowSource,
+      calculatedFlowM3HaH: flowRes.calculatedFlowM3HaH,
+      calculatedFlowM3H: flowRes.calculatedFlowM3H,
+      localDeficitMm: 0,
+      netMm: 0,
+      fieldNetMm: 0,
+      grossMm: 0,
+      irrigationM3Ha: 0,
+      totalVolumeM3: areaHa !== null ? 0 : null,
+      durationHours: flowRes.flowM3H !== null && areaHa !== null ? 0 : null,
+      durationFormattedUk: flowRes.flowM3H !== null && areaHa !== null ? formatIrrigationDuration(0, lang) : null,
+      maxSingleDoseMm,
+      splitApplications: 0,
+      perApplicationGrossMm: null,
+      perApplicationM3Ha: null,
+      perApplicationVolumeM3: null,
+      perApplicationDurationHours: null,
+      perApplicationDurationFormattedUk: null,
+      forecastRainNoteUk: null,
+      warnings,
+      isOrchard: true,
+      targetAwPct: orchardTargetAwPct,
+      treesPerHa: orchardDensity.treesPerHa,
+      treeCount: orchardDensity.effectiveTreeCount,
+      treeCountSource: orchardDensity.treeCountSource,
+      litersPerTree: orchardDensity.effectiveTreeCount !== null || orchardDensity.treesPerHa !== null ? 0 : null,
+      perApplicationLitersPerTree: null,
+      needsIrrigationParamsClarification: false,
+    };
+  }
+
+  // Orchard mandatory fw guard: never invent a universal fw when unconfigured/unconfirmed
+  if (isOrchard && !orchardFwExplicitlyProvided) {
+    const clarifyReason = isEn
+      ? 'Irrigation parameters require clarification: specify the wetted area fraction (fw) for this orchard.'
+      : 'Потрібне уточнення параметрів зрошення: вкажіть фактичну частку зволоженої площі (fw) для цього саду.';
+    return {
+      status: 'unavailable',
+      confidence: 'unavailable',
+      confidenceLabelUk: getConfidenceLabel('unavailable', lang),
+      isIndicative: true,
+      isExactBlocked: true,
+      reasonUk: clarifyReason,
+      method,
+      sectorId,
+      vwcCoverageBasis,
+      currentVwc: evaluation?.vwc ?? null,
+      fcVwc: Number.isFinite(fcVwc) ? fcVwc : null,
+      targetVwc: Number.isFinite(targetVwc) ? targetVwc : null,
+      targetWasClampedToFc,
+      thresholdVwc: Number.isFinite(thresholdVwc) ? thresholdVwc : null,
+      rootDepthCm: Number.isFinite(rootDepthCm) ? rootDepthCm : null,
+      efficiency,
+      wettedFraction: wettedRes.wettedFraction,
+      effectiveWettedFactor,
+      wettedStripOverlap: wettedRes.wettedStripOverlap,
+      areaHa,
+      flowM3H: flowRes.flowM3H,
+      flowSource: flowRes.flowSource,
+      calculatedFlowM3HaH: flowRes.calculatedFlowM3HaH,
+      calculatedFlowM3H: flowRes.calculatedFlowM3H,
+      localDeficitMm: null,
+      netMm: null,
+      fieldNetMm: null,
+      grossMm: null,
+      irrigationM3Ha: null,
+      totalVolumeM3: null,
+      durationHours: null,
+      durationFormattedUk: null,
+      maxSingleDoseMm,
+      splitApplications: 0,
+      perApplicationGrossMm: null,
+      perApplicationM3Ha: null,
+      perApplicationVolumeM3: null,
+      perApplicationDurationHours: null,
+      perApplicationDurationFormattedUk: null,
+      forecastRainNoteUk,
+      warnings: [clarifyReason, ...warnings],
+      isOrchard: true,
+      targetAwPct: orchardTargetAwPct,
+      treesPerHa: orchardDensity.treesPerHa,
+      treeCount: orchardDensity.effectiveTreeCount,
+      treeCountSource: orchardDensity.treeCountSource,
+      litersPerTree: null,
+      perApplicationLitersPerTree: null,
+      needsIrrigationParamsClarification: true,
+    };
   }
 
   const hasInvalidCalibration =
@@ -598,13 +919,25 @@ export const computeIrrigationRecommendation = ({
   const grossMm = roundTo(rawGrossMm, 2);
 
   // Req 8: irrigationM3Ha = grossMm * 10; totalVolumeM3 = irrigationM3Ha * areaHa; durationHours = totalVolumeM3 / flowM3H
-  const irrigationM3Ha = roundTo(rawGrossMm * 10, 1);
+  // Keep 1 decimal for legacy vegetable/field/greenhouse stations; 2 decimals for orchard precision (e.g. 93.33 m³/ha)
+  const m3HaDigits = isOrchard ? 2 : 1;
+  const irrigationM3Ha = roundTo(rawGrossMm * 10, m3HaDigits);
   const totalVolumeM3 =
-    areaHa !== null ? roundTo(rawGrossMm * 10 * areaHa, 1) : null;
+    areaHa !== null ? roundTo(rawGrossMm * 10 * areaHa, isOrchard ? 2 : 1) : null;
   const durationHours =
     totalVolumeM3 !== null && flowRes.flowM3H !== null && flowRes.flowM3H > 0
       ? roundTo(totalVolumeM3 / flowRes.flowM3H, 2)
       : null;
+
+  // Orchard liters per tree: uses actual tree count (with area) or planting density treesPerHa
+  let litersPerTree: number | null = null;
+  if (isOrchard) {
+    if (orchardDensity.effectiveTreeCount !== null && orchardDensity.effectiveTreeCount > 0 && areaHa !== null) {
+      litersPerTree = roundTo((rawGrossMm * 10 * areaHa * 1000) / orchardDensity.effectiveTreeCount, 2);
+    } else if (orchardDensity.treesPerHa !== null && orchardDensity.treesPerHa > 0) {
+      litersPerTree = roundTo((rawGrossMm * 10 * 1000) / orchardDensity.treesPerHa, 2);
+    }
+  }
 
   if (grossMm > 0) {
     if (areaHa === null) {
@@ -632,14 +965,18 @@ export const computeIrrigationRecommendation = ({
   const perApplicationGrossMm =
     splitApplications > 0 ? roundTo(grossMm / splitApplications, 2) : null;
   const perApplicationM3Ha =
-    splitApplications > 0 ? roundTo(irrigationM3Ha / splitApplications, 1) : null;
+    splitApplications > 0 ? roundTo(irrigationM3Ha / splitApplications, m3HaDigits) : null;
   const perApplicationVolumeM3 =
     splitApplications > 0 && totalVolumeM3 !== null
-      ? roundTo(totalVolumeM3 / splitApplications, 1)
+      ? roundTo(totalVolumeM3 / splitApplications, isOrchard ? 2 : 1)
       : null;
   const perApplicationDurationHours =
     splitApplications > 0 && durationHours !== null
       ? roundTo(durationHours / splitApplications, 2)
+      : null;
+  const perApplicationLitersPerTree =
+    isOrchard && splitApplications > 0 && litersPerTree !== null
+      ? roundTo(litersPerTree / splitApplications, 2)
       : null;
 
   const status = grossMm <= 0 ? 'no_deficit' : 'ready';
@@ -693,7 +1030,7 @@ export const computeIrrigationRecommendation = ({
     potentialNetMm: roundTo(potentialNet, 2),
     potentialFieldNetMm: roundTo(potentialFieldNet, 2),
     potentialGrossMm: roundTo(potentialGross, 2),
-    potentialIrrigationM3Ha: roundTo(potentialGross * 10, 1),
+    potentialIrrigationM3Ha: roundTo(potentialGross * 10, m3HaDigits),
     netMm,
     fieldNetMm,
     grossMm,
@@ -710,6 +1047,18 @@ export const computeIrrigationRecommendation = ({
     perApplicationDurationFormattedUk: formatIrrigationDuration(perApplicationDurationHours, lang),
     forecastRainNoteUk,
     warnings,
+    ...(isOrchard
+      ? {
+          isOrchard: true,
+          targetAwPct: orchardTargetAwPct,
+          treesPerHa: orchardDensity.treesPerHa,
+          treeCount: orchardDensity.effectiveTreeCount,
+          treeCountSource: orchardDensity.treeCountSource,
+          litersPerTree,
+          perApplicationLitersPerTree,
+          needsIrrigationParamsClarification: false,
+        }
+      : {}),
   };
 };
 
@@ -918,9 +1267,20 @@ export const formatUnifiedRecommendationText = (
         ? 'recommended application norm'
         : 'рекомендована норма подачі';
 
+      const m3HaStr = recommendation.isOrchard
+        ? recommendation.irrigationM3Ha.toFixed(2)
+        : recommendation.irrigationM3Ha.toFixed(1);
       const parts: string[] = [
-        `${normLabel} ${recommendation.grossMm.toFixed(2)} ${isEn ? 'mm' : 'мм'} (${recommendation.irrigationM3Ha.toFixed(1)} ${isEn ? 'm³/ha' : 'м³/га'})`,
+        `${normLabel} ${recommendation.grossMm.toFixed(2)} ${isEn ? 'mm' : 'мм'} (${m3HaStr} ${isEn ? 'm³/ha' : 'м³/га'})`,
       ];
+
+      if (recommendation.isOrchard && recommendation.litersPerTree !== null && recommendation.litersPerTree !== undefined) {
+        parts.push(
+          isEn
+            ? `${recommendation.litersPerTree.toFixed(1)} L/tree`
+            : `${recommendation.litersPerTree.toFixed(1)} л/дерево`
+        );
+      }
 
       if (recommendation.totalVolumeM3 !== null) {
         parts.push(

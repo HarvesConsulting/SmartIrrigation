@@ -1,4 +1,9 @@
 import { CropDefinition, CropStage } from '../types';
+import {
+  getOrchardCropById,
+  isOrchardCropId,
+  orchardCropToCompatCropDefinition,
+} from './orchardCrops';
 
 /**
  * Агрономічний довідник овочевих культур та фаз розвитку (методика FAO-56).
@@ -409,6 +414,9 @@ export const getCropById = (cropId?: string): CropDefinition => {
     if (builtIn) return builtIn;
     const custom = customCropsRegistry.find((c) => c.id === cropId);
     if (custom) return custom;
+    if (isOrchardCropId(cropId)) {
+      return orchardCropToCompatCropDefinition(getOrchardCropById(cropId));
+    }
   }
   return CROPS_DATABASE[0];
 };

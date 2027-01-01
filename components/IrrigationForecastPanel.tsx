@@ -33,6 +33,8 @@ import type {
 } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import { formatUnifiedRecommendationText } from '../utils/irrigationCalculator';
+import { isOrchardCropId } from '../constants/orchardCrops';
+import OrchardScientificInfo from './OrchardScientificInfo';
 
 interface IrrigationForecastPanelProps {
   sensorName: string;
@@ -329,8 +331,17 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
       : t('Ручний', 'Manual');
 
   const isUnavailable = forecast.status === 'not_calibrated' || forecast.status === 'sensor_error';
+  const isOrchard = forecast.cultivationType === 'orchard';
   const cultivationLabel =
-    forecast.cultivationType === 'greenhouse'
+    isOrchard
+      ? `${t('Сад', 'Orchard')}${
+          forecast.cultivar ? ` · ${forecast.cultivar}` : ''
+        }${
+          forecast.sensorRole === 'deep_percolation'
+            ? ` · ${t('Глибинний датчик', 'Deep sensor')}`
+            : ''
+        }`
+      : forecast.cultivationType === 'greenhouse'
       ? `${forecast.isNurseryMode ? t('Теплиця · Розсадник', 'Greenhouse · Nursery') : t('Теплиця', 'Greenhouse')}${
           forecast.sensorTempC !== undefined && forecast.sensorTempC !== null
             ? ` · ${t('T_датч', 'T_sens')} ${forecast.sensorTempC.toFixed(1)}°C`
@@ -416,12 +427,17 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
           </div>
 
           <p className="text-xs text-gray-500 dark:text-gray-400 font-medium leading-snug">
-            {forecast.cropName} · {stageWithDayLabel} · {forecast.soilName} ·{' '}
-            {forecast.cultivationType === 'greenhouse'
+            {forecast.cropName}
+            {forecast.cultivar ? ` (${forecast.cultivar})` : ''} · {stageWithDayLabel} ·{' '}
+            {forecast.soilName} ·{' '}
+            {isOrchard
+              ? t('Сад', 'Orchard')
+              : forecast.cultivationType === 'greenhouse'
               ? forecast.isNurseryMode
                 ? t('Теплиця · Розсадник', 'Greenhouse · Nursery')
                 : t('Теплиця', 'Greenhouse')
               : t('Відкритий ґрунт', 'Open field')}
+            {forecast.sensorDepthCm ? ` · ${t('Датчик', 'Sensor')} ${forecast.sensorDepthCm} ${t('см', 'cm')}` : ''}
           </p>
         </div>
 
@@ -570,7 +586,63 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                   {sectorSummary.configurationWarningUk}
                 </p>
               )}
+
+              {isOrchard && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
+                  {forecast.flowerBudDifferentiationActive && (
+                    <span className="px-2 py-0.5 rounded-lg bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200 font-bold">
+                      {t('Закладання квіткових бруньок (≥65% AW)', 'Flower bud differentiation (≥65% AW)')}
+                    </span>
+                  )}
+                  {forecast.isDormancy && (
+                    <span className="px-2 py-0.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold">
+                      {t('Зимовий спокій — полив не планується', 'Winter dormancy — irrigation paused')}
+                    </span>
+                  )}
+                  {forecast.isFrozenSoil && (
+                    <span className="px-2 py-0.5 rounded-lg bg-sky-100 dark:bg-sky-950/50 text-sky-900 dark:text-sky-200 font-bold">
+                      {t('Промерзлий ґрунт (≤ 0°C)', 'Frozen soil (≤ 0°C)')}
+                    </span>
+                  )}
+                  {forecast.youngOrchardKcNeedsConfirmation && (
+                    <span className="px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 font-bold">
+                      {t('Молодий сад: підтвердіть Kc за кронами', 'Young orchard: confirm canopy-adjusted Kc')}
+                    </span>
+                  )}
+                  {forecast.sensorRole === 'deep_percolation' && (
+                    <span className="px-2 py-0.5 rounded-lg bg-indigo-100 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 font-bold">
+                      {t('Глибинний датчик (контроль просочування)', 'Deep sensor (percolation control)')}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
+
+            {/* Mandatory fw clarification callout for orchards */}
+            {irrigationRecommendation?.needsIrrigationParamsClarification && (
+              <div className="rounded-2xl border border-amber-300 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/35 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <div className="text-xs sm:text-sm font-black text-amber-950 dark:text-amber-100">
+                      {t('Потрібне уточнення параметрів зрошення', 'Irrigation parameters clarification required')}
+                    </div>
+                    <p className="text-xs text-amber-900/90 dark:text-amber-200/90">
+                      {irrigationRecommendation.reasonUk}
+                    </p>
+                  </div>
+                </div>
+                {onOpenConfig && (
+                  <button
+                    type="button"
+                    onClick={onOpenConfig}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shrink-0 transition-colors"
+                  >
+                    {t('Уточнити fw', 'Set fw')}
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* 4 Primary Farmer Action Cards: When / How Much (Norm) / Total Volume / Duration */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 tabular-nums">
@@ -609,13 +681,23 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                   {sectorSummary?.configurationConflict || !irrigationRecommendation || irrigationRecommendation.status === 'unavailable'
                     ? '—'
                     : irrigationRecommendation.irrigationM3Ha !== null
-                    ? `${irrigationRecommendation.irrigationM3Ha.toFixed(1)} ${t('м³/га', 'm³/ha')}`
+                    ? `${irrigationRecommendation.irrigationM3Ha.toFixed(isOrchard ? 2 : 1)} ${t('м³/га', 'm³/ha')}`
                     : '—'}
                 </div>
                 <div className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 font-medium leading-snug">
-                  {irrigationRecommendation && irrigationRecommendation.status !== 'unavailable' && irrigationRecommendation.grossMm !== null
-                    ? `${t('Шар поливу', 'Water depth')}: ${irrigationRecommendation.grossMm > 0 ? irrigationRecommendation.grossMm.toFixed(1) : '0.0'} ${t('мм', 'mm')}`
-                    : irrigationRecommendation?.reasonUk || t('Недоступно', 'Unavailable')}
+                  {irrigationRecommendation && irrigationRecommendation.status !== 'unavailable' && irrigationRecommendation.grossMm !== null ? (
+                    <>
+                      {`${t('Шар поливу', 'Water depth')}: ${irrigationRecommendation.grossMm > 0 ? irrigationRecommendation.grossMm.toFixed(isOrchard ? 2 : 1) : '0.0'} ${t('мм', 'mm')}`}
+                      {irrigationRecommendation.litersPerTree !== null &&
+                        irrigationRecommendation.litersPerTree !== undefined && (
+                          <span className="block font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                            {irrigationRecommendation.litersPerTree} {t('л/дерево', 'L/tree')}
+                          </span>
+                        )}
+                    </>
+                  ) : (
+                    irrigationRecommendation?.reasonUk || t('Недоступно', 'Unavailable')
+                  )}
                 </div>
               </div>
 
@@ -671,6 +753,10 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
                       `Рекомендовано розбити на ${irrigationRecommendation.splitApplications} поливи по ${irrigationRecommendation.perApplicationM3Ha?.toFixed(1)} м³/га (${irrigationRecommendation.perApplicationGrossMm?.toFixed(1)} мм)`,
                       `Recommended split: ${irrigationRecommendation.splitApplications} applications × ${irrigationRecommendation.perApplicationM3Ha?.toFixed(1)} m³/ha (${irrigationRecommendation.perApplicationGrossMm?.toFixed(1)} mm)`
                     )}
+                    {irrigationRecommendation.perApplicationLitersPerTree !== null &&
+                      irrigationRecommendation.perApplicationLitersPerTree !== undefined
+                      ? ` · ${irrigationRecommendation.perApplicationLitersPerTree} ${t('л/дерево', 'L/tree')}`
+                      : ''}
                     {irrigationRecommendation.perApplicationVolumeM3 !== null
                       ? ` · ${irrigationRecommendation.perApplicationVolumeM3.toFixed(1)} ${t('м³', 'm³')}`
                       : ''}
@@ -1248,6 +1334,20 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
               </div>
             )}
           </div>
+
+          {isOrchard && (
+            <div className="space-y-2.5">
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 px-1">
+                {t(
+                  'Примітка: датчик відображає вологість у локальній точці кореневої зони (1/3 або 2/3 Zr), а не середню вологість по всьому саду.',
+                  'Note: the sensor reflects moisture at a local root-zone point (1/3 or 2/3 Zr), not the spatial average of the entire orchard.'
+                )}
+              </p>
+              <OrchardScientificInfo
+                cropId={isOrchardCropId(forecast.orchardCropId) ? forecast.orchardCropId : 'apple'}
+              />
+            </div>
+          )}
         </>
       )}
     </div>

@@ -31,6 +31,7 @@ import {
   Plus,
   Pencil,
   Trash2,
+  TreePine,
 } from 'lucide-react';
 import type {
   SensorCalibration,
@@ -49,8 +50,12 @@ import type {
   SharedFieldPassport,
   SharedFieldSeason,
   CropDefinition,
+  OrchardSettings,
 } from '../types';
 import CustomCropEditorPanel from './CustomCropEditorPanel';
+import OrchardConfigSection from './OrchardConfigSection';
+import OrchardScientificInfo from './OrchardScientificInfo';
+import { isOrchardCropId } from '../constants/orchardCrops';
 import SharedFieldPicker, {
   type CreateSharedFieldRequest,
   type CreateSharedSeasonRequest,
@@ -930,6 +935,27 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
     }));
   };
 
+  const updateOrchardSettings = (patch: Partial<OrchardSettings>) => {
+    handleUpdateCalibration(currentSensor, (current) => {
+      const nextOrchard: OrchardSettings = {
+        ...(current.orchard || {}),
+        ...patch,
+      };
+      const nextIrr =
+        patch.sectorName !== undefined
+          ? {
+              ...(current.irrigationSystem || { method: 'drip' as IrrigationMethod }),
+              sectorId: patch.sectorName.trim() || undefined,
+            }
+          : current.irrigationSystem;
+      return {
+        ...current,
+        orchard: nextOrchard,
+        irrigationSystem: nextIrr,
+      };
+    });
+  };
+
   const handleCropSelect = (cropId: string) => {
     const nextCrop = getCropById(cropId);
     handleUpdateCalibration(currentSensor, (current) => {
@@ -1010,8 +1036,48 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
         patch.customKc = undefined;
       }
 
+      if (nextType === 'orchard') {
+        const orchardCropId = isOrchardCropId(prevSettings.cropId) ? prevSettings.cropId : 'apple';
+        patch.cropId = orchardCropId;
+        patch.stageId = current.orchard?.manualPhaseId || 'budbreak';
+        patch.plantingDate = undefined;
+        patch.autoStage = false;
+        patch.rootDepthCm = undefined;
+        patch.customP = undefined;
+        patch.customKc = undefined;
+      } else if (isOrchardCropId(prevSettings.cropId)) {
+        patch.cropId = DEFAULT_CROP_ID;
+        patch.stageId = DEFAULT_STAGE_ID;
+        patch.rootDepthCm = undefined;
+        patch.customP = undefined;
+        patch.customKc = undefined;
+      }
+
+      const nextIrr: IrrigationSystemSettings | undefined =
+        nextType === 'orchard'
+          ? {
+              ...(current.irrigationSystem || {}),
+              method: 'drip',
+              wettedFraction:
+                current.orchard?.wettedFractionConfirmed === true
+                  ? current.irrigationSystem?.wettedFraction
+                  : undefined,
+            }
+          : current.irrigationSystem;
+
       return {
         ...current,
+        irrigationSystem: nextIrr,
+        orchard:
+          nextType === 'orchard'
+            ? {
+                ...(current.orchard || {}),
+                wettedFractionConfirmed:
+                  current.orchard?.wettedFractionConfirmed === true &&
+                  typeof current.irrigationSystem?.wettedFraction === 'number' &&
+                  current.irrigationSystem.wettedFraction > 0,
+              }
+            : current.orchard,
         agronomicSettings: {
           cropId: DEFAULT_CROP_ID,
           stageId: DEFAULT_STAGE_ID,
@@ -1487,11 +1553,13 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
                           {sMode === 'agronomic' && sAgro
                             ? `${
-                                sAgro.cultivationType === 'greenhouse'
-                                  ? sAgro.isNurseryMode
-                                    ? t('Розсадник', 'Nursery')
-                                    : t('Теплиця', 'Greenhouse')
-                                  : t('Поле', 'Field')
+                                sAgro.cultivationType === 'orchard'
+                                  ? t('Сад', 'Orchard')
+                                  : sAgro.cultivationType === 'greenhouse'
+                                    ? sAgro.isNurseryMode
+                                      ? t('Розсадник', 'Nursery')
+                                      : t('Теплиця', 'Greenhouse')
+                                    : t('Поле', 'Field')
                               } · ${sCropName}`
                             : `${t('Відносний', 'Relative')} · ${formatModelShortLabel(getSensorModel(sCal))}`}
                         </div>
@@ -2830,13 +2898,13 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           {(
                             [
                               {
                                 value: 'open_field' as CultivationType,
                                 icon: Sun,
-                                title: t('Поле (Відкритий ґрунт)', 'Field (Open ground)'),
+                                title: t('Поле (Відкритий ґрунт)', 'Open field'),
                                 desc: t(
                                   'Культура під відкритим небом · прогноз поливу враховує ефективні опади та зовнішній ET₀',
                                   'Open-ground crop · forecast includes effective rainfall and outdoor ET₀'
@@ -2847,8 +2915,17 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                 icon: Home,
                                 title: t('Теплиця', 'Greenhouse'),
                                 desc: t(
-                                  'Закритий ґрунт (+ режим «Розсадник» для розсади) · опади не враховуються, діє K_тепл',
-                                  'Protected cultivation (+ Nursery mode for seedlings) · rain excluded, uses K_gh'
+                                  'Закритий ґрунт (+ режим «Розсадник») · опади не враховуються, діє K_тепл',
+                                  'Protected cultivation (+ Nursery mode) · rain excluded, uses K_gh'
+                                ),
+                              },
+                              {
+                                value: 'orchard' as CultivationType,
+                                icon: TreePine,
+                                title: t('Сад (Плодові)', 'Orchard'),
+                                desc: t(
+                                  'Багаторічні плодові насадження з крапельним зрошенням, фенофазами саду та розрахунком л/дерево',
+                                  'Perennial fruit trees with drip irrigation, orchard phenology & L/tree norms'
                                 ),
                               },
                             ] as const
@@ -3025,7 +3102,31 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         </div>
                       )}
 
-                      {/* 2. Crop, Planting Date & Vegetation Period */}
+                      {/* 2. Perennial Orchard Configuration OR Vegetable Crop & Vegetation Period */}
+                      {resolvedAgro.cultivationType === 'orchard' ? (
+                        <div className="space-y-4 pt-1">
+                          <OrchardConfigSection
+                            section="passport_phenology"
+                            cropId={resolvedAgro.cropId}
+                            onSelectOrchardCrop={(nextCropId) => {
+                              handleCropSelect(nextCropId);
+                              updateOrchardSettings({ manualPhaseId: undefined });
+                            }}
+                            orchard={calibration.orchard || {}}
+                            onChangeOrchard={updateOrchardSettings}
+                            areaHa={calibration.irrigationSystem?.areaHa}
+                          />
+                          <OrchardConfigSection
+                            section="root_sensor"
+                            cropId={resolvedAgro.cropId}
+                            orchard={calibration.orchard || {}}
+                            onChangeOrchard={updateOrchardSettings}
+                            rootDepthCm={agroSettings.rootDepthCm}
+                            onChangeRootDepthCm={(val) => updateAgroSettings({ rootDepthCm: val })}
+                          />
+                        </div>
+                      ) : (
+                      <>
                       <div className="space-y-2.5 pt-1">
                         <span className="block text-xs font-bold text-gray-800 dark:text-gray-100">
                           {resolvedAgro.isNurseryMode
@@ -3533,6 +3634,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           </div>
                         )}
                       </div>
+                      </>
+                      )}
 
                       {/* Collapsible Advanced Agronomic Overrides & Field Coordinates */}
                       <div className="pt-2 border-t border-gray-200 dark:border-gray-800">
@@ -4482,8 +4585,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                   onCommit={(pct) => {
                                     if (pct === undefined) {
                                       updateIrrigationSystem({ wettedFraction: undefined });
+                                      if (resolvedAgro.cultivationType === 'orchard') {
+                                        updateOrchardSettings({ wettedFractionConfirmed: false });
+                                      }
                                     } else {
                                       updateIrrigationSystem({ wettedFraction: pct / 100 });
+                                      if (resolvedAgro.cultivationType === 'orchard') {
+                                        updateOrchardSettings({ wettedFractionConfirmed: true });
+                                      }
                                     }
                                   }}
                                   className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
@@ -4894,6 +5003,31 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                       )}
                     </div>
 
+                    {resolvedAgro.cultivationType === 'orchard' && (
+                      <div className="space-y-3">
+                        <OrchardConfigSection
+                          section="drip_irrigation"
+                          cropId={resolvedAgro.cropId}
+                          orchard={calibration.orchard || {}}
+                          onChangeOrchard={updateOrchardSettings}
+                          areaHa={irrigationSys.areaHa}
+                          wettedFraction={
+                            calibration.orchard?.wettedFractionConfirmed === false
+                              ? undefined
+                              : irrigationSys.wettedFraction
+                          }
+                          onChangeWettedFraction={(val, confirmed) => {
+                            updateIrrigationSystem({ wettedFraction: val });
+                            updateOrchardSettings({ wettedFractionConfirmed: confirmed });
+                          }}
+                          measuredFlowM3H={irrigationSys.flowM3H}
+                        />
+                        <OrchardScientificInfo
+                          cropId={isOrchardCropId(resolvedAgro.cropId) ? resolvedAgro.cropId : 'apple'}
+                        />
+                      </div>
+                    )}
+
                     {/* Live Recommendation Preview */}
                     <div className="p-4 rounded-xl border border-blue-200/80 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20 space-y-3 tabular-nums">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -4943,9 +5077,15 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           </div>
                           <div className="text-sm font-black text-gray-900 dark:text-white mt-0.5">
                             {irrigationPreview.irrigationM3Ha !== null
-                              ? `${irrigationPreview.irrigationM3Ha.toFixed(1)} ${t('м³/га', 'm³/ha')}`
+                              ? `${irrigationPreview.irrigationM3Ha.toFixed(resolvedAgro.cultivationType === 'orchard' ? 2 : 1)} ${t('м³/га', 'm³/ha')}`
                               : '—'}
                           </div>
+                          {irrigationPreview.litersPerTree !== null &&
+                            irrigationPreview.litersPerTree !== undefined && (
+                              <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                                {irrigationPreview.litersPerTree} {t('л/дерево', 'L/tree')}
+                              </div>
+                            )}
                         </div>
                         <div className="bg-white dark:bg-gray-900 rounded-lg p-2.5 border border-gray-200/70 dark:border-gray-800">
                           <div className="text-[10px] text-gray-500 dark:text-gray-400">

@@ -38,6 +38,9 @@ const SMART_CROP_TO_SHARED_CROP: Record<string, string> = {
   carrot: 'Морква',
   watermelon: 'Кавун',
   celery: 'Селера',
+  apple: 'Яблуня',
+  apricot: 'Абрикос',
+  sweet_cherry: 'Черешня',
 };
 
 const SHARED_CROP_MATCHERS: Array<{ cropId: string; keywords: string[] }> = [
@@ -52,6 +55,9 @@ const SHARED_CROP_MATCHERS: Array<{ cropId: string; keywords: string[] }> = [
   { cropId: 'carrot', keywords: ['моркв', 'буряк', 'дайкон', 'carrot', 'beet'] },
   { cropId: 'watermelon', keywords: ['кавун', 'дин', 'watermelon', 'melon'] },
   { cropId: 'celery', keywords: ['селер', 'салат', 'celery', 'lettuce'] },
+  { cropId: 'apple', keywords: ['яблун', 'яблук', 'apple', 'malus'] },
+  { cropId: 'apricot', keywords: ['абрикос', 'apricot', 'armeniaca'] },
+  { cropId: 'sweet_cherry', keywords: ['черешн', 'sweet cherry', 'cherry', 'prunus avium'] },
 ];
 
 /**
@@ -244,9 +250,15 @@ export function applySharedFieldToStationConfig(params: {
     ...(season?.hybridName ? { hybridName: season.hybridName } : {}),
   };
 
-  // Resolve cultivation type
+  // Resolve cultivation type (preserve 'orchard' if already configured or shared field is orchard)
   const nextCultivation: CultivationType =
-    field.cultivationType === 'greenhouse' ? 'greenhouse' : 'open_field';
+    field.cultivationType === 'orchard'
+      ? 'orchard'
+      : field.cultivationType === 'greenhouse'
+      ? 'greenhouse'
+      : prevAgro.cultivationType === 'orchard'
+      ? 'orchard'
+      : 'open_field';
   const nextIsNursery = nextCultivation === 'greenhouse' ? Boolean(prevAgro.isNurseryMode) : false;
 
   // Resolve crop & stage from season (if present)
@@ -403,11 +415,13 @@ export function extractSharedUpdatesFromStation(params: {
       : existingField.areaHa;
 
   const nextCultivation: CultivationType =
-    agro?.cultivationType === 'greenhouse'
+    agro?.cultivationType === 'orchard'
+      ? 'orchard'
+      : agro?.cultivationType === 'greenhouse'
       ? 'greenhouse'
       : agro?.cultivationType === 'open_field'
-        ? 'open_field'
-        : existingField.cultivationType;
+      ? 'open_field'
+      : existingField.cultivationType;
 
   const nextSoilType =
     calibration.soilTypeId

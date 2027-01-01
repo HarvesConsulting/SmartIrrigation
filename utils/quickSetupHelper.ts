@@ -3,6 +3,8 @@ import type {
   InterpretationMode,
   IrrigationMethod,
   IrrigationSystemSettings,
+  OrchardCropId,
+  OrchardSettings,
   SensorCalibration,
   SharedFieldLink,
   StationAgronomicSettings,
@@ -18,6 +20,10 @@ import {
   getDefaultVegetationDaysForContext,
 } from '../constants/crops';
 import {
+  isOrchardCropId,
+  resolveOrchardPhenologyPhase,
+} from '../constants/orchardCrops';
+import {
   DEFAULT_SOIL_TYPE_ID,
   SOIL_TYPES,
   getSoilTypeById,
@@ -28,6 +34,7 @@ import {
   DEFAULT_IRRIGATION_EFFICIENCY,
   DEFAULT_WETTED_FRACTION_BY_METHOD,
   calculateDripSystemFlow,
+  resolveSectorFlowRate,
 } from './irrigationCalculator';
 import {
   extractStationId,
@@ -131,6 +138,12 @@ export interface QuickSetupDraft {
 
   // Step 5 — Station & Calibration
   interpretationMode: InterpretationMode;
+
+  // Perennial orchard settings (used only when cultivationType === 'orchard')
+  orchard?: OrchardSettings;
+  orchardRootDepthCm?: number;
+  orchardWettedFraction?: number;
+  orchardWettedFractionConfirmed?: boolean;
 
   // Baseline tracking so we never overwrite individual pro settings unintentionally
   baseline: {
@@ -260,6 +273,8 @@ export const buildQuickSetupDraftFromStation = ({
     !isNewUnconfigured &&
       (calibration?.mode === 'agronomic' ||
         agro?.cropId ||
+        agro?.cultivationType === 'orchard' ||
+        calibration?.orchard?.orchardName ||
         irr?.areaHa ||
         irr?.method ||
         calibration?.agronomicPoints?.verified ||
@@ -273,7 +288,11 @@ export const buildQuickSetupDraftFromStation = ({
       ? String(irr.areaHa)
       : '';
   const cultivationType: CultivationType =
-    agro?.cultivationType === 'greenhouse' ? 'greenhouse' : 'open_field';
+    agro?.cultivationType === 'orchard'
+      ? 'orchard'
+      : agro?.cultivationType === 'greenhouse'
+        ? 'greenhouse'
+        : 'open_field';
   const isNurseryMode = cultivationType === 'greenhouse' && Boolean(agro?.isNurseryMode);
 
   const hasFieldCoords =
@@ -287,10 +306,23 @@ export const buildQuickSetupDraftFromStation = ({
     : enterpriseLocation.label;
 
   // Step 2 — Crop
-  const cropId = agro?.cropId || DEFAULT_CROP_ID;
+  const cropId =
+    cultivationType === 'orchard'
+      ? isOrchardCropId(agro?.cropId)
+        ? agro!.cropId
+        : 'apple'
+      : agro?.cropId || DEFAULT_CROP_ID;
   const crop = getCropById(cropId);
-  const plantingDate = agro?.plantingDate || '';
+  const plantingDate = cultivationType === 'orchard' ? '' : agro?.plantingDate || '';
   const stageId = agro?.stageId || getCropStageById(crop, undefined, isNurseryMode).id;
+  const orchardSettings: OrchardSettings = calibration?.orchard ? { ...calibration.orchard } : {};
+  const orchardFwConfirmed =
+    cultivationType === 'orchard' &&
+    orchardSettings.wettedFractionConfirmed !== false &&
+    typeof irr?.wettedFraction === 'number' &&
+    Number.isFinite(irr.wettedFraction) &&
+    irr.wettedFraction > 0;
+  const orchardWettedFraction = orchardFwConfirmed ? irr!.wettedFraction : undefined;
 
   // Step 3 — Soil
   let soilChoice: QuickSoilChoice = 'unknown';
@@ -394,6 +426,13 @@ export const buildQuickSetupDraftFromStation = ({
     emitterSpacingM: irr?.emitterSpacingM ? String(irr.emitterSpacingM) : '',
     lineSpacingM: irr?.lineSpacingM ? String(irr.lineSpacingM) : '',
     interpretationMode,
+    orchard: orchardSettings,
+    orchardRootDepthCm:
+      typeof agro?.rootDepthCm === 'number' && Number.isFinite(agro.rootDepthCm)
+        ? agro.rootDepthCm
+        : undefined,
+    orchardWettedFraction,
+    orchardWettedFractionConfirmed: orchardFwConfirmed,
     baseline: {
       cropId: agro?.cropId,
       soilChoice,
@@ -458,26 +497,58 @@ export const applyQuickSetupToStationConfig = (
   };
 
   // 4. Crop & stage (preserve custom overrides if crop was NOT changed by user)
-  const crop = getCropById(draft.cropId);
-  const cropChanged = draft.baseline.cropId !== undefined && draft.baseline.cropId !== draft.cropId;
+  const isOrchard = draft.cultivationType === 'orchard';
+  const effectiveCropId = isOrchard
+    ? isOrchardCropId(draft.cropId)
+      ? draft.cropId
+      : 'apple'
+    : draft.cropId;
+  const crop = getCropById(effectiveCropId);
+  const cropChanged =
+    draft.baseline.cropId !== undefined && draft.baseline.cropId !== effectiveCropId;
   const isNursery = draft.cultivationType === 'greenhouse' && draft.isNurseryMode;
-  const trimmedPlantingDate = draft.plantingDate.trim();
-  const autoStageRes = trimmedPlantingDate
-    ? computeAutoGrowthStage({
-        crop,
-        isNurseryMode: isNursery,
-        plantingDate: trimmedPlantingDate,
-        vegetationDays: cropChanged ? undefined : prevAgro.vegetationDays,
+  const trimmedPlantingDate = isOrchard ? '' : draft.plantingDate.trim();
+  const autoStageRes =
+    !isOrchard && trimmedPlantingDate
+      ? computeAutoGrowthStage({
+          crop,
+          isNurseryMode: isNursery,
+          plantingDate: trimmedPlantingDate,
+          vegetationDays: cropChanged ? undefined : prevAgro.vegetationDays,
+        })
+      : null;
+
+  const orchardDraft: OrchardSettings = isOrchard
+    ? {
+        ...(prevCal?.orchard || {}),
+        ...(draft.orchard || {}),
+        wettedFractionConfirmed: Boolean(
+          draft.orchardWettedFractionConfirmed &&
+            typeof draft.orchardWettedFraction === 'number' &&
+            Number.isFinite(draft.orchardWettedFraction) &&
+            draft.orchardWettedFraction > 0
+        ),
+      }
+    : {};
+
+  const orchardPhaseRes = isOrchard
+    ? resolveOrchardPhenologyPhase({
+        cropId: effectiveCropId as OrchardCropId,
+        orchard: orchardDraft,
       })
     : null;
 
-  const resolvedStageId = autoStageRes
-    ? autoStageRes.stage.id
-    : draft.stageId || getCropStageById(crop, prevAgro.stageId, isNursery).id;
+  const resolvedStageId = isOrchard
+    ? orchardPhaseRes!.phase.id
+    : autoStageRes
+      ? autoStageRes.stage.id
+      : draft.stageId || getCropStageById(crop, prevAgro.stageId, isNursery).id;
 
-  const resolvedVegetationDays = cropChanged
-    ? getDefaultVegetationDaysForContext(crop, isNursery)
-    : prevAgro.vegetationDays ?? getDefaultVegetationDaysForContext(crop, isNursery);
+  const resolvedVegetationDays = isOrchard
+    ? prevAgro.vegetationDays
+    : cropChanged
+      ? getDefaultVegetationDaysForContext(crop, isNursery)
+      : prevAgro.vegetationDays ?? getDefaultVegetationDaysForContext(crop, isNursery);
 
   // Preserve custom thresholdMode if already set; otherwise follow existing app convention
   const nextThresholdMode: ThresholdMode =
@@ -506,20 +577,24 @@ export const applyQuickSetupToStationConfig = (
     stageId: resolvedStageId,
     cultivationType: draft.cultivationType,
     isNurseryMode: isNursery,
-    plantingDate: trimmedPlantingDate || undefined,
+    plantingDate: isOrchard ? undefined : trimmedPlantingDate || undefined,
     vegetationDays: resolvedVegetationDays,
-    autoStage: Boolean(trimmedPlantingDate),
+    autoStage: isOrchard ? false : Boolean(trimmedPlantingDate),
     thresholdMode: nextThresholdMode,
     autoThreshold: nextThresholdMode !== 'manual',
     fieldCoords: nextFieldCoords,
     // Reset custom Kc/p/Zr ONLY if user explicitly switched to a different crop
     ...(cropChanged
       ? {
-          rootDepthCm: undefined,
+          rootDepthCm: isOrchard ? draft.orchardRootDepthCm : undefined,
           customP: undefined,
           customKc: undefined,
         }
-      : {}),
+      : isOrchard
+        ? {
+            rootDepthCm: draft.orchardRootDepthCm ?? prevAgro.rootDepthCm,
+          }
+        : {}),
   };
 
   // 5. Soil & Lab thresholds
@@ -564,8 +639,10 @@ export const applyQuickSetupToStationConfig = (
     : parsePositiveNumber(draft.fieldAreaHa);
 
   const nextSectorId = draft.isSplitIntoSectors
-    ? draft.sectorId.trim() || prevIrr.sectorId || undefined
-    : undefined;
+    ? draft.sectorId.trim() || orchardDraft.sectorName?.trim() || prevIrr.sectorId || undefined
+    : isOrchard && orchardDraft.sectorName?.trim()
+      ? orchardDraft.sectorName.trim()
+      : undefined;
 
   let nextFlowM3H = prevIrr.flowM3H;
   let nextEmitterFlowLh = prevIrr.emitterFlowLh;
@@ -594,9 +671,17 @@ export const applyQuickSetupToStationConfig = (
       ? DEFAULT_IRRIGATION_EFFICIENCY[draft.irrigationMethod]
       : prevIrr.efficiency;
 
-  const nextWettedFraction =
-    prevIrr.wettedFraction === undefined ||
-    (methodChanged && Math.abs(prevIrr.wettedFraction - prevDefWetted) < 0.001)
+  // CRITICAL FOR ORCHARDS: never silently invent a universal fw default (like 0.5).
+  // Only store wettedFraction when the user explicitly entered/confirmed it.
+  const nextWettedFraction = isOrchard
+    ? orchardDraft.wettedFractionConfirmed &&
+      typeof draft.orchardWettedFraction === 'number' &&
+      Number.isFinite(draft.orchardWettedFraction) &&
+      draft.orchardWettedFraction > 0
+      ? draft.orchardWettedFraction
+      : undefined
+    : prevIrr.wettedFraction === undefined ||
+        (methodChanged && Math.abs(prevIrr.wettedFraction - prevDefWetted) < 0.001)
       ? DEFAULT_WETTED_FRACTION_BY_METHOD[draft.irrigationMethod]
       : prevIrr.wettedFraction;
 
@@ -652,6 +737,7 @@ export const applyQuickSetupToStationConfig = (
     agronomicPoints: nextAgronomicPoints,
     agronomicSettings: nextAgro,
     irrigationSystem: nextIrrigationSystem,
+    orchard: isOrchard ? orchardDraft : prevCal?.orchard,
     allowableDepletionPct: prevCal?.allowableDepletionPct ?? 30,
     sharedFieldLink: nextSharedFieldLink,
   };
@@ -677,16 +763,30 @@ export const buildQuickSetupCapabilities = (
   lang: Language
 ): QuickSetupCapabilities => {
   const isEn = lang === 'en';
-  const crop = getCropById(draft.cropId);
+  const isOrchard = draft.cultivationType === 'orchard';
+  const effectiveCropId = isOrchard
+    ? isOrchardCropId(draft.cropId)
+      ? draft.cropId
+      : 'apple'
+    : draft.cropId;
+  const crop = getCropById(effectiveCropId);
   const isNursery = draft.cultivationType === 'greenhouse' && draft.isNurseryMode;
-  const autoStage = draft.plantingDate.trim()
-    ? computeAutoGrowthStage({
-        crop,
-        isNurseryMode: isNursery,
-        plantingDate: draft.plantingDate.trim(),
-      })
-    : null;
-  const stageId = autoStage ? autoStage.stage.id : draft.stageId;
+  const autoStage =
+    !isOrchard && draft.plantingDate.trim()
+      ? computeAutoGrowthStage({
+          crop,
+          isNurseryMode: isNursery,
+          plantingDate: draft.plantingDate.trim(),
+        })
+      : null;
+  const stageId = isOrchard
+    ? resolveOrchardPhenologyPhase({
+        cropId: effectiveCropId as OrchardCropId,
+        orchard: draft.orchard,
+      }).phase.id
+    : autoStage
+      ? autoStage.stage.id
+      : draft.stageId;
 
   const resolvedCropName = getLocalizedCropName(crop.id, lang);
   const resolvedStageName = getLocalizedStageName(crop.id, stageId, lang, isNursery);
@@ -716,7 +816,19 @@ export const buildQuickSetupCapabilities = (
         )
       : { flowM3HaH: null, flowM3H: null };
 
-  const effectiveFlowM3H = measuredFlow ?? dripCalc.flowM3H ?? null;
+  const orchardFlow = isOrchard
+    ? resolveSectorFlowRate(
+        {
+          method: draft.irrigationMethod,
+          areaHa: resolvedAreaHa ?? undefined,
+          flowM3H: measuredFlow ?? undefined,
+        },
+        draft.irrigationMethod,
+        draft.orchard
+      ).flowM3H
+    : null;
+
+  const effectiveFlowM3H = measuredFlow ?? orchardFlow ?? dripCalc.flowM3H ?? null;
   const isRelativeMode = draft.soilChoice === 'unknown' || draft.interpretationMode === 'relative';
   const isIndicativeSoil = draft.soilChoice !== 'unknown' && !draft.useLabSoilAnalysis;
   const isVerifiedCal = Boolean(existingCalibration?.agronomicPoints?.verified);
@@ -812,7 +924,22 @@ export const buildQuickSetupCapabilities = (
     );
   }
 
-  if (!draft.plantingDate.trim()) {
+  if (isOrchard) {
+    if (!draft.orchardWettedFractionConfirmed) {
+      missingToRefine.push(
+        isEn
+          ? 'Confirm orchard wetted area fraction fw (%) to calculate irrigation norm and liters per tree'
+          : 'Уточнити частку зволоженої площі саду fw (%) для розрахунку норми поливу та л/дерево'
+      );
+    }
+    if (draft.orchard?.isYoungOrchard && !draft.orchard?.youngOrchardKcConfirmed) {
+      missingToRefine.push(
+        isEn
+          ? 'Confirm adjusted Kc for young non-bearing orchard based on actual canopy cover (%)'
+          : 'Підтвердити скоригований Kc для молодого саду з урахуванням покриття кронами (%)'
+      );
+    }
+  } else if (!draft.plantingDate.trim()) {
     missingToRefine.push(
       isEn
         ? 'Add planting/sowing date for automatic crop growth stage tracking'

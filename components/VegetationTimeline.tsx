@@ -1,6 +1,9 @@
 import React, { useMemo } from 'react';
+import { Flower2, Snowflake, TreePine } from 'lucide-react';
+import type { CultivationType } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import { buildVegetationTimelineModel } from '../utils/vegetationTimeline';
+import { getOrchardPhasesForCrop, isOrchardCropId } from '../constants/orchardCrops';
 import GrowthStageIcon from './GrowthStageIcon';
 
 export interface VegetationTimelineProps {
@@ -13,6 +16,10 @@ export interface VegetationTimelineProps {
   stageProgressPct?: number | null;
   isAutoStage?: boolean;
   isNurseryMode?: boolean;
+  cultivationType?: CultivationType;
+  isDormancy?: boolean;
+  isYoungOrchard?: boolean;
+  flowerBudDifferentiationActive?: boolean;
 }
 
 const VegetationTimeline: React.FC<VegetationTimelineProps> = ({
@@ -25,24 +32,33 @@ const VegetationTimeline: React.FC<VegetationTimelineProps> = ({
   stageProgressPct,
   isAutoStage,
   isNurseryMode,
+  cultivationType,
+  isDormancy,
+  isYoungOrchard,
+  flowerBudDifferentiationActive,
 }) => {
   const { lang, t } = useLanguage();
 
+  const isOrchard = cultivationType === 'orchard' || isOrchardCropId(cropId);
+
   const model = useMemo(
     () =>
-      buildVegetationTimelineModel({
-        cropId,
-        stageId,
-        stageName,
-        plantingDate,
-        vegetationDays,
-        daysSincePlanting,
-        stageProgressPct,
-        isAutoStage,
-        isNurseryMode,
-        lang,
-      }),
+      isOrchard
+        ? null
+        : buildVegetationTimelineModel({
+            cropId,
+            stageId,
+            stageName,
+            plantingDate,
+            vegetationDays,
+            daysSincePlanting,
+            stageProgressPct,
+            isAutoStage,
+            isNurseryMode,
+            lang,
+          }),
     [
+      isOrchard,
       cropId,
       stageId,
       stageName,
@@ -55,6 +71,68 @@ const VegetationTimeline: React.FC<VegetationTimelineProps> = ({
       lang,
     ]
   );
+
+  if (isOrchard) {
+    const orchardPhases = getOrchardPhasesForCrop(
+      isOrchardCropId(cropId) ? cropId : 'apple',
+      Boolean(isYoungOrchard)
+    );
+    const activeIdx = Math.max(
+      0,
+      orchardPhases.findIndex((p) => p.id === stageId)
+    );
+    const activePhase = orchardPhases[activeIdx] || orchardPhases[0];
+    const phaseLabel =
+      stageName || (lang === 'en' ? activePhase.nameEn : activePhase.nameUk);
+
+    return (
+      <div
+        className="w-full pt-2 border-t border-gray-100 dark:border-gray-800/80 select-none space-y-1.5"
+        aria-label={t('Фенологічна фаза саду', 'Orchard phenological phase')}
+      >
+        <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {isDormancy ? (
+              <Snowflake className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+            ) : (
+              <TreePine className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            )}
+            <span className="font-bold text-gray-800 dark:text-gray-100 truncate" title={phaseLabel}>
+              {phaseLabel}
+            </span>
+          </div>
+          <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+            {t('Фаза', 'Phase')} {activeIdx + 1}/{orchardPhases.length}
+          </span>
+        </div>
+
+        <div className="flex w-full h-2 gap-[2px] rounded-full overflow-hidden">
+          {orchardPhases.map((ph, idx) => (
+            <div
+              key={ph.id}
+              title={lang === 'en' ? ph.nameEn : ph.nameUk}
+              className={`flex-1 h-full first:rounded-l-full last:rounded-r-full transition-colors ${
+                idx < activeIdx
+                  ? 'bg-emerald-600 dark:bg-emerald-500'
+                  : idx === activeIdx
+                    ? isDormancy
+                      ? 'bg-slate-400 dark:bg-slate-500'
+                      : 'bg-emerald-400 dark:bg-emerald-400 ring-1 ring-inset ring-emerald-700/40'
+                    : 'bg-gray-200 dark:bg-gray-700/80'
+              }`}
+            />
+          ))}
+        </div>
+
+        {flowerBudDifferentiationActive && (
+          <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-700 dark:text-rose-300">
+            <Flower2 className="w-3 h-3 shrink-0" />
+            <span>{t('Закладання квіткових бруньок (≥65% AW)', 'Flower bud differentiation (≥65% AW)')}</span>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (!model) return null;
 

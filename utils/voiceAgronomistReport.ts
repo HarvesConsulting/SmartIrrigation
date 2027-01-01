@@ -317,6 +317,14 @@ function buildNormPhrase(
   }
 
   const m3Ha = Math.round(irrRec.irrigationM3Ha);
+  const litersPerTree =
+    irrRec.isOrchard &&
+    irrRec.litersPerTree !== null &&
+    irrRec.litersPerTree !== undefined &&
+    Number.isFinite(irrRec.litersPerTree) &&
+    irrRec.litersPerTree > 0
+      ? Math.round(irrRec.litersPerTree)
+      : null;
   const totalVol =
     irrRec.totalVolumeM3 !== null && Number.isFinite(irrRec.totalVolumeM3) && irrRec.totalVolumeM3 > 0
       ? Math.round(irrRec.totalVolumeM3)
@@ -328,11 +336,15 @@ function buildNormPhrase(
     const normWord = isIndicative ? 'орієнтовна норма' : 'норма поливу';
     if (compact) {
       const parts = [`${normWord} ${m3Ha} м³/га`];
+      if (litersPerTree !== null) parts.push(`${litersPerTree} л/дерево`);
       if (durationStr) parts.push(`близько ${durationStr}`);
       return `${parts.join(', ')}.`;
     }
 
     const parts: string[] = [`${normWord.charAt(0).toUpperCase()}${normWord.slice(1)}: ${m3Ha} м³/га`];
+    if (litersPerTree !== null) {
+      parts.push(`${litersPerTree} л на дерево`);
+    }
     if (totalVol !== null) {
       parts.push(`об’єм ${totalVol} м³`);
     }
@@ -354,11 +366,15 @@ function buildNormPhrase(
   const normLabel = isIndicative ? 'indicative norm' : 'irrigation norm';
   if (compact) {
     const parts = [`${normLabel} ${m3Ha} m³/ha`];
+    if (litersPerTree !== null) parts.push(`${litersPerTree} L/tree`);
     if (durationStr) parts.push(`about ${durationStr}`);
     return `${parts.join(', ')}.`;
   }
 
   const parts: string[] = [`${normLabel.charAt(0).toUpperCase()}${normLabel.slice(1)}: ${m3Ha} m³/ha`];
+  if (litersPerTree !== null) {
+    parts.push(`${litersPerTree} L per tree`);
+  }
   if (totalVol !== null) {
     parts.push(`total ${totalVol} m³`);
   }
@@ -797,7 +813,17 @@ export function generateSensorReport(
         }
         case 'no_irrigation':
         default: {
-          if (whenLabel && !isUndetermined) {
+          if (snapshot.decision.isFrozenSoil) {
+            pushBoth(
+              `${displaySubject}: ґрунт промерзлий (≤ 0 °C), полив призупинено.`,
+              `${speechSubject}: ґрунт промерзлий, полив призупинено.`
+            );
+          } else if (snapshot.decision.isDormancy) {
+            pushBoth(
+              `${displaySubject}: зимовий спокій, полив не потрібен.`,
+              `${speechSubject}: зимовий спокій, полив не потрібен.`
+            );
+          } else if (whenLabel && !isUndetermined) {
             pushBoth(
               `${displaySubject}: вологість у нормі, наступний полив ${whenLabel.toLowerCase()}.`,
               `${speechSubject}: вологість у нормі, наступний полив ${whenLabel.toLowerCase()}.`
@@ -854,7 +880,17 @@ export function generateSensorReport(
         }
         case 'no_irrigation':
         default: {
-          if (whenLabel && !isUndetermined) {
+          if (snapshot.decision.isFrozenSoil) {
+            pushBoth(
+              `${displaySubject}: frozen soil (≤ 0 °C), irrigation suspended.`,
+              `${speechSubject}: frozen soil, irrigation suspended.`
+            );
+          } else if (snapshot.decision.isDormancy) {
+            pushBoth(
+              `${displaySubject}: winter dormancy, no irrigation needed.`,
+              `${speechSubject}: winter dormancy, no irrigation needed.`
+            );
+          } else if (whenLabel && !isUndetermined) {
             pushBoth(
               `${displaySubject}: moisture optimal, next irrigation ${whenLabel.toLowerCase()}.`,
               `${speechSubject}: moisture optimal, next irrigation ${whenLabel.toLowerCase()}.`

@@ -267,8 +267,8 @@
         },
         "cultivationType": {
           "type": "string",
-          "description": "Open field or greenhouse cultivation.",
-          "enum": ["open_field", "greenhouse"]
+          "description": "Open field, greenhouse, or perennial fruit orchard cultivation.",
+          "enum": ["open_field", "greenhouse", "orchard"]
         },
         "isNurseryMode": {
           "type": "boolean",
@@ -522,6 +522,85 @@
         "updatedAt"
       ]
     },
+    "StationOrchardConfig": {
+      "title": "StationOrchardConfig",
+      "description": "Dedicated per-station perennial fruit orchard passport, planting geometry, phenological phases, sensor depth/role, and drip irrigation settings stored alongside stations.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "enterpriseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stationDocId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sensorKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "orchardName": { "type": "string", "maxLength": 100 },
+        "sectorName": { "type": "string", "maxLength": 80 },
+        "cultivar": { "type": "string", "maxLength": 80 },
+        "rootstock": { "type": "string", "maxLength": 80 },
+        "plantingYear": { "type": "number" },
+        "isYoungOrchard": { "type": "boolean" },
+        "youngOrchardKcConfirmed": { "type": "boolean" },
+        "rowSpacingM": { "type": "number" },
+        "treeSpacingM": { "type": "number" },
+        "actualTreeCount": { "type": "number" },
+        "treeHeightM": { "type": "number" },
+        "canopyCoverPct": { "type": "number" },
+        "interRowCover": { "type": "string", "enum": ["bare_soil", "active_ground_cover"] },
+        "sensorDepthCm": { "type": "number" },
+        "sensorRole": { "type": "string", "enum": ["primary_timing", "deep_percolation"] },
+        "layerThicknessCm": { "type": "number" },
+        "manualPhaseId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "flowerBudDifferentiationActive": { "type": "boolean" },
+        "customPhaseThresholdAwPct": { "type": "number" },
+        "targetAwPct": { "type": "number" },
+        "wettedFractionConfirmed": { "type": "boolean" },
+        "emittersPerTree": { "type": "number" },
+        "emitterFlowLh": { "type": "number" },
+        "dripLinesPerRow": { "type": "number" },
+        "dripLineFlowLhm": { "type": "number" },
+        "budbreakDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "bloomDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "fruitSetDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "pitHardeningDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "harvestDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "postHarvestEndDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "leafFallDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "dormancyStartDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "flowerBudStartDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "flowerBudEndDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "enterpriseId",
+        "stationDocId",
+        "sensorKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "LoginActivity": {
       "title": "LoginActivity",
       "description": "Per-user unique login statistics record (1 document per verified user, keyed by UID). Readable by the owning user and the verified app admin.",
@@ -702,6 +781,10 @@
     "/users/{userId}/enterprises/{enterpriseId}/irrigationConfigs/{stationDocId}": {
       "schema": { "$ref": "#/entities/StationIrrigationConfig" },
       "description": "Per-station irrigation hydraulic, wetted area, efficiency, and norm settings stored alongside stations."
+    },
+    "/users/{userId}/enterprises/{enterpriseId}/orchardConfigs/{stationDocId}": {
+      "schema": { "$ref": "#/entities/StationOrchardConfig" },
+      "description": "Per-station perennial fruit orchard passport, geometry, phenology, sensor depth/role, and drip settings stored alongside stations."
     },
     "/loginActivity/{userId}": {
       "schema": { "$ref": "#/entities/LoginActivity" },

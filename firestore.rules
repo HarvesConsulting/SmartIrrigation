@@ -305,7 +305,7 @@ service cloud.firestore {
     function isValidStationConfigAgro(d) {
       return (!('cropId' in d) || (d.cropId is string && d.cropId.size() <= 64 && d.cropId.matches('^[a-zA-Z0-9_\\-]*$')))
         && (!('stageId' in d) || (d.stageId is string && d.stageId.size() <= 64 && d.stageId.matches('^[a-zA-Z0-9_\\-]*$')))
-        && (!('cultivationType' in d) || d.cultivationType in ['open_field', 'greenhouse'])
+        && (!('cultivationType' in d) || d.cultivationType in ['open_field', 'greenhouse', 'orchard'])
         && (!('isNurseryMode' in d) || d.isNurseryMode is bool)
         && (!('plantingDate' in d) || (d.plantingDate is string && d.plantingDate.size() == 10 && d.plantingDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
         && (!('vegetationDays' in d) || (d.vegetationDays is number && d.vegetationDays >= 7 && d.vegetationDays <= 365))
@@ -403,6 +403,122 @@ service cloud.firestore {
         && (!('hybridName' in d) || (('sharedFieldId' in d) && d.hybridName is string && d.hybridName.size() <= 120))
         && d.createdAt is timestamp
         && d.updatedAt is timestamp;
+    }
+
+    function isIsoDateField(d, field) {
+      return !(field in d)
+        || (d[field] is string && d[field].size() == 10 && d[field].matches('^\\d{4}-\\d{2}-\\d{2}$'));
+    }
+
+    function isValidStationOrchardCore(d, userId, enterpriseId, stationDocId) {
+      let keys = d.keys();
+      return keys.hasAll([
+          'ownerId',
+          'enterpriseId',
+          'stationDocId',
+          'sensorKey',
+          'createdAt',
+          'updatedAt'
+        ])
+        && keys.hasOnly([
+          'ownerId',
+          'enterpriseId',
+          'stationDocId',
+          'sensorKey',
+          'orchardName',
+          'sectorName',
+          'cultivar',
+          'rootstock',
+          'plantingYear',
+          'isYoungOrchard',
+          'youngOrchardKcConfirmed',
+          'rowSpacingM',
+          'treeSpacingM',
+          'actualTreeCount',
+          'treeHeightM',
+          'canopyCoverPct',
+          'interRowCover',
+          'sensorDepthCm',
+          'sensorRole',
+          'layerThicknessCm',
+          'manualPhaseId',
+          'flowerBudDifferentiationActive',
+          'customPhaseThresholdAwPct',
+          'targetAwPct',
+          'wettedFractionConfirmed',
+          'emittersPerTree',
+          'emitterFlowLh',
+          'dripLinesPerRow',
+          'dripLineFlowLhm',
+          'budbreakDate',
+          'bloomDate',
+          'fruitSetDate',
+          'pitHardeningDate',
+          'harvestDate',
+          'postHarvestEndDate',
+          'leafFallDate',
+          'dormancyStartDate',
+          'flowerBudStartDate',
+          'flowerBudEndDate',
+          'createdAt',
+          'updatedAt'
+        ])
+        && d.ownerId == userId
+        && d.ownerId == request.auth.uid
+        && d.enterpriseId == enterpriseId
+        && d.stationDocId == stationDocId
+        && d.sensorKey is string
+        && d.sensorKey.size() >= 1
+        && d.sensorKey.size() <= 100
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidStationOrchardParams(d) {
+      return (!('orchardName' in d) || (d.orchardName is string && d.orchardName.size() <= 100))
+        && (!('sectorName' in d) || (d.sectorName is string && d.sectorName.size() <= 80))
+        && (!('cultivar' in d) || (d.cultivar is string && d.cultivar.size() <= 80))
+        && (!('rootstock' in d) || (d.rootstock is string && d.rootstock.size() <= 80))
+        && (!('plantingYear' in d) || (d.plantingYear is int && d.plantingYear >= 1950 && d.plantingYear <= 2100))
+        && (!('isYoungOrchard' in d) || d.isYoungOrchard is bool)
+        && (!('youngOrchardKcConfirmed' in d) || d.youngOrchardKcConfirmed is bool)
+        && (!('rowSpacingM' in d) || (d.rowSpacingM is number && d.rowSpacingM >= 0.5 && d.rowSpacingM <= 20))
+        && (!('treeSpacingM' in d) || (d.treeSpacingM is number && d.treeSpacingM >= 0.3 && d.treeSpacingM <= 20))
+        && (!('actualTreeCount' in d) || (d.actualTreeCount is int && d.actualTreeCount >= 1 && d.actualTreeCount <= 1000000))
+        && (!('treeHeightM' in d) || (d.treeHeightM is number && d.treeHeightM >= 0.5 && d.treeHeightM <= 15))
+        && (!('canopyCoverPct' in d) || (d.canopyCoverPct is number && d.canopyCoverPct >= 1 && d.canopyCoverPct <= 100))
+        && (!('interRowCover' in d) || d.interRowCover in ['bare_soil', 'active_ground_cover'])
+        && (!('sensorDepthCm' in d) || (d.sensorDepthCm is number && d.sensorDepthCm >= 1 && d.sensorDepthCm <= 300))
+        && (!('sensorRole' in d) || d.sensorRole in ['primary_timing', 'deep_percolation'])
+        && (!('layerThicknessCm' in d) || (d.layerThicknessCm is number && d.layerThicknessCm >= 1 && d.layerThicknessCm <= 300))
+        && (!('manualPhaseId' in d) || (d.manualPhaseId is string && d.manualPhaseId.size() <= 64 && d.manualPhaseId.matches('^[a-zA-Z0-9_\\-]+$')))
+        && (!('flowerBudDifferentiationActive' in d) || d.flowerBudDifferentiationActive is bool)
+        && (!('customPhaseThresholdAwPct' in d) || (d.customPhaseThresholdAwPct is number && d.customPhaseThresholdAwPct >= 10 && d.customPhaseThresholdAwPct <= 95))
+        && (!('targetAwPct' in d) || (d.targetAwPct is number && d.targetAwPct >= 50 && d.targetAwPct <= 100))
+        && (!('wettedFractionConfirmed' in d) || d.wettedFractionConfirmed is bool)
+        && (!('emittersPerTree' in d) || (d.emittersPerTree is number && d.emittersPerTree >= 0.1 && d.emittersPerTree <= 50))
+        && (!('emitterFlowLh' in d) || (d.emitterFlowLh is number && d.emitterFlowLh >= 0.05 && d.emitterFlowLh <= 500))
+        && (!('dripLinesPerRow' in d) || (d.dripLinesPerRow is int && d.dripLinesPerRow >= 1 && d.dripLinesPerRow <= 10))
+        && (!('dripLineFlowLhm' in d) || (d.dripLineFlowLhm is number && d.dripLineFlowLhm >= 0.05 && d.dripLineFlowLhm <= 200));
+    }
+
+    function isValidStationOrchardDates(d) {
+      return isIsoDateField(d, 'budbreakDate')
+        && isIsoDateField(d, 'bloomDate')
+        && isIsoDateField(d, 'fruitSetDate')
+        && isIsoDateField(d, 'pitHardeningDate')
+        && isIsoDateField(d, 'harvestDate')
+        && isIsoDateField(d, 'postHarvestEndDate')
+        && isIsoDateField(d, 'leafFallDate')
+        && isIsoDateField(d, 'dormancyStartDate')
+        && isIsoDateField(d, 'flowerBudStartDate')
+        && isIsoDateField(d, 'flowerBudEndDate');
+    }
+
+    function isValidStationOrchardConfig(d, userId, enterpriseId, stationDocId) {
+      return isValidStationOrchardCore(d, userId, enterpriseId, stationDocId)
+        && isValidStationOrchardParams(d)
+        && isValidStationOrchardDates(d);
     }
 
     function isValidLoginActivity(data, userId) {
@@ -779,6 +895,92 @@ service cloud.firestore {
               'sharedSeasonId',
               'sharedSeasonYear',
               'hybridName',
+              'updatedAt'
+            ])
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow delete: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && existing().ownerId == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+        }
+
+        // =====================================================================
+        // Collection 3c: /users/{userId}/enterprises/{enterpriseId}/orchardConfigs/{stationDocId}
+        // =====================================================================
+        match /orchardConfigs/{stationDocId} {
+          allow get: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && (resource == null || (existing().ownerId == request.auth.uid && existing().enterpriseId == enterpriseId))
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow list: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && existing().ownerId == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow create: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && isValidStationOrchardConfig(incoming(), userId, enterpriseId, stationDocId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow update: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && isValidStationOrchardConfig(incoming(), userId, enterpriseId, stationDocId)
+            && existing().ownerId == request.auth.uid
+            && incoming().ownerId == existing().ownerId
+            && incoming().enterpriseId == existing().enterpriseId
+            && incoming().stationDocId == existing().stationDocId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'sensorKey',
+              'orchardName',
+              'sectorName',
+              'cultivar',
+              'rootstock',
+              'plantingYear',
+              'isYoungOrchard',
+              'youngOrchardKcConfirmed',
+              'rowSpacingM',
+              'treeSpacingM',
+              'actualTreeCount',
+              'treeHeightM',
+              'canopyCoverPct',
+              'interRowCover',
+              'sensorDepthCm',
+              'sensorRole',
+              'layerThicknessCm',
+              'manualPhaseId',
+              'flowerBudDifferentiationActive',
+              'customPhaseThresholdAwPct',
+              'targetAwPct',
+              'wettedFractionConfirmed',
+              'emittersPerTree',
+              'emitterFlowLh',
+              'dripLinesPerRow',
+              'dripLineFlowLhm',
+              'budbreakDate',
+              'bloomDate',
+              'fruitSetDate',
+              'pitHardeningDate',
+              'harvestDate',
+              'postHarvestEndDate',
+              'leafFallDate',
+              'dormancyStartDate',
+              'flowerBudStartDate',
+              'flowerBudEndDate',
               'updatedAt'
             ])
             && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));

@@ -10,6 +10,10 @@ import {
   IrrigationForecastResult,
   IrrigationMethod,
   MoistureEvaluation,
+  OrchardCropId,
+  OrchardInterRowCover,
+  OrchardPhaseId,
+  OrchardSensorRole,
   SensorCalibration,
   SoilThresholds,
   SparklinePoint,
@@ -32,6 +36,15 @@ import {
   getCropStageById,
   getDefaultVegetationDaysForContext,
 } from '../constants/crops';
+import {
+  calculateOrchardDensityAndTrees,
+  getOrchardCropById,
+  getOrchardPhaseDefinition,
+  interpolateOrchardSeasonalKc,
+  isOrchardCropId,
+  resolveOrchardPhaseThresholdAw,
+  resolveOrchardPhenologyPhase,
+} from '../constants/orchardCrops';
 import type { Language } from '../contexts/LanguageContext';
 import {
   getLocalizedCropName,
@@ -126,6 +139,8 @@ export const calculateDynamicFao56Threshold = (params: {
   manualThresholdAwPct?: number;
   cultivationType?: CultivationType;
   greenhouseDynamicAllowed?: boolean;
+  /** Optional FAO-56 Table 22 base p (e.g. 0.50 for deciduous orchards) used to compute capped dynamic adjustment */
+  fao56BaseP?: number;
   lang?: Language;
 }): DynamicThresholdResult => {
   const {
@@ -137,6 +152,7 @@ export const calculateDynamicFao56Threshold = (params: {
     manualThresholdAwPct,
     cultivationType = 'open_field',
     greenhouseDynamicAllowed = true,
+    fao56BaseP,
     lang = 'ua',
   } = params;
   const isEn = lang === 'en';
@@ -247,15 +263,27 @@ export const calculateDynamicFao56Threshold = (params: {
   }
 
   const safeEtc = parseFloat((dailyEtcMm as number).toFixed(2));
-  const rawAdjustedP = safeBaseP + FAO56_DYNAMIC_SLOPE * (FAO56_DYNAMIC_REF_ETC_MM - safeEtc);
+  const isOrchardCapped = cultivationType === 'orchard';
+  const dynamicAnchorP =
+    isOrchardCapped && typeof fao56BaseP === 'number' && Number.isFinite(fao56BaseP)
+      ? Math.max(0.1, Math.min(0.8, fao56BaseP))
+      : safeBaseP;
+  const rawAdjustedP = dynamicAnchorP + FAO56_DYNAMIC_SLOPE * (FAO56_DYNAMIC_REF_ETC_MM - safeEtc);
+  const clampedFaoP = Math.max(FAO56_DYNAMIC_P_MIN, Math.min(FAO56_DYNAMIC_P_MAX, rawAdjustedP));
+  // Orchard safety invariant: FAO-56 dynamic mode NEVER allows deeper depletion (larger p / lower AW%)
+  // than the active phenological phase threshold (safeBaseP).
   const adjustedP = parseFloat(
-    Math.max(FAO56_DYNAMIC_P_MIN, Math.min(FAO56_DYNAMIC_P_MAX, rawAdjustedP)).toFixed(3)
+    (isOrchardCapped ? Math.min(safeBaseP, clampedFaoP) : clampedFaoP).toFixed(3)
   );
   const thresholdAwPct = parseFloat(((1 - adjustedP) * 100).toFixed(1));
   const thresholdVwc = parseFloat((soilThresholds.fc - adjustedP * span).toFixed(1));
 
   let reasonUk: string;
-  if (Math.abs(adjustedP - safeBaseP) < 0.002) {
+  if (isOrchardCapped && clampedFaoP > safeBaseP + 0.001) {
+    reasonUk = isEn
+      ? `ETc (${safeEtc.toFixed(1)} mm/d): capped by active orchard phase threshold (${baseThresholdAwPct}% AW — deeper depletion is not allowed)`
+      : `ETc (${safeEtc.toFixed(1)} мм/д): обмежено порогом активної фенофази саду (${baseThresholdAwPct}% AW — глибше висушування не допускається)`;
+  } else if (Math.abs(adjustedP - safeBaseP) < 0.002) {
     reasonUk = isEn
       ? `Moderate ETc (${safeEtc.toFixed(1)} mm/d ≈ 5.0) — threshold matches base`
       : `Помірна ETc (${safeEtc.toFixed(1)} мм/д ≈ 5.0) — поріг відповідає базовому`;
@@ -340,6 +368,25 @@ export interface ResolvedAgronomics {
   thresholdDynamicApplied: boolean;
   thresholdFallbackToStatic: boolean;
   thresholdAdjustmentReasonUk: string;
+  // Optional perennial orchard metadata (present only when cultivationType === 'orchard')
+  orchardCropId?: OrchardCropId;
+  orchardPhaseId?: OrchardPhaseId;
+  orchardPhaseSource?: 'manual' | 'calendar' | 'default';
+  flowerBudDifferentiationActive?: boolean;
+  isDormancy?: boolean;
+  isYoungOrchard?: boolean;
+  youngOrchardKcNeedsConfirmation?: boolean;
+  thresholdIsPreliminaryPreset?: boolean;
+  fao56BaseP?: number;
+  sensorDepthCm?: number | null;
+  sensorRole?: OrchardSensorRole;
+  interRowCover?: OrchardInterRowCover;
+  canopyCoverPct?: number | null;
+  treesPerHa?: number | null;
+  treeCount?: number | null;
+  orchardName?: string;
+  sectorName?: string;
+  cultivar?: string;
 }
 
 /**
@@ -364,6 +411,191 @@ export const resolveStationAgronomics = (
       ? 'heated'
       : 'unheated';
   const isNurseryMode = cultivationType === 'greenhouse' && Boolean(settings?.isNurseryMode);
+
+  // =========================================================================
+  // PERENNIAL ORCHARD BRANCH (strictly isolated from vegetable/field/greenhouse logic)
+  // =========================================================================
+  if (cultivationType === 'orchard') {
+    const orchard = calibration?.orchard;
+    const orchardCropId: OrchardCropId = isOrchardCropId(settings?.cropId)
+      ? settings!.cropId
+      : 'apple';
+    const orchardCrop = getOrchardCropById(orchardCropId);
+    const isYoungOrchard = orchard?.isYoungOrchard === true;
+    const interRowCover: OrchardInterRowCover =
+      orchard?.interRowCover === 'active_ground_cover' ? 'active_ground_cover' : 'bare_soil';
+
+    const phaseResolution = resolveOrchardPhenologyPhase({
+      cropId: orchardCropId,
+      orchard,
+      fallbackStageId: settings?.stageId,
+      referenceDate: dynamicContext?.referenceDate,
+    });
+    const phaseDef = phaseResolution.phase;
+    const flowerBudDifferentiationActive = phaseResolution.flowerBudDifferentiationActive;
+    const isDormancy = phaseResolution.isDormancy;
+
+    const kcResult = interpolateOrchardSeasonalKc({
+      cropId: orchardCropId,
+      phaseId: phaseDef.id,
+      interRowCover,
+      orchard,
+      customKc: settings?.customKc,
+    });
+
+    const thresholdPreset = resolveOrchardPhaseThresholdAw({
+      cropId: orchardCropId,
+      phaseId: phaseDef.id,
+      isYoungOrchard,
+      flowerBudDifferentiationActive,
+      customPhaseAwPct: orchard?.customPhaseThresholdAwPct,
+    });
+
+    const soilFactor =
+      settings?.customSoilFactor !== undefined && !isNaN(settings.customSoilFactor)
+        ? Math.max(0.7, Math.min(1.3, settings.customSoilFactor))
+        : soilType.soilFactor;
+
+    const manualDailyEtcMm =
+      settings?.manualDailyEtcMm !== undefined &&
+      settings.manualDailyEtcMm !== null &&
+      Number.isFinite(settings.manualDailyEtcMm) &&
+      settings.manualDailyEtcMm > 0
+        ? parseFloat(
+            Math.max(
+              MIN_MANUAL_DAILY_ETC_MM,
+              Math.min(MAX_MANUAL_DAILY_ETC_MM, settings.manualDailyEtcMm)
+            ).toFixed(2)
+          )
+        : null;
+
+    // Effective root zone depth Zr (cm) is strictly separate from sensor installation depth
+    const rootDepthCm =
+      settings?.rootDepthCm !== undefined && !isNaN(settings.rootDepthCm)
+        ? Math.max(10, Math.min(250, settings.rootDepthCm))
+        : orchardCrop.defaultRootDepthCm;
+
+    const sensorDepthCm =
+      orchard?.sensorDepthCm !== undefined &&
+      orchard.sensorDepthCm !== null &&
+      Number.isFinite(orchard.sensorDepthCm) &&
+      orchard.sensorDepthCm > 0
+        ? Math.max(5, Math.min(250, orchard.sensorDepthCm))
+        : null;
+    const sensorRole: OrchardSensorRole =
+      orchard?.sensorRole === 'deep_percolation' ? 'deep_percolation' : 'primary_timing';
+
+    const stageP =
+      settings?.customP !== undefined && !isNaN(settings.customP)
+        ? Math.max(0.1, Math.min(0.75, settings.customP))
+        : parseFloat(((100 - thresholdPreset.thresholdAwPct) / 100).toFixed(3));
+    const baseP = stageP;
+
+    const thresholdMode = resolveThresholdMode(calibration);
+    const autoThreshold = thresholdMode !== 'manual';
+
+    const effectiveManualAw =
+      manualThresholdAwPct !== undefined
+        ? manualThresholdAwPct
+        : calibration?.allowableDepletionPct !== undefined
+        ? 100 - calibration.allowableDepletionPct
+        : thresholdPreset.thresholdAwPct;
+
+    const resolvedDynamicEtc =
+      manualDailyEtcMm !== null ? manualDailyEtcMm : (dynamicContext?.dailyEtcMm ?? null);
+    const resolvedDynamicWeatherValid =
+      manualDailyEtcMm !== null ? true : (dynamicContext?.weatherValid ?? false);
+
+    const thresholdEval = calculateDynamicFao56Threshold({
+      pBase: baseP,
+      soilThresholds,
+      thresholdMode,
+      dailyEtcMm: resolvedDynamicEtc,
+      weatherValid: resolvedDynamicWeatherValid,
+      manualThresholdAwPct: effectiveManualAw,
+      cultivationType: 'orchard',
+      greenhouseDynamicAllowed: true,
+      fao56BaseP: orchardCrop.fao56BaseP,
+      lang: dynamicContext?.lang ?? 'ua',
+    });
+
+    const density = calculateOrchardDensityAndTrees({
+      rowSpacingM: orchard?.rowSpacingM,
+      treeSpacingM: orchard?.treeSpacingM,
+      areaHa: calibration?.irrigationSystem?.areaHa,
+      actualTreeCount: orchard?.actualTreeCount,
+    });
+
+    const isPastHarvest =
+      phaseDef.id === 'early_postharvest' ||
+      phaseDef.id === 'late_postharvest' ||
+      phaseDef.id === 'leaf_fall';
+
+    return {
+      soilId: soilType.id,
+      soilName: soilType.name.split(' (')[0],
+      soilThresholds,
+      soilFactor,
+      cropId: orchardCrop.id,
+      cropName: calibration?.cropName?.trim() || orchardCrop.nameUk,
+      stageId: phaseDef.id,
+      stageName: phaseDef.nameUk,
+      cultivationType: 'orchard',
+      greenhouseType: 'unheated',
+      isNurseryMode: false,
+      plantingDate: undefined,
+      vegetationDays: 0,
+      daysSincePlanting: null,
+      stageProgressPct: null,
+      isAutoStage: phaseResolution.phaseSource === 'calendar',
+      isPrePlanting: false,
+      isPastHarvest,
+      daysUntilPlanting: 0,
+      greenhouseFactor: 1.0,
+      effectiveGreenhouseFactor: 1.0,
+      greenhouseFactorCalibrated: false,
+      kcIncludesGreenhouseAdjustment: false,
+      manualDailyEtcMm,
+      greenhouseDynamicAllowed: true,
+      stageP,
+      baseP: thresholdEval.baseP,
+      adjustedP: thresholdEval.adjustedP,
+      kc: kcResult.kc,
+      rootDepthCm,
+      thresholdMode,
+      autoThreshold,
+      baseThresholdVwc: thresholdEval.baseThresholdVwc,
+      baseThresholdAwPct: thresholdEval.baseThresholdAwPct,
+      thresholdVwc: thresholdEval.thresholdVwc,
+      preIrrigationAwPct: thresholdEval.thresholdAwPct,
+      allowableDepletionPct: parseFloat((100 - thresholdEval.thresholdAwPct).toFixed(1)),
+      forecastDailyEtcMm: thresholdEval.dailyEtcMm,
+      thresholdDynamicApplied: thresholdEval.isDynamicApplied,
+      thresholdFallbackToStatic: thresholdEval.fallbackToStatic,
+      thresholdAdjustmentReasonUk: thresholdEval.reasonUk,
+      orchardCropId,
+      orchardPhaseId: phaseDef.id,
+      orchardPhaseSource: phaseResolution.phaseSource,
+      flowerBudDifferentiationActive,
+      isDormancy,
+      isYoungOrchard,
+      youngOrchardKcNeedsConfirmation: kcResult.youngOrchardKcNeedsConfirmation,
+      thresholdIsPreliminaryPreset: thresholdPreset.isPreliminaryPreset,
+      fao56BaseP: orchardCrop.fao56BaseP,
+      sensorDepthCm,
+      sensorRole,
+      interRowCover,
+      canopyCoverPct:
+        typeof orchard?.canopyCoverPct === 'number' && Number.isFinite(orchard.canopyCoverPct)
+          ? orchard.canopyCoverPct
+          : null,
+      treesPerHa: density.treesPerHa,
+      treeCount: density.effectiveTreeCount,
+      orchardName: orchard?.orchardName?.trim() || undefined,
+      sectorName: orchard?.sectorName?.trim() || calibration?.irrigationSystem?.sectorId?.trim() || undefined,
+      cultivar: orchard?.cultivar?.trim() || undefined,
+    };
+  }
 
   const crop = getCropById(settings?.cropId || DEFAULT_CROP_ID);
   const vegetationDays =
@@ -798,7 +1030,10 @@ export const resolveSpatialWaterBalanceParams = (
       rawFw <= MAX_SPATIAL_FRACTION
     ) {
       fw = roundDecimals(rawFw, 3);
-      fwExplicitlyDefined = true;
+      fwExplicitlyDefined =
+        calibration?.agronomicSettings?.cultivationType === 'orchard'
+          ? calibration?.orchard?.wettedFractionConfirmed !== false
+          : true;
     } else {
       fwWasInvalid = true;
       fw = SPATIAL_DEFAULT_WETTED_FRACTION[irrigationMethod] ?? 0.5;
@@ -1526,6 +1761,34 @@ export const computeIrrigationForecast = ({
     localEtMultiplier: spatial.localEtMultiplier,
   };
 
+  const isFrozenSoil =
+    agro.cultivationType === 'orchard' && validSensorTempC !== null && validSensorTempC <= 0;
+
+  const orchardMeta =
+    agro.cultivationType === 'orchard'
+      ? {
+          orchardCropId: agro.orchardCropId,
+          orchardPhaseId: agro.orchardPhaseId,
+          orchardPhaseSource: agro.orchardPhaseSource,
+          flowerBudDifferentiationActive: agro.flowerBudDifferentiationActive,
+          isDormancy: agro.isDormancy,
+          isFrozenSoil,
+          isYoungOrchard: agro.isYoungOrchard,
+          youngOrchardKcNeedsConfirmation: agro.youngOrchardKcNeedsConfirmation,
+          thresholdIsPreliminaryPreset: agro.thresholdIsPreliminaryPreset,
+          sensorDepthCm: agro.sensorDepthCm,
+          sensorRole: agro.sensorRole,
+          isSinglePointSensorWarning: spatial.vwcCoverageBasis === 'local_wetted_zone',
+          orchardName: agro.orchardName,
+          sectorName: agro.sectorName,
+          cultivar: agro.cultivar,
+          interRowCover: agro.interRowCover,
+          canopyCoverPct: agro.canopyCoverPct,
+          treesPerHa: agro.treesPerHa,
+          treeCount: agro.treeCount,
+        }
+      : {};
+
   const alerts: string[] = [];
 
   if (agro.isNurseryMode) {
@@ -1534,6 +1797,37 @@ export const computeIrrigationForecast = ({
         ? `Nursery mode (seedlings): shallow root zone (Zr = ${agro.rootDepthCm} cm) and tighter moisture threshold (p = ${agro.stageP.toFixed(2)}) for trays and seedling beds.`
         : `Режим «Розсадник» (розсада): поверхнева коренева зона (Zr = ${agro.rootDepthCm} см) і підвищена чутливість до підсихання субстрату (p = ${agro.stageP.toFixed(2)}).`
     );
+  }
+
+  if (agro.cultivationType === 'orchard') {
+    if (agro.youngOrchardKcNeedsConfirmation) {
+      alerts.push(
+        isEn
+          ? 'Young orchard: mature-tree Kc is NOT applied automatically. Adjust and confirm Kc according to actual canopy cover (%).'
+          : 'Молодий сад: коефіцієнт Kc дорослих дерев не застосовується автоматично. Уточніть і підтвердіть Kc з урахуванням фактичного покриття кронами (%).'
+      );
+    }
+    if (agro.flowerBudDifferentiationActive && !agro.isDormancy) {
+      alerts.push(
+        isEn
+          ? 'Parallel flower bud differentiation is active — the stricter pre-irrigation AW% threshold is applied.'
+          : 'Активний паралельний процес закладання квіткових бруньок — застосовано жорсткіший передполивний поріг AW%.'
+      );
+    }
+    if (agro.sensorRole === 'deep_percolation') {
+      alerts.push(
+        isEn
+          ? 'This sensor is configured as a deep moisture / percolation control sensor (not the primary timing sensor).'
+          : 'Цей датчик налаштовано як глибинний датчик контролю просочування (не основний датчик запуску поливу).'
+      );
+    }
+    if (spatial.vwcCoverageBasis === 'local_wetted_zone' && !spatial.fwExplicitlyDefined) {
+      alerts.push(
+        isEn
+          ? 'Irrigation parameters require clarification: specify wetted area fraction (fw) for this orchard.'
+          : 'Потрібне уточнення параметрів зрошення: задайте фактичну частку зволоженої площі (fw) для цього саду.'
+      );
+    }
   }
 
   if (agro.cultivationType === 'greenhouse') {
@@ -1701,6 +1995,7 @@ export const computeIrrigationForecast = ({
     manualThresholdAwPct: effectiveManualAw,
     cultivationType: agro.cultivationType,
     greenhouseDynamicAllowed: agro.greenhouseDynamicAllowed,
+    fao56BaseP: agro.fao56BaseP,
     lang,
   });
 
@@ -1764,6 +2059,7 @@ export const computeIrrigationForecast = ({
       kc: agro.kc,
       ...greenhouseMeta,
       ...spatialMeta,
+      ...orchardMeta,
       isIndicativeForecast: true,
       confidenceReasonsUk: [
         isEn
@@ -1881,6 +2177,7 @@ export const computeIrrigationForecast = ({
       kc: agro.kc,
       ...greenhouseMeta,
       ...spatialMeta,
+      ...orchardMeta,
       isIndicativeForecast: true,
       confidenceReasonsUk: [reason],
       sensorTempC: validSensorTempC,
@@ -1901,6 +2198,133 @@ export const computeIrrigationForecast = ({
         ? `${reason} Irrigation forecast will resume automatically once valid readings arrive.`
         : `${reason} Прогноз поливу відновиться автоматично після надходження коректних даних.`,
       alerts: [reason, ...alerts],
+    };
+  }
+
+  // Case 2b: Orchard winter dormancy or frozen soil (<= 0°C) — suppress normal irrigation recommendations
+  if (agro.cultivationType === 'orchard' && (agro.isDormancy || isFrozenSoil)) {
+    const dormantVwc = evaluation.vwc;
+    const dormantReserveMm = calculateWaterReserveMm(
+      dormantVwc,
+      todayThreshold.thresholdVwc,
+      agro.rootDepthCm,
+      agro.soilThresholds.fc,
+      agro.soilThresholds.pwp
+    );
+    const dormantAreaFactor = spatial.vwcCoverageBasis === 'local_wetted_zone' ? spatial.fw : 1;
+    const dormantReserveM3Ha = parseFloat((dormantReserveMm * dormantAreaFactor * 10).toFixed(0));
+    const dormantState: WaterBalanceDay = {
+      dayIndex: 0,
+      isCurrentState: true,
+      isTodayRemainder: false,
+      isLimited: false,
+      targetTimestampMs: measurementTsMs,
+      date: todayIso,
+      labelUk: isEn ? 'Now' : 'Зараз',
+      et0: null,
+      effectiveEt0: null,
+      etc: null,
+      dailyEtcFull: fullDailyEtcToday,
+      ks: 1,
+      etActual: null,
+      etLocal: null,
+      drainageMm: 0,
+      dayBaseP: todayThreshold.baseP,
+      dayAdjustedP: todayThreshold.adjustedP,
+      dayThresholdAwPct: todayThreshold.thresholdAwPct,
+      dayThresholdVwc: todayThreshold.thresholdVwc,
+      thresholdReasonUk: todayThreshold.reasonUk,
+      precipitationRaw: null,
+      precipitationProb: null,
+      effectiveRain: null,
+      waterRemainingMm: dormantReserveMm,
+      projectedVwc: dormantVwc,
+      projectedAwPct: calculateAvailableWaterPct(dormantVwc, agro.soilThresholds),
+      needsIrrigation: false,
+      tempMax: todayDailyRaw?.tempMax != null ? Math.round(todayDailyRaw.tempMax) : null,
+      tempMin: todayDailyRaw?.tempMin != null ? Math.round(todayDailyRaw.tempMin) : null,
+      greenhouseTempC: null,
+    };
+
+    const dormantAlert = isFrozenSoil
+      ? isEn
+        ? `Soil temperature is ${validSensorTempC?.toFixed(1)}°C (≤ 0°C — frozen soil): irrigation recommendations are suspended and capacitive moisture readings may be distorted by ice.`
+        : `Температура ґрунту ${validSensorTempC?.toFixed(1)}°C (≤ 0°C — промерзання ґрунту): стандартні рекомендації поливу вимкнено, а ємнісні показники вологості в мерзлому ґрунті можуть бути спотворені.`
+      : isEn
+      ? 'Orchard is in winter dormancy — routine irrigation scheduling is suspended until budbreak.'
+      : 'Сад перебуває у фазі зимового спокою — стандартні рекомендації поливу призупинено до початку вегетації.';
+
+    return {
+      status: 'ok',
+      statusLabelUk: isFrozenSoil
+        ? isEn
+          ? 'Frozen soil (≤ 0°C)'
+          : 'Промерзлий ґрунт (≤ 0°C)'
+        : isEn
+        ? 'Winter dormancy'
+        : 'Зимовий спокій',
+      nextIrrigationLabelUk: isFrozenSoil
+        ? isEn
+          ? 'Suspended (frozen soil)'
+          : 'Призупинено (мерзлий ґрунт)'
+        : isEn
+        ? 'Dormancy — no irrigation'
+        : 'Спокій — полив не потрібен',
+      nextIrrigationDate: null,
+      forecastHorizonEndDate: null,
+      daysUntilIrrigation: null,
+      weatherState: effectiveWeatherState,
+      weatherUpdatedAt: normalizedWeatherUpdatedAt,
+      forecastSource: 'none',
+      forecastConfidence: 'none',
+      forecastAvailability: 'unavailable',
+      fallbackHoursToThreshold: null,
+      fallbackDropPer24h: null,
+      currentVwc: dormantVwc,
+      thresholdMode: todayThreshold.thresholdMode,
+      baseP: todayThreshold.baseP,
+      baseThresholdAwPct: todayThreshold.baseThresholdAwPct,
+      baseThresholdVwc: todayThreshold.baseThresholdVwc,
+      thresholdAwPct: todayThreshold.thresholdAwPct,
+      thresholdVwc: todayThreshold.thresholdVwc,
+      thresholdDynamicApplied: false,
+      thresholdFallbackToStatic: false,
+      thresholdAdjustmentReasonUk: dormantAlert,
+      fcVwc: agro.soilThresholds.fc,
+      pwpVwc: agro.soilThresholds.pwp,
+      waterReserveMm: dormantReserveMm,
+      waterReserveM3Ha: dormantReserveM3Ha,
+      dailyEtcToday: fullDailyEtcToday,
+      dailyEtcM3HaToday:
+        fullDailyEtcToday !== null ? parseFloat((fullDailyEtcToday * 10).toFixed(1)) : null,
+      remainingEtcToday: null,
+      todayForecastLimited: false,
+      weatherForecastAvailable: false,
+      measurementTimestampMs: measurementTsMs,
+      timeZone,
+      adjustedP: todayThreshold.adjustedP,
+      kc: agro.kc,
+      ...greenhouseMeta,
+      ...spatialMeta,
+      ...orchardMeta,
+      isIndicativeForecast: true,
+      confidenceReasonsUk: [dormantAlert],
+      sensorTempC: validSensorTempC,
+      rootDepthCm: agro.rootDepthCm,
+      cultivationType: agro.cultivationType,
+      isNurseryMode: false,
+      daysSincePlanting: null,
+      vegetationDays: null,
+      stageProgressPct: null,
+      isAutoStage: agro.isAutoStage,
+      cropName: localizedCropName,
+      stageName: localizedStageName,
+      soilName: localizedSoilName,
+      currentState: dormantState,
+      forecastDays: [],
+      days: [dormantState],
+      recommendationUk: dormantAlert,
+      alerts: [dormantAlert, ...alerts],
     };
   }
 
@@ -1997,7 +2421,7 @@ export const computeIrrigationForecast = ({
     isWeatherFreshOrCached &&
     Boolean(
       (hourlySummary.isComplete &&
-        (agro.cultivationType === 'open_field' ||
+        (agro.cultivationType !== 'greenhouse' ||
           Boolean(todayDaily) ||
           hourlySummary.fullDayValidSlotCount === 24)) ||
         hasValidFutureDaily
@@ -2173,6 +2597,7 @@ export const computeIrrigationForecast = ({
         manualThresholdAwPct: effectiveManualAw,
         cultivationType: agro.cultivationType,
         greenhouseDynamicAllowed: agro.greenhouseDynamicAllowed,
+        fao56BaseP: agro.fao56BaseP,
         lang,
       });
 
@@ -2257,7 +2682,7 @@ export const computeIrrigationForecast = ({
     // while threshold uses full daily ETc (todayThreshold)
     const canComputeTodayFromHourly =
       hourlySummary.isComplete &&
-      (agro.cultivationType === 'open_field' ||
+      (agro.cultivationType !== 'greenhouse' ||
         Boolean(todayDaily) ||
         hourlySummary.fullDayValidSlotCount === 24);
 
@@ -2475,6 +2900,7 @@ export const computeIrrigationForecast = ({
         manualThresholdAwPct: effectiveManualAw,
         cultivationType: agro.cultivationType,
         greenhouseDynamicAllowed: agro.greenhouseDynamicAllowed,
+        fao56BaseP: agro.fao56BaseP,
         lang,
       });
 
@@ -2558,7 +2984,7 @@ export const computeIrrigationForecast = ({
   const heavyRainDay = forecastDays.find(
     (d) =>
       !d.isLimited &&
-      agro.cultivationType === 'open_field' &&
+      agro.cultivationType !== 'greenhouse' &&
       d.precipitationRaw !== null &&
       d.precipitationRaw >= 12 &&
       (d.precipitationProb ?? 0) >= 55
@@ -2680,7 +3106,7 @@ export const computeIrrigationForecast = ({
     forecastAvailability = 'available';
     forecastConfidence =
       agro.cultivationType === 'greenhouse' || isWeatherFreshOrCached ? 'high' : 'medium';
-    if (agro.cultivationType === 'open_field' && !isWeatherFreshOrCached) {
+    if (agro.cultivationType !== 'greenhouse' && !isWeatherFreshOrCached) {
       confidenceReasonsUk.push(
         isEn
           ? 'Manual ETc active without fresh rainfall forecast'
@@ -2810,11 +3236,20 @@ export const computeIrrigationForecast = ({
         );
       }
     }
+    if (agro.cultivationType === 'orchard' && agro.youngOrchardKcNeedsConfirmation) {
+      capConfidence('low');
+      confidenceReasonsUk.push(
+        isEn
+          ? 'Young orchard Kc is not confirmed for current canopy cover'
+          : 'Коефіцієнт Kc молодого саду не підтверджено для поточного покриття кронами'
+      );
+    }
   }
 
   const isIndicativeForecast =
     forecastConfidence !== 'high' ||
     !hasVerifiedCalibration ||
+    Boolean(agro.youngOrchardKcNeedsConfirmation) ||
     (spatial.vwcCoverageBasis === 'local_wetted_zone' &&
       (!spatial.alphaCalibrated || !spatial.fwExplicitlyDefined));
 
@@ -2984,6 +3419,7 @@ export const computeIrrigationForecast = ({
     kc: agro.kc,
     ...greenhouseMeta,
     ...spatialMeta,
+    ...orchardMeta,
     isIndicativeForecast,
     confidenceReasonsUk,
     sensorTempC: validSensorTempC,

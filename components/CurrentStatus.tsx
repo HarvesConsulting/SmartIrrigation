@@ -1445,10 +1445,16 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                 >
                   {formatDecimal(tempValue, lang)} °C
                 </span>
-                {isTempCold && (
-                  <span className="ml-0.5 text-[10px] font-bold text-red-600 dark:text-red-400">
-                    (&lt;8°)
+                {tempValue <= 0 ? (
+                  <span className="ml-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                    ({t('промерз.', 'frozen')})
                   </span>
+                ) : (
+                  isTempCold && (
+                    <span className="ml-0.5 text-[10px] font-bold text-red-600 dark:text-red-400">
+                      (&lt;8°)
+                    </span>
+                  )
                 )}
               </>
             ) : (
@@ -1458,6 +1464,32 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
             )}
           </div>
         </div>
+
+        {/* Orchard Compact Indicators (L/tree norm, fw clarification, deep sensor role) */}
+        {(evaluation.cultivationType === 'orchard' ||
+          calibration?.agronomicSettings?.cultivationType === 'orchard') &&
+          !isOffline &&
+          !isError && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] tabular-nums">
+              {decision.recommendedLitersPerTree !== null &&
+                decision.recommendedLitersPerTree !== undefined && (
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 font-bold text-emerald-800 dark:text-emerald-300">
+                    {decision.recommendedLitersPerTree} {t('л/дерево', 'L/tree')}
+                  </span>
+                )}
+              {irrRec?.needsIrrigationParamsClarification && (
+                <span className="px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 font-bold text-amber-800 dark:text-amber-300">
+                  {t('Уточніть fw саду', 'Confirm orchard fw')}
+                </span>
+              )}
+              {calibration?.orchard?.sensorRole === 'deep_percolation' && (
+                <span className="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 font-bold text-indigo-800 dark:text-indigo-300">
+                  {t('Глибинний датчик', 'Deep sensor')}
+                  {calibration.orchard.sensorDepthCm ? ` (${calibration.orchard.sensorDepthCm} ${t('см', 'cm')})` : ''}
+                </span>
+              )}
+            </div>
+          )}
 
         {/* 6. Extended Technical Data Mode ("Розширені дані") — Complete Agronomic & System Parameters */}
         {showExtendedData && (
@@ -1750,8 +1782,15 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
                         <span className="text-gray-500 dark:text-gray-400">{t('Норма:', 'Norm:')} </span>
                         <strong className="text-gray-900 dark:text-white">
                           {irrRec.irrigationM3Ha !== null
-                            ? `${formatDecimal(irrRec.irrigationM3Ha, lang)} ${t('м³/га', 'm³/ha')}`
+                            ? `${formatDecimal(
+                                irrRec.irrigationM3Ha,
+                                lang,
+                                evaluation.cultivationType === 'orchard' ? 2 : 1
+                              )} ${t('м³/га', 'm³/ha')}`
                             : '—'}
+                          {irrRec.litersPerTree !== null && irrRec.litersPerTree !== undefined
+                            ? ` (${irrRec.litersPerTree} ${t('л/дер.', 'L/tree')})`
+                            : ''}
                         </strong>
                       </div>
                       <div>
@@ -1888,6 +1927,15 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
               stageProgressPct={timelineAgro.stageProgressPct}
               isAutoStage={timelineAgro.isAutoStage}
               isNurseryMode={timelineAgro.isNurseryMode}
+              cultivationType={
+                evaluation.cultivationType || calibration?.agronomicSettings?.cultivationType
+              }
+              isDormancy={Boolean(forecast?.isDormancy || evaluation.isDormancy)}
+              isYoungOrchard={Boolean(calibration?.orchard?.isYoungOrchard)}
+              flowerBudDifferentiationActive={Boolean(
+                forecast?.flowerBudDifferentiationActive ||
+                  evaluation.flowerBudDifferentiationActive
+              )}
             />
           )}
 

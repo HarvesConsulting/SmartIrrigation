@@ -23,6 +23,11 @@ import type {
   InterpretationMode,
   IrrigationMethod,
   IrrigationSystemSettings,
+  OrchardInterRowCover,
+  OrchardPhaseId,
+  OrchardPhenologyDates,
+  OrchardSensorRole,
+  OrchardSettings,
   SensorCalibration,
   SensorModel,
   SharedFieldLink,
@@ -402,7 +407,7 @@ export const deleteUserEnterprise = async (uid: string, enterpriseId: string): P
   const enterprisePath = `users/${uid}/enterprises/${safeId}`;
   const DELETE_CONCURRENCY = 8;
 
-  // 1a. Delete child irrigation configs first while parent enterprise exists (Master Gate requirement)
+  // 1a. Delete child irrigation & orchard configs first while parent enterprise exists (Master Gate requirement)
   try {
     const irrQuery = query(
       collection(db, 'users', uid, 'enterprises', safeId, 'irrigationConfigs'),
@@ -418,6 +423,25 @@ export const deleteUserEnterprise = async (uid: string, enterpriseId: string): P
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, irrigationPath);
+  }
+
+  try {
+    const orchardQuery = query(
+      collection(db, 'users', uid, 'enterprises', safeId, 'orchardConfigs'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+    const orchardSnaps = await getDocs(orchardQuery);
+    if (!orchardSnaps.empty) {
+      for (let i = 0; i < orchardSnaps.docs.length; i += DELETE_CONCURRENCY) {
+        const chunk = orchardSnaps.docs.slice(i, i + DELETE_CONCURRENCY);
+        await Promise.all(chunk.map((oDoc) => deleteDoc(oDoc.ref)));
+      }
+    }
+  } catch (error) {
+    if (getFirebaseErrorCode(error) !== 'permission-denied') {
+      handleFirestoreError(error, OperationType.DELETE, `users/${uid}/enterprises/${safeId}/orchardConfigs`);
+    }
   }
 
   // 1b. Delete child stations while parent enterprise exists (Master Gate requirement)
@@ -569,9 +593,241 @@ const legacyStationIrrigationToSettings = (
   return Object.keys(settings).length > 0 ? settings : undefined;
 };
 
+const ORCHARD_DATE_KEYS = [
+  'budbreakDate',
+  'bloomDate',
+  'fruitSetDate',
+  'pitHardeningDate',
+  'harvestDate',
+  'postHarvestEndDate',
+  'leafFallDate',
+  'dormancyStartDate',
+  'flowerBudStartDate',
+  'flowerBudEndDate',
+] as const;
+
+const ORCHARD_CONFIG_OPTIONAL_KEYS = [
+  'orchardName',
+  'sectorName',
+  'cultivar',
+  'rootstock',
+  'plantingYear',
+  'isYoungOrchard',
+  'youngOrchardKcConfirmed',
+  'rowSpacingM',
+  'treeSpacingM',
+  'actualTreeCount',
+  'treeHeightM',
+  'canopyCoverPct',
+  'interRowCover',
+  'sensorDepthCm',
+  'sensorRole',
+  'layerThicknessCm',
+  'manualPhaseId',
+  'flowerBudDifferentiationActive',
+  'customPhaseThresholdAwPct',
+  'targetAwPct',
+  'wettedFractionConfirmed',
+  'emittersPerTree',
+  'emitterFlowLh',
+  'dripLinesPerRow',
+  'dripLineFlowLhm',
+  ...ORCHARD_DATE_KEYS,
+] as const;
+
+const orchardDocToSettings = (
+  data: Record<string, unknown> | undefined
+): OrchardSettings | undefined => {
+  if (!data) return undefined;
+
+  const dates: OrchardPhenologyDates = {};
+  for (const key of ORCHARD_DATE_KEYS) {
+    const val = data[key];
+    if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
+      dates[key] = val;
+    }
+  }
+
+  const settings: OrchardSettings = {
+    ...(typeof data.orchardName === 'string' && data.orchardName ? { orchardName: data.orchardName } : {}),
+    ...(typeof data.sectorName === 'string' && data.sectorName ? { sectorName: data.sectorName } : {}),
+    ...(typeof data.cultivar === 'string' && data.cultivar ? { cultivar: data.cultivar } : {}),
+    ...(typeof data.rootstock === 'string' && data.rootstock ? { rootstock: data.rootstock } : {}),
+    ...(typeof data.plantingYear === 'number' ? { plantingYear: data.plantingYear } : {}),
+    ...(typeof data.isYoungOrchard === 'boolean' ? { isYoungOrchard: data.isYoungOrchard } : {}),
+    ...(typeof data.youngOrchardKcConfirmed === 'boolean'
+      ? { youngOrchardKcConfirmed: data.youngOrchardKcConfirmed }
+      : {}),
+    ...(typeof data.rowSpacingM === 'number' ? { rowSpacingM: data.rowSpacingM } : {}),
+    ...(typeof data.treeSpacingM === 'number' ? { treeSpacingM: data.treeSpacingM } : {}),
+    ...(typeof data.actualTreeCount === 'number' ? { actualTreeCount: data.actualTreeCount } : {}),
+    ...(typeof data.treeHeightM === 'number' ? { treeHeightM: data.treeHeightM } : {}),
+    ...(typeof data.canopyCoverPct === 'number' ? { canopyCoverPct: data.canopyCoverPct } : {}),
+    ...(data.interRowCover === 'bare_soil' || data.interRowCover === 'active_ground_cover'
+      ? { interRowCover: data.interRowCover as OrchardInterRowCover }
+      : {}),
+    ...(typeof data.sensorDepthCm === 'number' ? { sensorDepthCm: data.sensorDepthCm } : {}),
+    ...(data.sensorRole === 'primary_timing' || data.sensorRole === 'deep_percolation'
+      ? { sensorRole: data.sensorRole as OrchardSensorRole }
+      : {}),
+    ...(typeof data.layerThicknessCm === 'number' ? { layerThicknessCm: data.layerThicknessCm } : {}),
+    ...(typeof data.manualPhaseId === 'string' && data.manualPhaseId
+      ? { manualPhaseId: data.manualPhaseId as OrchardPhaseId }
+      : {}),
+    ...(typeof data.flowerBudDifferentiationActive === 'boolean'
+      ? { flowerBudDifferentiationActive: data.flowerBudDifferentiationActive }
+      : {}),
+    ...(typeof data.customPhaseThresholdAwPct === 'number'
+      ? { customPhaseThresholdAwPct: data.customPhaseThresholdAwPct }
+      : {}),
+    ...(typeof data.targetAwPct === 'number' ? { targetAwPct: data.targetAwPct } : {}),
+    ...(typeof data.wettedFractionConfirmed === 'boolean'
+      ? { wettedFractionConfirmed: data.wettedFractionConfirmed }
+      : {}),
+    ...(typeof data.emittersPerTree === 'number' ? { emittersPerTree: data.emittersPerTree } : {}),
+    ...(typeof data.emitterFlowLh === 'number' ? { emitterFlowLh: data.emitterFlowLh } : {}),
+    ...(typeof data.dripLinesPerRow === 'number' ? { dripLinesPerRow: data.dripLinesPerRow } : {}),
+    ...(typeof data.dripLineFlowLhm === 'number' ? { dripLineFlowLhm: data.dripLineFlowLhm } : {}),
+    ...(Object.keys(dates).length > 0 ? { phenologyDates: dates } : {}),
+  };
+
+  return Object.keys(settings).length > 0 ? settings : undefined;
+};
+
+const extractSanitizedOrchardValues = (
+  orchard: OrchardSettings | undefined
+): Record<string, unknown> => {
+  const values: Record<string, unknown> = {};
+  if (!orchard) return values;
+
+  const orchardName = sanitizeString(orchard.orchardName, 100);
+  if (orchardName) values.orchardName = orchardName;
+  const sectorName = sanitizeString(orchard.sectorName, 80);
+  if (sectorName) values.sectorName = sectorName;
+  const cultivar = sanitizeString(orchard.cultivar, 80);
+  if (cultivar) values.cultivar = cultivar;
+  const rootstock = sanitizeString(orchard.rootstock, 80);
+  if (rootstock) values.rootstock = rootstock;
+  const plantingYear = clampNumber(orchard.plantingYear, 1950, 2100);
+  if (plantingYear !== undefined) values.plantingYear = Math.round(plantingYear);
+  if (typeof orchard.isYoungOrchard === 'boolean') values.isYoungOrchard = orchard.isYoungOrchard;
+  if (typeof orchard.youngOrchardKcConfirmed === 'boolean') {
+    values.youngOrchardKcConfirmed = orchard.youngOrchardKcConfirmed;
+  }
+  const rowSpacingM = clampNumber(orchard.rowSpacingM, 0.5, 20);
+  if (rowSpacingM !== undefined) values.rowSpacingM = rowSpacingM;
+  const treeSpacingM = clampNumber(orchard.treeSpacingM, 0.3, 20);
+  if (treeSpacingM !== undefined) values.treeSpacingM = treeSpacingM;
+  const actualTreeCount = clampNumber(orchard.actualTreeCount, 1, 1000000);
+  if (actualTreeCount !== undefined) values.actualTreeCount = Math.round(actualTreeCount);
+  const treeHeightM = clampNumber(orchard.treeHeightM, 0.5, 15);
+  if (treeHeightM !== undefined) values.treeHeightM = treeHeightM;
+  const canopyCoverPct = clampNumber(orchard.canopyCoverPct, 1, 100);
+  if (canopyCoverPct !== undefined) values.canopyCoverPct = canopyCoverPct;
+  if (orchard.interRowCover === 'bare_soil' || orchard.interRowCover === 'active_ground_cover') {
+    values.interRowCover = orchard.interRowCover;
+  }
+  const sensorDepthCm = clampNumber(orchard.sensorDepthCm, 1, 300);
+  if (sensorDepthCm !== undefined) values.sensorDepthCm = sensorDepthCm;
+  if (orchard.sensorRole === 'primary_timing' || orchard.sensorRole === 'deep_percolation') {
+    values.sensorRole = orchard.sensorRole;
+  }
+  const layerThicknessCm = clampNumber(orchard.layerThicknessCm, 1, 300);
+  if (layerThicknessCm !== undefined) values.layerThicknessCm = layerThicknessCm;
+  const manualPhaseId = sanitizePatternString(orchard.manualPhaseId, 64);
+  if (manualPhaseId) values.manualPhaseId = manualPhaseId;
+  if (typeof orchard.flowerBudDifferentiationActive === 'boolean') {
+    values.flowerBudDifferentiationActive = orchard.flowerBudDifferentiationActive;
+  }
+  const customPhaseAw = clampNumber(orchard.customPhaseThresholdAwPct, 10, 95);
+  if (customPhaseAw !== undefined) values.customPhaseThresholdAwPct = customPhaseAw;
+  const targetAwPct = clampNumber(orchard.targetAwPct, 50, 100);
+  if (targetAwPct !== undefined) values.targetAwPct = targetAwPct;
+  if (typeof orchard.wettedFractionConfirmed === 'boolean') {
+    values.wettedFractionConfirmed = orchard.wettedFractionConfirmed;
+  }
+  const emittersPerTree = clampNumber(orchard.emittersPerTree, 0.1, 50);
+  if (emittersPerTree !== undefined) values.emittersPerTree = emittersPerTree;
+  const emitterFlowLh = clampNumber(orchard.emitterFlowLh, 0.05, 500);
+  if (emitterFlowLh !== undefined) values.emitterFlowLh = emitterFlowLh;
+  const dripLinesPerRow = clampNumber(orchard.dripLinesPerRow, 1, 10);
+  if (dripLinesPerRow !== undefined) values.dripLinesPerRow = Math.round(dripLinesPerRow);
+  const dripLineFlowLhm = clampNumber(orchard.dripLineFlowLhm, 0.05, 200);
+  if (dripLineFlowLhm !== undefined) values.dripLineFlowLhm = dripLineFlowLhm;
+
+  if (orchard.phenologyDates) {
+    for (const key of ORCHARD_DATE_KEYS) {
+      const raw = orchard.phenologyDates[key];
+      if (typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) {
+        values[key] = raw.trim();
+      }
+    }
+  }
+
+  return values;
+};
+
+const buildOrchardConfigPayload = (
+  uid: string,
+  enterpriseId: string,
+  stationDocId: string,
+  sensorKey: string,
+  optionalValues: Record<string, unknown>,
+  existingData: Record<string, unknown> | null
+): Record<string, unknown | FieldValue> => {
+  const isUpdate = existingData !== null;
+  const safeSensorKey = (sanitizeString(sensorKey, 100) || 'Sensor').slice(0, 100);
+
+  const base: Record<string, unknown | FieldValue> = {
+    sensorKey: safeSensorKey,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (!isUpdate) {
+    base.ownerId = uid;
+    base.enterpriseId = enterpriseId;
+    base.stationDocId = stationDocId;
+    base.createdAt = serverTimestamp();
+  }
+
+  if (isUpdate && existingData) {
+    ORCHARD_CONFIG_OPTIONAL_KEYS.forEach((key) => {
+      if (key in optionalValues) {
+        base[key] = optionalValues[key];
+      } else if (key in existingData) {
+        base[key] = deleteField();
+      }
+    });
+  } else {
+    Object.entries(optionalValues).forEach(([key, val]) => {
+      base[key] = val;
+    });
+  }
+
+  return base;
+};
+
+const isOrchardConfigUnchanged = (
+  payload: Record<string, unknown | FieldValue>,
+  existingData: Record<string, unknown>
+): boolean => {
+  if (existingData.sensorKey !== payload.sensorKey) return false;
+  for (const key of ORCHARD_CONFIG_OPTIONAL_KEYS) {
+    const hasInPayload = key in payload;
+    const hasInExisting = key in existingData;
+    if (!hasInPayload && !hasInExisting) continue;
+    if (!hasInPayload || !hasInExisting) return false;
+    const nextVal = payload[key];
+    if (typeof nextVal === 'object' && nextVal !== null) return false;
+    if (existingData[key] !== nextVal) return false;
+  }
+  return true;
+};
+
 const stationDocToCalibration = (
   data: Record<string, unknown>,
-  irrigationDocData?: Record<string, unknown>
+  irrigationDocData?: Record<string, unknown>,
+  orchardDocData?: Record<string, unknown>
 ): SensorCalibration => {
   const cal: SensorCalibration = {
     stationId: typeof data.stationId === 'string' ? data.stationId : undefined,
@@ -646,7 +902,9 @@ const stationDocToCalibration = (
     cal.agronomicSettings = {
       ...(typeof data.cropId === 'string' && data.cropId ? { cropId: data.cropId } : {}),
       ...(typeof data.stageId === 'string' && data.stageId ? { stageId: data.stageId } : {}),
-      ...(data.cultivationType === 'open_field' || data.cultivationType === 'greenhouse'
+      ...(data.cultivationType === 'open_field' ||
+      data.cultivationType === 'greenhouse' ||
+      data.cultivationType === 'orchard'
         ? { cultivationType: data.cultivationType as CultivationType }
         : {}),
       ...(typeof data.isNurseryMode === 'boolean' ? { isNurseryMode: data.isNurseryMode } : {}),
@@ -703,6 +961,11 @@ const stationDocToCalibration = (
   const resolvedSharedLink = irrigationDocToSharedLink(irrigationDocData);
   if (resolvedSharedLink) {
     cal.sharedFieldLink = resolvedSharedLink;
+  }
+
+  const resolvedOrchard = orchardDocToSettings(orchardDocData);
+  if (resolvedOrchard) {
+    cal.orchard = resolvedOrchard;
   }
 
   return cal;
@@ -1016,7 +1279,11 @@ const buildStationPayload = (
   if (cropId) optionalValues.cropId = cropId;
   const stageId = sanitizePatternString(agro?.stageId, 64);
   if (stageId) optionalValues.stageId = stageId;
-  if (agro?.cultivationType === 'open_field' || agro?.cultivationType === 'greenhouse') {
+  if (
+    agro?.cultivationType === 'open_field' ||
+    agro?.cultivationType === 'greenhouse' ||
+    agro?.cultivationType === 'orchard'
+  ) {
     optionalValues.cultivationType = agro.cultivationType;
   }
   if (typeof agro?.isNurseryMode === 'boolean') {
@@ -1090,7 +1357,8 @@ const buildStationPayload = (
 
 const snapshotToStationsBundle = (
   docs: Array<{ id: string; data: () => Record<string, unknown> }>,
-  irrigationDocsMap?: Map<string, Record<string, unknown>>
+  irrigationDocsMap?: Map<string, Record<string, unknown>>,
+  orchardDocsMap?: Map<string, Record<string, unknown>>
 ): EnterpriseStationsBundle => {
   const selectedSensors: string[] = [];
   const sensorLabels: Record<string, string> = {};
@@ -1113,7 +1381,11 @@ const snapshotToStationsBundle = (
     if (typeof data.preIrrigationThreshold === 'number') {
       preIrrigationThresholds[sensorKey] = data.preIrrigationThreshold;
     }
-    sensorCalibrations[sensorKey] = stationDocToCalibration(data, irrigationDocsMap?.get(d.id));
+    sensorCalibrations[sensorKey] = stationDocToCalibration(
+      data,
+      irrigationDocsMap?.get(d.id),
+      orchardDocsMap?.get(d.id)
+    );
   });
 
   return {
@@ -1146,13 +1418,23 @@ export const subscribeEnterpriseStations = (
     where('ownerId', '==', uid),
     limit(100)
   );
+  const orchardQuery = query(
+    collection(db, 'users', uid, 'enterprises', safeEntId, 'orchardConfigs'),
+    where('ownerId', '==', uid),
+    limit(100)
+  );
 
   let latestStationDocs: Array<{ id: string; data: () => Record<string, unknown> }> | null = null;
   let latestIrrigationMap = new Map<string, Record<string, unknown>>();
+  let latestOrchardMap = new Map<string, Record<string, unknown>>();
 
   const emitCombined = () => {
     if (latestStationDocs === null) return;
-    const bundle = snapshotToStationsBundle(latestStationDocs, latestIrrigationMap);
+    const bundle = snapshotToStationsBundle(
+      latestStationDocs,
+      latestIrrigationMap,
+      latestOrchardMap
+    );
     const localLinks = loadLocalStationSharedLinks(uid, safeEntId);
     Object.entries(localLinks).forEach(([sensorKey, link]) => {
       if (bundle.sensorCalibrations[sensorKey] && !bundle.sensorCalibrations[sensorKey].sharedFieldLink) {
@@ -1206,9 +1488,25 @@ export const subscribeEnterpriseStations = (
     }
   );
 
+  const unsubOrchard = onSnapshot(
+    orchardQuery,
+    (snap) => {
+      const nextMap = new Map<string, Record<string, unknown>>();
+      snap.docs.forEach((d) => {
+        nextMap.set(d.id, d.data() as Record<string, unknown>);
+      });
+      latestOrchardMap = nextMap;
+      emitCombined();
+    },
+    () => {
+      // Optional subcollection — never fail legacy enterprises if empty/unready
+    }
+  );
+
   return () => {
     unsubStations();
     unsubIrrigation();
+    unsubOrchard();
   };
 };
 
@@ -1230,20 +1528,31 @@ export const loadEnterpriseStations = async (
       where('ownerId', '==', uid),
       limit(100)
     );
-    const [stationsSnap, irrigationSnap] = await Promise.all([
+    const orchardQuery = query(
+      collection(db, 'users', uid, 'enterprises', safeEntId, 'orchardConfigs'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+    const [stationsSnap, irrigationSnap, orchardSnap] = await Promise.all([
       getDocs(stationsQuery),
       getDocs(irrigationQuery),
+      getDocs(orchardQuery).catch(() => null),
     ]);
     const irrigationMap = new Map<string, Record<string, unknown>>();
     irrigationSnap.docs.forEach((d) => {
       irrigationMap.set(d.id, d.data() as Record<string, unknown>);
+    });
+    const orchardMap = new Map<string, Record<string, unknown>>();
+    orchardSnap?.docs.forEach((d) => {
+      orchardMap.set(d.id, d.data() as Record<string, unknown>);
     });
     return snapshotToStationsBundle(
       stationsSnap.docs.map((d) => ({
         id: d.id,
         data: () => d.data() as Record<string, unknown>,
       })),
-      irrigationMap
+      irrigationMap,
+      orchardMap
     );
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, stationsPath);
@@ -1360,9 +1669,10 @@ export const saveEnterpriseStations = async (
 
     let existingDocsMap = new Map<string, Record<string, unknown>>();
     let existingIrrigationMap = new Map<string, Record<string, unknown>>();
+    let existingOrchardMap = new Map<string, Record<string, unknown>>();
     try {
-      // Fetch current station + irrigation docs to detect unchanged entries and avoid set-vs-update mismatch
-      const [existingSnap, existingIrrSnap] = await Promise.all([
+      // Fetch current station + irrigation + orchard docs to detect unchanged entries and avoid set-vs-update mismatch
+      const [existingSnap, existingIrrSnap, existingOrchardSnap] = await Promise.all([
         getDocs(
           query(
             collection(db, 'users', uid, 'enterprises', safeEntId, 'stations'),
@@ -1377,6 +1687,13 @@ export const saveEnterpriseStations = async (
             limit(100)
           )
         ),
+        getDocs(
+          query(
+            collection(db, 'users', uid, 'enterprises', safeEntId, 'orchardConfigs'),
+            where('ownerId', '==', uid),
+            limit(100)
+          )
+        ).catch(() => null),
       ]);
       existingDocsMap = new Map<string, Record<string, unknown>>();
       existingSnap.docs.forEach((d) => {
@@ -1386,12 +1703,17 @@ export const saveEnterpriseStations = async (
       existingIrrSnap.docs.forEach((d) => {
         existingIrrigationMap.set(d.id, d.data() as Record<string, unknown>);
       });
+      existingOrchardMap = new Map<string, Record<string, unknown>>();
+      existingOrchardSnap?.docs.forEach((d) => {
+        existingOrchardMap.set(d.id, d.data() as Record<string, unknown>);
+      });
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, collectionPath);
     }
 
     const updatedIds = new Set<string>(existingDocsMap.keys());
-    // Persist only new or changed stations & irrigationConfigs as individual writes (parallelized in chunks)
+    const orchardCollectionPath = `users/${uid}/enterprises/${safeEntId}/orchardConfigs`;
+    // Persist only new or changed stations, irrigationConfigs & orchardConfigs as individual writes (parallelized in chunks)
     // so each document stays well under Firestore's 1,000-expression security-rules evaluation budget
     const WRITE_CONCURRENCY = 6;
 
@@ -1401,10 +1723,13 @@ export const saveEnterpriseStations = async (
         chunk.map(async ([docId, sensorKey]) => {
           const docPath = `${collectionPath}/${docId}`;
           const irrDocPath = `${irrigationCollectionPath}/${docId}`;
+          const orchardDocPath = `${orchardCollectionPath}/${docId}`;
           const ref = doc(db, 'users', uid, 'enterprises', safeEntId, 'stations', docId);
           const irrRef = doc(db, 'users', uid, 'enterprises', safeEntId, 'irrigationConfigs', docId);
+          const orchardRef = doc(db, 'users', uid, 'enterprises', safeEntId, 'orchardConfigs', docId);
           let existingData = existingDocsMap.get(docId) ?? null;
           const existingIrrData = existingIrrigationMap.get(docId) ?? null;
+          const existingOrchardData = existingOrchardMap.get(docId) ?? null;
           const isSelected = params.selectedSensors.includes(sensorKey);
           const threshold =
             params.preIrrigationThresholds[sensorKey] ?? DEFAULT_PRE_IRRIGATION_LEVEL;
@@ -1617,6 +1942,44 @@ export const saveEnterpriseStations = async (
               await deleteDoc(irrRef);
             } catch (error) {
               handleFirestoreError(error, OperationType.DELETE, irrDocPath);
+            }
+          }
+
+          // 4. Save dedicated perennial orchard settings to /orchardConfigs/{docId}
+          const orchardOptionalValues = extractSanitizedOrchardValues(cal?.orchard);
+          const hasOrchardValues = Object.keys(orchardOptionalValues).length > 0;
+          if (hasOrchardValues) {
+            const orchardPayload = buildOrchardConfigPayload(
+              uid,
+              safeEntId,
+              docId,
+              sensorKey,
+              orchardOptionalValues,
+              existingOrchardData
+            );
+            if (
+              existingOrchardData === null ||
+              !isOrchardConfigUnchanged(orchardPayload, existingOrchardData)
+            ) {
+              try {
+                if (existingOrchardData !== null) {
+                  await updateDoc(orchardRef, orchardPayload);
+                } else {
+                  await setDoc(orchardRef, orchardPayload);
+                }
+              } catch (error) {
+                handleFirestoreError(
+                  error,
+                  existingOrchardData !== null ? OperationType.UPDATE : OperationType.CREATE,
+                  orchardDocPath
+                );
+              }
+            }
+          } else if (existingOrchardData !== null) {
+            try {
+              await deleteDoc(orchardRef);
+            } catch (error) {
+              handleFirestoreError(error, OperationType.DELETE, orchardDocPath);
             }
           }
         })

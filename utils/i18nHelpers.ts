@@ -2,6 +2,10 @@ import type { Language } from '../contexts/LanguageContext';
 import type { BatteryStatus, MoistureEvaluation } from '../types';
 import { getSoilTypeById } from '../constants/soilTypes';
 import { getCropById, getCropStageById } from '../constants/crops';
+import {
+  getOrchardPhaseDefinition,
+  isOrchardCropId,
+} from '../constants/orchardCrops';
 
 export const SOIL_NAMES_EN: Record<string, string> = {
   sand: 'Sandy',
@@ -28,6 +32,9 @@ export const CROP_NAMES_EN: Record<string, string> = {
   carrot: 'Carrot',
   watermelon: 'Watermelon',
   celery: 'Celery',
+  apple: 'Apple',
+  apricot: 'Apricot',
+  sweet_cherry: 'Sweet Cherry',
 };
 
 export const CROP_STAGE_NAMES_EN: Record<string, Record<string, string>> = {
@@ -192,6 +199,10 @@ export const getLocalizedStageName = (
   lang: Language,
   isNurseryMode = false
 ): string => {
+  if (isOrchardCropId(cropId)) {
+    const phase = getOrchardPhaseDefinition(cropId, stageId, false);
+    return lang === 'en' ? phase.nameEn : phase.nameUk;
+  }
   const isNurseryStage = isNurseryMode || Boolean(stageId && stageId.startsWith('nursery_'));
   const crop = getCropById(cropId);
   const stage = getCropStageById(crop, stageId, isNurseryStage);

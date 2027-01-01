@@ -86,6 +86,12 @@ export interface IrrigationDecisionSummary {
   recommendedDoseMm: number | null;
   /** Recommended irrigation norm in m³/ha sourced solely from computeIrrigationRecommendation (only when irrigate_now) */
   recommendedDoseM3Ha: number | null;
+  /** Recommended liters per tree for perennial orchards (only when irrigate_now and available) */
+  recommendedLitersPerTree?: number | null;
+  /** True when orchard is in winter dormancy */
+  isDormancy?: boolean;
+  /** True when orchard soil temperature <= 0°C */
+  isFrozenSoil?: boolean;
   /** Localized short answer to "When to irrigate?" */
   whenLabel: string | null;
   /** Effective pre-irrigation threshold in relative mode (shown explicitly on card) */
@@ -406,6 +412,12 @@ const localizeForecastNextLabel = (
 ): string | null => {
   if (!forecast) return null;
   if (lang === 'ua') return forecast.nextIrrigationLabelUk;
+  if (forecast.isFrozenSoil) {
+    return 'Suspended (frozen soil)';
+  }
+  if (forecast.isDormancy) {
+    return 'Dormancy — no irrigation';
+  }
   if (forecast.status === 'irrigate_now') {
     return 'Today';
   }
@@ -552,10 +564,64 @@ export const evaluateIrrigationDecision = (params: {
         )
       : null;
 
+  // Priority 2.5: Orchard winter dormancy or frozen soil (<= 0°C) suppresses irrigation recommendations
+  const isOrchardDormancy = Boolean(
+    isAgronomic &&
+      (evaluation.cultivationType === 'orchard' || forecast?.cultivationType === 'orchard') &&
+      (evaluation.isDormancy || forecast?.isDormancy)
+  );
+  const isOrchardFrozenSoil = Boolean(
+    isAgronomic &&
+      (evaluation.cultivationType === 'orchard' || forecast?.cultivationType === 'orchard') &&
+      (evaluation.isFrozenSoil || forecast?.isFrozenSoil)
+  );
+
+  if (isOrchardFrozenSoil || isOrchardDormancy) {
+    return {
+      code: 'no_irrigation',
+      overviewGroup: 'optimal',
+      title: isOrchardFrozenSoil
+        ? isEn
+          ? 'Frozen soil (≤ 0°C)'
+          : 'Промерзлий ґрунт (≤ 0°C)'
+        : isEn
+        ? 'Winter dormancy'
+        : 'Зимовий спокій',
+      subtitle: isOrchardFrozenSoil
+        ? isEn
+          ? 'Irrigation suspended — readings may be distorted by ice'
+          : 'Полив призупинено — можливе спотворення показників'
+        : isEn
+        ? 'Routine irrigation suspended until budbreak'
+        : 'Стандартні рекомендації поливу вимкнено до вегетації',
+      recommendedDoseMm: null,
+      recommendedDoseM3Ha: null,
+      recommendedLitersPerTree: null,
+      isDormancy: isOrchardDormancy,
+      isFrozenSoil: isOrchardFrozenSoil,
+      whenLabel: isOrchardFrozenSoil
+        ? isEn
+          ? 'Suspended'
+          : 'Призупинено'
+        : isEn
+        ? 'Dormancy'
+        : 'Спокій',
+      relativeThreshold: null,
+      relativeHoursToThreshold: null,
+      relativeDynamicsLabel: null,
+      surfaceClass:
+        'bg-slate-100/95 dark:bg-slate-800/60 border border-slate-200/90 dark:border-slate-700/70',
+      titleClass: 'text-slate-900 dark:text-slate-100',
+      subtitleClass: 'text-slate-600 dark:text-slate-300',
+      accentDotClass: 'bg-slate-500',
+    };
+  }
+
   // Single source of truth: recommended application norm comes ONLY from computeIrrigationRecommendation.
   // Never derive an unadjusted local-deficit dose independently.
   let recommendedDoseMm: number | null = null;
   let recommendedDoseM3Ha: number | null = null;
+  let recommendedLitersPerTree: number | null = null;
   if (
     irrigationRecommendation &&
     !irrigationRecommendation.isExactBlocked &&
@@ -566,6 +632,7 @@ export const evaluateIrrigationDecision = (params: {
   ) {
     recommendedDoseMm = irrigationRecommendation.grossMm;
     recommendedDoseM3Ha = irrigationRecommendation.irrigationM3Ha;
+    recommendedLitersPerTree = irrigationRecommendation.litersPerTree ?? null;
   } else if (
     irrigationRecommendation &&
     irrigationRecommendation.status === 'manual_norm' &&
@@ -574,6 +641,7 @@ export const evaluateIrrigationDecision = (params: {
   ) {
     recommendedDoseMm = null;
     recommendedDoseM3Ha = irrigationRecommendation.irrigationM3Ha;
+    recommendedLitersPerTree = irrigationRecommendation.litersPerTree ?? null;
   }
 
   const whenLabel =
@@ -638,6 +706,7 @@ export const evaluateIrrigationDecision = (params: {
         : 'Досягнуто передполивного порогу',
       recommendedDoseMm,
       recommendedDoseM3Ha,
+      recommendedLitersPerTree,
       whenLabel: isEn ? 'Today' : 'Сьогодні',
       relativeThreshold: relThreshold,
       relativeHoursToThreshold: !isAgronomic ? 0 : null,
@@ -838,6 +907,9 @@ export const formatFieldCardHeading = (params: {
   const isGreenhouse =
     evaluation?.cultivationType === 'greenhouse' ||
     calibration?.agronomicSettings?.cultivationType === 'greenhouse';
+  const isOrchard =
+    evaluation?.cultivationType === 'orchard' ||
+    calibration?.agronomicSettings?.cultivationType === 'orchard';
   const isNursery =
     Boolean(evaluation?.isNurseryMode) ||
     Boolean(calibration?.agronomicSettings?.isNurseryMode);
@@ -849,7 +921,16 @@ export const formatFieldCardHeading = (params: {
       ? getLocalizedCropName(cropId, lang, calibration?.cropName)
       : '';
 
-  const defaultAreaTitle = isGreenhouse
+  const orchardName = calibration?.orchard?.orchardName?.trim() || '';
+  const orchardSector =
+    calibration?.orchard?.sectorName?.trim() ||
+    calibration?.irrigationSystem?.sectorId?.trim() ||
+    '';
+  const orchardCultivar = calibration?.orchard?.cultivar?.trim() || '';
+
+  const defaultAreaTitle = isOrchard
+    ? orchardName || (isEn ? `Orchard #${stationId}` : `Сад №${stationId}`)
+    : isGreenhouse
     ? isNursery
       ? isEn
         ? `Nursery #${stationId}`
@@ -861,16 +942,28 @@ export const formatFieldCardHeading = (params: {
     ? `Field #${stationId}`
     : `Поле №${stationId}`;
 
-  const baseTitle = cleanCustomLabel || defaultAreaTitle;
+  const baseTitle = isOrchard
+    ? orchardName || cleanCustomLabel || defaultAreaTitle
+    : cleanCustomLabel || defaultAreaTitle;
+
+  const cropLabelWithCultivar =
+    isOrchard && localizedCrop && orchardCultivar
+      ? `${localizedCrop} (${orchardCultivar})`
+      : localizedCrop;
 
   const alreadyMentionsCrop =
     localizedCrop &&
     baseTitle.toLowerCase().includes(localizedCrop.toLowerCase());
 
-  const primaryTitle =
-    localizedCrop && !alreadyMentionsCrop
-      ? `${baseTitle} — ${localizedCrop}`
+  const titleWithCrop =
+    cropLabelWithCultivar && !alreadyMentionsCrop
+      ? `${baseTitle} — ${cropLabelWithCultivar}`
       : baseTitle;
+
+  const primaryTitle =
+    isOrchard && orchardSector && !titleWithCrop.toLowerCase().includes(orchardSector.toLowerCase())
+      ? `${titleWithCrop} · ${orchardSector}`
+      : titleWithCrop;
 
   return { primaryTitle, sensorSubtitle, shortSensorName };
 };

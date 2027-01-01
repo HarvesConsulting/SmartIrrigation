@@ -626,6 +626,19 @@ export const evaluateMoisture = (
       kc: agro.kc,
       rootDepthCm: agro.rootDepthCm,
       calibrationVerified: Boolean(points.verified),
+      ...(agro.cultivationType === 'orchard'
+        ? {
+            orchardPhaseId: agro.orchardPhaseId,
+            orchardPhaseSource: agro.orchardPhaseSource,
+            flowerBudDifferentiationActive: agro.flowerBudDifferentiationActive,
+            isDormancy: agro.isDormancy,
+            isYoungOrchard: agro.isYoungOrchard,
+            youngOrchardKcNeedsConfirmation: agro.youngOrchardKcNeedsConfirmation,
+            thresholdIsPreliminaryPreset: agro.thresholdIsPreliminaryPreset,
+            sensorDepthCm: agro.sensorDepthCm,
+            sensorRole: agro.sensorRole,
+          }
+        : {}),
     };
 
     if (vwcResult.isAir) {
@@ -673,6 +686,7 @@ export const evaluateMoisture = (
 
     // Level 3: Agronomic irrigation decision
     const decision = evaluateAgronomicDecision(soilWater, soilThresholds, preIrrigationAwPct);
+    const isOrchardDormancy = agro.cultivationType === 'orchard' && Boolean(agro.isDormancy);
     const waterReserveMm = calculateWaterReserveMm(
       soilWater.vwc,
       agro.thresholdVwc,
@@ -683,7 +697,7 @@ export const evaluateMoisture = (
 
     return {
       mode: 'agronomic',
-      state: decision.state,
+      state: isOrchardDormancy && (decision.state === 'DRY' || decision.state === 'WILTING') ? 'OPTIMAL' : decision.state,
       index: soilWater.awPercent, // Available Water 0..100% (PWP..FC); excess above FC tracked via VWC%
       vwc: soilWater.vwc,
       awPercent: soilWater.awPercent,
@@ -693,11 +707,13 @@ export const evaluateMoisture = (
       rawAdc,
       model: effectiveModel,
       modelName: char.displayName,
-      labelUk: decision.labelUk,
-      colorClass: decision.colorClass,
-      badgeBgClass: decision.badgeBgClass,
-      descriptionUk: decision.descriptionUk,
-      needsWatering: decision.needsWatering,
+      labelUk: isOrchardDormancy ? 'ЗИМОВИЙ СПОКІЙ' : decision.labelUk,
+      colorClass: isOrchardDormancy ? 'text-slate-600 dark:text-slate-300' : decision.colorClass,
+      badgeBgClass: isOrchardDormancy ? 'bg-slate-100 dark:bg-slate-800/60' : decision.badgeBgClass,
+      descriptionUk: isOrchardDormancy
+        ? 'Сад у фазі зимового спокою — стандартні рекомендації поливу вимкнено.'
+        : decision.descriptionUk,
+      needsWatering: isOrchardDormancy ? false : decision.needsWatering,
     };
   }
 

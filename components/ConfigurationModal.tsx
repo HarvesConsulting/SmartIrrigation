@@ -251,6 +251,104 @@ const HelpTip: React.FC<HelpTipProps> = ({ text }) => {
   );
 };
 
+interface BufferedIntInputProps {
+  id: string;
+  min: number;
+  max: number;
+  step?: number;
+  value: number | null;
+  allowEmpty?: boolean;
+  placeholder?: string;
+  resetKey?: string;
+  className?: string;
+  onCommit: (nextValue: number | undefined) => void;
+}
+
+const BufferedIntInput: React.FC<BufferedIntInputProps> = ({
+  id,
+  min,
+  max,
+  step = 1,
+  value,
+  allowEmpty = false,
+  placeholder,
+  resetKey,
+  className,
+  onCommit,
+}) => {
+  const [draft, setDraft] = useState<string>(value !== null ? String(value) : '');
+  const [isFocused, setIsFocused] = useState(false);
+
+  useEffect(() => {
+    setDraft(value !== null ? String(value) : '');
+    setIsFocused(false);
+  }, [resetKey]);
+
+  useEffect(() => {
+    if (!isFocused) {
+      setDraft(value !== null ? String(value) : '');
+    }
+  }, [value, isFocused]);
+
+  const commitDraft = (rawValue: string) => {
+    const trimmed = rawValue.trim();
+    if (trimmed === '') {
+      onCommit(undefined);
+      if (allowEmpty) {
+        setDraft('');
+      }
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (Number.isFinite(parsed)) {
+      const clamped = Math.max(min, Math.min(max, Math.round(parsed)));
+      onCommit(clamped);
+      setDraft(String(clamped));
+    } else {
+      setDraft(value !== null ? String(value) : '');
+    }
+  };
+
+  return (
+    <input
+      id={id}
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      step={step}
+      value={draft}
+      placeholder={placeholder}
+      onFocus={() => setIsFocused(true)}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        const trimmed = raw.trim();
+        if (trimmed === '') {
+          if (allowEmpty) {
+            onCommit(undefined);
+          }
+          return;
+        }
+        const parsed = Number(trimmed);
+        if (Number.isFinite(parsed) && parsed >= min && parsed <= max) {
+          onCommit(Math.round(parsed));
+        }
+      }}
+      onBlur={(e) => {
+        setIsFocused(false);
+        commitDraft(e.target.value);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          commitDraft((e.target as HTMLInputElement).value);
+        }
+      }}
+      className={className}
+    />
+  );
+};
+
 const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   isOpen,
   onClose,
@@ -3967,25 +4065,20 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             </button>
                           )}
                         </div>
-                        <input
+                        <BufferedIntInput
                           id="irr-efficiency"
-                          type="number"
-                          min="10"
-                          max="100"
-                          step="1"
+                          min={10}
+                          max={100}
+                          step={1}
                           value={Math.round(activeIrrEfficiency * 100)}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            if (raw === '') {
+                          resetKey={`${activeSensor}:${activeIrrMethod}`}
+                          onCommit={(pct) => {
+                            if (pct === undefined) {
                               updateIrrigationSystem({
                                 efficiency: DEFAULT_IRRIGATION_EFFICIENCY[activeIrrMethod],
                               });
-                              return;
-                            }
-                            const pct = Number(raw);
-                            if (Number.isFinite(pct)) {
-                              const clamped = Math.max(10, Math.min(100, pct));
-                              updateIrrigationSystem({ efficiency: Math.round(clamped) / 100 });
+                            } else {
+                              updateIrrigationSystem({ efficiency: pct / 100 });
                             }
                           }}
                           className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
@@ -4179,25 +4272,18 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                 >
                                   {t('Частка зволоженої площі, % (5–100%)', 'Wetted area fraction, % (5–100%)')}
                                 </label>
-                                <input
+                                <BufferedIntInput
                                   id="irr-wetted-pct"
-                                  type="number"
-                                  min="5"
-                                  max="100"
-                                  step="5"
+                                  min={5}
+                                  max={100}
+                                  step={1}
                                   value={Math.round(activeWettedResolution.wettedFraction * 100)}
-                                  onChange={(e) => {
-                                    const raw = e.target.value;
-                                    if (raw === '') {
+                                  resetKey={`${activeSensor}:${activeIrrMethod}:${activeWettedMode}`}
+                                  onCommit={(pct) => {
+                                    if (pct === undefined) {
                                       updateIrrigationSystem({ wettedFraction: undefined });
-                                      return;
-                                    }
-                                    const pct = Number(raw);
-                                    if (Number.isFinite(pct)) {
-                                      const clamped = Math.max(5, Math.min(100, pct));
-                                      updateIrrigationSystem({
-                                        wettedFraction: Math.round(clamped) / 100,
-                                      });
+                                    } else {
+                                      updateIrrigationSystem({ wettedFraction: pct / 100 });
                                     }
                                   }}
                                   className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"
@@ -4347,29 +4433,23 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                                             </button>
                                           )}
                                         </div>
-                                        <input
+                                        <BufferedIntInput
                                           id="irr-local-alpha-pct"
-                                          type="number"
-                                          min="5"
-                                          max="100"
-                                          step="5"
-                                          value={customAlpha !== null ? Math.round(customAlpha * 100) : ''}
+                                          min={5}
+                                          max={100}
+                                          step={1}
+                                          allowEmpty
+                                          value={customAlpha !== null ? Math.round(customAlpha * 100) : null}
+                                          resetKey={`${activeSensor}:${activeIrrMethod}`}
                                           placeholder={t(
                                             `За замовч.: ${Math.round(fwVal * 100)}% (= fw)`,
                                             `Default: ${Math.round(fwVal * 100)}% (= fw)`
                                           )}
-                                          onChange={(e) => {
-                                            const raw = e.target.value;
-                                            if (raw === '') {
+                                          onCommit={(pct) => {
+                                            if (pct === undefined) {
                                               updateIrrigationSystem({ localEtShareAlpha: undefined });
-                                              return;
-                                            }
-                                            const pct = Number(raw);
-                                            if (Number.isFinite(pct)) {
-                                              const clamped = Math.max(5, Math.min(100, pct));
-                                              updateIrrigationSystem({
-                                                localEtShareAlpha: Math.round(clamped) / 100,
-                                              });
+                                            } else {
+                                              updateIrrigationSystem({ localEtShareAlpha: pct / 100 });
                                             }
                                           }}
                                           className="w-full px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/70 text-xs font-bold text-gray-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500/40"

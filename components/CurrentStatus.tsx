@@ -205,10 +205,17 @@ const TempTrendArrow: React.FC<{ current: number; previous: number | undefined }
   );
 };
 
-const DecisionIcon: React.FC<{ code: IrrigationDecisionCode }> = ({ code }) => {
+const DecisionIcon: React.FC<{ code: IrrigationDecisionCode; iconClassOverride?: string }> = ({
+  code,
+  iconClassOverride,
+}) => {
   switch (code) {
     case 'irrigate_now':
-      return <Droplets className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />;
+      return (
+        <Droplets
+          className={`w-4 h-4 shrink-0 ${iconClassOverride || 'text-red-600 dark:text-red-400'}`}
+        />
+      );
     case 'prepare':
       return <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />;
     case 'overwet':
@@ -223,19 +230,150 @@ const DecisionIcon: React.FC<{ code: IrrigationDecisionCode }> = ({ code }) => {
   }
 };
 
-const getSparklineStrokeColor = (code: IrrigationDecisionCode) => {
-  switch (code) {
-    case 'irrigate_now':
-      return '#dc2626';
-    case 'prepare':
-      return '#d97706';
-    case 'no_irrigation':
-      return '#16a34a';
-    case 'overwet':
-      return '#0284c7';
-    default:
-      return '#9ca3af';
+/**
+ * Computes the speedometer needle position (0..100%) across the 5 gauge zones:
+ *  - [0..25):   Red (Dry / Сухо) — #ef4444
+ *  - [25..50):  Amber (Deficit / Нестача) — #fbbf24
+ *  - [50..65):  Light Emerald (Optimal left of threshold) — #6ee7b7
+ *  - [65..80):  Emerald (Optimal right of threshold) — #10b981
+ *  - [80..100]: Sky Blue (Excess / Надлишок) — #0ea5e9
+ */
+const computeSpeedometerPointerPct = (params: {
+  evaluation: MoistureEvaluation;
+  decision: IrrigationDecisionSummary;
+  preIrrAw: number;
+  isUnavailable: boolean;
+}): number | null => {
+  const { evaluation, decision, preIrrAw, isUnavailable } = params;
+  if (isUnavailable) return null;
+
+  const isAgronomic = evaluation.mode === 'agronomic';
+
+  if (isAgronomic) {
+    const aw = evaluation.awPercent;
+    if (aw === null) return null;
+    const thr = Math.max(15, Math.min(92, preIrrAw));
+
+    if (decision.code === 'overwet') {
+      if (evaluation.vwc !== null && evaluation.soilThresholds) {
+        const span = Math.max(1, evaluation.soilThresholds.sat - evaluation.soilThresholds.fc);
+        const ratio = Math.max(0.1, Math.min(1, (evaluation.vwc - evaluation.soilThresholds.fc) / span));
+        return 81 + ratio * 17;
+      }
+      return 90;
+    }
+
+    if (aw >= thr) {
+      const ratio = Math.max(0, Math.min(1, (aw - thr) / Math.max(1, 100 - thr)));
+      return THRESHOLD_MARKER_PCT + ratio * (79.5 - THRESHOLD_MARKER_PCT);
+    }
+
+    if (aw <= 15) {
+      const ratio = Math.max(0, Math.min(1, aw / 15));
+      return 2 + ratio * 22.5;
+    }
+
+    if (thr > 50) {
+      if (aw <= 50) {
+        const ratio = (aw - 15) / 35;
+        return 25 + ratio * 24.5;
+      }
+      const ratio = (aw - 50) / Math.max(1, thr - 50);
+      return 50 + ratio * (THRESHOLD_MARKER_PCT - 50.5);
+    }
+
+    const ratio = (aw - 15) / Math.max(1, thr - 15);
+    return 25 + ratio * (THRESHOLD_MARKER_PCT - 25.5);
   }
+
+  // Relative mode (0..100 index)
+  const idx = evaluation.index;
+  if (idx === null) return null;
+  const relThr = Math.max(15, Math.min(80, decision.relativeThreshold ?? 70));
+
+  if (decision.code === 'overwet' || idx > 80) {
+    const ratio = Math.max(0, Math.min(1, (idx - 80) / 20));
+    return 81 + ratio * 17;
+  }
+
+  if (idx >= relThr) {
+    const upperOpt = Math.max(relThr + 5, 80);
+    const ratio = Math.max(0, Math.min(1, (idx - relThr) / (upperOpt - relThr)));
+    return THRESHOLD_MARKER_PCT + ratio * (79.5 - THRESHOLD_MARKER_PCT);
+  }
+
+  if (idx <= 25) {
+    const ratio = Math.max(0, Math.min(1, idx / 25));
+    return 2 + ratio * 22.5;
+  }
+
+  if (relThr > 50) {
+    if (idx <= 50) {
+      const ratio = (idx - 25) / 25;
+      return 25 + ratio * 24.5;
+    }
+    const ratio = (idx - 50) / Math.max(1, relThr - 50);
+    return 50 + ratio * (THRESHOLD_MARKER_PCT - 50.5);
+  }
+
+  const ratio = (idx - 25) / Math.max(1, relThr - 25);
+  return 25 + ratio * (THRESHOLD_MARKER_PCT - 25.5);
+};
+
+/**
+ * Maps speedometer needle position (0..100%) to the matching speedometer moisture zone color
+ * so the dashboard card's moisture dynamics sparkline matches the gauge zone.
+ */
+const getSpeedometerZoneColor = (pointerPct: number | null): string => {
+  if (pointerPct === null || !Number.isFinite(pointerPct)) return '#9ca3af';
+  if (pointerPct < 25) return '#ef4444'; // Red (Dry)
+  if (pointerPct < 50) return '#f59e0b'; // Amber (Deficit, matches #fbbf24 gauge arc with crisp line contrast)
+  if (pointerPct < 65) return '#34d399'; // Light Emerald (Optimal left of threshold, matches #6ee7b7 gauge arc)
+  if (pointerPct < 80) return '#10b981'; // Emerald (Optimal right of threshold)
+  return '#0ea5e9'; // Sky Blue (Excess / Overwet)
+};
+
+/**
+ * Returns banner surface, text, and icon Tailwind classes matching the active
+ * speedometer moisture zone for the animated "Irrigation needed" alert.
+ */
+const getSpeedometerZoneBannerClasses = (
+  pointerPct: number | null
+): { surfaceClass: string; titleClass: string; iconClass: string } | null => {
+  if (pointerPct === null || !Number.isFinite(pointerPct)) return null;
+  if (pointerPct < 25) {
+    return {
+      surfaceClass: 'bg-red-50/95 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70',
+      titleClass: 'text-red-700 dark:text-red-300',
+      iconClass: 'text-red-600 dark:text-red-400',
+    };
+  }
+  if (pointerPct < 50) {
+    return {
+      surfaceClass: 'bg-amber-50/95 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70',
+      titleClass: 'text-amber-700 dark:text-amber-300',
+      iconClass: 'text-amber-500 dark:text-amber-400',
+    };
+  }
+  if (pointerPct < 65) {
+    return {
+      surfaceClass: 'bg-emerald-50/85 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60',
+      titleClass: 'text-emerald-600 dark:text-emerald-300',
+      iconClass: 'text-emerald-500 dark:text-emerald-400',
+    };
+  }
+  if (pointerPct < 80) {
+    return {
+      surfaceClass: 'bg-emerald-50/95 dark:bg-emerald-950/45 border border-emerald-300 dark:border-emerald-700/70',
+      titleClass: 'text-emerald-800 dark:text-emerald-300',
+      iconClass: 'text-emerald-600 dark:text-emerald-400',
+    };
+  }
+  return {
+    surfaceClass: 'bg-sky-50/95 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70',
+    titleClass: 'text-sky-700 dark:text-sky-300',
+    iconClass: 'text-sky-600 dark:text-sky-400',
+  };
 };
 
 const getBarFillClass = (state: MoistureState) => {
@@ -488,83 +626,12 @@ const MoistureZoneScale: React.FC<{
   const { t } = useLanguage();
   const isAgronomic = evaluation.mode === 'agronomic';
 
-  const computePointerPct = (): number | null => {
-    if (isUnavailable) return null;
-
-    // 4 zones along 0..100%:
-    // [0..25] Red (Dry), [25..50] Amber (Wilting), [50..80] Emerald (Optimal, midpoint 65% = pre-irrigation threshold), [80..100] Sky (Excess)
-    if (isAgronomic) {
-      const aw = evaluation.awPercent;
-      if (aw === null) return null;
-      const thr = Math.max(15, Math.min(92, preIrrAw));
-
-      if (decision.code === 'overwet') {
-        if (evaluation.vwc !== null && evaluation.soilThresholds) {
-          const span = Math.max(1, evaluation.soilThresholds.sat - evaluation.soilThresholds.fc);
-          const ratio = Math.max(0.1, Math.min(1, (evaluation.vwc - evaluation.soilThresholds.fc) / span));
-          return 81 + ratio * 17;
-        }
-        return 90;
-      }
-
-      if (aw >= thr) {
-        const ratio = Math.max(0, Math.min(1, (aw - thr) / Math.max(1, 100 - thr)));
-        return THRESHOLD_MARKER_PCT + ratio * (79.5 - THRESHOLD_MARKER_PCT);
-      }
-
-      if (aw <= 15) {
-        const ratio = Math.max(0, Math.min(1, aw / 15));
-        return 2 + ratio * 22.5;
-      }
-
-      if (thr > 50) {
-        if (aw <= 50) {
-          const ratio = (aw - 15) / 35;
-          return 25 + ratio * 24.5;
-        }
-        const ratio = (aw - 50) / Math.max(1, thr - 50);
-        return 50 + ratio * (THRESHOLD_MARKER_PCT - 50.5);
-      }
-
-      const ratio = (aw - 15) / Math.max(1, thr - 15);
-      return 25 + ratio * (THRESHOLD_MARKER_PCT - 25.5);
-    }
-
-    // Relative mode (0..100 index)
-    const idx = evaluation.index;
-    if (idx === null) return null;
-    const relThr = Math.max(15, Math.min(80, decision.relativeThreshold ?? 70));
-
-    if (decision.code === 'overwet' || idx > 80) {
-      const ratio = Math.max(0, Math.min(1, (idx - 80) / 20));
-      return 81 + ratio * 17;
-    }
-
-    if (idx >= relThr) {
-      const upperOpt = Math.max(relThr + 5, 80);
-      const ratio = Math.max(0, Math.min(1, (idx - relThr) / (upperOpt - relThr)));
-      return THRESHOLD_MARKER_PCT + ratio * (79.5 - THRESHOLD_MARKER_PCT);
-    }
-
-    if (idx <= 25) {
-      const ratio = Math.max(0, Math.min(1, idx / 25));
-      return 2 + ratio * 22.5;
-    }
-
-    if (relThr > 50) {
-      if (idx <= 50) {
-        const ratio = (idx - 25) / 25;
-        return 25 + ratio * 24.5;
-      }
-      const ratio = (idx - 50) / Math.max(1, relThr - 50);
-      return 50 + ratio * (THRESHOLD_MARKER_PCT - 50.5);
-    }
-
-    const ratio = (idx - 25) / Math.max(1, relThr - 25);
-    return 25 + ratio * (THRESHOLD_MARKER_PCT - 25.5);
-  };
-
-  const pointerPct = computePointerPct();
+  const pointerPct = computeSpeedometerPointerPct({
+    evaluation,
+    decision,
+    preIrrAw,
+    isUnavailable,
+  });
   const needleRotationDeg = pointerPct !== null ? -90 + (pointerPct / 100) * 180 : -90;
 
   const accentHex = isUnavailable
@@ -845,13 +912,12 @@ const MoistureZoneScale: React.FC<{
 const CompactSparkline: React.FC<{
   sensorKey: string;
   points: SparklinePoint[];
-  decisionCode: IrrigationDecisionCode;
+  strokeColor: string;
   isAgronomic: boolean;
   threshold?: number | null;
   windowMs?: { startMs: number; endMs: number } | null;
-}> = ({ sensorKey, points, decisionCode, isAgronomic, threshold, windowMs }) => {
+}> = ({ sensorKey, points, strokeColor, isAgronomic, threshold, windowMs }) => {
   const { t } = useLanguage();
-  const strokeColor = getSparklineStrokeColor(decisionCode);
   const gradientId = `spark-card-${sensorKey.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 
   if (points.length < 2) {
@@ -1369,20 +1435,40 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
         </div>
 
         {/* 2. Primary Agronomic Status Banner */}
-        <div className={`w-full rounded-xl px-2.5 py-2 ${decision.surfaceClass}`}>
-          <div className="flex items-center gap-2 min-w-0">
-            <span className={decision.code === 'irrigate_now' ? 'animate-pulse shrink-0' : 'shrink-0'}>
-              <DecisionIcon code={decision.code} />
-            </span>
-            <p
-              className={`text-[13.5px] sm:text-sm font-black leading-tight ${decision.titleClass} ${
-                decision.code === 'irrigate_now' ? 'animate-pulse-text-critical' : ''
-              }`}
-            >
-              {farmerStatusTitle}
-            </p>
-          </div>
-        </div>
+        {(() => {
+          const speedometerPointerPct = computeSpeedometerPointerPct({
+            evaluation,
+            decision,
+            preIrrAw,
+            isUnavailable: isReadingUnavailable,
+          });
+          const irrigateZoneTheme =
+            decision.code === 'irrigate_now'
+              ? getSpeedometerZoneBannerClasses(speedometerPointerPct)
+              : null;
+          const bannerSurfaceClass = irrigateZoneTheme?.surfaceClass ?? decision.surfaceClass;
+          const bannerTitleClass = irrigateZoneTheme?.titleClass ?? decision.titleClass;
+
+          return (
+            <div className={`w-full rounded-xl px-2.5 py-2 ${bannerSurfaceClass}`}>
+              <div className="flex items-center gap-2 min-w-0">
+                <span className={decision.code === 'irrigate_now' ? 'animate-pulse shrink-0' : 'shrink-0'}>
+                  <DecisionIcon
+                    code={decision.code}
+                    iconClassOverride={irrigateZoneTheme?.iconClass}
+                  />
+                </span>
+                <p
+                  className={`text-[13.5px] sm:text-sm font-black leading-tight ${bannerTitleClass} ${
+                    decision.code === 'irrigate_now' ? 'animate-pulse-text-critical' : ''
+                  }`}
+                >
+                  {farmerStatusTitle}
+                </p>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* 3. Speedometer Moisture Gauge with Animated Rate-of-Change Indicator & Forecast Tooltip */}
         <div data-guide={isGrid && index === 0 ? 'speedometer-area' : undefined} className="w-full">
@@ -1906,7 +1992,14 @@ const CurrentStatus: React.FC<CurrentStatusProps> = ({
           <CompactSparkline
             sensorKey={sensor}
             points={sparkPoints}
-            decisionCode={decision.code}
+            strokeColor={getSpeedometerZoneColor(
+              computeSpeedometerPointerPct({
+                evaluation,
+                decision,
+                preIrrAw,
+                isUnavailable: isReadingUnavailable,
+              })
+            )}
             isAgronomic={isAgronomic}
             threshold={
               isAgronomic

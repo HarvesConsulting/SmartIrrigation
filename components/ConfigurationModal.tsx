@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   X,
   Sliders,
@@ -121,7 +121,6 @@ import {
   getLocalizedCropName,
   getLocalizedStageName,
   getLocalizedBatteryStatus,
-  getLocalizedMoistureLabel,
   getLocalizedEnterpriseName,
 } from '../utils/i18nHelpers';
 
@@ -457,10 +456,18 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialSensor, initialStep, draftOverride]);
 
+  const workspaceScrollRef = useRef<HTMLDivElement | null>(null);
+
   const currentSensor = useMemo(() => {
     if (activeSensor && sensorColumns.includes(activeSensor)) return activeSensor;
     return sensorColumns[0] || '';
   }, [activeSensor, sensorColumns]);
+
+  useEffect(() => {
+    if (workspaceScrollRef.current) {
+      workspaceScrollRef.current.scrollTop = 0;
+    }
+  }, [wizardStep, currentSensor]);
 
   const handleSelectStation = useCallback((sensor: string) => {
     setActiveSensor(sensor);
@@ -1427,6 +1434,37 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
           </div>
         </header>
 
+        {/* Pinned 5-Section Station Settings Navigation Bar */}
+        {sensorColumns.length > 0 && !isCompareMode && (
+          <div className="px-4 sm:px-6 py-2.5 border-b border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900/95 shrink-0">
+            <nav
+              aria-label={t('Розділи налаштування станції', 'Station settings sections')}
+              className="flex sm:grid sm:grid-cols-5 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80 overflow-x-auto"
+            >
+              {stationSteps.map((st) => {
+                const Icon = st.icon;
+                const isActiveStep = wizardStep === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setWizardStep(st.id)}
+                    className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                      isActiveStep
+                        ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden sm:inline">{st.title}</span>
+                    <span className="sm:hidden">{st.id}. {st.short}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        )}
+
         {/* Body: Master-Detail Split */}
         {sensorColumns.length === 0 ? (
           <div className="flex-grow flex flex-col items-center justify-center p-8 text-center space-y-2">
@@ -1571,8 +1609,11 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
             </aside>
 
             {/* Right Main Station Workspace */}
-            <div className="flex-grow overflow-y-auto custom-scrollbar px-5 sm:px-7 py-5 space-y-6 bg-white dark:bg-gray-900">
-              {/* 1. Station Title + Live Calculation Strip */}
+            <div
+              ref={workspaceScrollRef}
+              className="flex-grow overflow-y-auto custom-scrollbar px-5 sm:px-7 py-5 space-y-6 bg-white dark:bg-gray-900"
+            >
+              {/* 1. Station Title */}
               <section className="space-y-4 pb-5 border-b border-gray-200 dark:border-gray-800">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                   <div className="flex-grow min-w-0 max-w-md space-y-1">
@@ -1602,114 +1643,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                     {t('Показувати на графіку', 'Show on chart')}
                   </label>
                 </div>
-
-                {/* Live Calculation Preview Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-3 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200/80 dark:border-gray-800 text-xs tabular-nums">
-                  <div className="flex items-center gap-2 flex-wrap text-gray-600 dark:text-gray-300">
-                    <span className="font-semibold text-gray-500 dark:text-gray-400">
-                      {t('Поточні дані:', 'Live reading:')}
-                    </span>
-                    <span className="font-bold text-gray-900 dark:text-white">
-                      ADC {liveAdc !== null ? liveAdc : '—'}
-                    </span>
-                    {previewEval && (
-                      <>
-                        <span className="text-gray-300 dark:text-gray-600" aria-hidden="true">→</span>
-                        {previewEval.mode === 'agronomic' ? (
-                          previewEval.vwc !== null && previewEval.awPercent !== null ? (
-                            <>
-                              <span className="font-black text-gray-900 dark:text-white">
-                                {previewEval.vwc.toFixed(1)}% VWC
-                              </span>
-                              <span className="text-gray-300 dark:text-gray-600" aria-hidden="true">·</span>
-                              <span className={`font-black ${previewEval.colorClass}`}>
-                                {previewEval.awPercent.toFixed(0)}% AW
-                              </span>
-                              <span className="text-gray-300 dark:text-gray-600" aria-hidden="true">·</span>
-                              <span className={`font-bold ${previewEval.colorClass}`}>
-                                {getLocalizedMoistureLabel(previewEval, lang)}
-                              </span>
-                            </>
-                          ) : (
-                            <span className={`font-bold ${previewEval.colorClass}`}>
-                              {getLocalizedMoistureLabel(previewEval, lang)}
-                            </span>
-                          )
-                        ) : previewEval.index !== null ? (
-                          <>
-                            <span className={`font-black ${previewEval.colorClass}`}>
-                              {previewEval.index.toFixed(1)} / 100
-                            </span>
-                            <span className="text-gray-300 dark:text-gray-600" aria-hidden="true">·</span>
-                            <span className={`font-bold ${previewEval.colorClass}`}>
-                              {getLocalizedMoistureLabel(previewEval, lang)}
-                            </span>
-                          </>
-                        ) : (
-                          <span className={`font-bold ${previewEval.colorClass}`}>
-                            {getLocalizedMoistureLabel(previewEval, lang)}
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </div>
-
-                  {mode === 'agronomic' && (
-                    <div className="text-gray-500 dark:text-gray-400 font-semibold">
-                      {t('Поріг:', 'Threshold:')}{' '}
-                      <span className="font-black text-blue-600 dark:text-blue-400">
-                        {resolvedAgro.thresholdVwc.toFixed(1)}% VWC
-                      </span>{' '}
-                      <span className="text-[11px] text-gray-400">
-                        (
-                        {resolvedAgro.thresholdMode === 'dynamic'
-                          ? t('дин.', 'dyn.')
-                          : resolvedAgro.thresholdMode === 'static'
-                          ? t('стат.', 'stat.')
-                          : t('ручн.', 'man.')}
-                        )
-                      </span>
-                      {previewEval?.waterReserveMm !== null && previewEval?.waterReserveMm !== undefined && (
-                        <>
-                          {' '}· {t('Запас', 'Reserve')}{' '}
-                          <span className="font-bold text-gray-900 dark:text-white">
-                            {previewEval.waterReserveMm.toFixed(1)} {t('мм', 'mm')}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
               </section>
 
-              {/* 2. Structured 4-Section Station Settings */}
+              {/* 2. Structured 5-Section Station Settings */}
               <section className="space-y-5">
-                {/* Clean 5-Section Horizontal Stepper */}
-                <nav
-                  aria-label={t('Розділи налаштування станції', 'Station settings sections')}
-                  className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80"
-                >
-                  {stationSteps.map((st) => {
-                    const Icon = st.icon;
-                    const isActiveStep = wizardStep === st.id;
-                    return (
-                      <button
-                        key={st.id}
-                        type="button"
-                        onClick={() => setWizardStep(st.id)}
-                        className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
-                          isActiveStep
-                            ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
-                            : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                        }`}
-                      >
-                        <Icon className="w-3.5 h-3.5 shrink-0" />
-                        <span className="hidden sm:inline">{st.title}</span>
-                        <span className="sm:hidden">{st.id}. {st.short}</span>
-                      </button>
-                    );
-                  })}
-                </nav>
 
                 {/* ================= STEP 4: CALIBRATION (SENSOR & BATTERY) ================= */}
                 {wizardStep === 4 && (

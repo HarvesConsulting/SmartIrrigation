@@ -47,6 +47,11 @@
           "description": "Preferred UI language.",
           "enum": ["ua", "en"]
         },
+        "configSetupMode": {
+          "type": "string",
+          "description": "Remembered station configuration setup mode preference (quick wizard vs professional settings).",
+          "enum": ["quick", "pro"]
+        },
         "locationLat": {
           "type": "number",
           "description": "Weather station latitude (-90 to 90)."
@@ -606,12 +611,85 @@
         }
       },
       "required": ["uid", "dayKey", "loggedInAt"]
+    },
+    "CustomCrop": {
+      "title": "CustomCrop",
+      "description": "User-defined custom FAO-56 crop profile with 5 growth stages, depletion fractions (p), crop coefficients (Kc), and active root depths (Zr). Private to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Custom crop document ID.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the custom crop.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "baseP": {
+          "type": "number",
+          "description": "Base FAO-56 depletion fraction p (0.10-0.80)."
+        },
+        "defaultVegetationDays": {
+          "type": "number",
+          "description": "Standard vegetation duration in days (7-365)."
+        },
+        "defaultNurseryDays": {
+          "type": "number",
+          "description": "Standard nursery/seedling duration in days (7-180)."
+        },
+        "stageFractions": {
+          "type": "array",
+          "description": "Fixed 5-element array of cumulative end fractions ending at 1.0."
+        },
+        "stages": {
+          "type": "array",
+          "description": "Fixed 5-element array of FAO-56 stage objects ({ id, name, p, kc, rootDepthCm })."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp when this custom crop was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this custom crop was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "baseP",
+        "defaultVegetationDays",
+        "defaultNurseryDays",
+        "stageFractions",
+        "stages",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Private user profile and dashboard preferences, accessible only by the authenticated owner."
+    },
+    "/users/{userId}/customCrops/{cropId}": {
+      "schema": { "$ref": "#/entities/CustomCrop" },
+      "description": "User-defined custom FAO-56 crop profiles available across all of the user's enterprises."
     },
     "/users/{userId}/enterprises/{enterpriseId}": {
       "schema": { "$ref": "#/entities/Enterprise" },

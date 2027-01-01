@@ -178,6 +178,14 @@ export const getLocalizedCropName = (
   return crop.name;
 };
 
+const DEFAULT_CUSTOM_STAGE_NAMES_EN: Record<string, { ua: string; en: string }> = {
+  establishment: { ua: 'Приживлення / сходи', en: 'Establishment / Emergence' },
+  vegetative: { ua: 'Вегетативний розвиток', en: 'Vegetative Growth' },
+  flowering: { ua: "Цвітіння / зав'язування", en: 'Flowering / Fruit Set' },
+  fruit_set: { ua: 'Налив / плодоношення', en: 'Fruit Fill / Fruiting' },
+  ripening: { ua: 'Дозрівання / збір', en: 'Ripening / Harvest' },
+};
+
 export const getLocalizedStageName = (
   cropId: string | undefined,
   stageId: string | undefined,
@@ -191,7 +199,13 @@ export const getLocalizedStageName = (
     if (isNurseryStage) {
       return NURSERY_STAGE_NAMES_EN[stage.id] || stage.name;
     }
-    return CROP_STAGE_NAMES_EN[crop.id]?.[stage.id] || stage.name;
+    const mapped = CROP_STAGE_NAMES_EN[crop.id]?.[stage.id];
+    if (mapped) return mapped;
+    const defaultCustom = DEFAULT_CUSTOM_STAGE_NAMES_EN[stage.id];
+    if (defaultCustom && stage.name === defaultCustom.ua) {
+      return defaultCustom.en;
+    }
+    return stage.name;
   }
   return stage.name;
 };

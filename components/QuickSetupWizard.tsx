@@ -32,6 +32,7 @@ import type {
 import { useLanguage } from '../contexts/LanguageContext';
 import {
   CROPS_DATABASE,
+  getAllCrops,
   computeAutoGrowthStage,
   getCropById,
   getCropStageById,
@@ -91,6 +92,7 @@ interface QuickSetupWizardProps {
   sensorCalibrations: Record<string, SensorCalibration>;
   unconfiguredSensors: string[];
   initialSensor?: string | null;
+  initialStep?: QuickSetupStep | null;
   resumeDraft?: QuickSetupDraft | null;
   latestData: MultiSensorChartDataPoint | null;
   onApplyConfig: (payload: ConfigSavePayload) => Promise<void> | void;
@@ -231,6 +233,7 @@ const QuickSetupWizard: React.FC<QuickSetupWizardProps> = ({
   sensorCalibrations,
   unconfiguredSensors,
   initialSensor = null,
+  initialStep = null,
   resumeDraft = null,
   latestData,
   onApplyConfig,
@@ -280,14 +283,14 @@ const QuickSetupWizard: React.FC<QuickSetupWizardProps> = ({
     }
 
     if (resumeDraft && resumeDraft.sensorKey === targetSensor) {
-      setDraft(resumeDraft);
+      setDraft(initialStep ? { ...resumeDraft, step: initialStep } : resumeDraft);
       setHasEdited(true);
       return;
     }
 
     const storedDraft = loadQuickSetupDraft(enterpriseId, targetSensor);
     if (storedDraft) {
-      setDraft(storedDraft);
+      setDraft(initialStep ? { ...storedDraft, step: initialStep } : storedDraft);
       setHasEdited(true);
       return;
     }
@@ -299,14 +302,14 @@ const QuickSetupWizard: React.FC<QuickSetupWizardProps> = ({
       enterpriseLocation,
       isNewUnconfigured: unconfiguredSensors.includes(targetSensor),
     });
-    setDraft(initial);
+    setDraft(initialStep ? { ...initial, step: initialStep } : initial);
     setHasEdited(false);
 
     return () => {
       document.body.style.overflow = 'unset';
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialSensor, resumeDraft, enterpriseId]);
+  }, [isOpen, initialSensor, initialStep, resumeDraft, enterpriseId]);
 
   const updateDraft = (updater: (prev: QuickSetupDraft) => QuickSetupDraft) => {
     setDraft((prev) => {
@@ -1095,7 +1098,7 @@ const QuickSetupWizard: React.FC<QuickSetupWizardProps> = ({
 
                   {/* Crop Grid */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    {CROPS_DATABASE.map((crop) => {
+                    {getAllCrops().map((crop) => {
                       const active = draft.cropId === crop.id;
                       return (
                         <button

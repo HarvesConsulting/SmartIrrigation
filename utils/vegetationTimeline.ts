@@ -1,6 +1,6 @@
 import type { Language } from '../contexts/LanguageContext';
 import {
-  CROPS_DATABASE,
+  getAllCrops,
   computeStageDaySpans,
   getDefaultVegetationDaysForContext,
   getStageFractionsForContext,
@@ -153,7 +153,7 @@ export const buildVegetationTimelineModel = (
 ): VegetationTimelineModel | null => {
   if (!input.cropId || !input.stageId) return null;
 
-  const crop = CROPS_DATABASE.find((c) => c.id === input.cropId);
+  const crop = getAllCrops().find((c) => c.id === input.cropId);
   if (!crop) return null;
 
   const isNurseryMode = Boolean(input.isNurseryMode);

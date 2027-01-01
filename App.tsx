@@ -28,6 +28,7 @@ import {
   updateUserPreferences,
   hasLocalLegacyData,
   importLocalLegacyDataToUser,
+  type ConfigSetupMode,
   type UserProfileData,
 } from './services/userFirestoreService';
 import type {
@@ -43,7 +44,20 @@ import type {
   SharedFarmProfile,
   SharedFieldPassport,
   SharedFieldSeason,
+  CropDefinition,
 } from './types';
+import {
+  getCustomCrops,
+  sanitizeCustomCropDefinition,
+  setCustomCrops as syncCustomCropsRegistry,
+} from './constants/crops';
+import {
+  deleteUserCustomCrop,
+  loadLocalCustomCrops,
+  saveLocalCustomCrops,
+  saveUserCustomCrop,
+  subscribeUserCustomCrops,
+} from './services/customCropsService';
 import {
   ensureDefaultSharedFarm,
   saveSharedFarmProfile,
@@ -105,6 +119,7 @@ import {
   isAutoSetupDismissed,
   markAutoSetupDismissed,
   type QuickSetupDraft,
+  type QuickSetupStep,
 } from './utils/quickSetupHelper';
 import {
   evaluateMoisture,
@@ -148,6 +163,25 @@ import {
 const COLORS = ['#3b82f6', '#10b981', '#8b5cf6', '#f97316', '#ec4899', '#06b6d4'];
 const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 хвилин у мілісекундах
 const THEME_KEY = 'theme_v1';
+const CONFIG_SETUP_MODE_KEY_PREFIX = 'smart_irrigation_config_setup_mode_v1_';
+
+function loadLocalConfigSetupMode(scopeKey: string): ConfigSetupMode {
+  try {
+    const raw = localStorage.getItem(`${CONFIG_SETUP_MODE_KEY_PREFIX}${scopeKey}`);
+    if (raw === 'pro' || raw === 'quick') return raw;
+  } catch {
+    // Ignore storage access failures in private/restricted browser modes
+  }
+  return 'quick';
+}
+
+function saveLocalConfigSetupMode(scopeKey: string, mode: ConfigSetupMode): void {
+  try {
+    localStorage.setItem(`${CONFIG_SETUP_MODE_KEY_PREFIX}${scopeKey}`, mode);
+  } catch {
+    // Ignore storage quota/access failures
+  }
+}
 
 export type TimeRange = '24h' | '7d' | 'all' | 'custom';
 export interface CustomDateRange {
@@ -368,6 +402,14 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   const [sensorCalibrations, setSensorCalibrations] = useState<Record<string, SensorCalibration>>(() =>
     isDemoMode && initialDemoBundle ? { ...initialDemoBundle.sensorCalibrations } : {}
   );
+  const customCropsScopeKey = isDemoMode || !user ? 'demo' : user.uid;
+  const [customCrops, setCustomCropsState] = useState<CropDefinition[]>(() => {
+    const initial = loadLocalCustomCrops(isDemoMode || !user ? 'demo' : user.uid);
+    syncCustomCropsRegistry(initial);
+    return initial;
+  });
+  // Keep global synchronous crop registry aligned with React state before downstream memos compute
+  syncCustomCropsRegistry(customCrops);
   const [demoSimulatedEvents, setDemoSimulatedEvents] = useState<
     Record<string, DemoSimulatedIrrigationEvent>
   >({});
@@ -416,10 +458,41 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   const [proDraftOverride, setProDraftOverride] = useState<ConfigSavePayload | null>(null);
   const [isQuickSetupOpen, setIsQuickSetupOpen] = useState(false);
   const [quickSetupInitialSensor, setQuickSetupInitialSensor] = useState<string | null>(null);
+  const [quickSetupInitialStep, setQuickSetupInitialStep] = useState<QuickSetupStep | null>(null);
   const [quickSetupResumeDraft, setQuickSetupResumeDraft] = useState<QuickSetupDraft | null>(null);
   const [quickSetupBaseBundle, setQuickSetupBaseBundle] = useState<ConfigSavePayload | null>(null);
   const [draftVersion, setDraftVersion] = useState(0);
   const [dismissedUnconfiguredBanner, setDismissedUnconfiguredBanner] = useState(false);
+
+  const configSetupModeScopeKey = isDemoMode || !user ? 'demo' : user.uid;
+  const [configSetupMode, setConfigSetupMode] = useState<ConfigSetupMode>(() => {
+    if (!isDemoMode && user && (profile.configSetupMode === 'quick' || profile.configSetupMode === 'pro')) {
+      return profile.configSetupMode;
+    }
+    return loadLocalConfigSetupMode(isDemoMode || !user ? 'demo' : user.uid);
+  });
+
+  useEffect(() => {
+    if (!isDemoMode && user && (profile.configSetupMode === 'quick' || profile.configSetupMode === 'pro')) {
+      setConfigSetupMode(profile.configSetupMode);
+      saveLocalConfigSetupMode(configSetupModeScopeKey, profile.configSetupMode);
+      return;
+    }
+    setConfigSetupMode(loadLocalConfigSetupMode(configSetupModeScopeKey));
+  }, [isDemoMode, user, profile.configSetupMode, configSetupModeScopeKey]);
+
+  const persistConfigSetupMode = useCallback(
+    (nextMode: ConfigSetupMode) => {
+      setConfigSetupMode(nextMode);
+      saveLocalConfigSetupMode(configSetupModeScopeKey, nextMode);
+      if (!isDemoMode && user) {
+        updateUserPreferences(user.uid, { configSetupMode: nextMode }).catch((err) => {
+          console.error('Failed to sync configuration mode preference:', err);
+        });
+      }
+    },
+    [configSetupModeScopeKey, isDemoMode, user]
+  );
 
   const handleOpenConfigModal = useCallback((sensor: string | null = null, step: WizardStep = 1) => {
     setProDraftOverride(null);
@@ -428,9 +501,14 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
   }, []);
 
   const handleOpenQuickSetup = useCallback(
-    (sensor: string | null = null, resume: QuickSetupDraft | null = null) => {
+    (
+      sensor: string | null = null,
+      resume: QuickSetupDraft | null = null,
+      initialStep: QuickSetupStep | null = null
+    ) => {
       setQuickSetupBaseBundle(null);
       setQuickSetupInitialSensor(sensor);
+      setQuickSetupInitialStep(initialStep);
       setQuickSetupResumeDraft(resume);
       setIsQuickSetupOpen(true);
     },
@@ -439,16 +517,19 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
   const handleSwitchQuickToPro = useCallback(
     (mergedDraft: ConfigSavePayload, focusSensor: string, step: WizardStep = 1) => {
+      persistConfigSetupMode('pro');
       setIsQuickSetupOpen(false);
+      setQuickSetupInitialStep(null);
       setProDraftOverride(mergedDraft);
       setConfigTarget({ sensor: focusSensor || null, step });
       setIsConfigModalOpen(true);
     },
-    []
+    [persistConfigSetupMode]
   );
 
   const handleSwitchProToQuick = useCallback(
     (currentProDraft: ConfigSavePayload, currentSensor: string) => {
+      persistConfigSetupMode('quick');
       const targetSensor = currentSensor || sensorColumnsRef.current[0] || '';
       const nextQuickDraft = targetSensor
         ? buildQuickSetupDraftFromStation({
@@ -462,10 +543,11 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       setProDraftOverride(null);
       setQuickSetupBaseBundle(currentProDraft);
       setQuickSetupInitialSensor(targetSensor || null);
+      setQuickSetupInitialStep(null);
       setQuickSetupResumeDraft(nextQuickDraft);
       setIsQuickSetupOpen(true);
     },
-    [location]
+    [location, persistConfigSetupMode]
   );
   const [isChartView, setIsChartView] = useState(false);
   const [chartViewMode, setChartViewMode] = useState<'forecast' | 'moisture' | 'temperature'>('forecast');
@@ -538,6 +620,67 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     );
     return unsubscribe;
   }, [isDemoMode, user, profile.activeEnterpriseId]);
+
+  // Subscribe to this user's custom crops (localStorage in demo mode, Firestore + local cache when signed in)
+  useEffect(() => {
+    const cached = loadLocalCustomCrops(customCropsScopeKey);
+    syncCustomCropsRegistry(cached);
+    setCustomCropsState(cached);
+
+    if (isDemoMode || !user) {
+      return;
+    }
+
+    const unsubscribe = subscribeUserCustomCrops(
+      user.uid,
+      (list) => {
+        syncCustomCropsRegistry(list);
+        setCustomCropsState(list);
+      },
+      (err) => {
+        console.warn('Failed to subscribe to user custom crops:', err);
+      }
+    );
+    return unsubscribe;
+  }, [isDemoMode, user, customCropsScopeKey]);
+
+  const handleSaveCustomCrop = useCallback(
+    async (draft: Partial<CropDefinition>): Promise<CropDefinition> => {
+      const sanitized = sanitizeCustomCropDefinition(draft);
+      if (!sanitized) {
+        throw new Error('Введіть коректну назву культури');
+      }
+
+      const saved =
+        !isDemoMode && user
+          ? await saveUserCustomCrop(user.uid, sanitized)
+          : sanitized;
+
+      const existing = getCustomCrops();
+      const exists = existing.some((c) => c.id === saved.id);
+      const next = exists
+        ? existing.map((c) => (c.id === saved.id ? saved : c))
+        : [...existing, saved];
+      syncCustomCropsRegistry(next);
+      saveLocalCustomCrops(customCropsScopeKey, next);
+      setCustomCropsState(next);
+      return saved;
+    },
+    [isDemoMode, user, customCropsScopeKey]
+  );
+
+  const handleDeleteCustomCrop = useCallback(
+    async (cropId: string): Promise<void> => {
+      if (!isDemoMode && user) {
+        await deleteUserCustomCrop(user.uid, cropId);
+      }
+      const next = getCustomCrops().filter((c) => c.id !== cropId);
+      syncCustomCropsRegistry(next);
+      saveLocalCustomCrops(customCropsScopeKey, next);
+      setCustomCropsState(next);
+    },
+    [isDemoMode, user, customCropsScopeKey]
+  );
 
   // Automatically bind browser-saved farms & calibrations to this profile on first sign-in
   useEffect(() => {
@@ -1773,7 +1916,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       }
       return convertedPoint;
     });
-  }, [baseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds, todayDynamicContextBySensor]);
+  }, [baseChartData, sensorColumns, sensorCalibrations, preIrrigationThresholds, todayDynamicContextBySensor, customCrops]);
 
   const sparklineWindowMs = useMemo<{ startMs: number; endMs: number } | null>(() => {
     if (!activePeriodBaseChartData.length) return null;
@@ -1995,6 +2138,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     recent24hPointsBySensor,
     sensorStatus,
     lang,
+    customCrops,
   ]);
 
   const irrigationRecommendationsBySensor = useMemo(() => {
@@ -2381,6 +2525,27 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     return findAnyUnfinishedDraftForEnterprise(activeEnterprise.id, sensorColumns);
   }, [activeEnterprise, sensorColumns, draftVersion]);
 
+  const handleOpenPreferredConfig = useCallback(
+    (sensor: string | null = null, proStep: WizardStep = 1) => {
+      if (configSetupMode === 'quick' && sensorColumns.length > 0) {
+        if (sensor) {
+          handleOpenQuickSetup(sensor, null, proStep === 5 ? 4 : null);
+        } else {
+          handleOpenQuickSetup(unfinishedQuickDraft?.sensorKey ?? null, unfinishedQuickDraft, null);
+        }
+        return;
+      }
+      handleOpenConfigModal(sensor, proStep);
+    },
+    [
+      configSetupMode,
+      sensorColumns.length,
+      unfinishedQuickDraft,
+      handleOpenQuickSetup,
+      handleOpenConfigModal,
+    ]
+  );
+
   // Reset per-enterprise banner dismissal when switching farm
   useEffect(() => {
     setDismissedUnconfiguredBanner(false);
@@ -2409,6 +2574,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     autoSetupTriggeredForRef.current = activeEnterprise.id;
     setQuickSetupBaseBundle(null);
     setQuickSetupInitialSensor(unconfiguredSensors[0]);
+    setQuickSetupInitialStep(null);
     setQuickSetupResumeDraft(unfinishedQuickDraft);
     setIsQuickSetupOpen(true);
   }, [
@@ -2915,7 +3081,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   onStartGuide={handleStartGuide}
                   sortMode={sortMode}
                   onToggleSortMode={handleToggleSortMode}
-                  onOpenSensorConfig={(sensor) => handleOpenConfigModal(sensor, 5)}
+                  onOpenSensorConfig={(sensor) => handleOpenPreferredConfig(sensor, 5)}
                   activeMonitorSensorKey={activeGaugeMonitor?.sensorKey ?? null}
                   onGaugeHoverChange={setHoveredGaugeMonitor}
                   onGaugePinToggle={handleTogglePinGaugeMonitor}
@@ -3134,7 +3300,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                           title: formatLocalizedSensorTitle(s, sensorLabels[s], lang),
                         }))}
                         onSelectSensor={(sensorId) => setForecastFocusSensor(sensorId)}
-                        onOpenConfig={() => handleOpenConfigModal(activeForecastSensor, 5)}
+                        onOpenConfig={() => handleOpenPreferredConfig(activeForecastSensor, 5)}
                         isDemoMode={isDemoMode}
                         demoSimulatorSlot={
                           isDemoMode ? (
@@ -3213,7 +3379,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           onLocationChange={handleLocationChange}
           onOpenInstructions={() => setIsInstructionsOpen(true)}
           onStartGuide={handleStartGuide}
-          onOpenConfig={() => handleOpenConfigModal(null, 1)}
+          onOpenConfig={() => handleOpenPreferredConfig(null, 1)}
           onOpenQuickSetup={
             sensorColumns.length > 0
               ? () => handleOpenQuickSetup(unfinishedQuickDraft?.sensorKey ?? null, unfinishedQuickDraft)
@@ -3334,6 +3500,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           preferredSharedFarmId={activeEnterprise.sharedFarmId}
           onCreateSharedField={handleCreateSharedField}
           onCreateSharedSeason={handleCreateSharedSeason}
+          customCrops={customCrops}
+          onSaveCustomCrop={handleSaveCustomCrop}
+          onDeleteCustomCrop={handleDeleteCustomCrop}
         />
       )}
 
@@ -3343,6 +3512,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           onClose={() => {
             setIsQuickSetupOpen(false);
             setQuickSetupBaseBundle(null);
+            setQuickSetupInitialStep(null);
             if (activeEnterprise) {
               markAutoSetupDismissed(activeEnterprise.id);
             }
@@ -3361,6 +3531,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           sensorCalibrations={quickSetupBaseBundle?.sensorCalibrations ?? sensorCalibrations}
           unconfiguredSensors={unconfiguredSensors}
           initialSensor={quickSetupInitialSensor}
+          initialStep={quickSetupInitialStep}
           resumeDraft={quickSetupResumeDraft}
           latestData={latestRawPointForConfig}
           onApplyConfig={handleApplyConfig}

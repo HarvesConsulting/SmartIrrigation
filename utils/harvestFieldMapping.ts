@@ -9,7 +9,7 @@ import type {
   SharedFieldSeason,
 } from '../types';
 import {
-  CROPS_DATABASE,
+  getAllCrops,
   DEFAULT_CROP_ID,
   computeAutoGrowthStage,
   getCropById,
@@ -64,7 +64,7 @@ export function mapSmartCropIdToSharedCropType(cropId?: string, fallbackName?: s
   }
   const trimmedFallback = fallbackName?.trim();
   if (trimmedFallback) return trimmedFallback.slice(0, 80);
-  const found = CROPS_DATABASE.find((c) => c.id === cropId);
+  const found = getAllCrops().find((c) => c.id === cropId);
   return found ? found.name : 'Томат';
 }
 
@@ -79,8 +79,11 @@ export function mapSharedCropTypeToSmartCropId(
   if (!normalized) {
     return { cropId: DEFAULT_CROP_ID, exactMatch: false };
   }
-  // Exact Smart Irrigation ID match
-  const direct = CROPS_DATABASE.find((c) => c.id === normalized);
+  // Exact Smart Irrigation ID or custom crop name match
+  const allCrops = getAllCrops();
+  const direct = allCrops.find(
+    (c) => c.id === normalized || c.name.trim().toLowerCase() === normalized
+  );
   if (direct) return { cropId: direct.id, exactMatch: true };
 
   for (const matcher of SHARED_CROP_MATCHERS) {

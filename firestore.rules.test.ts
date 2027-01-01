@@ -222,5 +222,26 @@ export const DIRTY_DOZEN_CASES: DirtyDozenCase[] = [
     },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    id: 16,
+    name: 'Custom crop array poisoning with invalid stages length and shadow field',
+    operation: 'create',
+    actor: { uid: 'userA', email: 'a@example.com', email_verified: true },
+    path: '/users/userA/customCrops/custom_berry',
+    payload: {
+      id: 'custom_berry',
+      ownerId: 'userA',
+      name: 'Полуниця',
+      baseP: 0.3,
+      defaultVegetationDays: 90,
+      defaultNurseryDays: 30,
+      stageFractions: [0.2, 0.4, 1.0],
+      stages: [{ id: 's1', name: 'Bad', p: 99, kc: 50, rootDepthCm: 9999 }],
+      ghostRole: 'admin',
+      createdAt: 'SERVER_TIMESTAMP',
+      updatedAt: 'SERVER_TIMESTAMP',
+    },
+    expected: 'PERMISSION_DENIED',
+  },
 ];
 

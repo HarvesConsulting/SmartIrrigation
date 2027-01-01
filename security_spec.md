@@ -19,6 +19,9 @@
 6. **Unique Login Statistics Integrity**:
    - `/loginActivity/{userId}` can only be created (`loginCount == 1`) or updated (`loginCount == existing().loginCount + 1`, immutable `uid` and `firstLoginAt`, server timestamp `lastLoginAt == request.time`) by the verified owner whose `/users/{userId}` profile already exists.
    - `/dailyLogins/{entryId}` requires `entryId == dayKey + '_' + request.auth.uid`, contains no PII, is create-only (`update` and `delete` are forbidden), and enforces `loggedInAt == request.time`.
+7. **User-Defined Custom Crops Integrity (`/users/{userId}/customCrops/{cropId}`)**:
+   - Strictly owner-only (`isOwner(userId)` + `existing().ownerId == request.auth.uid` on `list`) with Master Gate `exists(/databases/$(database)/documents/users/$(userId))`.
+   - Fixed-size 5-element arrays (`stageFractions.size() == 5`, `stages.size() == 5`) where every index `0..4` is type-, range-, and key-validated (Total Array Guarding), `id == cropId`, `id.size() <= 64`, `ownerId` and `createdAt` immutable, and `updatedAt == request.time`.
 
 ## 2. The "Dirty Dozen" Attack Payloads (Must All Return `PERMISSION_DENIED`)
 1. **Unauthenticated Profile Read**: Unauthenticated client calls `get(/users/userA)`.
@@ -36,4 +39,5 @@
 13. **Non-Admin Login Stats Enumeration**: Non-admin authenticated `userB` calls `list(/loginActivity)` or `list(/dailyLogins)` or `get(/loginActivity/userA)`.
 14. **Login Count Counter Tampering**: `userA` attempts to create `/loginActivity/userA` with `loginCount: 999` or update with `loginCount: existing + 50`.
 15. **Daily Login Identity Forgery**: `userA` attempts to create `/dailyLogins/2026-12-25_userB` or mutate an existing `/dailyLogins/2026-12-25_userA` record.
+16. **Custom Crop Array Poisoning & Cross-User Access**: `userA` creates `/users/userA/customCrops/custom_berry` with an unbounded `stages` array (or invalid stage object) or `userB` attempts to read/write `/users/userA/customCrops/custom_berry`.
 

@@ -28,6 +28,9 @@ import {
   Calendar,
   Clock,
   Columns3,
+  Plus,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import type {
   SensorCalibration,
@@ -45,7 +48,9 @@ import type {
   SharedFarmProfile,
   SharedFieldPassport,
   SharedFieldSeason,
+  CropDefinition,
 } from '../types';
+import CustomCropEditorPanel from './CustomCropEditorPanel';
 import SharedFieldPicker, {
   type CreateSharedFieldRequest,
   type CreateSharedSeasonRequest,
@@ -150,6 +155,9 @@ interface ConfigurationModalProps {
     request: CreateSharedFieldRequest
   ) => Promise<{ field: SharedFieldPassport; season: SharedFieldSeason }>;
   onCreateSharedSeason?: (request: CreateSharedSeasonRequest) => Promise<SharedFieldSeason>;
+  customCrops?: CropDefinition[];
+  onSaveCustomCrop?: (crop: Partial<CropDefinition>) => Promise<CropDefinition>;
+  onDeleteCustomCrop?: (cropId: string) => Promise<void>;
 }
 
 export type WizardStep = 1 | 2 | 3 | 4 | 5;
@@ -375,6 +383,9 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   preferredSharedFarmId,
   onCreateSharedField,
   onCreateSharedSeason,
+  customCrops = [],
+  onSaveCustomCrop,
+  onDeleteCustomCrop,
 }) => {
   const { lang, t } = useLanguage();
   const [activeSensor, setActiveSensor] = useState<string>(sensorColumns[0] || '');
@@ -384,6 +395,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   const [showSen0308Table, setShowSen0308Table] = useState(false);
   const [showBatteryTable, setShowBatteryTable] = useState(false);
   const [batteryPreviewVoltageBySensor, setBatteryPreviewVoltageBySensor] = useState<Record<string, string>>({});
+  const [cropEditorMode, setCropEditorMode] = useState<'closed' | 'create' | 'edit'>('closed');
+  const [pendingDeleteCropId, setPendingDeleteCropId] = useState<string | null>(null);
+  const [isDeletingCrop, setIsDeletingCrop] = useState(false);
+  const [cropActionError, setCropActionError] = useState<string | null>(null);
 
   const [draftSelected, setDraftSelected] = useState<string[]>(selectedSensors);
   const [draftLabels, setDraftLabels] = useState<Record<string, string>>(sensorLabels);
@@ -422,6 +437,9 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       setShowAdvancedAgro(false);
       setShowBatteryTable(false);
       setBatteryPreviewVoltageBySensor({});
+      setCropEditorMode('closed');
+      setPendingDeleteCropId(null);
+      setCropActionError(null);
       setIsCompareMode(false);
       setCompareSensors([]);
       document.body.style.overflow = 'hidden';
@@ -445,6 +463,9 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
     setCalibrationTab('sensor');
     setShowAdvancedAgro(false);
     setShowBatteryTable(false);
+    setCropEditorMode('closed');
+    setPendingDeleteCropId(null);
+    setCropActionError(null);
     setIsCompareMode(false);
   }, []);
 
@@ -3021,34 +3042,186 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 tabular-nums">
                           {/* Crop Select */}
                           <div className="space-y-1.5">
-                            <label
-                              htmlFor="crop-select"
-                              className="block text-xs font-bold text-gray-700 dark:text-gray-200"
-                            >
-                              {t('Культура', 'Crop')}
-                            </label>
+                            <div className="flex items-center justify-between gap-2">
+                              <label
+                                htmlFor="crop-select"
+                                className="block text-xs font-bold text-gray-700 dark:text-gray-200"
+                              >
+                                {t('Культура', 'Crop')}
+                              </label>
+                              {onSaveCustomCrop && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPendingDeleteCropId(null);
+                                    setCropActionError(null);
+                                    setCropEditorMode((m) => (m === 'create' ? 'closed' : 'create'));
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline whitespace-nowrap shrink-0"
+                                >
+                                  <Plus className="w-3 h-3 shrink-0" />
+                                  {t('Нова культура', 'New crop')}
+                                </button>
+                              )}
+                            </div>
                             <select
                               id="crop-select"
                               value={selectedCrop.id}
-                              onChange={(e) => handleCropSelect(e.target.value)}
+                              onChange={(e) => {
+                                setPendingDeleteCropId(null);
+                                setCropActionError(null);
+                                if (cropEditorMode === 'edit') {
+                                  setCropEditorMode('closed');
+                                }
+                                handleCropSelect(e.target.value);
+                              }}
                               className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                             >
-                              {CROPS_DATABASE.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  {getLocalizedCropName(c.id, lang)} (
-                                  {resolvedAgro.isNurseryMode
-                                    ? `${c.defaultNurseryDays} ${t('дн.', 'd')}`
-                                    : `${c.defaultVegetationDays} ${t('дн.', 'd')}`}
-                                  )
-                                </option>
-                              ))}
+                              {customCrops.length > 0 ? (
+                                <>
+                                  <optgroup label={t('Стандартні культури (FAO-56)', 'Standard crops (FAO-56)')}>
+                                    {CROPS_DATABASE.map((c) => (
+                                      <option key={c.id} value={c.id}>
+                                        {getLocalizedCropName(c.id, lang)} (
+                                        {resolvedAgro.isNurseryMode
+                                          ? `${c.defaultNurseryDays} ${t('дн.', 'd')}`
+                                          : `${c.defaultVegetationDays} ${t('дн.', 'd')}`}
+                                        )
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                  <optgroup label={t('Мої культури', 'My custom crops')}>
+                                    {customCrops.map((c) => (
+                                      <option key={c.id} value={c.id}>
+                                        {c.name} (
+                                        {resolvedAgro.isNurseryMode
+                                          ? `${c.defaultNurseryDays} ${t('дн.', 'd')}`
+                                          : `${c.defaultVegetationDays} ${t('дн.', 'd')}`}
+                                        )
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                </>
+                              ) : (
+                                CROPS_DATABASE.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {getLocalizedCropName(c.id, lang)} (
+                                    {resolvedAgro.isNurseryMode
+                                      ? `${c.defaultNurseryDays} ${t('дн.', 'd')}`
+                                      : `${c.defaultVegetationDays} ${t('дн.', 'd')}`}
+                                    )
+                                  </option>
+                                ))
+                              )}
                             </select>
-                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                              {t('Базовий коефіцієнт стресу', 'Base stress factor')} p ={' '}
-                              <strong className="text-gray-700 dark:text-gray-200">
-                                {selectedCrop.baseP.toFixed(2)}
-                              </strong>
-                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-gray-500 dark:text-gray-400">
+                              <span>
+                                {t('Базовий коеф. стресу', 'Base stress')} p ={' '}
+                                <strong className="text-gray-700 dark:text-gray-200">
+                                  {selectedCrop.baseP.toFixed(2)}
+                                </strong>
+                              </span>
+                              {selectedCrop.isCustom && (onSaveCustomCrop || onDeleteCustomCrop) && (
+                                <span className="inline-flex items-center gap-2">
+                                  {onSaveCustomCrop && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setPendingDeleteCropId(null);
+                                        setCropActionError(null);
+                                        setCropEditorMode((m) => (m === 'edit' ? 'closed' : 'edit'));
+                                      }}
+                                      className="inline-flex items-center gap-0.5 font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                                    >
+                                      <Pencil className="w-3 h-3" />
+                                      {t('Змінити', 'Edit')}
+                                    </button>
+                                  )}
+                                  {onDeleteCustomCrop && pendingDeleteCropId !== selectedCrop.id && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setCropActionError(null);
+                                        setPendingDeleteCropId(selectedCrop.id);
+                                      }}
+                                      className="inline-flex items-center gap-0.5 font-bold text-red-600 dark:text-red-400 hover:underline"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                      {t('Видалити', 'Delete')}
+                                    </button>
+                                  )}
+                                </span>
+                              )}
+                            </div>
+
+                            {selectedCrop.isCustom &&
+                              onDeleteCustomCrop &&
+                              pendingDeleteCropId === selectedCrop.id && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-[11px]">
+                                  <span className="font-bold text-red-700 dark:text-red-300">
+                                    {t(`Видалити «${selectedCrop.name}»?`, `Delete "${selectedCrop.name}"?`)}
+                                  </span>
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={isDeletingCrop}
+                                      onClick={() => setPendingDeleteCropId(null)}
+                                      className="px-2 py-0.5 rounded-md bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-bold text-gray-700 dark:text-gray-200"
+                                    >
+                                      {t('Ні', 'No')}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isDeletingCrop}
+                                      onClick={async () => {
+                                        const deletingId = selectedCrop.id;
+                                        setIsDeletingCrop(true);
+                                        setCropActionError(null);
+                                        try {
+                                          await onDeleteCustomCrop(deletingId);
+                                          setPendingDeleteCropId(null);
+                                          setCropEditorMode('closed');
+                                          // Reset any draft station pointing to the deleted crop back to default
+                                          setDraftCalibrations((prev) => {
+                                            const next = { ...prev };
+                                            Object.entries(next).forEach(([k, cal]) => {
+                                              if (cal?.agronomicSettings?.cropId === deletingId) {
+                                                const fallback = getCropById(DEFAULT_CROP_ID);
+                                                const isNurs =
+                                                  cal.agronomicSettings.cultivationType === 'greenhouse' &&
+                                                  Boolean(cal.agronomicSettings.isNurseryMode);
+                                                next[k] = {
+                                                  ...cal,
+                                                  cropName: fallback.name,
+                                                  agronomicSettings: {
+                                                    ...cal.agronomicSettings,
+                                                    cropId: fallback.id,
+                                                    stageId: getCropStageById(fallback, undefined, isNurs).id,
+                                                  },
+                                                };
+                                              }
+                                            });
+                                            return next;
+                                          });
+                                          setIsDirty(true);
+                                        } catch (err) {
+                                          setCropActionError(
+                                            err instanceof Error
+                                              ? err.message
+                                              : t('Не вдалося видалити культуру', 'Failed to delete crop')
+                                          );
+                                        } finally {
+                                          setIsDeletingCrop(false);
+                                        }
+                                      }}
+                                      className="px-2 py-0.5 rounded-md bg-red-600 hover:bg-red-700 disabled:opacity-60 font-bold text-white inline-flex items-center gap-1"
+                                    >
+                                      {isDeletingCrop && <Loader2 className="w-3 h-3 animate-spin" />}
+                                      {t('Так', 'Yes')}
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
                           </div>
 
                           {/* Planting / Sowing Date */}
@@ -3129,6 +3302,33 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             </p>
                           </div>
                         </div>
+
+                        {cropActionError && (
+                          <div
+                            role="alert"
+                            className="px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-xs font-semibold text-red-700 dark:text-red-300"
+                          >
+                            {cropActionError}
+                          </div>
+                        )}
+
+                        {cropEditorMode !== 'closed' && onSaveCustomCrop && (
+                          <CustomCropEditorPanel
+                            editingCrop={
+                              cropEditorMode === 'edit' && selectedCrop.isCustom ? selectedCrop : null
+                            }
+                            initialTemplateId={selectedCrop.id}
+                            onCancel={() => setCropEditorMode('closed')}
+                            onSave={async (draftCrop) => {
+                              const saved = await onSaveCustomCrop(draftCrop);
+                              setCropEditorMode('closed');
+                              setPendingDeleteCropId(null);
+                              setCropActionError(null);
+                              handleCropSelect(saved.id);
+                              return saved;
+                            }}
+                          />
+                        )}
                       </div>
 
                       {/* 3. Automatic Growth Stage Panel & Visual Timeline */}

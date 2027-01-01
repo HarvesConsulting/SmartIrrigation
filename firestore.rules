@@ -53,6 +53,7 @@ service cloud.firestore {
           'activeEnterpriseId',
           'timeRange',
           'language',
+          'configSetupMode',
           'locationLat',
           'locationLon',
           'locationLabel',
@@ -73,9 +74,99 @@ service cloud.firestore {
         && (!('activeEnterpriseId' in data) || (data.activeEnterpriseId is string && data.activeEnterpriseId.size() <= 128 && data.activeEnterpriseId.matches('^[a-zA-Z0-9_\\-]*$')))
         && (!('timeRange' in data) || data.timeRange in ['24h', '7d', 'all'])
         && (!('language' in data) || data.language in ['ua', 'en'])
+        && (!('configSetupMode' in data) || data.configSetupMode in ['quick', 'pro'])
         && (!('locationLat' in data) || (data.locationLat is number && data.locationLat >= -90 && data.locationLat <= 90))
         && (!('locationLon' in data) || (data.locationLon is number && data.locationLon >= -180 && data.locationLon <= 180))
         && (!('locationLabel' in data) || (data.locationLabel is string && data.locationLabel.size() >= 1 && data.locationLabel.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCropStage(stage) {
+      return stage is map
+        && stage.keys().hasAll(['id', 'name', 'p', 'kc', 'rootDepthCm'])
+        && stage.keys().hasOnly(['id', 'name', 'p', 'kc', 'rootDepthCm'])
+        && stage.id is string
+        && stage.id.size() >= 1
+        && stage.id.size() <= 64
+        && stage.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && stage.name is string
+        && stage.name.size() >= 1
+        && stage.name.size() <= 80
+        && stage.p is number
+        && stage.p >= 0.1
+        && stage.p <= 0.8
+        && stage.kc is number
+        && stage.kc >= 0.1
+        && stage.kc <= 2.5
+        && stage.rootDepthCm is number
+        && stage.rootDepthCm >= 5
+        && stage.rootDepthCm <= 200;
+    }
+
+    function isValidStageFractions(fracs) {
+      return fracs is list
+        && fracs.size() == 5
+        && fracs[0] is number && fracs[0] > 0 && fracs[0] < 1
+        && fracs[1] is number && fracs[1] > fracs[0] && fracs[1] < 1
+        && fracs[2] is number && fracs[2] > fracs[1] && fracs[2] < 1
+        && fracs[3] is number && fracs[3] > fracs[2] && fracs[3] < 1
+        && fracs[4] is number && fracs[4] == 1;
+    }
+
+    function isValidCustomCrop(data, userId, cropId) {
+      let keys = data.keys();
+      return keys.hasAll([
+          'id',
+          'ownerId',
+          'name',
+          'baseP',
+          'defaultVegetationDays',
+          'defaultNurseryDays',
+          'stageFractions',
+          'stages',
+          'createdAt',
+          'updatedAt'
+        ])
+        && keys.hasOnly([
+          'id',
+          'ownerId',
+          'name',
+          'baseP',
+          'defaultVegetationDays',
+          'defaultNurseryDays',
+          'stageFractions',
+          'stages',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 64
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.id == cropId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.baseP is number
+        && data.baseP >= 0.1
+        && data.baseP <= 0.8
+        && data.defaultVegetationDays is number
+        && data.defaultVegetationDays >= 7
+        && data.defaultVegetationDays <= 365
+        && data.defaultNurseryDays is number
+        && data.defaultNurseryDays >= 7
+        && data.defaultNurseryDays <= 180
+        && isValidStageFractions(data.stageFractions)
+        && data.stages is list
+        && data.stages.size() == 5
+        && isValidCropStage(data.stages[0])
+        && isValidCropStage(data.stages[1])
+        && isValidCropStage(data.stages[2])
+        && isValidCropStage(data.stages[3])
+        && isValidCropStage(data.stages[4])
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -409,6 +500,7 @@ service cloud.firestore {
           'activeEnterpriseId',
           'timeRange',
           'language',
+          'configSetupMode',
           'locationLat',
           'locationLon',
           'locationLabel',
@@ -416,6 +508,57 @@ service cloud.firestore {
         ]);
 
       allow delete: if isOwner(userId) && isValidId(userId);
+
+      // =======================================================================
+      // Collection 1b: /users/{userId}/customCrops/{cropId}
+      // =======================================================================
+      match /customCrops/{cropId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(cropId)
+          && (resource == null || existing().ownerId == request.auth.uid)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        // Pillar 8: Secure List Query + Pillar 1: Master Gate
+        allow list: if isOwner(userId)
+          && isValidId(userId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(cropId)
+          && isValidCustomCrop(incoming(), userId, cropId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(cropId)
+          && isValidCustomCrop(incoming(), userId, cropId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'baseP',
+            'defaultVegetationDays',
+            'defaultNurseryDays',
+            'stageFractions',
+            'stages',
+            'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(cropId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
 
       // =======================================================================
       // Collection 2: /users/{userId}/enterprises/{enterpriseId}

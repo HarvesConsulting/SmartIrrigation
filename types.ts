@@ -68,6 +68,7 @@ export interface CropDefinition {
   defaultNurseryDays: number; // Standard seedling period in days (greenhouse nursery mode)
   stageFractions: [number, number, number, number, number]; // Cumulative end fractions for the 5 FAO-56 stages
   stages: CropStage[];
+  isCustom?: boolean; // True for user-created custom crops
 }
 
 export interface StationFieldCoords {

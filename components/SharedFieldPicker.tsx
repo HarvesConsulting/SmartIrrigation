@@ -23,7 +23,7 @@ import type {
   SharedFieldPassport,
   SharedFieldSeason,
 } from '../types';
-import { CROPS_DATABASE } from '../constants/crops';
+import { getAllCrops } from '../constants/crops';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getLocalizedCropName, getLocalizedSoilName } from '../utils/i18nHelpers';
 import {
@@ -561,7 +561,7 @@ const SharedFieldPicker: React.FC<SharedFieldPickerProps> = ({
                   onChange={(e) => setSeasonCropId(e.target.value)}
                   className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs font-bold text-gray-900 dark:text-white"
                 >
-                  {CROPS_DATABASE.map((c) => (
+                  {getAllCrops().map((c) => (
                     <option key={c.id} value={c.id}>
                       {getLocalizedCropName(c.id, lang)}
                     </option>
@@ -862,7 +862,7 @@ const SharedFieldPicker: React.FC<SharedFieldPickerProps> = ({
                 onChange={(e) => setNewCropId(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs font-bold text-gray-900 dark:text-white"
               >
-                {CROPS_DATABASE.map((c) => (
+                {getAllCrops().map((c) => (
                   <option key={c.id} value={c.id}>
                     {getLocalizedCropName(c.id, lang)}
                   </option>

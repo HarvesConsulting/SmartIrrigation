@@ -45,6 +45,8 @@ import {
 import { DEFAULT_PRE_IRRIGATION_LEVEL } from '../constants/irrigation';
 import { extractStationId } from '../utils/moistureModel';
 
+export type ConfigSetupMode = 'quick' | 'pro';
+
 export interface UserProfileData {
   uid: string;
   email: string;
@@ -53,6 +55,7 @@ export interface UserProfileData {
   activeEnterpriseId?: string;
   timeRange?: '24h' | '7d' | 'all';
   language?: Language;
+  configSetupMode?: ConfigSetupMode;
   locationLat?: number;
   locationLon?: number;
   locationLabel?: string;
@@ -62,6 +65,7 @@ export interface UserPreferencesPatch {
   activeEnterpriseId?: string;
   timeRange?: '24h' | '7d' | 'all';
   language?: Language;
+  configSetupMode?: ConfigSetupMode;
   locationLat?: number;
   locationLon?: number;
   locationLabel?: string;
@@ -186,6 +190,10 @@ export const ensureUserProfile = async (user: User): Promise<UserProfileData> =>
           ? existing.timeRange
           : undefined,
       language: existing.language === 'ua' || existing.language === 'en' ? existing.language : undefined,
+      configSetupMode:
+        existing.configSetupMode === 'quick' || existing.configSetupMode === 'pro'
+          ? existing.configSetupMode
+          : undefined,
       locationLat: typeof existing.locationLat === 'number' ? existing.locationLat : undefined,
       locationLon: typeof existing.locationLon === 'number' ? existing.locationLon : undefined,
       locationLabel: typeof existing.locationLabel === 'string' ? existing.locationLabel : undefined,
@@ -213,6 +221,9 @@ export const updateUserPreferences = async (
   }
   if (prefs.language && ['ua', 'en'].includes(prefs.language)) {
     patch.language = prefs.language;
+  }
+  if (prefs.configSetupMode && ['quick', 'pro'].includes(prefs.configSetupMode)) {
+    patch.configSetupMode = prefs.configSetupMode;
   }
   if (prefs.locationLat !== undefined && prefs.locationLon !== undefined && prefs.locationLabel) {
     const lat = clampNumber(prefs.locationLat, -90, 90);

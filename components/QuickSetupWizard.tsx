@@ -2126,7 +2126,7 @@ const QuickSetupWizard: React.FC<QuickSetupWizardProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => handleSwitchModeToPro(4)}
+                        onClick={() => handleSwitchModeToPro(5)}
                         className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline pt-1"
                       >
                         <Sliders className="w-3.5 h-3.5" />

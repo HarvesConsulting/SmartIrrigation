@@ -439,6 +439,40 @@ const IrrigationForecastPanel: React.FC<IrrigationForecastPanelProps> = ({
               : t('Відкритий ґрунт', 'Open field')}
             {forecast.sensorDepthCm ? ` · ${t('Датчик', 'Sensor')} ${forecast.sensorDepthCm} ${t('см', 'cm')}` : ''}
           </p>
+
+          {!isOrchard &&
+            (forecast.stageSourceLabelUk ||
+              forecast.nextStageDate ||
+              forecast.experimentalFao2025Active) && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px] tabular-nums">
+                {forecast.stageSourceLabelUk && (
+                  <span className="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-semibold">
+                    {t('Фаза:', 'Stage:')} {forecast.stageSourceLabelUk}
+                  </span>
+                )}
+                {forecast.experimentalFao2025Active && (
+                  <span className="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 font-bold">
+                    {forecast.kcCurveMode === 'smooth_fao2025'
+                      ? t(`FAO-56 (2025) · Плавний Kc ${forecast.kc.toFixed(2)}`, `FAO-56 (2025) · Smooth Kc ${forecast.kc.toFixed(2)}`)
+                      : t('FAO-56 (2025) експерим.', 'FAO-56 (2025) exp.')}
+                  </span>
+                )}
+                {forecast.gddAccumulated !== undefined &&
+                  forecast.gddAccumulated !== null &&
+                  forecast.gddSeasonTotal !== undefined &&
+                  forecast.gddSeasonTotal !== null && (
+                    <span className="px-2 py-0.5 rounded-md bg-orange-50 dark:bg-orange-950/40 text-orange-800 dark:text-orange-200 font-semibold">
+                      GDD {Math.round(forecast.gddAccumulated)} / {forecast.gddSeasonTotal}
+                    </span>
+                  )}
+                {forecast.nextStageDate && (
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 font-semibold">
+                    {t('Наст. фаза:', 'Next stage:')} {forecast.nextStageDate}
+                    {forecast.nextStageNameUk ? ` (${forecast.nextStageNameUk})` : ''}
+                  </span>
+                )}
+              </div>
+            )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap w-full sm:w-auto">

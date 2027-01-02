@@ -38,12 +38,18 @@ export interface OrchardCropDefinition {
   nameEn: string;
   latinName: string;
   botanicalGroup: 'pome' | 'stone';
-  /** FAO-56 Table 12 (frost climate) reference Kc — bare soil / no active ground cover. */
+  /** FAO-56 Rev.1 (2025) Table 6.3 / Table 12 (frost climate) reference Kc — bare soil / no active ground cover. */
   kcBareSoil: OrchardKcSet;
-  /** FAO-56 Table 12 (frost climate) reference Kc — active ground cover in inter-rows. */
+  /** FAO-56 Rev.1 (2025) Table 6.3 / Table 12 (frost climate) reference Kc — active ground cover in inter-rows. */
   kcActiveGroundCover: OrchardKcSet;
-  /** FAO-56 Table 22 base depletion fraction p at ETc ≈ 5 mm/day. */
+  /** FAO-56 Rev.1 (2025) Table 8.3 / Table 22 base depletion fraction p at ETc ≈ 5 mm/day. */
   fao56BaseP: number;
+  /**
+   * FAO-56 Rev.1 (2025) Table 6.10 thermal reference thresholds (°C).
+   * Informational scientific reference ONLY — NEVER used with annual vegetable GDD to
+   * determine orchard dormancy exit, flowering, or fruit set.
+   */
+  gddTempParams: { tBaseC: number; tUpperC: number };
   /** Editable starting effective root zone depth Zr (cm). */
   defaultRootDepthCm: number;
   /** True when Zr is an explicit Harvest test assumption (e.g., Apricot 60 cm). */
@@ -151,6 +157,7 @@ export const ORCHARD_CROPS: OrchardCropDefinition[] = [
     kcBareSoil: { ini: 0.45, mid: 0.95, end: 0.7 },
     kcActiveGroundCover: { ini: 0.5, mid: 1.2, end: 0.95 },
     fao56BaseP: 0.5,
+    gddTempParams: { tBaseC: 4, tUpperC: 35 },
     defaultRootDepthCm: 90,
     rootDepthIsTestAssumption: false,
     rootDepthNoteUk:
@@ -272,6 +279,7 @@ export const ORCHARD_CROPS: OrchardCropDefinition[] = [
     kcBareSoil: { ini: 0.45, mid: 0.9, end: 0.65 },
     kcActiveGroundCover: { ini: 0.5, mid: 1.15, end: 0.9 },
     fao56BaseP: 0.5,
+    gddTempParams: { tBaseC: 7, tUpperC: 25 },
     defaultRootDepthCm: 60,
     rootDepthIsTestAssumption: true,
     rootDepthNoteUk:
@@ -402,6 +410,7 @@ export const ORCHARD_CROPS: OrchardCropDefinition[] = [
     kcBareSoil: { ini: 0.45, mid: 0.95, end: 0.7 },
     kcActiveGroundCover: { ini: 0.5, mid: 1.2, end: 0.95 },
     fao56BaseP: 0.5,
+    gddTempParams: { tBaseC: 4.5, tUpperC: 30 },
     defaultRootDepthCm: 60,
     rootDepthIsTestAssumption: false,
     rootDepthNoteUk:
@@ -1044,6 +1053,13 @@ export interface OrchardReferenceSource {
 }
 
 export const ORCHARD_PRIMARY_REFERENCES: OrchardReferenceSource[] = [
+  {
+    id: 'fao56_rev1_2025',
+    titleUk: 'FAO-56 Rev.1 (2025), Табл. 6.3, 6.10, 8.3 — Оновлена методика Kc, p та Tbase/Tupper для плодових',
+    titleEn: 'FAO-56 Rev.1 (2025), Tables 6.3, 6.10, 8.3 — Revised Kc, p & thermal thresholds for fruit trees',
+    citation: 'Pereira, L.S., Allen, R.G., Paredes, P. et al. (2025), FAO Irrigation and Drainage Paper No. 56 Rev.1',
+    url: 'https://doi.org/10.4060/cd6621en',
+  },
   {
     id: 'fao56_t12',
     titleUk: 'FAO-56, Таблиця 12 — Коефіцієнти культур Kc (плодові дерева)',

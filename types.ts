@@ -130,6 +130,17 @@ export type GreenhouseCalibrationStatus =
 
 export type ThresholdMode = 'manual' | 'static' | 'dynamic';
 
+export type StageDeterminationMethod = 'calendar' | 'hybrid_gdd' | 'manual';
+
+export type KcCurveMode = 'stepped_phase' | 'smooth_fao2025';
+
+export interface DailyAirTempRecord {
+  date: string; // YYYY-MM-DD
+  tempMax: number | null; // °C (air temperature at 2m, NEVER soil temperature)
+  tempMin: number | null; // °C (air temperature at 2m, NEVER soil temperature)
+  source?: 'observed' | 'forecast' | 'manual_greenhouse';
+}
+
 export interface AgronomicCalibrationPoints {
   useExperimentalCurve?: boolean; // True: built-in experimental SEN0308 RAW->VWC table; False: manual 3-point
   rawSat?: number; // RAW ADC at saturated soil (SAT)
@@ -331,6 +342,15 @@ export interface StationAgronomicSettings {
   thresholdMode?: ThresholdMode; // 'manual' | 'static' (agronomic static) | 'dynamic' (FAO-56 ETc-adjusted)
   autoThreshold?: boolean; // Legacy flag synced with thresholdMode (false => 'manual', true => 'static'|'dynamic')
   fieldCoords?: StationFieldCoords;
+  // Experimental FAO 56 Rev.1 (2025) opt-in parameters (strictly OFF by default)
+  experimentalFao2025Enabled?: boolean;
+  stageDeterminationMethod?: StageDeterminationMethod;
+  gddStartDate?: string; // ISO YYYY-MM-DD; defaults to plantingDate
+  fao2025ProfileId?: string; // Selected Table 6.1/6.11/6.12 profile ID (e.g., 'tomato_fresh', 'broccoli_early')
+  kcCurveMode?: KcCurveMode; // 'stepped_phase' (current default) | 'smooth_fao2025'
+  manualStageConfirmed?: boolean; // Agronomist confirmed actual phenological stage
+  manualStageConfirmedDate?: string; // ISO YYYY-MM-DD when confirmed
+  manualGreenhouseAirTempC?: number; // Optional user-provided average indoor air temperature (°C) for greenhouse GDD
 }
 
 export interface SensorCalibration {
@@ -635,6 +655,14 @@ export interface IrrigationForecastResult {
   cropName: string;
   stageName: string;
   soilName: string;
+  /** Optional FAO 56 Rev.1 (2025) stage source, smooth Kc & next phase metadata (shown in station details) */
+  stageSourceLabelUk?: string;
+  nextStageDate?: string | null;
+  nextStageNameUk?: string | null;
+  experimentalFao2025Active?: boolean;
+  kcCurveMode?: KcCurveMode;
+  gddAccumulated?: number | null;
+  gddSeasonTotal?: number | null;
   /** Spatial water balance basis ('field_average' | 'local_wetted_zone') */
   spatialModel?: VwcCoverageBasis;
   /** Effective wetted fraction fw used in spatial model (1.0 for field_average; [0.05..1.0] for local_wetted_zone) */

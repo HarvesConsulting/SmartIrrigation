@@ -51,14 +51,28 @@ const TOC_ITEMS: TocItem[] = [
     labelEn: 'Charts, Forecast & Norm',
   },
   {
-    id: 'manual-voice-diag',
+    id: 'manual-methodology',
     num: '04',
+    labelUk: 'Методики (FAO-56) і формули',
+    labelEn: 'Methodologies (FAO-56) & Formulas',
+    subItems: [
+      { id: 'method-fao56-et', labelUk: 'FAO-56: ET₀, ETc, K_тепл', labelEn: 'FAO-56: ET₀, ETc, K_gh' },
+      { id: 'method-fao56-soil', labelUk: 'Волога: AW%, TAW, RAW, Ks', labelEn: 'Soil water: AW%, TAW, RAW, Ks' },
+      { id: 'method-fao56-threshold', labelUk: 'Поріг FAO-56 (Табл. 22)', labelEn: 'FAO-56 threshold (Table 22)' },
+      { id: 'method-drip-balance', labelUk: 'Баланс, P_eff, fw та α', labelEn: 'Balance, P_eff, fw & α' },
+      { id: 'method-orchard', labelUk: 'Сади (FAO-56, Rallo, л/дер.)', labelEn: 'Orchards (FAO-56, Rallo, L/tree)' },
+      { id: 'method-sensor-adc', labelUk: 'Датчик (ADC → VWC) і АКБ', labelEn: 'Sensor (ADC → VWC) & battery' },
+    ],
+  },
+  {
+    id: 'manual-voice-diag',
+    num: '05',
     labelUk: 'Голос і техдіагностика',
     labelEn: 'Voice & Diagnostics',
   },
   {
     id: 'manual-checklist',
-    num: '05',
+    num: '06',
     labelUk: 'Чек-лист запуску станції',
     labelEn: 'Commissioning Checklist',
   },
@@ -965,11 +979,423 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
 
             <hr className="border-gray-200 dark:border-gray-800" />
 
-            {/* ==================== SECTION 04: VOICE & DIAGNOSTICS ==================== */}
+            {/* ==================== SECTION 04: METHODOLOGIES (FAO-56 & OTHERS) & FORMULAS ==================== */}
+            <section id="manual-methodology" className="scroll-mt-6 space-y-8">
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                  04 · {t('Наукова основа та математична модель', 'Scientific Basis & Mathematical Engine')}
+                </p>
+                <h2 className="text-xl sm:text-3xl font-bold text-gray-900 dark:text-white tracking-tight">
+                  {t(
+                    'Методики розрахунків (FAO-56 та інші) і основні формули',
+                    'Calculation Methodologies (FAO-56 & Others) & Core Formulas'
+                  )}
+                </h2>
+                <p className="text-sm sm:text-[15px] text-gray-600 dark:text-gray-300 leading-relaxed max-w-3xl">
+                  {t(
+                    'Агрономічна методика програми оновлена відповідно до FAO Irrigation and Drainage Paper No. 56 Rev.1 (2025) (Pereira, L.S., Allen, R.G., Paredes, P. et al., 2025; doi:10.4060/cd6621en) на базі класичного стандарту FAO-56 (Allen et al., 1998) та доповнена адаптацією для теплиць (FAO-217), моделлю локального краплинного зволоження, оновленими коефіцієнтами плодових садів (FAO-56 Rev.1 Табл. 6.3, 6.10, 8.3; Rallo et al., 2021; OMAFRA) і фізичним перетворенням сигналу ємнісних датчиків.',
+                    'The agronomic methodology has been updated in accordance with FAO Irrigation and Drainage Paper No. 56 Rev.1 (2025) (Pereira, L.S., Allen, R.G., Paredes, P. et al., 2025; doi:10.4060/cd6621en), building on FAO-56 (Allen et al., 1998), complemented by protected-cultivation greenhouse adaptation (FAO-217), localized drip water-balance modeling, updated perennial orchard coefficients (FAO-56 Rev.1 Tables 6.3, 6.10, 8.3; Rallo et al., 2021; OMAFRA), and physical capacitive sensor calibration.'
+                  )}
+                </p>
+                <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900/60 text-xs font-bold text-indigo-800 dark:text-indigo-200">
+                  <span>{t('Методика оновлена від 2025 року:', 'Methodology updated as of 2025:')}</span>
+                  <span className="font-normal">
+                    FAO Irrigation and Drainage Paper No. 56 Rev.1 (2025) · https://doi.org/10.4060/cd6621en
+                  </span>
+                </div>
+              </div>
+
+              {/* 4.1 FAO-56 Penman-Monteith ET0 & ETc */}
+              <div id="method-fao56-et" className="scroll-mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
+                    {t(
+                      '4.1. FAO-56: Еталонна евапотранспірація (Penman-Monteith) та ETc',
+                      '4.1. FAO-56: Reference Evapotranspiration (Penman-Monteith) & ETc'
+                    )}
+                  </h3>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('FAO-56 (Eq. 6, Табл. 12) · FAO-217', 'FAO-56 (Eq. 6, Table 12) · FAO-217')}
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-2 tabular-nums">
+                    <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                      {t(
+                        'Рівняння Пенмана–Монтейта (FAO-56 Penman-Monteith, ET₀ з Open-Meteo):',
+                        'FAO-56 Penman-Monteith Equation (ET₀ from Open-Meteo):'
+                      )}
+                    </div>
+                    <div className="p-3 rounded-lg bg-white dark:bg-gray-900 border border-emerald-200/80 dark:border-emerald-900/50 font-mono text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100 overflow-x-auto">
+                      ET₀ = [ 0.408 · Δ · (Rₙ − G) + γ · (900 / (T + 273)) · u₂ · (eₛ − eₐ) ] / [ Δ + γ · (1 + 0.34 · u₂) ]
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+                      {t(
+                        'де ET₀ — еталонна евапотранспірація (мм/доба); Rₙ — чиста радіація (МДж/м²·доба); G — тепловий потік у ґрунт; T — середньодобова температура повітря (°C); u₂ — швидкість вітру на висоті 2 м (м/с); (eₛ − eₐ) — дефіцит тиску водяної пари (кПа); Δ — нахил кривої тиску пари (кПа/°C); γ — психрометрична стала (кПа/°C).',
+                        'where ET₀ is reference evapotranspiration (mm/day); Rₙ is net radiation (MJ/m²·day); G is soil heat flux; T is mean air temperature (°C); u₂ is wind speed at 2 m height (m/s); (eₛ − eₐ) is vapor pressure deficit (kPa); Δ is slope of vapor pressure curve (kPa/°C); γ is psychrometric constant (kPa/°C).'
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 tabular-nums">
+                    <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50 space-y-1.5">
+                      <div className="text-xs font-bold text-gray-900 dark:text-white">
+                        {t('Відкритий ґрунт і сад (Single Crop Coefficient):', 'Open Field & Orchard (Single Crop Coefficient):')}
+                      </div>
+                      <div className="font-mono text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                        ETc = ET₀ × Kc
+                      </div>
+                      <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                        {t(
+                          'Kc визначається за фазою розвитку культури (FAO-56 Табл. 12). Переведення шару води у м³/га: 1 мм = 10 м³/га.',
+                          'Kc is determined by crop growth stage (FAO-56 Table 12). Depth conversion: 1 mm = 10 m³/ha.'
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50 space-y-1.5">
+                      <div className="text-xs font-bold text-gray-900 dark:text-white">
+                        {t('Теплиця / захищений ґрунт (адаптація FAO-217):', 'Greenhouse / Protected Cultivation (FAO-217):')}
+                      </div>
+                      <div className="font-mono text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                        ETc_тепл = ET₀ × K_тепл × Kc   (P_eff = 0)
+                      </div>
+                      <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                        {t(
+                          'K_тепл коригує відсутність вітру та поглинання радіації покриттям (притінення 0,65 · плівка/ПК 0,75 · скло 0,80 · опалювана 0,95).',
+                          'K_gh corrects for zero wind and glazing radiation loss (shaded 0.65 · film/PC 0.75 · glass 0.80 · heated 0.95).'
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4.2 Soil Water Reserves (AW%, TAW, RAW) & Water Stress Ks */}
+              <div id="method-fao56-soil" className="scroll-mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
+                    {t(
+                      '4.2. FAO-56: Доступна волога (AW%), TAW, RAW та коефіцієнт стресу Ks',
+                      '4.2. FAO-56: Available Water (AW%), TAW, RAW & Water Stress Ks'
+                    )}
+                  </h3>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('FAO-56 (Eq. 82–84)', 'FAO-56 (Eq. 82–84)')}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 tabular-nums">
+                  <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 space-y-2">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white">
+                      {t('Доступна волога (% AW) та ємність кореневого шару:', 'Available Water (% AW) & Root-Zone Storage:')}
+                    </div>
+                    <div className="space-y-1.5 font-mono text-xs text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-200 dark:border-gray-800">
+                      <div>AW% = clamp( 100 × (VWC − PWP) / (FC − PWP), 0, 100 )</div>
+                      <div>TAW = ((FC − PWP) / 100) × Zr_см × 10   [мм]</div>
+                      <div>RAW = TAW × p   [мм]</div>
+                      <div>Dr = max(0, ((FC − min(VWC, FC)) / 100) × Zr_см × 10)   [мм]</div>
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                      {t(
+                        'TAW — загальна доступна волога між FC і PWP; RAW — легкодоступна волога без втрати врожаю; Dr — поточне виснаження відносно FC. Вода вище FC є гравітаційною (дренаж) і відстежується через VWC% до SAT.',
+                        'TAW is Total Available Water between FC and PWP; RAW is Readily Available Water without yield loss; Dr is current depletion below FC. Water above FC is drainable gravitational excess tracked in VWC% up to SAT.'
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 space-y-2">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white">
+                      {t('Коефіцієнт водного стресу (Ks) та фактичне ET:', 'Water Stress Coefficient (Ks) & Actual ET:')}
+                    </div>
+                    <div className="space-y-1.5 font-mono text-xs text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-200 dark:border-gray-800">
+                      <div>{t('Якщо Dr ≤ RAW:', 'If Dr ≤ RAW:')}  Ks = 1.0</div>
+                      <div>{t('Якщо RAW < Dr < TAW:', 'If RAW < Dr < TAW:')}  Ks = (TAW − Dr) / (TAW − RAW)</div>
+                      <div>{t('Якщо Dr ≥ TAW (VWC ≤ PWP):', 'If Dr ≥ TAW (VWC ≤ PWP):')}  Ks = 0</div>
+                      <div className="pt-1 border-t border-gray-200 dark:border-gray-800 font-bold text-emerald-700 dark:text-emerald-400">
+                        ET_actual = ETc × Ks
+                      </div>
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                      {t(
+                        'Коли виснаження перевищує RAW, продихи рослини частково закриваються і фактичне випаровування знижується пропорційно Ks.',
+                        'Once depletion exceeds RAW, stomatal conductance drops and actual crop transpiration decreases proportionally by Ks.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4.3 Pre-Irrigation Threshold (Static & Dynamic FAO-56 Table 22) */}
+              <div id="method-fao56-threshold" className="scroll-mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
+                    {t(
+                      '4.3. Передполивний поріг: статичний та динамічний FAO-56 (Таблиця 22)',
+                      '4.3. Pre-Irrigation Threshold: Static & Dynamic FAO-56 (Table 22)'
+                    )}
+                  </h3>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('MAD / p_скор', 'MAD / p_adj')}
+                  </span>
+                </div>
+
+                <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50 space-y-2.5 tabular-nums">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 font-mono text-xs text-gray-900 dark:text-gray-100">
+                    <div className="p-3 rounded-lg bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 space-y-1">
+                      <div className="font-sans text-[11px] font-bold text-gray-500 dark:text-gray-400">
+                        {t('Статичний поріг (культура + фаза + ґрунт):', 'Static threshold (crop + stage + soil):')}
+                      </div>
+                      <div className="font-bold">p_баз = clamp( p_фази × K_ґр, 0.05, 0.85 )</div>
+                    </div>
+                    <div className="p-3 rounded-lg bg-white dark:bg-gray-950 border border-emerald-200 dark:border-emerald-900/60 space-y-1">
+                      <div className="font-sans text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                        {t('Динамічна корекція FAO-56 за добовим ETc:', 'Dynamic FAO-56 adjustment for daily ETc:')}
+                      </div>
+                      <div className="font-bold text-emerald-700 dark:text-emerald-400">
+                        p_скор = clamp( p_баз + 0.04 × (5 − ETc), 0.10, 0.80 )
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-lg bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 font-mono text-xs text-gray-900 dark:text-gray-100 space-y-1">
+                    <div>{t('Поріг у % AW:', 'Threshold in % AW:')}  Поріг_AW = (1 − p_скор) × 100%</div>
+                    <div>{t('Поріг у % VWC:', 'Threshold in % VWC:')}  θ_пп = FC − p_скор × (FC − PWP) = PWP + (Поріг_AW / 100) × (FC − PWP)</div>
+                  </div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                    {t(
+                      'За еталонне значення у FAO-56 (Табл. 22 / Rev.1 2025, с. 256–257) береться ETc = 5 мм/доба. Коефіцієнт ґрунту K_ґр (піщаний 1,10 → суглинковий 1,00 → глинистий 0,90) узгоджений із рекомендаціями FAO 56 Rev.1 (±5–10% для легких і важких ґрунтів) і застосовується одноразово у p_баз. У спеку (ETc > 5) p_скор зменшується, що піднімає поріг і запускає полив раніше; у прохолодну погоду (ETc < 5) p_скор збільшується. За відсутності свіжої погоди система повертається до статичного p_баз.',
+                      'FAO-56 (Table 22 / Rev.1 2025, pp. 256–257) uses ETc = 5 mm/day as its reference. Soil factor K_soil (sand 1.10 → loam 1.00 → clay 0.90) aligns with FAO 56 Rev.1 guidance (±5–10% for coarse/fine soils) and is applied once in p_base. In hot weather (ETc > 5), p_adj decreases, raising the threshold to irrigate earlier; in cool weather (ETc < 5), p_adj increases. If weather data is unavailable, the engine falls back safely to static p_base.'
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              {/* 4.4 Daily Water Balance, Effective Rain & Localized Drip Model */}
+              <div id="method-drip-balance" className="scroll-mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
+                    {t(
+                      '4.4. Добовий водний баланс, ефективні опади (P_eff) та локальне краплинне зрошення (fw, α)',
+                      '4.4. Daily Water Balance, Effective Rain (P_eff) & Localized Drip Model (fw, α)'
+                    )}
+                  </h3>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('Поле vs Локальна зона', 'Field-Average vs Local Wetted Zone')}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 tabular-nums">
+                  <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 space-y-2">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white">
+                      {t('Водний баланс по всій площі та ефективні опади:', 'Field-Wide Water Balance & Effective Rain:')}
+                    </div>
+                    <div className="space-y-1.5 font-mono text-xs text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-200 dark:border-gray-800">
+                      <div>Wᵢ = Wᵢ₋₁ + P_eff,ᵢ + I_net,ᵢ − ET_actual,ᵢ − DPᵢ</div>
+                      <div>{t('Поле / Сад:', 'Field / Orchard:')}  P_eff = P × 0.80 × k_prob</div>
+                      <div>{t('(при P < 2 мм або ймов. < 35%: P_eff = 0)', '(if P < 2 mm or prob < 35%: P_eff = 0)')}</div>
+                      <div>{t('k_prob = 1.0 (≥ 60%) або 0.65 (35–59%)', 'k_prob = 1.0 (≥ 60%) or 0.65 (35–59%)')}</div>
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                      {t(
+                        'DP — гравітаційний дренаж понад FC. Для теплиці завжди P_eff = 0. Прогнозний дощ показується як орієнтир і ніколи не віднімається автоматично від уже накопиченого дефіциту.',
+                        'DP is deep percolation drainage above FC. Greenhouses always use P_eff = 0. Forecast rain is shown as planning context and is never automatically subtracted from an existing deficit.'
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 space-y-2">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white">
+                      {t('Спрощена локальна модель краплинного поливу (fw, α):', 'Localized Drip Adaptation (fw, α):')}
+                    </div>
+                    <div className="space-y-1.5 font-mono text-xs text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-200 dark:border-gray-800">
+                      <div>fw = clamp( b_звол / b_ряд, 0.05, 1.00 )</div>
+                      <div>ET_local = ET_actual × (α / fw)</div>
+                      <div>I_local = I_field_net / fw   ({t('дощ P_eff на fw не ділиться', 'rain P_eff is never divided by fw')})</div>
+                      <div>ΔVWC = ((P_eff + I_local − ET_local − DP) / (Zr_см × 10)) × 100%</div>
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                      {t(
+                        'За замовчуванням α = fw (нейтральний множник ×1,0). Калібрування α за фактичним падінням вологи у бездощовий період: α = clamp(((ΔVWC_спост / 100) × Zr_см × 10 / ET_actual) × fw, 0.05, 1.0).',
+                        'Neutral default is α = fw (multiplier ×1.0). Field calibration of α from dry-period VWC decline: α = clamp(((ΔVWC_obs / 100) × Zr_cm × 10 / ET_actual) × fw, 0.05, 1.0).'
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Drip Flow Rate Formula */}
+                <div className="p-3.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900/50 text-xs text-gray-600 dark:text-gray-300 leading-relaxed tabular-nums">
+                  <strong className="text-gray-900 dark:text-white">
+                    {t('Розрахункова продуктивність краплинної системи (коли немає фактичної Q):', 'Calculated Drip System Flow Rate (when measured Q is absent):')}
+                  </strong>{' '}
+                  <code className="font-mono font-bold text-gray-900 dark:text-gray-100">
+                    Q_га (м³/га·год) = (10 × q_крап) / (a_крап × b_ряд) · Q (м³/год) = Q_га × S (га)
+                  </code>{' '}
+                  {t(
+                    'де q_крап — вилив 1 крапельниці (л/год), a_крап — крок крапельниць (м), b_ряд — міжряддя (м).',
+                    'where q_emit is emitter flow (L/h), a_emit is emitter spacing (m), and b_row is line spacing (m).'
+                  )}
+                </div>
+              </div>
+
+              {/* 4.5 Perennial Orchard Methodology */}
+              <div id="method-orchard" className="scroll-mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
+                    {t(
+                      '4.5. Методика для багаторічних плодових садів (Яблуня, Абрикос, Черешня)',
+                      '4.5. Perennial Orchard Methodology (Apple, Apricot, Sweet Cherry)'
+                    )}
+                  </h3>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('FAO-56 Rev.1 (2025) Табл. 6.3, 6.10, 8.3 · Rallo et al. (2021) · OMAFRA', 'FAO-56 Rev.1 (2025) Tables 6.3, 6.10, 8.3 · Rallo et al. (2021) · OMAFRA')}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 tabular-nums">
+                  <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 space-y-2">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white">
+                      {t('Густота посадки, молодий сад (крона) та перетин фаз:', 'Planting Density, Young Canopy Kc & Phase Overlap:')}
+                    </div>
+                    <div className="space-y-1.5 font-mono text-xs text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-200 dark:border-gray-800">
+                      <div>{t('Дерев/га', 'Trees/ha')} = 10 000 / (b_ряд × a_дерев)</div>
+                      <div>N_розрах = {t('Дерев/га', 'Trees/ha')} × S (га)</div>
+                      <div>Kc_мол = Kc_баз + (Kc_плод − Kc_баз) × min(1, C% / 70%)</div>
+                      <div>Поріг_фін = max( Поріг_фази, Поріг_квіткових_бруньок )</div>
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                      {t(
+                        'Для молодого саду Kc масштабується за часткою вкриття кронами C% (а не лише за віком). Враховується стан міжрядь (чистий пар vs активний травостій). Під час зимового спокою або промерзання ґрунту (≤ 0 °C) поливи призупиняються.',
+                        'For young orchards, Kc scales by canopy cover % (never age alone) and distinguishes bare soil vs. active inter-row ground cover. During winter dormancy or frozen soil (≤ 0 °C), normal irrigation recommendations pause.'
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 space-y-2">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white">
+                      {t('Норма на одне дерево (л/дерево) та витрата саду:', 'Per-Tree Norm (L/tree) & Orchard Drip Flow:')}
+                    </div>
+                    <div className="space-y-1.5 font-mono text-xs text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-200 dark:border-gray-800">
+                      <div>{t('л/дерево', 'L/tree')} = (Gross_мм × 10 × S × 1000) / N_дерев</div>
+                      <div>Q_крап (м³/год) = (N_дерев × n_крап × q_крап) / 1000</div>
+                      <div>Q_лінії (м³/год) = (n_ліній × (10 000 / b_ряд) × S × q_м) / 1000</div>
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                      {t(
+                        'Яблуня (FAO-56 Kc ini/mid/end): пар 0.45 / 0.95 / 0.70 · травостій 0.50 / 1.20 / 0.95. Абрикос і черешня: пар 0.45 / 0.90 / 0.65 · травостій 0.50 / 1.15 / 0.85. Післязбиральний полив залишається активним для закладки квіткових бруньок.',
+                        'Apple (FAO-56 Kc ini/mid/end): bare 0.45 / 0.95 / 0.70 · ground cover 0.50 / 1.20 / 0.95. Apricot & sweet cherry: bare 0.45 / 0.90 / 0.65 · cover 0.50 / 1.15 / 0.85. Post-harvest irrigation remains active for flower bud differentiation.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4.6 Sensor Physics: RAW ADC -> VWC% & Battery Correction */}
+              <div id="method-sensor-adc" className="scroll-mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
+                    {t(
+                      '4.6. Фізичний рівень датчика: RAW ADC → VWC% та корекція АКБ',
+                      '4.6. Sensor Physics Layer: RAW ADC → VWC% & Battery Correction'
+                    )}
+                  </h3>
+                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('4-точкова крива · SEN0308 (19 точок)', '4-Point Curve · SEN0308 (19-Point Table)')}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 tabular-nums">
+                  <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 space-y-2">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white">
+                      {t('Кусково-лінійне 4-точкове перетворення (RAW ADC → % VWC):', 'Piecewise Linear 4-Point Conversion (RAW ADC → % VWC):')}
+                    </div>
+                    <div className="space-y-1.5 font-mono text-xs text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-200 dark:border-gray-800">
+                      <div>{t('Діапазон PWP…FC:', 'PWP…FC segment:')}  VWC = PWP + ((RAW_PWP − ADC) / (RAW_PWP − RAW_FC)) × (FC − PWP)</div>
+                      <div>{t('Діапазон FC…SAT:', 'FC…SAT segment:')}  VWC = FC + ((RAW_FC − ADC) / (RAW_FC − RAW_SAT)) × (SAT − FC)</div>
+                      <div>{t('Поріг повітря:', 'Air check:')}  ADC ≥ RAW_AIR → AIR ({t('прогноз пауза', 'forecast paused')})</div>
+                    </div>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-800 space-y-2">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white">
+                      {t('Експериментальна таблиця SEN0308 і напруга АКБ:', 'SEN0308 Experimental Table & Battery Voltage:')}
+                    </div>
+                    <div className="space-y-1.5 font-mono text-xs text-gray-900 dark:text-gray-100 bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-200 dark:border-gray-800">
+                      <div>VWC(ADC) = VWCᵢ + ((ADC − ADCᵢ) / (ADCᵢ₊₁ − ADCᵢ)) × (VWCᵢ₊₁ − VWCᵢ)</div>
+                      <div>U_скор = U_сир × k_АКБ</div>
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                      {t(
+                        'Для SEN0308 використовується 19-точкова інтерполяція з адаптацією під тип ґрунту; фінальний VWC обмежується фізичною пористістю [0, SAT].',
+                        'SEN0308 applies 19-point interpolation scaled to soil texture; final VWC is bounded by physical porosity [0, SAT].'
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4.7 FAO-56 Rev.1 (2025) Experimental GDD & Smooth Kc Curve */}
+              <div id="method-fao2025-gdd" className="scroll-mt-6 pt-5 border-t border-gray-200 dark:border-gray-800 space-y-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white">
+                    {t(
+                      '4.7. Оновлення FAO-56 Rev.1 (2025): теплові суми GDD (рівняння 6.23) та плавна крива Kc',
+                      '4.7. FAO-56 Rev.1 (2025) Update: Growing Degree Days (Eq. 6.23) & Smooth Kc Curve'
+                    )}
+                  </h3>
+                  <span className="text-xs text-indigo-700 dark:text-indigo-300 font-semibold">
+                    {t('Табл. 6.1, 6.10, 6.11, 6.12, 8.1 · Експериментальний режим', 'Tables 6.1, 6.10, 6.11, 6.12, 8.1 · Experimental Mode')}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 tabular-nums">
+                  <div className="p-4 rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/30 dark:bg-indigo-950/15 space-y-2">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white">
+                      {t('Сума ефективних температур повітря GDD (FAO-56 Rev.1, Eq. 6.23):', 'Air-Temperature Growing Degree Days GDD (FAO-56 Rev.1, Eq. 6.23):')}
+                    </div>
+                    <div className="space-y-1.5 font-mono text-xs text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-900 p-3 rounded-lg border border-indigo-200/70 dark:border-indigo-900/50">
+                      <div>T_mean = (T_max + T_min) / 2</div>
+                      <div className="font-bold text-indigo-700 dark:text-indigo-300">
+                        GDD_daily = max( 0, min(T_mean, T_upper) − T_base )
+                      </div>
+                      <div>GDD_cum = Σ GDD_daily  ({t('від дати посадки/старту', 'from planting/start date')})</div>
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                      {t(
+                        'Використовується виключно температура повітря на висоті 2 м (не температура ґрунту). Для теплиць зовнішня температура повітря не підставляється. Профілі чітко розрізняють польові дані (Табл. 6.11: томат, перець, броколі, морква, цибуля) та кліматичні оцінки (Табл. 6.12: капуста, огірок, баклажан, кабачок).',
+                        'Strictly uses 2 m air temperature (never soil temperature). Outdoor air temperature is never substituted for greenhouses. Profiles explicitly distinguish field-measured data (Table 6.11) from climate-estimated curves (Table 6.12).'
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/30 dark:bg-indigo-950/15 space-y-2">
+                    <div className="text-xs font-bold text-gray-900 dark:text-white">
+                      {t('Плавна трапецієподібна крива Kc та режим порівняння:', 'Smooth Trapezoidal Kc Curve & Comparison Mode:')}
+                    </div>
+                    <div className="space-y-1.5 font-mono text-xs text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-900 p-3 rounded-lg border border-indigo-200/70 dark:border-indigo-900/50">
+                      <div>Initial:  Kc = Kc_ini</div>
+                      <div>Development:  Kc = Kc_ini + (Kc_mid − Kc_ini) × f_dev</div>
+                      <div>Mid-season:  Kc = Kc_mid</div>
+                      <div>Late-season:  Kc = Kc_mid + (Kc_end − Kc_mid) × f_late</div>
+                    </div>
+                    <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+                      {t(
+                        'Оновлена модель доступна у професійному налаштуванні (Крок «Культура») в експериментальному режимі (за замовчуванням вимкнена) з таблицею порівняння «Чинна модель vs FAO-56 Rev.1 (2025)». Основним джерелом рішення про полив завжди залишаються фактичні показники датчика вологості ґрунту.',
+                        'The updated model is available in Pro setup (Crop step) as an opt-in experimental mode (OFF by default) with a side-by-side comparison table. Live soil moisture sensor readings always remain the primary basis for irrigation decisions.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <hr className="border-gray-200 dark:border-gray-800" />
+
+            {/* ==================== SECTION 05: VOICE & DIAGNOSTICS ==================== */}
             <section id="manual-voice-diag" className="scroll-mt-6 space-y-6">
               <div className="space-y-1.5">
                 <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  04 · {t('Супровід та контроль обладнання', 'Assistance & Hardware Monitoring')}
+                  05 · {t('Супровід та контроль обладнання', 'Assistance & Hardware Monitoring')}
                 </p>
                 <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
                   {t('Голосовий агроном і Технічна діагностика', 'Voice Agronomist & Technical Diagnostics')}
@@ -1057,11 +1483,11 @@ const InstructionsModal: React.FC<InstructionsModalProps> = ({ isOpen, onClose }
 
             <hr className="border-gray-200 dark:border-gray-800" />
 
-            {/* ==================== SECTION 05: CHECKLIST ==================== */}
+            {/* ==================== SECTION 06: CHECKLIST ==================== */}
             <section id="manual-checklist" className="scroll-mt-6 space-y-5">
               <div className="space-y-1.5">
                 <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  05 · {t('Швидкий старт', 'Quick Commissioning')}
+                  06 · {t('Швидкий старт', 'Quick Commissioning')}
                 </p>
                 <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
                   {t('Чек-лист запуску нової станції', 'New Station Commissioning Checklist')}

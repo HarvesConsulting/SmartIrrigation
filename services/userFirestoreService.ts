@@ -23,6 +23,7 @@ import type {
   InterpretationMode,
   IrrigationMethod,
   IrrigationSystemSettings,
+  KcCurveMode,
   OrchardInterRowCover,
   OrchardPhaseId,
   OrchardPhenologyDates,
@@ -31,6 +32,7 @@ import type {
   SensorCalibration,
   SensorModel,
   SharedFieldLink,
+  StageDeterminationMethod,
   ThresholdMode,
   VwcCoverageBasis,
   WettedFractionMode,
@@ -896,6 +898,14 @@ const stationDocToCalibration = (
     typeof data.greenhouseFactor === 'number' ||
     typeof data.autoThreshold === 'boolean' ||
     typeof data.thresholdMode === 'string' ||
+    typeof data.experimentalFao2025Enabled === 'boolean' ||
+    typeof data.stageDeterminationMethod === 'string' ||
+    typeof data.gddStartDate === 'string' ||
+    typeof data.fao2025ProfileId === 'string' ||
+    typeof data.kcCurveMode === 'string' ||
+    typeof data.manualStageConfirmed === 'boolean' ||
+    typeof data.manualStageConfirmedDate === 'string' ||
+    typeof data.manualGreenhouseAirTempC === 'number' ||
     (typeof data.fieldLat === 'number' && typeof data.fieldLon === 'number');
 
   if (hasAgroSettings) {
@@ -927,6 +937,33 @@ const stationDocToCalibration = (
       data.thresholdMode === 'static' ||
       data.thresholdMode === 'dynamic'
         ? { thresholdMode: data.thresholdMode as ThresholdMode }
+        : {}),
+      ...(typeof data.experimentalFao2025Enabled === 'boolean'
+        ? { experimentalFao2025Enabled: data.experimentalFao2025Enabled }
+        : {}),
+      ...(data.stageDeterminationMethod === 'calendar' ||
+      data.stageDeterminationMethod === 'hybrid_gdd' ||
+      data.stageDeterminationMethod === 'manual'
+        ? { stageDeterminationMethod: data.stageDeterminationMethod as StageDeterminationMethod }
+        : {}),
+      ...(typeof data.gddStartDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.gddStartDate)
+        ? { gddStartDate: data.gddStartDate }
+        : {}),
+      ...(typeof data.fao2025ProfileId === 'string' && data.fao2025ProfileId
+        ? { fao2025ProfileId: data.fao2025ProfileId }
+        : {}),
+      ...(data.kcCurveMode === 'stepped_phase' || data.kcCurveMode === 'smooth_fao2025'
+        ? { kcCurveMode: data.kcCurveMode as KcCurveMode }
+        : {}),
+      ...(typeof data.manualStageConfirmed === 'boolean'
+        ? { manualStageConfirmed: data.manualStageConfirmed }
+        : {}),
+      ...(typeof data.manualStageConfirmedDate === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(data.manualStageConfirmedDate)
+        ? { manualStageConfirmedDate: data.manualStageConfirmedDate }
+        : {}),
+      ...(typeof data.manualGreenhouseAirTempC === 'number'
+        ? { manualGreenhouseAirTempC: data.manualGreenhouseAirTempC }
         : {}),
       ...(typeof data.fieldLat === 'number' && typeof data.fieldLon === 'number'
         ? {
@@ -1001,6 +1038,14 @@ const OPTIONAL_STATION_KEYS = [
   'greenhouseFactor',
   'autoThreshold',
   'thresholdMode',
+  'experimentalFao2025Enabled',
+  'stageDeterminationMethod',
+  'gddStartDate',
+  'fao2025ProfileId',
+  'kcCurveMode',
+  'manualStageConfirmed',
+  'manualStageConfirmedDate',
+  'manualGreenhouseAirTempC',
   'fieldLat',
   'fieldLon',
   'fieldLabel',
@@ -1321,6 +1366,42 @@ const buildStationPayload = (
     agro?.thresholdMode === 'dynamic'
   ) {
     optionalValues.thresholdMode = agro.thresholdMode;
+  }
+  if (typeof agro?.experimentalFao2025Enabled === 'boolean') {
+    optionalValues.experimentalFao2025Enabled = agro.experimentalFao2025Enabled;
+  }
+  if (
+    agro?.stageDeterminationMethod === 'calendar' ||
+    agro?.stageDeterminationMethod === 'hybrid_gdd' ||
+    agro?.stageDeterminationMethod === 'manual'
+  ) {
+    optionalValues.stageDeterminationMethod = agro.stageDeterminationMethod;
+  }
+  if (typeof agro?.gddStartDate === 'string') {
+    const trimmedGdd = agro.gddStartDate.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedGdd)) {
+      optionalValues.gddStartDate = trimmedGdd;
+    }
+  }
+  const fao2025ProfileId = sanitizePatternString(agro?.fao2025ProfileId, 64);
+  if (fao2025ProfileId) {
+    optionalValues.fao2025ProfileId = fao2025ProfileId;
+  }
+  if (agro?.kcCurveMode === 'stepped_phase' || agro?.kcCurveMode === 'smooth_fao2025') {
+    optionalValues.kcCurveMode = agro.kcCurveMode;
+  }
+  if (typeof agro?.manualStageConfirmed === 'boolean') {
+    optionalValues.manualStageConfirmed = agro.manualStageConfirmed;
+  }
+  if (typeof agro?.manualStageConfirmedDate === 'string') {
+    const trimmedConf = agro.manualStageConfirmedDate.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedConf)) {
+      optionalValues.manualStageConfirmedDate = trimmedConf;
+    }
+  }
+  const manualGreenhouseAirTempC = clampNumber(agro?.manualGreenhouseAirTempC, -10, 60);
+  if (manualGreenhouseAirTempC !== undefined) {
+    optionalValues.manualGreenhouseAirTempC = manualGreenhouseAirTempC;
   }
   const fieldLat = clampNumber(agro?.fieldCoords?.lat, -90, 90);
   const fieldLon = clampNumber(agro?.fieldCoords?.lon, -180, 180);

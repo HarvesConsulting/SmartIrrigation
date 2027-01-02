@@ -1,5 +1,6 @@
 import {
   CultivationType,
+  DailyAirTempRecord,
   DailyWeatherForecast,
   ForecastAvailability,
   ForecastConfidence,
@@ -9,6 +10,7 @@ import {
   HourlyWeatherForecast,
   IrrigationForecastResult,
   IrrigationMethod,
+  KcCurveMode,
   MoistureEvaluation,
   OrchardCropId,
   OrchardInterRowCover,
@@ -57,6 +59,10 @@ import {
   formatApproxFallbackDuration,
   MIN_MEANINGFUL_VWC_DROP_PER_HOUR,
 } from './irrigationDecision';
+import {
+  evaluateExperimentalFao2025,
+  ExperimentalFao2025Evaluation,
+} from './fao2025Model';
 
 /**
  * Experimental editable starting factor K_gh for uncalibrated protected cultivation (greenhouses).
@@ -80,6 +86,10 @@ export interface DynamicThresholdContext {
   lang?: Language;
   /** Optional reference date for auto-growth-stage calculation (defaults to system Date when omitted) */
   referenceDate?: Date;
+  /** Optional observed daily air temperatures (Tmax, Tmin) for experimental FAO 56 Rev.1 (2025) GDD */
+  observedAirTemps?: DailyAirTempRecord[];
+  /** Optional forecast daily air temperatures (Tmax, Tmin) for next-stage GDD projection */
+  forecastAirTemps?: DailyAirTempRecord[];
 }
 
 export interface DynamicThresholdResult {
@@ -387,6 +397,15 @@ export interface ResolvedAgronomics {
   orchardName?: string;
   sectorName?: string;
   cultivar?: string;
+  // Optional FAO 56 Rev.1 (2025) experimental & stage transition metadata
+  stageSourceLabelUk?: string;
+  nextStageDate?: string | null;
+  nextStageNameUk?: string | null;
+  experimentalFao2025Active?: boolean;
+  kcCurveMode?: KcCurveMode;
+  gddAccumulated?: number | null;
+  gddSeasonTotal?: number | null;
+  experimentalFao2025?: ExperimentalFao2025Evaluation;
 }
 
 /**
@@ -669,10 +688,43 @@ export const resolveStationAgronomics = (
       ? Math.max(0.1, Math.min(0.75, settings.customP))
       : stage.p;
 
+  const isEnLang = dynamicContext?.lang === 'en';
+  const expEval = evaluateExperimentalFao2025({
+    calibration,
+    observedAirTemps: dynamicContext?.observedAirTemps,
+    forecastAirTemps: dynamicContext?.forecastAirTemps,
+    referenceDate: dynamicContext?.referenceDate,
+  });
+
+  const useSmoothFao2025Kc =
+    !isNurseryMode &&
+    settings?.customKc === undefined &&
+    expEval.active &&
+    expEval.kcCurveMode === 'smooth_fao2025' &&
+    expEval.smoothKc !== null;
+
   const kc =
     settings?.customKc !== undefined && !isNaN(settings.customKc)
       ? Math.max(0.2, Math.min(1.5, settings.customKc))
+      : useSmoothFao2025Kc && expEval.smoothKc
+      ? Math.max(0.2, Math.min(1.5, expEval.smoothKc.kc))
       : stage.kc;
+
+  const stageSourceLabelUk = expEval.manualStageConfirmed
+    ? isEnLang
+      ? 'Manually confirmed'
+      : 'Підтверджено вручну'
+    : !isAutoStage
+    ? isEnLang
+      ? 'Manual'
+      : 'Вручну'
+    : expEval.active && expEval.method === 'hybrid_gdd' && !expEval.fallbackToCalendar
+    ? isEnLang
+      ? 'Hybrid (Calendar + GDD)'
+      : 'Гібрид (Календар + GDD)'
+    : isEnLang
+    ? 'Calendar'
+    : 'Календар';
 
   const rootDepthCm =
     settings?.rootDepthCm !== undefined && !isNaN(settings.rootDepthCm)
@@ -752,6 +804,17 @@ export const resolveStationAgronomics = (
     thresholdDynamicApplied: thresholdEval.isDynamicApplied,
     thresholdFallbackToStatic: thresholdEval.fallbackToStatic,
     thresholdAdjustmentReasonUk: thresholdEval.reasonUk,
+    stageSourceLabelUk,
+    nextStageDate: expEval.nextStageDate,
+    nextStageNameUk: isEnLang ? expEval.nextStageNameEn : expEval.nextStageNameUk,
+    experimentalFao2025Active: expEval.active,
+    kcCurveMode: expEval.active ? expEval.kcCurveMode : 'stepped_phase',
+    gddAccumulated: expEval.active && expEval.gddProfile ? expEval.gdd.observedGdd : null,
+    gddSeasonTotal:
+      expEval.active && expEval.cumulativeThresholds
+        ? expEval.cumulativeThresholds.totalSeason
+        : null,
+    experimentalFao2025: expEval,
   };
 };
 
@@ -1700,6 +1763,8 @@ export interface ForecastInput {
   isOffline?: boolean;
   isError?: boolean;
   lang?: Language;
+  /** Optional historical observed daily air temperatures (Tmax/Tmin) for experimental FAO 56 Rev.1 (2025) GDD */
+  observedAirTemps?: DailyAirTempRecord[];
 }
 
 /**
@@ -1731,13 +1796,22 @@ export const computeIrrigationForecast = ({
   isOffline = false,
   isError = false,
   lang = 'ua',
+  observedAirTemps,
 }: ForecastInput): IrrigationForecastResult => {
   const isEn = lang === 'en';
+  const forecastAirTemps: DailyAirTempRecord[] = dailyForecast.map((d) => ({
+    date: d.date,
+    tempMax: d.tempMax,
+    tempMin: d.tempMin,
+    source: 'forecast',
+  }));
   const agro = resolveStationAgronomics(calibration, manualThresholdAwPct, {
     dailyEtcMm: null,
     weatherValid: false,
     lang,
     referenceDate: new Date(nowMs),
+    observedAirTemps,
+    forecastAirTemps,
   });
   const spatial = resolveSpatialWaterBalanceParams(calibration);
   const localizedCropName = getLocalizedCropName(agro.cropId, lang, calibration?.cropName);
@@ -1786,6 +1860,19 @@ export const computeIrrigationForecast = ({
           canopyCoverPct: agro.canopyCoverPct,
           treesPerHa: agro.treesPerHa,
           treeCount: agro.treeCount,
+        }
+      : {};
+
+  const fao2025DisplayMeta =
+    agro.cultivationType !== 'orchard'
+      ? {
+          stageSourceLabelUk: agro.stageSourceLabelUk,
+          nextStageDate: agro.nextStageDate ?? null,
+          nextStageNameUk: agro.nextStageNameUk ?? null,
+          experimentalFao2025Active: Boolean(agro.experimentalFao2025Active),
+          kcCurveMode: agro.kcCurveMode ?? 'stepped_phase',
+          gddAccumulated: agro.gddAccumulated ?? null,
+          gddSeasonTotal: agro.gddSeasonTotal ?? null,
         }
       : {};
 
@@ -2060,6 +2147,7 @@ export const computeIrrigationForecast = ({
       ...greenhouseMeta,
       ...spatialMeta,
       ...orchardMeta,
+      ...fao2025DisplayMeta,
       isIndicativeForecast: true,
       confidenceReasonsUk: [
         isEn
@@ -2178,6 +2266,7 @@ export const computeIrrigationForecast = ({
       ...greenhouseMeta,
       ...spatialMeta,
       ...orchardMeta,
+      ...fao2025DisplayMeta,
       isIndicativeForecast: true,
       confidenceReasonsUk: [reason],
       sensorTempC: validSensorTempC,
@@ -2307,6 +2396,7 @@ export const computeIrrigationForecast = ({
       ...greenhouseMeta,
       ...spatialMeta,
       ...orchardMeta,
+      ...fao2025DisplayMeta,
       isIndicativeForecast: true,
       confidenceReasonsUk: [dormantAlert],
       sensorTempC: validSensorTempC,
@@ -3420,6 +3510,7 @@ export const computeIrrigationForecast = ({
     ...greenhouseMeta,
     ...spatialMeta,
     ...orchardMeta,
+    ...fao2025DisplayMeta,
     isIndicativeForecast,
     confidenceReasonsUk,
     sensorTempC: validSensorTempC,

@@ -1,4 +1,5 @@
 import type {
+  DailyAirTempRecord,
   DailyWeatherForecast,
   HourlyWeatherForecast,
   WeatherForecastState,
@@ -663,3 +664,211 @@ export const fetchET0Data = async (
     inFlightRequests.delete(cacheKey);
   }
 };
+
+// =============================================================================
+// Historical Observed Daily Air Temperature Fetch for FAO 56 Rev.1 (2025) GDD
+// Uses Open-Meteo Archive API (air temperature at 2m: Tmax, Tmin).
+// Strictly separates observed historical dates (<= referenceDate) from forecast (> referenceDate).
+// =============================================================================
+
+export interface HistoricalAirTempData {
+  startDate: string;
+  endDate: string;
+  records: DailyAirTempRecord[];
+  fetchedAt: number;
+  source: 'open_meteo_archive';
+}
+
+const HIST_AIR_TEMP_CACHE_PREFIX = 'smart_irrigation_hist_air_v1_';
+const HIST_AIR_TEMP_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
+const histMemoryCache = new Map<string, HistoricalAirTempData>();
+const histInFlightRequests = new Map<string, Promise<HistoricalAirTempData | null>>();
+
+const getHistoricalCacheKey = (
+  lat: number,
+  lon: number,
+  startDate: string,
+  endDate: string
+) => `${lat.toFixed(2)},${lon.toFixed(2)}_${startDate}_${endDate}`;
+
+const readCachedHistoricalAirTemps = (
+  cacheKey: string,
+  nowMs: number = Date.now(),
+  allowStale = false
+): HistoricalAirTempData | null => {
+  const mem = histMemoryCache.get(cacheKey);
+  if (mem && (allowStale || nowMs - mem.fetchedAt <= HIST_AIR_TEMP_TTL_MS)) {
+    return mem;
+  }
+  try {
+    const raw = localStorage.getItem(`${HIST_AIR_TEMP_CACHE_PREFIX}${cacheKey}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as HistoricalAirTempData;
+    if (
+      parsed &&
+      Array.isArray(parsed.records) &&
+      typeof parsed.fetchedAt === 'number' &&
+      (allowStale || nowMs - parsed.fetchedAt <= HIST_AIR_TEMP_TTL_MS)
+    ) {
+      histMemoryCache.set(cacheKey, parsed);
+      return parsed;
+    }
+  } catch {
+    // Ignore corrupted storage entries
+  }
+  return null;
+};
+
+const writeCachedHistoricalAirTemps = (cacheKey: string, data: HistoricalAirTempData) => {
+  histMemoryCache.set(cacheKey, data);
+  try {
+    localStorage.setItem(`${HIST_AIR_TEMP_CACHE_PREFIX}${cacheKey}`, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
+export const parseOpenMeteoArchiveAirTemps = (
+  json: any,
+  startDate: string,
+  endDate: string,
+  nowMs: number = Date.now()
+): HistoricalAirTempData | null => {
+  if (!json?.daily || !Array.isArray(json.daily.time)) return null;
+  const times: unknown[] = json.daily.time;
+  const tMaxArr: unknown[] = Array.isArray(json.daily.temperature_2m_max)
+    ? json.daily.temperature_2m_max
+    : [];
+  const tMinArr: unknown[] = Array.isArray(json.daily.temperature_2m_min)
+    ? json.daily.temperature_2m_min
+    : [];
+
+  const records: DailyAirTempRecord[] = [];
+  for (let i = 0; i < times.length; i++) {
+    const dt = times[i];
+    if (!isValidIsoDate(dt)) continue;
+    const tempMax = parseValidFinite(tMaxArr[i]);
+    const tempMin = parseValidFinite(tMinArr[i]);
+    records.push({
+      date: dt,
+      tempMax,
+      tempMin,
+      source: 'observed',
+    });
+  }
+
+  records.sort((a, b) => a.date.localeCompare(b.date));
+
+  return {
+    startDate,
+    endDate,
+    records,
+    fetchedAt: nowMs,
+    source: 'open_meteo_archive',
+  };
+};
+
+/**
+ * Fetches historical daily outdoor air temperatures (Tmax, Tmin at 2m) from Open-Meteo Archive API
+ * for GDD accumulation from `startDateIso` up to `endDateIso` (clamped to yesterday/today).
+ * Never throws; gracefully returns cached data or null when offline/unavailable.
+ */
+export const fetchHistoricalDailyAirTemps = async (
+  lat: number,
+  lon: number,
+  startDateIso: string,
+  endDateIso: string
+): Promise<HistoricalAirTempData | null> => {
+  if (!isValidIsoDate(startDateIso) || !isValidIsoDate(endDateIso) || startDateIso > endDateIso) {
+    return null;
+  }
+
+  const cacheKey = getHistoricalCacheKey(lat, lon, startDateIso, endDateIso);
+  const nowMs = Date.now();
+  const cached = readCachedHistoricalAirTemps(cacheKey, nowMs, false);
+  if (cached) {
+    return cached;
+  }
+
+  const existing = histInFlightRequests.get(cacheKey);
+  if (existing) {
+    return existing;
+  }
+
+  const latitude = lat.toFixed(4);
+  const longitude = lon.toFixed(4);
+  const url =
+    `https://archive-api.open-meteo.com/v1/archive?latitude=${latitude}&longitude=${longitude}` +
+    `&start_date=${startDateIso}&end_date=${endDateIso}` +
+    `&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
+
+  const reqPromise = (async (): Promise<HistoricalAirTempData | null> => {
+    try {
+      const response = await fetchWithTimeout(url, 10000);
+      if (!response.ok) {
+        return readCachedHistoricalAirTemps(cacheKey, Date.now(), true);
+      }
+      const json = await response.json();
+      const parsed = parseOpenMeteoArchiveAirTemps(json, startDateIso, endDateIso, Date.now());
+      if (parsed && parsed.records.length > 0) {
+        writeCachedHistoricalAirTemps(cacheKey, parsed);
+        return parsed;
+      }
+      return readCachedHistoricalAirTemps(cacheKey, Date.now(), true);
+    } catch {
+      return readCachedHistoricalAirTemps(cacheKey, Date.now(), true);
+    }
+  })();
+
+  histInFlightRequests.set(cacheKey, reqPromise);
+  try {
+    return await reqPromise;
+  } finally {
+    histInFlightRequests.delete(cacheKey);
+  }
+};
+
+/**
+ * Strictly separates observed historical air temperatures (date <= referenceDateIso)
+ * from forecast air temperatures (date > referenceDateIso).
+ * Note: For `today` (date === referenceDateIso), Open-Meteo Archive often lags 1-2 days,
+ * so today's Tmax/Tmin from the forecast endpoint is only used if archive has no record for that date.
+ */
+export const extractObservedAndForecastAirTemps = (
+  historical: HistoricalAirTempData | null | undefined,
+  dailyForecast: DailyWeatherForecast[] | null | undefined,
+  referenceDateIso: string
+): { observedAirTemps: DailyAirTempRecord[]; forecastAirTemps: DailyAirTempRecord[] } => {
+  const observedMap = new Map<string, DailyAirTempRecord>();
+
+  if (historical?.records) {
+    for (const rec of historical.records) {
+      if (rec.date <= referenceDateIso && rec.tempMax !== null && rec.tempMin !== null) {
+        observedMap.set(rec.date, { ...rec, source: 'observed' });
+      }
+    }
+  }
+
+  const forecastAirTemps: DailyAirTempRecord[] = [];
+  if (Array.isArray(dailyForecast)) {
+    for (const day of dailyForecast) {
+      if (!isValidIsoDate(day.date)) continue;
+      if (day.date > referenceDateIso) {
+        forecastAirTemps.push({
+          date: day.date,
+          tempMax: day.tempMax,
+          tempMin: day.tempMin,
+          source: 'forecast',
+        });
+      }
+    }
+  }
+
+  const observedAirTemps = Array.from(observedMap.values()).sort((a, b) =>
+    a.date.localeCompare(b.date)
+  );
+  forecastAirTemps.sort((a, b) => a.date.localeCompare(b.date));
+
+  return { observedAirTemps, forecastAirTemps };
+};
+

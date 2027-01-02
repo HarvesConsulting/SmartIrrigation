@@ -102,7 +102,12 @@ import {
   resolveFieldLocalDateTime,
   type DynamicThresholdContext,
 } from '../utils/waterBalance';
-import { validateWeatherData, type ETData } from '../services/weatherService';
+import {
+  validateWeatherData,
+  type ETData,
+  type HistoricalAirTempData,
+} from '../services/weatherService';
+import Fao2025ExperimentalPanel from './Fao2025ExperimentalPanel';
 import {
   SEN0308_EXPERIMENTAL_TABLE,
   SEN0308_EXPERIMENTAL_DEFAULT_AIR,
@@ -145,6 +150,8 @@ interface ConfigurationModalProps {
   latestData: MultiSensorChartDataPoint | null;
   etData?: ETData | null;
   stationWeatherCache?: Record<string, ETData>;
+  historicalAirTempCache?: Record<string, HistoricalAirTempData>;
+  enterpriseLocation?: { lat: number; lon: number; name?: string } | null;
   isDemoMode?: boolean;
   initialSensor?: string | null;
   initialStep?: WizardStep;
@@ -164,7 +171,7 @@ interface ConfigurationModalProps {
   onDeleteCustomCrop?: (cropId: string) => Promise<void>;
 }
 
-export type WizardStep = 1 | 2 | 3 | 4 | 5;
+export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6;
 
 const CORE_SOIL_IDS = new Set(['sand', 'sandy_loam', 'loam', 'clay_loam', 'clay', 'peat_mix']);
 
@@ -375,6 +382,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
   latestData,
   etData = null,
   stationWeatherCache = {},
+  historicalAirTempCache = {},
+  enterpriseLocation = null,
   isDemoMode = false,
   initialSensor = null,
   initialStep = 1,
@@ -1274,11 +1283,12 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
       : null;
 
   const stationSteps: { id: WizardStep; title: string; short: string; icon: React.FC<any> }[] = [
-    { id: 1, title: t('1. Культура', '1. Crop'), short: t('Культура', 'Crop'), icon: Sprout },
-    { id: 2, title: t('2. Ґрунт', '2. Soil'), short: t('Ґрунт', 'Soil'), icon: Layers },
-    { id: 3, title: t('3. Режим', '3. Mode'), short: t('Режим', 'Mode'), icon: Sliders },
-    { id: 4, title: t('4. Калібрування', '4. Calibration'), short: t('Калібрування', 'Calibration'), icon: FlaskConical },
-    { id: 5, title: t('5. Зрошення', '5. Irrigation'), short: t('Зрошення', 'Irrigation'), icon: Droplets },
+    { id: 1, title: t("1. Об'єкт", '1. Site'), short: t("Об'єкт", 'Site'), icon: MapPin },
+    { id: 2, title: t('2. Культура', '2. Crop'), short: t('Культура', 'Crop'), icon: Sprout },
+    { id: 3, title: t('3. Ґрунт', '3. Soil'), short: t('Ґрунт', 'Soil'), icon: Layers },
+    { id: 4, title: t('4. Режим', '4. Mode'), short: t('Режим', 'Mode'), icon: Sliders },
+    { id: 5, title: t('5. Калібрування', '5. Calibration'), short: t('Калібрування', 'Calibration'), icon: FlaskConical },
+    { id: 6, title: t('6. Зрошення', '6. Irrigation'), short: t('Зрошення', 'Irrigation'), icon: Droplets },
   ];
 
   const localizedSen0308CurveLabel =
@@ -1434,12 +1444,12 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
           </div>
         </header>
 
-        {/* Pinned 5-Section Station Settings Navigation Bar */}
+        {/* Pinned 6-Section Station Settings Navigation Bar */}
         {sensorColumns.length > 0 && !isCompareMode && (
           <div className="px-4 sm:px-6 py-2.5 border-b border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900/95 shrink-0">
             <nav
               aria-label={t('Розділи налаштування станції', 'Station settings sections')}
-              className="flex sm:grid sm:grid-cols-5 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80 overflow-x-auto"
+              className="flex md:grid md:grid-cols-6 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80 overflow-x-auto"
             >
               {stationSteps.map((st) => {
                 const Icon = st.icon;
@@ -1645,11 +1655,11 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                 </div>
               </section>
 
-              {/* 2. Structured 5-Section Station Settings */}
+              {/* 2. Structured 6-Section Station Settings */}
               <section className="space-y-5">
 
-                {/* ================= STEP 4: CALIBRATION (SENSOR & BATTERY) ================= */}
-                {wizardStep === 4 && (
+                {/* ================= STEP 5: CALIBRATION (SENSOR & BATTERY) ================= */}
+                {wizardStep === 5 && (
                   <div className="space-y-5">
                     {/* Sub-tabs: Sensor | Battery */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-200 dark:border-gray-800">
@@ -1701,7 +1711,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           <span aria-hidden="true">·</span>
                           <button
                             type="button"
-                            onClick={() => setWizardStep(3)}
+                            onClick={() => setWizardStep(4)}
                             className="font-bold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
                           >
                             {t('Змінити режим', 'Switch mode')}
@@ -1825,8 +1835,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                               </div>
                               <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed max-w-md">
                                 {t(
-                                  'Крива автоматично підлаштовується під тип ґрунту, обраний на Кроці 2. Нижче можна уточнити поріг повітря (AIR).',
-                                  'The curve automatically adapts to the soil type selected in Step 2. You can fine-tune the AIR threshold below.'
+                                  'Крива автоматично підлаштовується під тип ґрунту, обраний на Кроці 3. Нижче можна уточнити поріг повітря (AIR).',
+                                  'The curve automatically adapts to the soil type selected in Step 3. You can fine-tune the AIR threshold below.'
                                 )}
                               </p>
                             </div>
@@ -2533,14 +2543,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                   </div>
                 )}
 
-                  {/* ================= STEP 2: SOIL TYPE ================= */}
-                  {wizardStep === 2 && (
+                  {/* ================= STEP 3: SOIL TYPE ================= */}
+                  {wizardStep === 3 && (
                     <div className="space-y-5">
                       <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
                         <Info className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                         <div>
                           <strong className="text-gray-900 dark:text-white">
-                            {t('Крок 2. Тип ґрунту ділянки.', 'Step 2. Plot soil type.')}
+                            {t('Крок 3. Тип ґрунту ділянки.', 'Step 3. Plot soil type.')}
                           </strong>{' '}
                           {lang === 'en' ? (
                             <>
@@ -2824,14 +2834,14 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         />
                       )}
 
-                      {/* 1. Primary Choice: Field vs Greenhouse */}
+                      {/* 1. Primary Choice: Field vs Greenhouse vs Orchard */}
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-bold text-gray-800 dark:text-gray-100">
-                            {t('1. Оберіть тип ділянки', '1. Choose cultivation environment')}
+                            {t("Оберіть об'єкт (тип ділянки)", 'Choose site (cultivation environment)')}
                           </span>
                           <span className="text-[11px] text-gray-400">
-                            {t('Поле або Теплиця', 'Field or Greenhouse')}
+                            {t('Поле, Теплиця або Сад', 'Field, Greenhouse or Orchard')}
                           </span>
                         </div>
 
@@ -3038,10 +3048,15 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           </div>
                         </div>
                       )}
+                    </div>
+                  )}
 
-                      {/* 2. Perennial Orchard Configuration OR Vegetable Crop & Vegetation Period */}
+                  {/* ================= STEP 2: CROP, PLANTING DATE & AUTO STAGE ================= */}
+                  {wizardStep === 2 && (
+                    <div className="space-y-5">
+                      {/* Perennial Orchard Configuration OR Vegetable Crop & Vegetation Period */}
                       {resolvedAgro.cultivationType === 'orchard' ? (
-                        <div className="space-y-4 pt-1">
+                        <div className="space-y-4">
                           <OrchardConfigSection
                             section="passport_phenology"
                             cropId={resolvedAgro.cropId}
@@ -3064,16 +3079,16 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         </div>
                       ) : (
                       <>
-                      <div className="space-y-2.5 pt-1">
+                      <div className="space-y-2.5">
                         <span className="block text-xs font-bold text-gray-800 dark:text-gray-100">
                           {resolvedAgro.isNurseryMode
                             ? t(
-                                '2. Культура, дата посіву та термін вирощування розсади',
-                                '2. Crop, sowing date & nursery period'
+                                'Культура, дата посіву та термін вирощування розсади',
+                                'Crop, sowing date & nursery period'
                               )
                             : t(
-                                '2. Культура, дата висадки та період вегетації',
-                                '2. Crop, planting date & vegetation period'
+                                'Культура, дата висадки та період вегетації',
+                                'Crop, planting date & vegetation period'
                               )}
                         </span>
 
@@ -3693,11 +3708,53 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           </div>
                         )}
                       </div>
+
+                      {resolvedAgro.cultivationType !== 'orchard' && !resolvedAgro.isNurseryMode && (() => {
+                        const coords = agroSettings.fieldCoords;
+                        const coordKey =
+                          coords && typeof coords.lat === 'number' && typeof coords.lon === 'number'
+                            ? `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`
+                            : null;
+                        const rawStationWeather = coordKey
+                          ? (stationWeatherCache[coordKey] ?? null)
+                          : (etData ?? null);
+                        const validatedWeather = validateWeatherData(rawStationWeather, Date.now());
+                        const sanitized = validatedWeather.sanitizedData;
+                        const effLat = coords?.lat ?? enterpriseLocation?.lat ?? null;
+                        const effLon = coords?.lon ?? enterpriseLocation?.lon ?? null;
+                        const gddStart = agroSettings.gddStartDate || agroSettings.plantingDate || '';
+                        const histKey =
+                          effLat !== null && effLon !== null && gddStart
+                            ? `${effLat.toFixed(2)},${effLon.toFixed(2)},${gddStart}`
+                            : null;
+                        const cachedObs = histKey ? historicalAirTempCache[histKey]?.records : undefined;
+                        return (
+                          <Fao2025ExperimentalPanel
+                            calibration={calibration}
+                            agroSettings={agroSettings}
+                            onUpdateAgroSettings={updateAgroSettings}
+                            evaluation={previewEval}
+                            dailyForecast={sanitized?.dailyForecast || []}
+                            hourlyForecast={sanitized?.hourlyForecast || []}
+                            weatherState={validatedWeather.weatherState}
+                            weatherUpdatedAt={rawStationWeather?.fetchedAt ?? null}
+                            timeZone={sanitized?.timezone ?? rawStationWeather?.timezone ?? null}
+                            utcOffsetSeconds={
+                              sanitized?.utcOffsetSeconds ?? rawStationWeather?.utcOffsetSeconds ?? null
+                            }
+                            manualThresholdAwPct={threshold}
+                            cachedObservedAirTemps={cachedObs}
+                            lat={effLat}
+                            lon={effLon}
+                            isDemoMode={isDemoMode}
+                          />
+                        );
+                      })()}
                     </div>
                   )}
 
-                {/* ================= STEP 3: MOISTURE CALCULATION MODE & THRESHOLD ================= */}
-                {wizardStep === 3 && (
+                {/* ================= STEP 4: MOISTURE CALCULATION MODE & THRESHOLD ================= */}
+                {wizardStep === 4 && (
                   <div className="space-y-5">
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
@@ -4013,23 +4070,18 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="flex items-center justify-between gap-4 px-4 py-2.5">
                           <div className="min-w-0">
                             <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                              {t('1. Культура та умови', '1. Crop & environment')}
+                              {t("1. Об'єкт", '1. Site')}
                             </div>
                             <div className="font-bold text-gray-900 dark:text-white mt-0.5 truncate">
-                              {resolvedAgro.cultivationType === 'greenhouse'
-                                ? `${t('Теплиця', 'Greenhouse')}${
+                              {resolvedAgro.cultivationType === 'orchard'
+                                ? t('Сад (Плодові)', 'Orchard')
+                                : resolvedAgro.cultivationType === 'greenhouse'
+                                ? `${t('Теплиця', 'Greenhouse')} · ${
                                     resolvedAgro.isNurseryMode
-                                      ? ` · ${t('Розсадник', 'Nursery')}`
-                                      : ''
+                                      ? t('Розсадник', 'Nursery')
+                                      : t('Основна культура', 'Main crop')
                                   } (${t('K_тепл', 'K_gh')} ${resolvedAgro.greenhouseFactor.toFixed(2)})`
-                                : t('Поле', 'Field')}{' '}
-                              · {getLocalizedCropName(resolvedAgro.cropId, lang, calibration.cropName)} ·{' '}
-                              {getLocalizedStageName(
-                                resolvedAgro.cropId,
-                                resolvedAgro.stageId,
-                                lang,
-                                resolvedAgro.isNurseryMode
-                              )}
+                                : t('Поле (Відкритий ґрунт)', 'Open field')}
                             </div>
                           </div>
                           <button
@@ -4044,10 +4096,16 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="flex items-center justify-between gap-4 px-4 py-2.5">
                           <div className="min-w-0">
                             <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                              {t('2. Ґрунт', '2. Soil')}
+                              {t('2. Культура', '2. Crop')}
                             </div>
                             <div className="font-bold text-gray-900 dark:text-white mt-0.5 truncate">
-                              {getLocalizedSoilName(soilType.id, lang)} · PWP {effectiveSoilThresholds.pwp}% · FC {effectiveSoilThresholds.fc}% · SAT {effectiveSoilThresholds.sat}%
+                              {getLocalizedCropName(resolvedAgro.cropId, lang, calibration.cropName)} ·{' '}
+                              {getLocalizedStageName(
+                                resolvedAgro.cropId,
+                                resolvedAgro.stageId,
+                                lang,
+                                resolvedAgro.isNurseryMode
+                              )}
                             </div>
                           </div>
                           <button
@@ -4062,7 +4120,25 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="flex items-center justify-between gap-4 px-4 py-2.5">
                           <div className="min-w-0">
                             <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                              {t('4. Калібрування · Датчик', '4. Calibration · Sensor')}
+                              {t('3. Ґрунт', '3. Soil')}
+                            </div>
+                            <div className="font-bold text-gray-900 dark:text-white mt-0.5 truncate">
+                              {getLocalizedSoilName(soilType.id, lang)} · PWP {effectiveSoilThresholds.pwp}% · FC {effectiveSoilThresholds.fc}% · SAT {effectiveSoilThresholds.sat}%
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setWizardStep(3)}
+                            className="text-blue-600 dark:text-blue-400 font-bold hover:underline shrink-0"
+                          >
+                            {t('Змінити', 'Edit')}
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+                          <div className="min-w-0">
+                            <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {t('5. Калібрування · Датчик', '5. Calibration · Sensor')}
                             </div>
                             <div className="font-bold text-gray-900 dark:text-white mt-0.5 truncate">
                               {mode === 'agronomic'
@@ -4080,7 +4156,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             type="button"
                             onClick={() => {
                               setCalibrationTab('sensor');
-                              setWizardStep(4);
+                              setWizardStep(5);
                             }}
                             className="text-blue-600 dark:text-blue-400 font-bold hover:underline shrink-0"
                           >
@@ -4091,7 +4167,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="flex items-center justify-between gap-4 px-4 py-2.5">
                           <div className="min-w-0">
                             <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                              {t('4. Калібрування · Акумулятор', '4. Calibration · Battery')}
+                              {t('5. Калібрування · Акумулятор', '5. Calibration · Battery')}
                             </div>
                             <div className="font-bold text-gray-900 dark:text-white mt-0.5 truncate">
                               {t('Коефіцієнт', 'Factor')}: {effectiveBatteryCorrection.toFixed(4)}
@@ -4106,7 +4182,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                             type="button"
                             onClick={() => {
                               setCalibrationTab('battery');
-                              setWizardStep(4);
+                              setWizardStep(5);
                             }}
                             className="text-blue-600 dark:text-blue-400 font-bold hover:underline shrink-0"
                           >
@@ -4116,7 +4192,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                         <div className="flex items-center justify-between gap-4 px-4 py-2.5">
                           <div className="min-w-0">
                             <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                              {t('5. Система зрошення', '5. Irrigation system')}
+                              {t('6. Система зрошення', '6. Irrigation system')}
                             </div>
                             <div className="font-bold text-gray-900 dark:text-white mt-0.5 truncate">
                               {activeIrrMethod === 'drip'
@@ -4133,7 +4209,7 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                           </div>
                           <button
                             type="button"
-                            onClick={() => setWizardStep(5)}
+                            onClick={() => setWizardStep(6)}
                             className="text-blue-600 dark:text-blue-400 font-bold hover:underline shrink-0"
                           >
                             {t('Змінити', 'Edit')}
@@ -4144,8 +4220,8 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                   </div>
                 )}
 
-                {/* ================= STEP 5: IRRIGATION SYSTEM & NORM ================= */}
-                {wizardStep === 5 && (
+                {/* ================= STEP 6: IRRIGATION SYSTEM & NORM ================= */}
+                {wizardStep === 6 && (
                   <div className="space-y-5">
                     <div className="space-y-1">
                       <h3 className="text-sm font-black text-gray-900 dark:text-white">
@@ -5110,10 +5186,10 @@ const ConfigurationModal: React.FC<ConfigurationModalProps> = ({
                   </button>
 
                   <div className="flex items-center gap-2">
-                    {wizardStep < 5 ? (
+                    {wizardStep < 6 ? (
                       <button
                         type="button"
-                        onClick={() => setWizardStep((prev) => Math.min(5, prev + 1) as WizardStep)}
+                        onClick={() => setWizardStep((prev) => Math.min(6, prev + 1) as WizardStep)}
                         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:opacity-90 text-xs font-bold transition-opacity whitespace-nowrap"
                       >
                         {t('Далі:', 'Next:')} {stationSteps[wizardStep].short}

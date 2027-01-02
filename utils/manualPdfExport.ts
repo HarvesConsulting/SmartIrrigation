@@ -250,8 +250,8 @@ export function buildUserManualPdfDefinition({
     calloutBox(
       isEn ? 'Contents of this manual' : 'Зміст посібника',
       isEn
-        ? '01. Getting Started & Dashboard Interface  ·  02. Station Configuration (Steps 1–5 in detail)  ·  03. Field Calibration (4 RAW ADC Points & SEN0308 Table)  ·  04. Charts, 7-Day Forecast & Irrigation Norm Formula  ·  05. Voice Agronomist & Technical Diagnostics  ·  06. Commissioning Checklist'
-        : '01. Початок роботи та інтерфейс дашборду  ·  02. Детальна конфігурація станцій (Кроки 1–5)  ·  03. Польове калібрування (4 точки RAW ADC та таблиця SEN0308)  ·  04. Графіки, 7-денний прогноз та формула норми поливу  ·  05. Голосовий агроном і Технічна діагностика  ·  06. Чек-лист запуску нової станції',
+        ? '01. Getting Started & Dashboard Interface  ·  02. Station Configuration (Steps 1–5 in detail)  ·  03. Charts, 7-Day Forecast & Irrigation Norm Formula  ·  04. Calculation Methodologies (FAO-56 & Others) & Core Formulas  ·  05. Voice Agronomist & Technical Diagnostics  ·  06. Commissioning Checklist'
+        : '01. Початок роботи та інтерфейс дашборду  ·  02. Детальна конфігурація станцій (Кроки 1–5)  ·  03. Графіки, 7-денний прогноз та формула норми поливу  ·  04. Методики розрахунків (FAO-56 та інші) і основні формули  ·  05. Голосовий агроном і Технічна діагностика  ·  06. Чек-лист запуску нової станції',
       '#ecfdf5',
       '#a7f3d0'
     )
@@ -573,9 +573,158 @@ export function buildUserManualPdfDefinition({
     )
   );
 
-  // ==================== CHAPTER 4: VOICE & DIAGNOSTICS ====================
+  // ==================== CHAPTER 4: METHODOLOGIES (FAO-56 & OTHERS) & FORMULAS ====================
   content.push(
-    sectionHeader('04', isEn ? 'Voice Agronomist & Technical Diagnostics' : 'Голосовий агроном і Технічна діагностика', true),
+    sectionHeader(
+      '04',
+      isEn
+        ? 'Calculation Methodologies (FAO-56 & Others) & Core Formulas'
+        : 'Методики розрахунків (FAO-56 та інші) і основні формули',
+      true
+    ),
+    {
+      text: isEn
+        ? 'Methodology updated as of 2025 in accordance with FAO Irrigation and Drainage Paper No. 56 Rev.1 (Pereira, L.S., Allen, R.G., Paredes, P. et al., 2025; https://doi.org/10.4060/cd6621en). All calculations in Smart Irrigation 2.0 combine FAO-56 Rev.1 (2025) and FAO-56 (Allen et al., 1998) with FAO-217 greenhouse adaptation, localized drip water-balance modeling, updated perennial orchard methodology (FAO-56 Rev.1 Tables 6.3, 6.10, 8.3; Rallo et al., 2021; OMAFRA), and physical capacitive probe calibration.'
+        : 'Методика оновлена від 2025 року відповідно до FAO Irrigation and Drainage Paper No. 56 Rev.1 (Pereira, L.S., Allen, R.G., Paredes, P. et al., 2025; https://doi.org/10.4060/cd6621en). Усі розрахунки програми «Розумний полив 2.0» поєднують оновлений стандарт FAO-56 Rev.1 (2025) та FAO-56 (Allen et al., 1998), адаптацію для теплиць (FAO-217), модель локального краплинного зволоження, методику для багаторічних плодових садів (FAO-56 Rev.1 Табл. 6.3, 6.10, 8.3; Rallo et al., 2021; OMAFRA) та фізичне калібрування ємнісних датчиків.',
+      style: 'body',
+    },
+    {
+      text: isEn
+        ? '4.1. FAO-56 Penman-Monteith (ET0) & Crop Evapotranspiration (ETc)'
+        : '4.1. FAO-56: Еталонна евапотранспірація (Penman-Monteith) та ETc',
+      style: 'h2',
+    },
+    calloutBox(
+      isEn ? 'FAO-56 Penman-Monteith (Eq. 6) & Greenhouse Adaptation (FAO-217)' : 'Рівняння Пенмана-Монтейта (FAO-56, Eq. 6) та теплиця (FAO-217)',
+      isEn
+        ? 'ET0 = [ 0.408 * Delta * (Rn - G) + gamma * (900 / (T + 273)) * u2 * (es - ea) ] / [ Delta + gamma * (1 + 0.34 * u2) ]\n' +
+          'Open field & orchard:  ETc = ET0 * Kc   (1 mm = 10 m³/ha)\n' +
+          'Greenhouse (FAO-217):  ETc_gh = ET0 * K_gh * Kc   (P_eff = 0; K_gh: shaded 0.65, film/PC 0.75, glass 0.80, heated 0.95)'
+        : 'ET0 = [ 0.408 * Δ * (Rn − G) + γ * (900 / (T + 273)) * u2 * (es − ea) ] / [ Δ + γ * (1 + 0.34 * u2) ]\n' +
+          'Відкритий ґрунт і сад:  ETc = ET0 × Kc   (1 мм = 10 м³/га)\n' +
+          'Теплиця (FAO-217):  ETc_тепл = ET0 × K_тепл × Kc   (P_eff = 0; K_тепл: притінення 0.65, плівка/ПК 0.75, скло 0.80, опалювана 0.95)',
+      '#ecfdf5',
+      '#a7f3d0'
+    ),
+    {
+      text: isEn
+        ? '4.2. FAO-56 Soil Water Storage (AW%, TAW, RAW) & Water Stress (Ks)'
+        : '4.2. FAO-56: Запаси вологи (AW%, TAW, RAW) та коефіцієнт стресу Ks',
+      style: 'h2',
+    },
+    {
+      ul: isEn
+        ? [
+            'Available Water: AW% = clamp(100 * (VWC - PWP) / (FC - PWP), 0, 100). Moisture above FC is drainable gravitational excess tracked in VWC% up to SAT.',
+            'Total Available Water (TAW): TAW = ((FC - PWP) / 100) * Zr_cm * 10 (mm).',
+            'Readily Available Water (RAW): RAW = TAW * p (mm); current depletion Dr = max(0, ((FC - min(VWC, FC)) / 100) * Zr_cm * 10) (mm).',
+            'Water stress coefficient Ks (FAO-56 Eq. 84): Ks = 1 when Dr <= RAW; Ks = (TAW - Dr) / (TAW - RAW) when RAW < Dr < TAW; Ks = 0 when Dr >= TAW.',
+            'Actual evapotranspiration under water stress: ET_actual = ETc * Ks.',
+          ]
+        : [
+            'Доступна волога: AW% = clamp(100 × (VWC − PWP) / (FC − PWP), 0, 100). Вода вище FC — гравітаційний надлишок (дренаж), що фіксується у VWC% до SAT.',
+            'Загальна доступна волога кореневої зони (TAW): TAW = ((FC − PWP) / 100) × Zr_см × 10 (мм).',
+            'Легкодоступна волога (RAW): RAW = TAW × p (мм); поточне виснаження Dr = max(0, ((FC − min(VWC, FC)) / 100) × Zr_см × 10) (мм).',
+            'Коефіцієнт водного стресу Ks (FAO-56 Eq. 84): Ks = 1 при Dr ≤ RAW; Ks = (TAW − Dr) / (TAW − RAW) при RAW < Dr < TAW; Ks = 0 при Dr ≥ TAW.',
+            'Фактичне водоспоживання з урахуванням стресу: ET_actual = ETc × Ks.',
+          ],
+      style: 'list',
+    },
+    {
+      text: isEn
+        ? '4.3. FAO-56 Table 22 Pre-Irrigation Threshold (Static & Dynamic)'
+        : '4.3. Передполивний поріг FAO-56 (Таблиця 22: статичний та динамічний)',
+      style: 'h2',
+    },
+    calloutBox(
+      isEn
+        ? 'Allowable Depletion (p), Soil Adjustment (FAO-56 Rev.1 pp. 256–257) & Threshold Conversion'
+        : 'Допустиме виснаження (p), корекція за ґрунтом (FAO-56 Rev.1, с. 256–257) та поріг',
+      isEn
+        ? 'Static base depletion (K_soil applied once: sand 1.10 -> loam 1.00 -> clay 0.90):   p_base = clamp(p_stage * K_soil, 0.05, 0.85)\n' +
+          'Dynamic FAO-56 (ETc):    p_adj  = clamp(p_base + 0.04 * (5 - ETc), 0.10, 0.80)\n' +
+          'Threshold in % AW / VWC: Thr_AW = (1 - p_adj) * 100%;   theta_thr = FC - p_adj * (FC - PWP)'
+        : 'Статичне виснаження (K_ґр застосовується 1 раз: пісок 1.10 -> суглинок 1.00 -> глина 0.90):  p_баз = clamp(p_фази × K_ґр, 0.05, 0.85)\n' +
+          'Динамічна корекція за ETc:   p_скор = clamp(p_баз + 0.04 × (5 − ETc), 0.10, 0.80)\n' +
+          'Поріг у % AW та % VWC:       Поріг_AW = (1 − p_скор) × 100%;   θ_пп = FC − p_скор × (FC − PWP)',
+      '#f8fafc',
+      '#cbd5e1'
+    ),
+    {
+      text: isEn
+        ? '4.4. Daily Water Balance, Effective Rain & Localized Drip Model (fw, alpha)'
+        : '4.4. Добовий баланс, ефективні опади (P_eff) та локальне краплинне зрошення (fw, α)',
+      style: 'h2',
+    },
+    {
+      ul: isEn
+        ? [
+            'Field-average balance: W_i = W_(i-1) + P_eff,i + I_net,i - ET_actual,i - DP_i (DP = deep percolation above FC).',
+            'Effective precipitation heuristic (open field/orchard): P_eff = 0 if P < 2 mm or probability < 35%; otherwise P_eff = P * 0.80 * k_prob (k_prob = 1.0 if prob >= 60%, else 0.65). Greenhouse: P_eff = 0.',
+            'Localized drip zone: fw = clamp(stripWidth / rowSpacing, 0.05, 1.00); ET_local = ET_actual * (alpha / fw) (neutral default alpha = fw); I_local = I_field_net / fw (rain P_eff is never divided by fw).',
+            'Calibrating alpha from rain-free drying history: alpha = clamp(((DeltaVWC_obs / 100) * Zr_cm * 10 / ET_actual) * fw, 0.05, 1.00).',
+            'Calculated drip flow rate (when measured Q is absent): Q_ha (m³/ha·h) = (10 * q_emitter) / (emitterSpacing * lineSpacing); Q (m³/h) = Q_ha * Area_ha.',
+          ]
+        : [
+            'Загальний баланс по полю: W_i = W_(i-1) + P_eff,i + I_net,i − ET_actual,i − DP_i (DP — гравітаційний дренаж понад FC).',
+            'Ефективні опади (поле/сад): при P < 2 мм або ймовірності < 35% P_eff = 0; інакше P_eff = P × 0.80 × k_prob (k_prob = 1.0 при ≥ 60% або 0.65 при 35–59%). У теплиці P_eff = 0.',
+            'Локальна зона краплинного поливу: fw = clamp(b_звол / b_ряд, 0.05, 1.00); ET_local = ET_actual × (α / fw) (нейтрально α = fw); I_local = I_field_net / fw (опади P_eff на fw не діляться).',
+            'Калібрування α за фактичним висиханням без опадів: α = clamp(((ΔVWC_спост / 100) × Zr_см × 10 / ET_actual) × fw, 0.05, 1.00).',
+            'Продуктивність краплинної системи (за відсутності фактичної Q): Q_га (м³/га·год) = (10 × q_крап) / (a_крап × b_ряд); Q (м³/год) = Q_га × S (га).',
+          ],
+      style: 'list',
+    },
+    {
+      text: isEn
+        ? '4.5. Perennial Orchards (FAO-56 Table 12, Rallo et al. 2021, OMAFRA) & Sensor Physics'
+        : '4.5. Багаторічні сади (FAO-56, Rallo et al. 2021, OMAFRA) та фізика датчика',
+      style: 'h2',
+    },
+    {
+      ul: isEn
+        ? [
+            'Orchard planting density: Trees/ha = 10000 / (rowSpacing * treeSpacing); N_est = Trees/ha * Area_ha (actual tree count takes priority).',
+            'Young orchard canopy Kc scaling: Kc_young = Kc_base + (Kc_mature - Kc_base) * min(1, CanopyPct / 70%). Apple Kc (ini/mid/end): bare 0.45/0.95/0.70, cover 0.50/1.20/0.95. Apricot & cherry: bare 0.45/0.90/0.65, cover 0.50/1.15/0.85.',
+            'Parallel phase overlap (flower bud differentiation): Threshold_final = max(Threshold_phase, Threshold_flowerBud).',
+            'Per-tree norm & orchard flow: L/tree = (Gross_mm * 10 * Area_ha * 1000) / N_trees; Q_emitters (m³/h) = (N_trees * emittersPerTree * q_emitter) / 1000.',
+            '4-point capacitive sensor conversion (RAW AIR > RAW PWP > RAW FC > RAW SAT): PWP..FC segment VWC = PWP + ((RAW_PWP - ADC) / (RAW_PWP - RAW_FC)) * (FC - PWP); FC..SAT segment VWC = FC + ((RAW_FC - ADC) / (RAW_FC - RAW_SAT)) * (SAT - FC). Battery correction: U_corr = U_raw * k_batt.',
+          ]
+        : [
+            'Густота посадки саду: Дерев/га = 10 000 / (b_ряд × a_дерев); N_розрах = Дерев/га × S (фактична кількість дерев має пріоритет).',
+            'Корекція Kc молодого саду за кроною: Kc_мол = Kc_баз + (Kc_плод − Kc_баз) × min(1, C% / 70%). Яблуня Kc (ini/mid/end): пар 0.45/0.95/0.70, травостій 0.50/1.20/0.95; абрикос і черешня: пар 0.45/0.90/0.65, травостій 0.50/1.15/0.85.',
+            'Накладання фаз (диференціація квіткових бруньок): Поріг_фін = max(Поріг_фази, Поріг_квіткових_бруньок).',
+            'Норма на дерево та витрата саду: л/дерево = (Gross_мм × 10 × S × 1000) / N_дерев; Q_крап (м³/год) = (N_дерев × n_крап × q_крап) / 1000.',
+            '4-точкове перетворення датчика (RAW AIR > RAW PWP > RAW FC > RAW SAT): на відрізку PWP…FC VWC = PWP + ((RAW_PWP − ADC) / (RAW_PWP − RAW_FC)) × (FC − PWP); на відрізку FC…SAT VWC = FC + ((RAW_FC − ADC) / (RAW_FC − RAW_SAT)) × (SAT − FC). Корекція АКБ: U_скор = U_сир × k_АКБ.',
+          ],
+      style: 'list',
+    },
+    {
+      text: isEn
+        ? '4.6. FAO-56 Rev.1 (2025) Update: Growing Degree Days (Eq. 6.23) & Smooth Kc Curve'
+        : '4.6. Оновлення FAO-56 Rev.1 (2025): теплові суми GDD (Eq. 6.23) та плавна крива Kc',
+      style: 'h2',
+    },
+    calloutBox(
+      isEn
+        ? 'FAO-56 Rev.1 (2025) GDD Equation 6.23 & Continuous Trapezoidal Kc Curve (Experimental Mode)'
+        : 'Рівняння GDD 6.23 та плавна трапецієподібна крива Kc FAO-56 Rev.1 (2025) (Експериментальний режим)',
+      isEn
+        ? 'Air-temperature GDD (Eq. 6.23):  T_mean = (T_max + T_min) / 2;   GDD_daily = max(0, min(T_mean, T_upper) - T_base)\n' +
+          'Smooth Kc curve:  Initial = Kc_ini  |  Development = Kc_ini + (Kc_mid - Kc_ini) * f_dev  |  Mid = Kc_mid  |  Late = Kc_mid + (Kc_end - Kc_mid) * f_late\n' +
+          'Tables 6.1, 6.10, 6.11 (field-measured) & 6.12 (climate-estimated); Orchards: Tables 6.3, 6.10, 8.3.\n' +
+          'Opt-in experimental mode (OFF by default) with side-by-side comparison. Live sensor readings remain the primary decision basis.'
+        : 'Теплова сума повітря GDD (Eq. 6.23):  T_mean = (T_max + T_min) / 2;   GDD_daily = max(0, min(T_mean, T_upper) − T_base)\n' +
+          'Плавна крива Kc:  Initial = Kc_ini  |  Development = Kc_ini + (Kc_mid − Kc_ini) × f_dev  |  Mid = Kc_mid  |  Late = Kc_mid + (Kc_end − Kc_mid) × f_late\n' +
+          'Таблиці 6.1, 6.10, 6.11 (польові вимірювання) та 6.12 (кліматична оцінка); Сади: Табл. 6.3, 6.10, 8.3.\n' +
+          'Доступно в експериментальному режимі (за замовчуванням вимкнено) з таблицею порівняння. Основним джерелом рішення залишаються фактичні дані датчика.',
+      '#eef2ff',
+      '#c7d2fe'
+    )
+  );
+
+  // ==================== CHAPTER 5: VOICE & DIAGNOSTICS ====================
+  content.push(
+    sectionHeader('05', isEn ? 'Voice Agronomist & Technical Diagnostics' : 'Голосовий агроном і Технічна діагностика', true),
     {
       ul: isEn
         ? [
@@ -607,9 +756,9 @@ export function buildUserManualPdfDefinition({
     });
   }
 
-  // ==================== CHAPTER 5: COMMISSIONING CHECKLIST ====================
+  // ==================== CHAPTER 6: COMMISSIONING CHECKLIST ====================
   content.push(
-    sectionHeader('05', isEn ? 'Quick Commissioning Checklist for a New Station' : 'Чек-лист запуску нової станції в експлуатацію', false),
+    sectionHeader('06', isEn ? 'Quick Commissioning Checklist for a New Station' : 'Чек-лист запуску нової станції в експлуатацію', false),
     {
       ol: isEn
         ? [

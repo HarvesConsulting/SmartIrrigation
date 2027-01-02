@@ -22,6 +22,16 @@ describe('User & Configuration Manual PDF builder', () => {
     expect(serialized).toContain('Крок 5. Система зрошення');
     expect(serialized).toContain('RAW AIR > RAW PWP > RAW FC > RAW SAT');
     expect(serialized).toContain('5-крокова формула');
+    expect(serialized).toContain('Методики розрахунків (FAO-56 та інші)');
+    expect(serialized).toContain('Penman-Monteith');
+    expect(serialized).toContain('TAW = ((FC − PWP) / 100)');
+    expect(serialized).toContain('Ks = (TAW − Dr) / (TAW − RAW)');
+    expect(serialized).toContain('0.04 × (5 − ETc)');
+    expect(serialized).toContain('Rallo et al. 2021');
+    expect(serialized).toContain('Методика оновлена від 2025 року');
+    expect(serialized).toContain('FAO Irrigation and Drainage Paper No. 56 Rev.1');
+    expect(serialized).toContain('https://doi.org/10.4060/cd6621en');
+    expect(serialized).toContain('GDD_daily = max(0, min(T_mean, T_upper) − T_base)');
   });
 
   it('builds an English A4 pdfmake definition and compiles cleanly into a real PDF buffer with Cyrillic/Latin fonts', async () => {

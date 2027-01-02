@@ -318,6 +318,48 @@
           "description": "Pre-irrigation threshold calculation mode: manual (% AW), static FAO-56, or dynamic FAO-56 adjusted by daily ETc.",
           "enum": ["manual", "static", "dynamic"]
         },
+        "experimentalFao2025Enabled": {
+          "type": "boolean",
+          "description": "Opt-in toggle for experimental FAO 56 Rev.1 (2025) smooth Kc and hybrid GDD mode (defaults to false)."
+        },
+        "stageDeterminationMethod": {
+          "type": "string",
+          "description": "Growth stage determination method: calendar, hybrid_gdd, or manual.",
+          "enum": ["calendar", "hybrid_gdd", "manual"]
+        },
+        "gddStartDate": {
+          "type": "string",
+          "description": "Start date for air-temperature GDD accumulation in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "fao2025ProfileId": {
+          "type": "string",
+          "description": "Optional FAO 56 Rev.1 (2025) crop reference profile ID.",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "kcCurveMode": {
+          "type": "string",
+          "description": "Kc curve mode: stepped_phase (production default) or smooth_fao2025.",
+          "enum": ["stepped_phase", "smooth_fao2025"]
+        },
+        "manualStageConfirmed": {
+          "type": "boolean",
+          "description": "Whether the agronomist manually confirmed the actual phenological stage."
+        },
+        "manualStageConfirmedDate": {
+          "type": "string",
+          "description": "Date when manual stage confirmation was recorded in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "manualGreenhouseAirTempC": {
+          "type": "number",
+          "description": "Optional user-entered mean indoor greenhouse air temperature (°C) for GDD (-10 to 60)."
+        },
         "fieldLat": {
           "type": "number",
           "description": "Optional station-specific field latitude."

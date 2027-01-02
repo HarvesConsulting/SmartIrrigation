@@ -15,8 +15,10 @@ import {
 import {
   classifyWeatherAgeState,
   fetchET0Data,
+  fetchHistoricalDailyAirTemps,
   validateWeatherData,
   ETData,
+  type HistoricalAirTempData,
 } from './services/weatherService';
 import { DEFAULT_ENTERPRISE, DEFAULT_SHEET_ID } from './services/enterpriseService';
 import {
@@ -447,6 +449,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     isDemoMode && initialDemoBundle ? initialDemoBundle.weather : null
   );
   const [stationWeatherCache, setStationWeatherCache] = useState<Record<string, ETData>>({});
+  const [historicalAirTempCache, setHistoricalAirTempCache] = useState<
+    Record<string, HistoricalAirTempData>
+  >({});
   const [, setIsWeatherLoading] = useState(false);
   const [isInstructionsOpen, setIsInstructionsOpen] = useState(false);
   const [isEnterpriseModalOpen, setIsEnterpriseModalOpen] = useState(false);
@@ -980,6 +985,65 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
       setStationWeatherCache((prev) => ({ ...prev, ...updates }));
     }
   }, [isDemoMode, customCoordEntries]);
+
+  // Fetch historical daily air temperatures (Tmax, Tmin) ONLY for open-field stations
+  // that explicitly opted into experimental FAO 56 Rev.1 (2025) mode.
+  const experimentalGddRequests = useMemo(() => {
+    const reqMap = new Map<string, { lat: number; lon: number; startDate: string }>();
+    Object.values(sensorCalibrations).forEach((cal) => {
+      const agro = cal?.agronomicSettings;
+      if (!agro?.experimentalFao2025Enabled) return;
+      const cType = agro.cultivationType || 'open_field';
+      if (cType === 'orchard' || cType === 'greenhouse') return;
+      const startDate = agro.gddStartDate || agro.plantingDate;
+      if (!startDate || !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return;
+      const lat = agro.fieldCoords?.lat ?? location.lat;
+      const lon = agro.fieldCoords?.lon ?? location.lon;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      const key = `${lat.toFixed(2)},${lon.toFixed(2)},${startDate}`;
+      if (!reqMap.has(key)) {
+        reqMap.set(key, { lat, lon, startDate });
+      }
+    });
+    return Array.from(reqMap.entries());
+  }, [sensorCalibrations, location.lat, location.lon]);
+
+  useEffect(() => {
+    if (isDemoMode || experimentalGddRequests.length === 0) return;
+    const now = new Date();
+    const endDateIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate()
+    ).padStart(2, '0')}`;
+    let cancelled = false;
+
+    const loadMissing = async () => {
+      const missing = experimentalGddRequests.filter(
+        ([key, req]) => req.startDate <= endDateIso && !historicalAirTempCache[key]
+      );
+      if (missing.length === 0) return;
+      const results = await Promise.allSettled(
+        missing.map(async ([key, req]) => {
+          const data = await fetchHistoricalDailyAirTemps(req.lat, req.lon, req.startDate, endDateIso);
+          return data ? ([key, data] as const) : null;
+        })
+      );
+      if (cancelled) return;
+      const updates: Record<string, HistoricalAirTempData> = {};
+      results.forEach((r) => {
+        if (r.status === 'fulfilled' && r.value) {
+          updates[r.value[0]] = r.value[1];
+        }
+      });
+      if (Object.keys(updates).length > 0) {
+        setHistoricalAirTempCache((prev) => ({ ...prev, ...updates }));
+      }
+    };
+
+    loadMissing();
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemoMode, experimentalGddRequests, historicalAirTempCache]);
 
   // Periodically try refreshing weather if cached data became stale (6–24h) or unavailable (>24h)
   const lastStaleWeatherRetryRef = useRef<number>(0);
@@ -2106,6 +2170,16 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
 
       const isAgronomic = (calibration?.mode || 'relative') === 'agronomic';
 
+      const agroSettings = calibration?.agronomicSettings;
+      const gddStartDate = agroSettings?.gddStartDate || agroSettings?.plantingDate;
+      const gddLat = agroSettings?.fieldCoords?.lat ?? location.lat;
+      const gddLon = agroSettings?.fieldCoords?.lon ?? location.lon;
+      const histKey =
+        agroSettings?.experimentalFao2025Enabled && gddStartDate && Number.isFinite(gddLat) && Number.isFinite(gddLon)
+          ? `${gddLat.toFixed(2)},${gddLon.toFixed(2)},${gddStartDate}`
+          : null;
+      const observedAirTemps = histKey ? historicalAirTempCache[histKey]?.records : undefined;
+
       result[sensor] = computeIrrigationForecast({
         evaluation: evalObj,
         calibration,
@@ -2123,6 +2197,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
         isOffline: sensorStatus.offline.has(sensor),
         isError: sensorStatus.error.has(sensor),
         lang,
+        observedAirTemps,
       });
     });
 
@@ -2134,6 +2209,9 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     sensorCalibrations,
     preIrrigationThresholds,
     stationWeatherCache,
+    historicalAirTempCache,
+    location.lat,
+    location.lon,
     etData,
     recent24hPointsBySensor,
     sensorStatus,
@@ -2529,7 +2607,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
     (sensor: string | null = null, proStep: WizardStep = 1) => {
       if (configSetupMode === 'quick' && sensorColumns.length > 0) {
         if (sensor) {
-          handleOpenQuickSetup(sensor, null, proStep === 5 ? 4 : null);
+          handleOpenQuickSetup(sensor, null, proStep === 6 ? 4 : null);
         } else {
           handleOpenQuickSetup(unfinishedQuickDraft?.sensorKey ?? null, unfinishedQuickDraft, null);
         }
@@ -3081,7 +3159,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                   onStartGuide={handleStartGuide}
                   sortMode={sortMode}
                   onToggleSortMode={handleToggleSortMode}
-                  onOpenSensorConfig={(sensor) => handleOpenPreferredConfig(sensor, 5)}
+                  onOpenSensorConfig={(sensor) => handleOpenPreferredConfig(sensor, 6)}
                   activeMonitorSensorKey={activeGaugeMonitor?.sensorKey ?? null}
                   onGaugeHoverChange={setHoveredGaugeMonitor}
                   onGaugePinToggle={handleTogglePinGaugeMonitor}
@@ -3300,7 +3378,7 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
                           title: formatLocalizedSensorTitle(s, sensorLabels[s], lang),
                         }))}
                         onSelectSensor={(sensorId) => setForecastFocusSensor(sensorId)}
-                        onOpenConfig={() => handleOpenPreferredConfig(activeForecastSensor, 5)}
+                        onOpenConfig={() => handleOpenPreferredConfig(activeForecastSensor, 6)}
                         isDemoMode={isDemoMode}
                         demoSimulatorSlot={
                           isDemoMode ? (
@@ -3488,6 +3566,8 @@ const AuthenticatedDashboard: React.FC<AuthenticatedDashboardProps> = ({
           latestData={latestRawPointForConfig}
           etData={etData}
           stationWeatherCache={stationWeatherCache}
+          historicalAirTempCache={historicalAirTempCache}
+          enterpriseLocation={location}
           isDemoMode={isDemoMode}
           initialSensor={configTarget.sensor}
           initialStep={configTarget.step}

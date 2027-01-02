@@ -256,6 +256,14 @@ service cloud.firestore {
           'greenhouseFactor',
           'autoThreshold',
           'thresholdMode',
+          'experimentalFao2025Enabled',
+          'stageDeterminationMethod',
+          'gddStartDate',
+          'fao2025ProfileId',
+          'kcCurveMode',
+          'manualStageConfirmed',
+          'manualStageConfirmedDate',
+          'manualGreenhouseAirTempC',
           'fieldLat',
           'fieldLon',
           'fieldLabel',
@@ -317,6 +325,14 @@ service cloud.firestore {
         && (!('greenhouseFactor' in d) || (d.greenhouseFactor is number && d.greenhouseFactor >= 0.2 && d.greenhouseFactor <= 1.5))
         && (!('autoThreshold' in d) || d.autoThreshold is bool)
         && (!('thresholdMode' in d) || d.thresholdMode in ['manual', 'static', 'dynamic'])
+        && (!('experimentalFao2025Enabled' in d) || d.experimentalFao2025Enabled is bool)
+        && (!('stageDeterminationMethod' in d) || d.stageDeterminationMethod in ['calendar', 'hybrid_gdd', 'manual'])
+        && (!('gddStartDate' in d) || (d.gddStartDate is string && d.gddStartDate.size() == 10 && d.gddStartDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
+        && (!('fao2025ProfileId' in d) || (d.fao2025ProfileId is string && d.fao2025ProfileId.size() <= 64 && d.fao2025ProfileId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && (!('kcCurveMode' in d) || d.kcCurveMode in ['stepped_phase', 'smooth_fao2025'])
+        && (!('manualStageConfirmed' in d) || d.manualStageConfirmed is bool)
+        && (!('manualStageConfirmedDate' in d) || (d.manualStageConfirmedDate is string && d.manualStageConfirmedDate.size() == 10 && d.manualStageConfirmedDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
+        && (!('manualGreenhouseAirTempC' in d) || (d.manualGreenhouseAirTempC is number && d.manualGreenhouseAirTempC >= -10 && d.manualGreenhouseAirTempC <= 60))
         && (!('fieldLat' in d) || (d.fieldLat is number && d.fieldLat >= -90 && d.fieldLat <= 90))
         && (!('fieldLon' in d) || (d.fieldLon is number && d.fieldLon >= -180 && d.fieldLon <= 180))
         && (!('fieldLabel' in d) || (d.fieldLabel is string && d.fieldLabel.size() <= 80))
@@ -792,6 +808,14 @@ service cloud.firestore {
                 'greenhouseFactor',
                 'autoThreshold',
                 'thresholdMode',
+                'experimentalFao2025Enabled',
+                'stageDeterminationMethod',
+                'gddStartDate',
+                'fao2025ProfileId',
+                'kcCurveMode',
+                'manualStageConfirmed',
+                'manualStageConfirmedDate',
+                'manualGreenhouseAirTempC',
                 'fieldLat',
                 'fieldLon',
                 'fieldLabel',

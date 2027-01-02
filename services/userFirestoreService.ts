@@ -446,6 +446,25 @@ export const deleteUserEnterprise = async (uid: string, enterpriseId: string): P
     }
   }
 
+  try {
+    const fao2025Query = query(
+      collection(db, 'users', uid, 'enterprises', safeId, 'fao2025Configs'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+    const fao2025Snaps = await getDocs(fao2025Query);
+    if (!fao2025Snaps.empty) {
+      for (let i = 0; i < fao2025Snaps.docs.length; i += DELETE_CONCURRENCY) {
+        const chunk = fao2025Snaps.docs.slice(i, i + DELETE_CONCURRENCY);
+        await Promise.all(chunk.map((fDoc) => deleteDoc(fDoc.ref)));
+      }
+    }
+  } catch (error) {
+    if (getFirebaseErrorCode(error) !== 'permission-denied') {
+      handleFirestoreError(error, OperationType.DELETE, `users/${uid}/enterprises/${safeId}/fao2025Configs`);
+    }
+  }
+
   // 1b. Delete child stations while parent enterprise exists (Master Gate requirement)
   try {
     const stationsQuery = query(
@@ -826,10 +845,160 @@ const isOrchardConfigUnchanged = (
   return true;
 };
 
+const FAO2025_CONFIG_OPTIONAL_KEYS = [
+  'experimentalFao2025Enabled',
+  'stageDeterminationMethod',
+  'gddStartDate',
+  'fao2025ProfileId',
+  'kcCurveMode',
+  'manualStageConfirmed',
+  'manualStageConfirmedDate',
+  'manualGreenhouseAirTempC',
+] as const;
+
+const fao2025DocToAgroPatch = (
+  data: Record<string, unknown> | undefined
+): Partial<NonNullable<SensorCalibration['agronomicSettings']>> => {
+  if (!data) return {};
+  return {
+    ...(typeof data.experimentalFao2025Enabled === 'boolean'
+      ? { experimentalFao2025Enabled: data.experimentalFao2025Enabled }
+      : {}),
+    ...(data.stageDeterminationMethod === 'calendar' ||
+    data.stageDeterminationMethod === 'hybrid_gdd' ||
+    data.stageDeterminationMethod === 'manual'
+      ? { stageDeterminationMethod: data.stageDeterminationMethod as StageDeterminationMethod }
+      : {}),
+    ...(typeof data.gddStartDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.gddStartDate)
+      ? { gddStartDate: data.gddStartDate }
+      : {}),
+    ...(typeof data.fao2025ProfileId === 'string' && data.fao2025ProfileId
+      ? { fao2025ProfileId: data.fao2025ProfileId }
+      : {}),
+    ...(data.kcCurveMode === 'stepped_phase' || data.kcCurveMode === 'smooth_fao2025'
+      ? { kcCurveMode: data.kcCurveMode as KcCurveMode }
+      : {}),
+    ...(typeof data.manualStageConfirmed === 'boolean'
+      ? { manualStageConfirmed: data.manualStageConfirmed }
+      : {}),
+    ...(typeof data.manualStageConfirmedDate === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(data.manualStageConfirmedDate)
+      ? { manualStageConfirmedDate: data.manualStageConfirmedDate }
+      : {}),
+    ...(typeof data.manualGreenhouseAirTempC === 'number'
+      ? { manualGreenhouseAirTempC: data.manualGreenhouseAirTempC }
+      : {}),
+  };
+};
+
+const extractSanitizedFao2025Values = (
+  agro: SensorCalibration['agronomicSettings'] | undefined
+): Record<string, unknown> => {
+  const values: Record<string, unknown> = {};
+  if (!agro) return values;
+
+  if (typeof agro.experimentalFao2025Enabled === 'boolean') {
+    values.experimentalFao2025Enabled = agro.experimentalFao2025Enabled;
+  }
+  if (
+    agro.stageDeterminationMethod === 'calendar' ||
+    agro.stageDeterminationMethod === 'hybrid_gdd' ||
+    agro.stageDeterminationMethod === 'manual'
+  ) {
+    values.stageDeterminationMethod = agro.stageDeterminationMethod;
+  }
+  if (typeof agro.gddStartDate === 'string') {
+    const trimmedGdd = agro.gddStartDate.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedGdd)) {
+      values.gddStartDate = trimmedGdd;
+    }
+  }
+  const fao2025ProfileId = sanitizePatternString(agro.fao2025ProfileId, 64);
+  if (fao2025ProfileId) {
+    values.fao2025ProfileId = fao2025ProfileId;
+  }
+  if (agro.kcCurveMode === 'stepped_phase' || agro.kcCurveMode === 'smooth_fao2025') {
+    values.kcCurveMode = agro.kcCurveMode;
+  }
+  if (typeof agro.manualStageConfirmed === 'boolean') {
+    values.manualStageConfirmed = agro.manualStageConfirmed;
+  }
+  if (typeof agro.manualStageConfirmedDate === 'string') {
+    const trimmedConf = agro.manualStageConfirmedDate.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedConf)) {
+      values.manualStageConfirmedDate = trimmedConf;
+    }
+  }
+  const manualGreenhouseAirTempC = clampNumber(agro.manualGreenhouseAirTempC, -10, 60);
+  if (manualGreenhouseAirTempC !== undefined) {
+    values.manualGreenhouseAirTempC = manualGreenhouseAirTempC;
+  }
+
+  return values;
+};
+
+const buildFao2025ConfigPayload = (
+  uid: string,
+  enterpriseId: string,
+  stationDocId: string,
+  sensorKey: string,
+  optionalValues: Record<string, unknown>,
+  existingData: Record<string, unknown> | null
+): Record<string, unknown | FieldValue> => {
+  const isUpdate = existingData !== null;
+  const safeSensorKey = (sanitizeString(sensorKey, 100) || 'Sensor').slice(0, 100);
+
+  const base: Record<string, unknown | FieldValue> = {
+    sensorKey: safeSensorKey,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (!isUpdate) {
+    base.ownerId = uid;
+    base.enterpriseId = enterpriseId;
+    base.stationDocId = stationDocId;
+    base.createdAt = serverTimestamp();
+  }
+
+  if (isUpdate && existingData) {
+    FAO2025_CONFIG_OPTIONAL_KEYS.forEach((key) => {
+      if (key in optionalValues) {
+        base[key] = optionalValues[key];
+      } else if (key in existingData) {
+        base[key] = deleteField();
+      }
+    });
+  } else {
+    Object.entries(optionalValues).forEach(([key, val]) => {
+      base[key] = val;
+    });
+  }
+
+  return base;
+};
+
+const isFao2025ConfigUnchanged = (
+  payload: Record<string, unknown | FieldValue>,
+  existingData: Record<string, unknown>
+): boolean => {
+  if (existingData.sensorKey !== payload.sensorKey) return false;
+  for (const key of FAO2025_CONFIG_OPTIONAL_KEYS) {
+    const hasInPayload = key in payload;
+    const hasInExisting = key in existingData;
+    if (!hasInPayload && !hasInExisting) continue;
+    if (!hasInPayload || !hasInExisting) return false;
+    const nextVal = payload[key];
+    if (typeof nextVal === 'object' && nextVal !== null) return false;
+    if (existingData[key] !== nextVal) return false;
+  }
+  return true;
+};
+
 const stationDocToCalibration = (
   data: Record<string, unknown>,
   irrigationDocData?: Record<string, unknown>,
-  orchardDocData?: Record<string, unknown>
+  orchardDocData?: Record<string, unknown>,
+  fao2025DocData?: Record<string, unknown>
 ): SensorCalibration => {
   const cal: SensorCalibration = {
     stationId: typeof data.stationId === 'string' ? data.stationId : undefined,
@@ -883,6 +1052,12 @@ const stationDocToCalibration = (
     };
   }
 
+  // Merge FAO-2025 fields from dedicated subcollection (with read-only fallback to legacy station doc fields)
+  const fao2025Patch = {
+    ...fao2025DocToAgroPatch(data),
+    ...fao2025DocToAgroPatch(fao2025DocData),
+  };
+
   const hasAgroSettings =
     typeof data.cropId === 'string' ||
     typeof data.stageId === 'string' ||
@@ -898,14 +1073,7 @@ const stationDocToCalibration = (
     typeof data.greenhouseFactor === 'number' ||
     typeof data.autoThreshold === 'boolean' ||
     typeof data.thresholdMode === 'string' ||
-    typeof data.experimentalFao2025Enabled === 'boolean' ||
-    typeof data.stageDeterminationMethod === 'string' ||
-    typeof data.gddStartDate === 'string' ||
-    typeof data.fao2025ProfileId === 'string' ||
-    typeof data.kcCurveMode === 'string' ||
-    typeof data.manualStageConfirmed === 'boolean' ||
-    typeof data.manualStageConfirmedDate === 'string' ||
-    typeof data.manualGreenhouseAirTempC === 'number' ||
+    Object.keys(fao2025Patch).length > 0 ||
     (typeof data.fieldLat === 'number' && typeof data.fieldLon === 'number');
 
   if (hasAgroSettings) {
@@ -938,33 +1106,7 @@ const stationDocToCalibration = (
       data.thresholdMode === 'dynamic'
         ? { thresholdMode: data.thresholdMode as ThresholdMode }
         : {}),
-      ...(typeof data.experimentalFao2025Enabled === 'boolean'
-        ? { experimentalFao2025Enabled: data.experimentalFao2025Enabled }
-        : {}),
-      ...(data.stageDeterminationMethod === 'calendar' ||
-      data.stageDeterminationMethod === 'hybrid_gdd' ||
-      data.stageDeterminationMethod === 'manual'
-        ? { stageDeterminationMethod: data.stageDeterminationMethod as StageDeterminationMethod }
-        : {}),
-      ...(typeof data.gddStartDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.gddStartDate)
-        ? { gddStartDate: data.gddStartDate }
-        : {}),
-      ...(typeof data.fao2025ProfileId === 'string' && data.fao2025ProfileId
-        ? { fao2025ProfileId: data.fao2025ProfileId }
-        : {}),
-      ...(data.kcCurveMode === 'stepped_phase' || data.kcCurveMode === 'smooth_fao2025'
-        ? { kcCurveMode: data.kcCurveMode as KcCurveMode }
-        : {}),
-      ...(typeof data.manualStageConfirmed === 'boolean'
-        ? { manualStageConfirmed: data.manualStageConfirmed }
-        : {}),
-      ...(typeof data.manualStageConfirmedDate === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(data.manualStageConfirmedDate)
-        ? { manualStageConfirmedDate: data.manualStageConfirmedDate }
-        : {}),
-      ...(typeof data.manualGreenhouseAirTempC === 'number'
-        ? { manualGreenhouseAirTempC: data.manualGreenhouseAirTempC }
-        : {}),
+      ...fao2025Patch,
       ...(typeof data.fieldLat === 'number' && typeof data.fieldLon === 'number'
         ? {
             fieldCoords: {
@@ -1038,14 +1180,6 @@ const OPTIONAL_STATION_KEYS = [
   'greenhouseFactor',
   'autoThreshold',
   'thresholdMode',
-  'experimentalFao2025Enabled',
-  'stageDeterminationMethod',
-  'gddStartDate',
-  'fao2025ProfileId',
-  'kcCurveMode',
-  'manualStageConfirmed',
-  'manualStageConfirmedDate',
-  'manualGreenhouseAirTempC',
   'fieldLat',
   'fieldLon',
   'fieldLabel',
@@ -1054,7 +1188,7 @@ const OPTIONAL_STATION_KEYS = [
   'batteryCorrection',
 ] as const;
 
-const LEGACY_IRRIGATION_STATION_KEYS = [
+const LEGACY_STATION_KEYS_TO_STRIP = [
   'irrigationSectorId',
   'irrigationMethod',
   'irrigationAreaHa',
@@ -1070,6 +1204,7 @@ const LEGACY_IRRIGATION_STATION_KEYS = [
   'irrigationEmitterSpacingM',
   'irrigationMaxSingleDoseMm',
   'irrigationManualNormM3Ha',
+  ...FAO2025_CONFIG_OPTIONAL_KEYS,
 ] as const;
 
 const SHARED_LINK_IRRIGATION_KEYS = [
@@ -1367,42 +1502,6 @@ const buildStationPayload = (
   ) {
     optionalValues.thresholdMode = agro.thresholdMode;
   }
-  if (typeof agro?.experimentalFao2025Enabled === 'boolean') {
-    optionalValues.experimentalFao2025Enabled = agro.experimentalFao2025Enabled;
-  }
-  if (
-    agro?.stageDeterminationMethod === 'calendar' ||
-    agro?.stageDeterminationMethod === 'hybrid_gdd' ||
-    agro?.stageDeterminationMethod === 'manual'
-  ) {
-    optionalValues.stageDeterminationMethod = agro.stageDeterminationMethod;
-  }
-  if (typeof agro?.gddStartDate === 'string') {
-    const trimmedGdd = agro.gddStartDate.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedGdd)) {
-      optionalValues.gddStartDate = trimmedGdd;
-    }
-  }
-  const fao2025ProfileId = sanitizePatternString(agro?.fao2025ProfileId, 64);
-  if (fao2025ProfileId) {
-    optionalValues.fao2025ProfileId = fao2025ProfileId;
-  }
-  if (agro?.kcCurveMode === 'stepped_phase' || agro?.kcCurveMode === 'smooth_fao2025') {
-    optionalValues.kcCurveMode = agro.kcCurveMode;
-  }
-  if (typeof agro?.manualStageConfirmed === 'boolean') {
-    optionalValues.manualStageConfirmed = agro.manualStageConfirmed;
-  }
-  if (typeof agro?.manualStageConfirmedDate === 'string') {
-    const trimmedConf = agro.manualStageConfirmedDate.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmedConf)) {
-      optionalValues.manualStageConfirmedDate = trimmedConf;
-    }
-  }
-  const manualGreenhouseAirTempC = clampNumber(agro?.manualGreenhouseAirTempC, -10, 60);
-  if (manualGreenhouseAirTempC !== undefined) {
-    optionalValues.manualGreenhouseAirTempC = manualGreenhouseAirTempC;
-  }
   const fieldLat = clampNumber(agro?.fieldCoords?.lat, -90, 90);
   const fieldLon = clampNumber(agro?.fieldCoords?.lon, -180, 180);
   if (fieldLat !== undefined && fieldLon !== undefined) {
@@ -1439,7 +1538,8 @@ const buildStationPayload = (
 const snapshotToStationsBundle = (
   docs: Array<{ id: string; data: () => Record<string, unknown> }>,
   irrigationDocsMap?: Map<string, Record<string, unknown>>,
-  orchardDocsMap?: Map<string, Record<string, unknown>>
+  orchardDocsMap?: Map<string, Record<string, unknown>>,
+  fao2025DocsMap?: Map<string, Record<string, unknown>>
 ): EnterpriseStationsBundle => {
   const selectedSensors: string[] = [];
   const sensorLabels: Record<string, string> = {};
@@ -1465,7 +1565,8 @@ const snapshotToStationsBundle = (
     sensorCalibrations[sensorKey] = stationDocToCalibration(
       data,
       irrigationDocsMap?.get(d.id),
-      orchardDocsMap?.get(d.id)
+      orchardDocsMap?.get(d.id),
+      fao2025DocsMap?.get(d.id)
     );
   });
 
@@ -1504,17 +1605,24 @@ export const subscribeEnterpriseStations = (
     where('ownerId', '==', uid),
     limit(100)
   );
+  const fao2025Query = query(
+    collection(db, 'users', uid, 'enterprises', safeEntId, 'fao2025Configs'),
+    where('ownerId', '==', uid),
+    limit(100)
+  );
 
   let latestStationDocs: Array<{ id: string; data: () => Record<string, unknown> }> | null = null;
   let latestIrrigationMap = new Map<string, Record<string, unknown>>();
   let latestOrchardMap = new Map<string, Record<string, unknown>>();
+  let latestFao2025Map = new Map<string, Record<string, unknown>>();
 
   const emitCombined = () => {
     if (latestStationDocs === null) return;
     const bundle = snapshotToStationsBundle(
       latestStationDocs,
       latestIrrigationMap,
-      latestOrchardMap
+      latestOrchardMap,
+      latestFao2025Map
     );
     const localLinks = loadLocalStationSharedLinks(uid, safeEntId);
     Object.entries(localLinks).forEach(([sensorKey, link]) => {
@@ -1584,10 +1692,26 @@ export const subscribeEnterpriseStations = (
     }
   );
 
+  const unsubFao2025 = onSnapshot(
+    fao2025Query,
+    (snap) => {
+      const nextMap = new Map<string, Record<string, unknown>>();
+      snap.docs.forEach((d) => {
+        nextMap.set(d.id, d.data() as Record<string, unknown>);
+      });
+      latestFao2025Map = nextMap;
+      emitCombined();
+    },
+    () => {
+      // Optional subcollection — never fail legacy enterprises if empty/unready
+    }
+  );
+
   return () => {
     unsubStations();
     unsubIrrigation();
     unsubOrchard();
+    unsubFao2025();
   };
 };
 
@@ -1614,10 +1738,16 @@ export const loadEnterpriseStations = async (
       where('ownerId', '==', uid),
       limit(100)
     );
-    const [stationsSnap, irrigationSnap, orchardSnap] = await Promise.all([
+    const fao2025Query = query(
+      collection(db, 'users', uid, 'enterprises', safeEntId, 'fao2025Configs'),
+      where('ownerId', '==', uid),
+      limit(100)
+    );
+    const [stationsSnap, irrigationSnap, orchardSnap, fao2025Snap] = await Promise.all([
       getDocs(stationsQuery),
       getDocs(irrigationQuery),
       getDocs(orchardQuery).catch(() => null),
+      getDocs(fao2025Query).catch(() => null),
     ]);
     const irrigationMap = new Map<string, Record<string, unknown>>();
     irrigationSnap.docs.forEach((d) => {
@@ -1627,13 +1757,18 @@ export const loadEnterpriseStations = async (
     orchardSnap?.docs.forEach((d) => {
       orchardMap.set(d.id, d.data() as Record<string, unknown>);
     });
+    const fao2025Map = new Map<string, Record<string, unknown>>();
+    fao2025Snap?.docs.forEach((d) => {
+      fao2025Map.set(d.id, d.data() as Record<string, unknown>);
+    });
     return snapshotToStationsBundle(
       stationsSnap.docs.map((d) => ({
         id: d.id,
         data: () => d.data() as Record<string, unknown>,
       })),
       irrigationMap,
-      orchardMap
+      orchardMap,
+      fao2025Map
     );
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, stationsPath);
@@ -1751,9 +1886,10 @@ export const saveEnterpriseStations = async (
     let existingDocsMap = new Map<string, Record<string, unknown>>();
     let existingIrrigationMap = new Map<string, Record<string, unknown>>();
     let existingOrchardMap = new Map<string, Record<string, unknown>>();
+    let existingFao2025Map = new Map<string, Record<string, unknown>>();
     try {
-      // Fetch current station + irrigation + orchard docs to detect unchanged entries and avoid set-vs-update mismatch
-      const [existingSnap, existingIrrSnap, existingOrchardSnap] = await Promise.all([
+      // Fetch current station + irrigation + orchard + fao2025 docs to detect unchanged entries and avoid set-vs-update mismatch
+      const [existingSnap, existingIrrSnap, existingOrchardSnap, existingFao2025Snap] = await Promise.all([
         getDocs(
           query(
             collection(db, 'users', uid, 'enterprises', safeEntId, 'stations'),
@@ -1775,6 +1911,13 @@ export const saveEnterpriseStations = async (
             limit(100)
           )
         ).catch(() => null),
+        getDocs(
+          query(
+            collection(db, 'users', uid, 'enterprises', safeEntId, 'fao2025Configs'),
+            where('ownerId', '==', uid),
+            limit(100)
+          )
+        ).catch(() => null),
       ]);
       existingDocsMap = new Map<string, Record<string, unknown>>();
       existingSnap.docs.forEach((d) => {
@@ -1788,13 +1931,18 @@ export const saveEnterpriseStations = async (
       existingOrchardSnap?.docs.forEach((d) => {
         existingOrchardMap.set(d.id, d.data() as Record<string, unknown>);
       });
+      existingFao2025Map = new Map<string, Record<string, unknown>>();
+      existingFao2025Snap?.docs.forEach((d) => {
+        existingFao2025Map.set(d.id, d.data() as Record<string, unknown>);
+      });
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, collectionPath);
     }
 
     const updatedIds = new Set<string>(existingDocsMap.keys());
     const orchardCollectionPath = `users/${uid}/enterprises/${safeEntId}/orchardConfigs`;
-    // Persist only new or changed stations, irrigationConfigs & orchardConfigs as individual writes (parallelized in chunks)
+    const fao2025CollectionPath = `users/${uid}/enterprises/${safeEntId}/fao2025Configs`;
+    // Persist only new or changed stations, irrigationConfigs, orchardConfigs & fao2025Configs as individual writes (parallelized in chunks)
     // so each document stays well under Firestore's 1,000-expression security-rules evaluation budget
     const WRITE_CONCURRENCY = 6;
 
@@ -1805,23 +1953,26 @@ export const saveEnterpriseStations = async (
           const docPath = `${collectionPath}/${docId}`;
           const irrDocPath = `${irrigationCollectionPath}/${docId}`;
           const orchardDocPath = `${orchardCollectionPath}/${docId}`;
+          const fao2025DocPath = `${fao2025CollectionPath}/${docId}`;
           const ref = doc(db, 'users', uid, 'enterprises', safeEntId, 'stations', docId);
           const irrRef = doc(db, 'users', uid, 'enterprises', safeEntId, 'irrigationConfigs', docId);
           const orchardRef = doc(db, 'users', uid, 'enterprises', safeEntId, 'orchardConfigs', docId);
+          const fao2025Ref = doc(db, 'users', uid, 'enterprises', safeEntId, 'fao2025Configs', docId);
           let existingData = existingDocsMap.get(docId) ?? null;
           const existingIrrData = existingIrrigationMap.get(docId) ?? null;
           const existingOrchardData = existingOrchardMap.get(docId) ?? null;
+          const existingFao2025Data = existingFao2025Map.get(docId) ?? null;
           const isSelected = params.selectedSensors.includes(sensorKey);
           const threshold =
             params.preIrrigationThresholds[sensorKey] ?? DEFAULT_PRE_IRRIGATION_LEVEL;
           const label = params.sensorLabels[sensorKey];
           const cal = params.sensorCalibrations[sensorKey];
 
-          // 1. One-time cleanup if legacy top-level irrigation* keys exist on the station document
+          // 1. One-time cleanup if legacy top-level irrigation* or fao2025 keys exist on the station document
           if (existingData !== null) {
             const legacyCleanupPatch: Record<string, FieldValue> = {};
             let hasLegacyKeys = false;
-            for (const legacyKey of LEGACY_IRRIGATION_STATION_KEYS) {
+            for (const legacyKey of LEGACY_STATION_KEYS_TO_STRIP) {
               if (legacyKey in existingData) {
                 legacyCleanupPatch[legacyKey] = deleteField();
                 hasLegacyKeys = true;
@@ -1832,7 +1983,7 @@ export const saveEnterpriseStations = async (
               try {
                 await updateDoc(ref, legacyCleanupPatch);
                 const cleanedCopy = { ...existingData };
-                for (const legacyKey of LEGACY_IRRIGATION_STATION_KEYS) {
+                for (const legacyKey of LEGACY_STATION_KEYS_TO_STRIP) {
                   delete cleanedCopy[legacyKey];
                 }
                 existingData = cleanedCopy;
@@ -2061,6 +2212,84 @@ export const saveEnterpriseStations = async (
               await deleteDoc(orchardRef);
             } catch (error) {
               handleFirestoreError(error, OperationType.DELETE, orchardDocPath);
+            }
+          }
+
+          // 5. Save dedicated experimental FAO 56 Rev.1 (2025) settings to /fao2025Configs/{docId}
+          const fao2025OptionalValues = extractSanitizedFao2025Values(cal?.agronomicSettings);
+          const hasFao2025Values = Object.keys(fao2025OptionalValues).length > 0;
+          if (hasFao2025Values) {
+            const fao2025Payload = buildFao2025ConfigPayload(
+              uid,
+              safeEntId,
+              docId,
+              sensorKey,
+              fao2025OptionalValues,
+              existingFao2025Data
+            );
+            if (
+              existingFao2025Data === null ||
+              !isFao2025ConfigUnchanged(fao2025Payload, existingFao2025Data)
+            ) {
+              try {
+                if (existingFao2025Data !== null) {
+                  try {
+                    await updateDoc(fao2025Ref, fao2025Payload);
+                  } catch (updateErr) {
+                    if (getFirebaseErrorCode(updateErr) === 'not-found') {
+                      const createFaoPayload = buildFao2025ConfigPayload(
+                        uid,
+                        safeEntId,
+                        docId,
+                        sensorKey,
+                        fao2025OptionalValues,
+                        null
+                      );
+                      await setDoc(fao2025Ref, createFaoPayload);
+                    } else {
+                      throw updateErr;
+                    }
+                  }
+                } else {
+                  try {
+                    await setDoc(fao2025Ref, fao2025Payload);
+                  } catch (createErr) {
+                    if (getFirebaseErrorCode(createErr) === 'permission-denied') {
+                      const freshFaoSnap = await getDoc(fao2025Ref);
+                      if (freshFaoSnap.exists()) {
+                        const freshFaoData = freshFaoSnap.data() as Record<string, unknown>;
+                        const updateFaoPayload = buildFao2025ConfigPayload(
+                          uid,
+                          safeEntId,
+                          docId,
+                          sensorKey,
+                          fao2025OptionalValues,
+                          freshFaoData
+                        );
+                        if (!isFao2025ConfigUnchanged(updateFaoPayload, freshFaoData)) {
+                          await updateDoc(fao2025Ref, updateFaoPayload);
+                        }
+                      } else {
+                        throw createErr;
+                      }
+                    } else {
+                      throw createErr;
+                    }
+                  }
+                }
+              } catch (error) {
+                handleFirestoreError(
+                  error,
+                  existingFao2025Data !== null ? OperationType.UPDATE : OperationType.CREATE,
+                  fao2025DocPath
+                );
+              }
+            }
+          } else if (existingFao2025Data !== null) {
+            try {
+              await deleteDoc(fao2025Ref);
+            } catch (error) {
+              handleFirestoreError(error, OperationType.DELETE, fao2025DocPath);
             }
           }
         })

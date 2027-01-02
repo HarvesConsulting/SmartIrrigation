@@ -39,6 +39,14 @@ service cloud.firestore {
       return isVerified() && request.auth.token.email == 'lashyn.aleksandr@gmail.com';
     }
 
+    function isNumRange(v, lo, hi) {
+      return v is number && v >= lo && v <= hi;
+    }
+
+    function isTokenStr(v, maxLen) {
+      return v is string && v.size() <= maxLen && v.matches('^[a-zA-Z0-9_\\-]*$');
+    }
+
     // =========================================================================
     // Entity Validation Blueprints (Pillar 2 — Anti-Update-Gap)
     // =========================================================================
@@ -256,14 +264,6 @@ service cloud.firestore {
           'greenhouseFactor',
           'autoThreshold',
           'thresholdMode',
-          'experimentalFao2025Enabled',
-          'stageDeterminationMethod',
-          'gddStartDate',
-          'fao2025ProfileId',
-          'kcCurveMode',
-          'manualStageConfirmed',
-          'manualStageConfirmedDate',
-          'manualGreenhouseAirTempC',
           'fieldLat',
           'fieldLon',
           'fieldLabel',
@@ -284,9 +284,7 @@ service cloud.firestore {
         && data.stationId.size() <= 64
         && (!('label' in data) || (data.label is string && data.label.size() <= 80))
         && data.isSelected is bool
-        && data.preIrrigationThreshold is number
-        && data.preIrrigationThreshold >= 0
-        && data.preIrrigationThreshold <= 100
+        && isNumRange(data.preIrrigationThreshold, 0, 100)
         && data.model in ['V1.2', 'SEN0308']
         && data.mode in ['relative', 'agronomic']
         && data.createdAt is timestamp
@@ -295,50 +293,42 @@ service cloud.firestore {
 
     function isValidStationConfigCalibration(d) {
       return (!('useCustomRange' in d) || d.useCustomRange is bool)
-        && (!('airAdc' in d) || (d.airAdc is number && d.airAdc >= 0 && d.airAdc <= 10000))
-        && (!('dryAdc' in d) || (d.dryAdc is number && d.dryAdc >= 0 && d.dryAdc <= 10000))
-        && (!('wetAdc' in d) || (d.wetAdc is number && d.wetAdc >= 0 && d.wetAdc <= 10000))
-        && (!('soilTypeId' in d) || (d.soilTypeId is string && d.soilTypeId.size() <= 64 && d.soilTypeId.matches('^[a-zA-Z0-9_\\-]*$')))
-        && (!('customSoilPwp' in d) || (d.customSoilPwp is number && d.customSoilPwp >= 0 && d.customSoilPwp <= 100))
-        && (!('customSoilFc' in d) || (d.customSoilFc is number && d.customSoilFc >= 0 && d.customSoilFc <= 100))
-        && (!('customSoilSat' in d) || (d.customSoilSat is number && d.customSoilSat >= 0 && d.customSoilSat <= 100))
+        && (!('airAdc' in d) || isNumRange(d.airAdc, 0, 10000))
+        && (!('dryAdc' in d) || isNumRange(d.dryAdc, 0, 10000))
+        && (!('wetAdc' in d) || isNumRange(d.wetAdc, 0, 10000))
+        && (!('soilTypeId' in d) || isTokenStr(d.soilTypeId, 64))
+        && (!('customSoilPwp' in d) || isNumRange(d.customSoilPwp, 0, 100))
+        && (!('customSoilFc' in d) || isNumRange(d.customSoilFc, 0, 100))
+        && (!('customSoilSat' in d) || isNumRange(d.customSoilSat, 0, 100))
         && (!('useExperimentalCurve' in d) || d.useExperimentalCurve is bool)
-        && (!('rawSat' in d) || (d.rawSat is number && d.rawSat >= 0 && d.rawSat <= 10000))
-        && (!('rawFc' in d) || (d.rawFc is number && d.rawFc >= 0 && d.rawFc <= 10000))
-        && (!('rawPwp' in d) || (d.rawPwp is number && d.rawPwp >= 0 && d.rawPwp <= 10000))
-        && (!('rawAir' in d) || (d.rawAir is number && d.rawAir >= 0 && d.rawAir <= 10000))
+        && (!('rawSat' in d) || isNumRange(d.rawSat, 0, 10000))
+        && (!('rawFc' in d) || isNumRange(d.rawFc, 0, 10000))
+        && (!('rawPwp' in d) || isNumRange(d.rawPwp, 0, 10000))
+        && (!('rawAir' in d) || isNumRange(d.rawAir, 0, 10000))
         && (!('calibrationVerified' in d) || d.calibrationVerified is bool);
     }
 
     function isValidStationConfigAgro(d) {
-      return (!('cropId' in d) || (d.cropId is string && d.cropId.size() <= 64 && d.cropId.matches('^[a-zA-Z0-9_\\-]*$')))
-        && (!('stageId' in d) || (d.stageId is string && d.stageId.size() <= 64 && d.stageId.matches('^[a-zA-Z0-9_\\-]*$')))
+      return (!('cropId' in d) || isTokenStr(d.cropId, 64))
+        && (!('stageId' in d) || isTokenStr(d.stageId, 64))
         && (!('cultivationType' in d) || d.cultivationType in ['open_field', 'greenhouse', 'orchard'])
         && (!('isNurseryMode' in d) || d.isNurseryMode is bool)
-        && (!('plantingDate' in d) || (d.plantingDate is string && d.plantingDate.size() == 10 && d.plantingDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
-        && (!('vegetationDays' in d) || (d.vegetationDays is number && d.vegetationDays >= 7 && d.vegetationDays <= 365))
+        && isIsoDateField(d, 'plantingDate')
+        && (!('vegetationDays' in d) || isNumRange(d.vegetationDays, 7, 365))
         && (!('autoStage' in d) || d.autoStage is bool)
-        && (!('rootDepthCm' in d) || (d.rootDepthCm is number && d.rootDepthCm >= 1 && d.rootDepthCm <= 300))
-        && (!('customP' in d) || (d.customP is number && d.customP >= 0.05 && d.customP <= 0.95))
-        && (!('customKc' in d) || (d.customKc is number && d.customKc >= 0.1 && d.customKc <= 2.5))
-        && (!('customSoilFactor' in d) || (d.customSoilFactor is number && d.customSoilFactor >= 0.5 && d.customSoilFactor <= 1.5))
-        && (!('greenhouseFactor' in d) || (d.greenhouseFactor is number && d.greenhouseFactor >= 0.2 && d.greenhouseFactor <= 1.5))
+        && (!('rootDepthCm' in d) || isNumRange(d.rootDepthCm, 1, 300))
+        && (!('customP' in d) || isNumRange(d.customP, 0.05, 0.95))
+        && (!('customKc' in d) || isNumRange(d.customKc, 0.1, 2.5))
+        && (!('customSoilFactor' in d) || isNumRange(d.customSoilFactor, 0.5, 1.5))
+        && (!('greenhouseFactor' in d) || isNumRange(d.greenhouseFactor, 0.2, 1.5))
         && (!('autoThreshold' in d) || d.autoThreshold is bool)
         && (!('thresholdMode' in d) || d.thresholdMode in ['manual', 'static', 'dynamic'])
-        && (!('experimentalFao2025Enabled' in d) || d.experimentalFao2025Enabled is bool)
-        && (!('stageDeterminationMethod' in d) || d.stageDeterminationMethod in ['calendar', 'hybrid_gdd', 'manual'])
-        && (!('gddStartDate' in d) || (d.gddStartDate is string && d.gddStartDate.size() == 10 && d.gddStartDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
-        && (!('fao2025ProfileId' in d) || (d.fao2025ProfileId is string && d.fao2025ProfileId.size() <= 64 && d.fao2025ProfileId.matches('^[a-zA-Z0-9_\\-]*$')))
-        && (!('kcCurveMode' in d) || d.kcCurveMode in ['stepped_phase', 'smooth_fao2025'])
-        && (!('manualStageConfirmed' in d) || d.manualStageConfirmed is bool)
-        && (!('manualStageConfirmedDate' in d) || (d.manualStageConfirmedDate is string && d.manualStageConfirmedDate.size() == 10 && d.manualStageConfirmedDate.matches('^\\d{4}-\\d{2}-\\d{2}$')))
-        && (!('manualGreenhouseAirTempC' in d) || (d.manualGreenhouseAirTempC is number && d.manualGreenhouseAirTempC >= -10 && d.manualGreenhouseAirTempC <= 60))
-        && (!('fieldLat' in d) || (d.fieldLat is number && d.fieldLat >= -90 && d.fieldLat <= 90))
-        && (!('fieldLon' in d) || (d.fieldLon is number && d.fieldLon >= -180 && d.fieldLon <= 180))
+        && (!('fieldLat' in d) || isNumRange(d.fieldLat, -90, 90))
+        && (!('fieldLon' in d) || isNumRange(d.fieldLon, -180, 180))
         && (!('fieldLabel' in d) || (d.fieldLabel is string && d.fieldLabel.size() <= 80))
-        && (!('allowableDepletionPct' in d) || (d.allowableDepletionPct is number && d.allowableDepletionPct >= 1 && d.allowableDepletionPct <= 95))
+        && (!('allowableDepletionPct' in d) || isNumRange(d.allowableDepletionPct, 1, 95))
         && (!('cropName' in d) || (d.cropName is string && d.cropName.size() <= 80))
-        && (!('batteryCorrection' in d) || (d.batteryCorrection is number && d.batteryCorrection >= 0.1 && d.batteryCorrection <= 3.0));
+        && (!('batteryCorrection' in d) || isNumRange(d.batteryCorrection, 0.1, 3.0));
     }
 
     function isValidStationConfig(data, userId, enterpriseId) {
@@ -535,6 +525,51 @@ service cloud.firestore {
       return isValidStationOrchardCore(d, userId, enterpriseId, stationDocId)
         && isValidStationOrchardParams(d)
         && isValidStationOrchardDates(d);
+    }
+
+    function isValidStationFao2025Config(d, userId, enterpriseId, stationDocId) {
+      let keys = d.keys();
+      return keys.hasAll([
+          'ownerId',
+          'enterpriseId',
+          'stationDocId',
+          'sensorKey',
+          'createdAt',
+          'updatedAt'
+        ])
+        && keys.hasOnly([
+          'ownerId',
+          'enterpriseId',
+          'stationDocId',
+          'sensorKey',
+          'experimentalFao2025Enabled',
+          'stageDeterminationMethod',
+          'gddStartDate',
+          'fao2025ProfileId',
+          'kcCurveMode',
+          'manualStageConfirmed',
+          'manualStageConfirmedDate',
+          'manualGreenhouseAirTempC',
+          'createdAt',
+          'updatedAt'
+        ])
+        && d.ownerId == userId
+        && d.ownerId == request.auth.uid
+        && d.enterpriseId == enterpriseId
+        && d.stationDocId == stationDocId
+        && d.sensorKey is string
+        && d.sensorKey.size() >= 1
+        && d.sensorKey.size() <= 100
+        && (!('experimentalFao2025Enabled' in d) || d.experimentalFao2025Enabled is bool)
+        && (!('stageDeterminationMethod' in d) || d.stageDeterminationMethod in ['calendar', 'hybrid_gdd', 'manual'])
+        && isIsoDateField(d, 'gddStartDate')
+        && (!('fao2025ProfileId' in d) || isTokenStr(d.fao2025ProfileId, 64))
+        && (!('kcCurveMode' in d) || d.kcCurveMode in ['stepped_phase', 'smooth_fao2025'])
+        && (!('manualStageConfirmed' in d) || d.manualStageConfirmed is bool)
+        && isIsoDateField(d, 'manualStageConfirmedDate')
+        && (!('manualGreenhouseAirTempC' in d) || isNumRange(d.manualGreenhouseAirTempC, -10, 60))
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
     }
 
     function isValidLoginActivity(data, userId) {
@@ -808,14 +843,6 @@ service cloud.firestore {
                 'greenhouseFactor',
                 'autoThreshold',
                 'thresholdMode',
-                'experimentalFao2025Enabled',
-                'stageDeterminationMethod',
-                'gddStartDate',
-                'fao2025ProfileId',
-                'kcCurveMode',
-                'manualStageConfirmed',
-                'manualStageConfirmedDate',
-                'manualGreenhouseAirTempC',
                 'fieldLat',
                 'fieldLon',
                 'fieldLabel',
@@ -825,7 +852,7 @@ service cloud.firestore {
                 'updatedAt'
               ])
               || (
-                // One-time migration cleanup: delete legacy top-level irrigation* keys moved to /irrigationConfigs
+                // One-time migration cleanup: delete legacy top-level irrigation* or fao2025 keys moved to subcollections
                 incoming().diff(existing()).addedKeys().size() == 0
                 && incoming().diff(existing()).changedKeys().hasOnly(['updatedAt'])
                 && incoming().diff(existing()).removedKeys().hasOnly([
@@ -843,7 +870,15 @@ service cloud.firestore {
                   'irrigationEmitterFlowLh',
                   'irrigationEmitterSpacingM',
                   'irrigationMaxSingleDoseMm',
-                  'irrigationManualNormM3Ha'
+                  'irrigationManualNormM3Ha',
+                  'experimentalFao2025Enabled',
+                  'stageDeterminationMethod',
+                  'gddStartDate',
+                  'fao2025ProfileId',
+                  'kcCurveMode',
+                  'manualStageConfirmed',
+                  'manualStageConfirmedDate',
+                  'manualGreenhouseAirTempC'
                 ])
               )
             )
@@ -1005,6 +1040,65 @@ service cloud.firestore {
               'dormancyStartDate',
               'flowerBudStartDate',
               'flowerBudEndDate',
+              'updatedAt'
+            ])
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow delete: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && existing().ownerId == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+        }
+
+        // =====================================================================
+        // Collection 3d: /users/{userId}/enterprises/{enterpriseId}/fao2025Configs/{stationDocId}
+        // =====================================================================
+        match /fao2025Configs/{stationDocId} {
+          allow get: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && (resource == null || (existing().ownerId == request.auth.uid && existing().enterpriseId == enterpriseId))
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow list: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && existing().ownerId == request.auth.uid
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow create: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && isValidStationFao2025Config(incoming(), userId, enterpriseId, stationDocId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
+
+          allow update: if isOwner(userId)
+            && isValidId(userId)
+            && isValidId(enterpriseId)
+            && isValidId(stationDocId)
+            && isValidStationFao2025Config(incoming(), userId, enterpriseId, stationDocId)
+            && existing().ownerId == request.auth.uid
+            && incoming().ownerId == existing().ownerId
+            && incoming().enterpriseId == existing().enterpriseId
+            && incoming().stationDocId == existing().stationDocId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'sensorKey',
+              'experimentalFao2025Enabled',
+              'stageDeterminationMethod',
+              'gddStartDate',
+              'fao2025ProfileId',
+              'kcCurveMode',
+              'manualStageConfirmed',
+              'manualStageConfirmedDate',
+              'manualGreenhouseAirTempC',
               'updatedAt'
             ])
             && exists(/databases/$(database)/documents/users/$(userId)/enterprises/$(enterpriseId));
